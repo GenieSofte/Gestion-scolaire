@@ -98,6 +98,7 @@ public class AssignerFraisViewModelTests
         }
 
         public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     /// <summary>RAPPORT.md §74 : résout un montant suggéré pour la suggestion automatique

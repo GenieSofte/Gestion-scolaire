@@ -18,4 +18,8 @@ public interface IEcheancierRepository
     /// <summary>Assigne un même type de frais sur plusieurs périodes en une fois
     /// (Point 13.1 de l'audit) — renvoie les identifiants des échéanciers créés.</summary>
     Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct);
+
+    /// <summary>Nombre d'assignations (échéanciers) de chaque élève ACTIF de l'établissement —
+    /// 0 pour un élève n'ayant jamais reçu d'assignation (Point 13.2 de l'audit, traçabilité).</summary>
+    Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct);
 }

@@ -48,6 +48,10 @@ public sealed record CreerEcheanciersApiRequest(
     Guid EleveId, Guid TypeFraisId, decimal MontantTotal, IReadOnlyList<PeriodeEcheanceApiRequest> Periodes,
     decimal MontantReduction = 0m, string? MotifReduction = null);
 
+/// <summary>Nombre d'assignations (échéanciers) d'un élève actif, tel que renvoyé par
+/// GET /api/echeanciers/assignations-par-eleve (Point 13.2 de l'audit, traçabilité).</summary>
+public sealed record AssignationEleveApiDto(Guid EleveId, int NombreAssignations);
+
 /// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
 public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
 {
@@ -111,5 +115,20 @@ public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<Guid>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Nombre d'assignations de chaque élève actif de l'établissement
+    /// (Point 13.2 de l'audit, traçabilité).</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/echeanciers/assignations-par-eleve");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<AssignationEleveApiDto>>(cancellationToken: ct) ?? [];
     }
 }

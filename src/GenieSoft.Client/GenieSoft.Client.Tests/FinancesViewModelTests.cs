@@ -114,6 +114,13 @@ public class FinancesViewModelTests
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <summary>Point 13.2 de l'audit — même calcul que ObtenirAssignationsParEleveHandler
+        /// côté serveur, dérivé directement d'Echeanciers (pas de liste séparée à maintenir à jour
+        /// dans ce test double).</summary>
+        public Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AssignationEleveApiDto>>(
+                Echeanciers.GroupBy(e => e.EleveId).Select(g => new AssignationEleveApiDto(g.Key, g.Count())).ToList());
     }
 
     private sealed class FakePaiementRepository : IPaiementRepository
@@ -501,4 +508,56 @@ public class FinancesViewModelTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    /// <summary>Nouvel onglet "Assignations" (Point 13.2 de l'audit, traçabilité) : contrairement
+    /// au tableau "Paiements" (qui ne groupe que sur les échéanciers existants), un élève actif
+    /// jamais assigné à aucun frais doit tout de même apparaître, avec 0 assignation.</summary>
+    [Fact]
+    public async Task OngletAssignations_inclut_un_eleve_jamais_assigne_avec_zero_assignation()
+    {
+        try
+        {
+            // Seul IdEleveAJour a un échéancier — IdEleveEnRetard et IdEleveImpaye (connus du
+            // FakeEleveRepository) n'en ont aucun et doivent tout de même apparaître à 0.
+            var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
+            var vm = await CreerViewModelPretAsync(echeanciers);
+
+            vm.AfficherOngletAssignationsCommand.Execute(null);
+            Assert.True(vm.EstOngletAssignations);
+
+            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
+            Assert.Equal(1, vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveAJour).NombreAssignations);
+            Assert.Equal(0, vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveEnRetard).NombreAssignations);
+            Assert.True(vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveEnRetard).JamaisAssigne);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task FiltreJamaisAssigneSeulement_nisole_que_les_eleves_a_zero_assignation()
+    {
+        try
+        {
+            var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
+            var vm = await CreerViewModelPretAsync(echeanciers);
+            vm.AfficherOngletAssignationsCommand.Execute(null);
+
+            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
+
+            vm.FiltreJamaisAssigneSeulement = true;
+            Assert.Equal(2, vm.LignesAssignationsAffichees.Count);
+            Assert.All(vm.LignesAssignationsAffichees, l => Assert.Equal(0, l.NombreAssignations));
+
+            vm.FiltreJamaisAssigneSeulement = false;
+            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
 }

@@ -21,10 +21,13 @@ namespace GenieSoft.Client.ViewModels.Finances;
 /// distinguer "En retard" d'"Impayé"). Même idiome que FiltreStatutUtilisateur.</summary>
 public enum FiltreStatutPaiement { Tous, AJour, EnRetard, Impaye }
 
-/// <summary>Les 2 onglets de FinancesView — "Dépenses" (eau, électricité, travaux…) est nouveau
+/// <summary>Les 3 onglets de FinancesView — "Dépenses" (eau, électricité, travaux…) est nouveau
 /// (audit équipe pluridisciplinaire, RAPPORT.md) : jusqu'ici, ce module ne traçait que l'argent
-/// qui rentre, jamais celui qui sort.</summary>
-public enum OngletFinances { Paiements, Depenses }
+/// qui rentre, jamais celui qui sort. "Assignations" (Point 13.2 de l'audit, traçabilité) répare
+/// une impasse réelle du tableau "Paiements" : un élève jamais assigné à aucun frais n'y apparaît
+/// dans aucune ligne (ce tableau ne groupe que sur les échéanciers existants), ce qui rendait
+/// impossible de repérer les oublis d'assignation en début d'année.</summary>
+public enum OngletFinances { Paiements, Depenses, Assignations }
 
 /// <summary>
 /// Alimente FinancesView : le tableau réel des élèves ayant des frais
@@ -89,8 +92,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private IReadOnlyList<RecuApiDto> _recus = [];
     private IReadOnlyList<CategorieDepenseApiDto> _categoriesDepense = [];
     private IReadOnlyList<DepenseApiDto> _depenses = [];
+    private IReadOnlyList<AssignationEleveApiDto> _assignationsParEleve = [];
     private List<PaiementLigne> _lignesCompletes = [];
     private List<DepenseLigne> _lignesDepensesCompletes = [];
+    private List<AssignationLigne> _lignesAssignationsCompletes = [];
 
     private string _colonneTri = "nom";
     private bool _triDescendant;
@@ -104,6 +109,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(TableauVisible))]
     [NotifyPropertyChangedFor(nameof(EstVideDepenses))]
     [NotifyPropertyChangedFor(nameof(TableauDepensesVisible))]
+    [NotifyPropertyChangedFor(nameof(EstVideAssignations))]
+    [NotifyPropertyChangedFor(nameof(TableauAssignationsVisible))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
@@ -113,6 +120,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(TableauVisible))]
     [NotifyPropertyChangedFor(nameof(EstVideDepenses))]
     [NotifyPropertyChangedFor(nameof(TableauDepensesVisible))]
+    [NotifyPropertyChangedFor(nameof(EstVideAssignations))]
+    [NotifyPropertyChangedFor(nameof(TableauAssignationsVisible))]
     public partial string? ErreurChargement { get; set; }
 
     public bool EstPret => !EstChargement && ErreurChargement is null;
@@ -123,16 +132,21 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstOngletPaiements))]
     [NotifyPropertyChangedFor(nameof(EstOngletDepenses))]
+    [NotifyPropertyChangedFor(nameof(EstOngletAssignations))]
     public partial OngletFinances OngletActif { get; set; } = OngletFinances.Paiements;
 
     public bool EstOngletPaiements => OngletActif == OngletFinances.Paiements;
     public bool EstOngletDepenses => OngletActif == OngletFinances.Depenses;
+    public bool EstOngletAssignations => OngletActif == OngletFinances.Assignations;
 
     [RelayCommand]
     private void AfficherOngletPaiements() => OngletActif = OngletFinances.Paiements;
 
     [RelayCommand]
     private void AfficherOngletDepenses() => OngletActif = OngletFinances.Depenses;
+
+    [RelayCommand]
+    private void AfficherOngletAssignations() => OngletActif = OngletFinances.Assignations;
 
     public ObservableCollection<PaiementLigne> Lignes { get; } = [];
     public ObservableCollection<PaiementLigne> LignesAffichees { get; } = [];
@@ -308,6 +322,51 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    // ---------- Tableau Assignations (Point 13.2 de l'audit, traçabilité) ----------
+
+    public ObservableCollection<AssignationLigne> LignesAssignations { get; } = [];
+    public ObservableCollection<AssignationLigne> LignesAssignationsAffichees { get; } = [];
+
+    [ObservableProperty]
+    public partial string TermeRechercheAssignations { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheAssignationsChanged(string value)
+    {
+        PageActuelleAssignations = 1;
+        AppliquerFiltreAssignations();
+    }
+
+    /// <summary>Isole les élèves à 0 assignation (sous-rapport (a) de l'audit) — sans ce filtre,
+    /// ils seraient noyés dans la liste complète de tous les élèves actifs.</summary>
+    [ObservableProperty]
+    public partial bool FiltreJamaisAssigneSeulement { get; set; }
+
+    partial void OnFiltreJamaisAssigneSeulementChanged(bool value)
+    {
+        PageActuelleAssignations = 1;
+        AppliquerFiltreAssignations();
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteAssignationsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteAssignationsCommand))]
+    public partial int PageActuelleAssignations { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteAssignationsCommand))]
+    public partial int NombreDePagesAssignations { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichageAssignations { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstVideAssignations))]
+    [NotifyPropertyChangedFor(nameof(TableauAssignationsVisible))]
+    public partial int NombreLignesAssignations { get; set; }
+
+    public bool EstVideAssignations => EstPret && NombreLignesAssignations == 0;
+    public bool TableauAssignationsVisible => EstPret && NombreLignesAssignations > 0;
+
     public FinancesViewModel()
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -378,9 +437,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             var tacheRecus = _serviceRecus.ObtenirRecusAsync(ct);
             var tacheCategoriesDepense = _serviceCategoriesDepense.ObtenirCategoriesDepenseAsync(ct);
             var tacheDepenses = _serviceDepenses.ObtenirDepensesAsync(ct);
+            var tacheAssignationsParEleve = _serviceEcheanciers.ObtenirAssignationsParEleveAsync(ct);
             await Task.WhenAll(
                 tacheEleves, tacheClasses, tacheInscriptions, tacheTypesFrais, tachePeriodesFrais,
-                tacheModesPaiement, tacheEcheanciers, tacheRecus, tacheCategoriesDepense, tacheDepenses);
+                tacheModesPaiement, tacheEcheanciers, tacheRecus, tacheCategoriesDepense, tacheDepenses,
+                tacheAssignationsParEleve);
 
             _eleves = tacheEleves.Result;
             _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
@@ -392,9 +453,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             _recus = tacheRecus.Result;
             _categoriesDepense = tacheCategoriesDepense.Result;
             _depenses = tacheDepenses.Result;
+            _assignationsParEleve = tacheAssignationsParEleve.Result;
 
             RafraichirLignes();
             RafraichirLignesDepenses();
+            RafraichirLignesAssignations();
             RecalculerStats();
         }
         catch (AppelApiEchoueException ex)
@@ -636,6 +699,83 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     private bool PeutPageSuivanteDepenses() => PageActuelleDepenses < NombreDePagesDepenses;
 
+    /// <summary>Reconstruit _lignesAssignationsCompletes à partir de _assignationsParEleve
+    /// (Point 13.2 de l'audit) — résout nom/matricule/classe depuis les listes déjà chargées, même
+    /// patron que RafraichirLignes/RafraichirLignesDepenses.</summary>
+    private void RafraichirLignesAssignations()
+    {
+        var nombreParEleve = _assignationsParEleve.ToDictionary(a => a.EleveId, a => a.NombreAssignations);
+
+        // Seuls les élèves ACTIFS (même filtre que ObtenirAssignationsParEleveHandler côté
+        // serveur) — un élève inactif absent de nombreParEleve ne doit pas apparaître avec
+        // NombreAssignations=0, il doit simplement être absent de ce rapport.
+        var lignes = _eleves.Where(e => e.Actif).Select(eleve =>
+        {
+            var inscription = _inscriptions.FirstOrDefault(i => i.EleveId == eleve.Id);
+            var classe = inscription is not null ? _classesParId.GetValueOrDefault(inscription.ClasseId) : null;
+            return new AssignationLigne(
+                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", eleve.NumeroMatricule, classe?.Nom ?? "—",
+                nombreParEleve.GetValueOrDefault(eleve.Id, 0));
+        }).ToList();
+
+        _lignesAssignationsCompletes = lignes;
+
+        LignesAssignations.Clear();
+        foreach (var ligne in lignes) LignesAssignations.Add(ligne);
+
+        AppliquerFiltreAssignations();
+    }
+
+    private void AppliquerFiltreAssignations()
+    {
+        IEnumerable<AssignationLigne> requete = LignesAssignations.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase);
+
+        if (FiltreJamaisAssigneSeulement)
+            requete = requete.Where(l => l.JamaisAssigne);
+
+        if (!string.IsNullOrWhiteSpace(TermeRechercheAssignations))
+        {
+            var terme = TermeRechercheAssignations.Trim();
+            requete = requete.Where(l =>
+                l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Matricule.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Classe.Contains(terme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var liste = requete.ToList();
+        var total = liste.Count;
+        NombreDePagesAssignations = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelleAssignations > NombreDePagesAssignations) PageActuelleAssignations = NombreDePagesAssignations;
+        if (PageActuelleAssignations < 1) PageActuelleAssignations = 1;
+
+        LignesAssignationsAffichees.Clear();
+        foreach (var ligne in liste.Skip((PageActuelleAssignations - 1) * TaillePage).Take(TaillePage))
+            LignesAssignationsAffichees.Add(ligne);
+
+        NombreLignesAssignations = total;
+        TexteAffichageAssignations = total == 0
+            ? "Aucun élève ne correspond à ces critères"
+            : $"Affichage de {(PageActuelleAssignations - 1) * TaillePage + 1} à {Math.Min(PageActuelleAssignations * TaillePage, total)} sur {total} élève(s)";
+    }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedenteAssignations))]
+    private void PagePrecedenteAssignations()
+    {
+        PageActuelleAssignations--;
+        AppliquerFiltreAssignations();
+    }
+
+    private bool PeutPagePrecedenteAssignations() => PageActuelleAssignations > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivanteAssignations))]
+    private void PageSuivanteAssignations()
+    {
+        PageActuelleAssignations++;
+        AppliquerFiltreAssignations();
+    }
+
+    private bool PeutPageSuivanteAssignations() => PageActuelleAssignations < NombreDePagesAssignations;
+
     private void RecalculerStats()
     {
         var enRetardOuImpaye = _lignesCompletes.Where(l => l.Statut != StatutPaiementCalcule.AJour).ToList();
@@ -704,8 +844,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
         _recus = await _serviceRecus.ObtenirRecusAsync(ct);
         _depenses = await _serviceDepenses.ObtenirDepensesAsync(ct);
+        _assignationsParEleve = await _serviceEcheanciers.ObtenirAssignationsParEleveAsync(ct);
         RafraichirLignes();
         RafraichirLignesDepenses();
+        RafraichirLignesAssignations();
         RecalculerStats();
     }
 
@@ -768,6 +910,13 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task AssignerFraisPourLigneAsync(PaiementLigne ligne) =>
         await OuvrirModaleAssignerFraisAsync(_eleves.FirstOrDefault(e => e.Id == ligne.EleveId));
+
+    /// <summary>"Assigner des frais" d'une ligne de l'onglet Assignations (Point 13.2 de
+    /// l'audit) — même patron qu'AssignerFraisPourLigneAsync, mais depuis un AssignationLigne
+    /// (qui n'a qu'un EleveId, pas tout le reste d'un PaiementLigne).</summary>
+    [RelayCommand]
+    private async Task AssignerFraisPourEleveIdAsync(Guid eleveId) =>
+        await OuvrirModaleAssignerFraisAsync(_eleves.FirstOrDefault(e => e.Id == eleveId));
 
     /// <summary>"Assigner des frais" du bandeau d'en-tête et de l'état vide
     /// (2026-09-30, corrige une impasse réelle) : jusqu'ici, "Assigner des

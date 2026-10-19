@@ -126,4 +126,22 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
 
         return idsCrees;
     }
+
+    /// <summary>Point 13.2 de l'audit (traçabilité, historique) — même calcul que
+    /// ObtenirAssignationsParEleveHandler côté serveur : une ligne par élève ACTIF, y
+    /// compris ceux n'ayant encore reçu aucune assignation (NombreAssignations=0).</summary>
+    public async Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var eleves = await new LocalEleveRepository(contexte).ObtenirTousAsync(etablissementId, ct);
+        var echeanciers = await new LocalEcheancierRepository(contexte).ObtenirTousAsync(etablissementId, ct);
+        var nombreParEleve = echeanciers.GroupBy(e => e.EleveId).ToDictionary(g => g.Key, g => g.Count());
+
+        return eleves
+            .Where(e => e.Actif)
+            .Select(e => new AssignationEleveApiDto(e.Id, nombreParEleve.GetValueOrDefault(e.Id, 0)))
+            .ToList();
+    }
 }

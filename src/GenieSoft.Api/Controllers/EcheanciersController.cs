@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Echeanciers.Commands.CreerEcheancier;
 using GenieSoft.Application.Echeanciers.Commands.CreerEcheanciers;
 using GenieSoft.Application.Echeanciers.Commands.ModifierEcheancier;
+using GenieSoft.Application.Echeanciers.Queries.ObtenirAssignationsParEleve;
 using GenieSoft.Application.Echeanciers.Queries.ObtenirEcheanciers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +83,18 @@ public sealed class EcheanciersController : ControllerBase
             requete.MontantReduction, requete.MotifReduction);
         var ids = await _mediateur.Send(commande, ct);
         return Ok(ids);
+    }
+
+    /// <summary>Nombre d'assignations (échéanciers) de chaque élève ACTIF de l'établissement —
+    /// 0 pour un élève n'ayant jamais reçu d'assignation (Point 13.2 de l'audit, traçabilité).
+    /// Requiert la même permission que la consultation des échéanciers.</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpGet("assignations-par-eleve")]
+    [RequierPermission("echeancier.consulter")]
+    public async Task<ActionResult<IReadOnlyList<AssignationEleveDto>>> ObtenirAssignationsParEleve(CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new ObtenirAssignationsParEleveQuery(_utilisateurCourant.EtablissementId!.Value), ct);
+        return Ok(resultat);
     }
 }
 

@@ -174,6 +174,8 @@
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Paiements}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Dépenses"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Depenses}}" />
+          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Assignations"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Assignations}}" />
         </StackPanel>
 
         <!-- ================= Onglet Paiements ================= -->
@@ -824,6 +826,170 @@
               </StackPanel>
             </Grid>
           </Border>
+        </StackPanel>
+
+        <!-- ================= Onglet Assignations (Point 13.2 de l'audit, traçabilité) =================
+             Un élève jamais assigné à aucun frais n'apparaît dans AUCUNE ligne du tableau
+             "Paiements" (qui ne groupe que sur les échéanciers existants) — cet onglet liste tous
+             les élèves ACTIFS avec leur nombre d'assignations, 0 compris, et permet d'isoler ceux
+             qui n'en ont encore aucune. Pas de bouton "Envoyer un rappel" (voir le commentaire de
+             tête de FinancesViewModel : aucun canal d'envoi n'existe dans ce projet). -->
+        <StackPanel IsVisible="{Binding EstOngletAssignations}">
+
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+
+            <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+              <TextBox Text="{Binding TermeRechercheAssignations}" PlaceholderText="Rechercher un élève, une classe…">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+            </Grid>
+
+            <CheckBox Grid.Column="1" Content="Jamais assigné uniquement" IsChecked="{Binding FiltreJamaisAssigneSeulement}" />
+
+            <TextBlock Grid.Column="3" Classes="small" Text="{Binding NombreLignesAssignations}" VerticalAlignment="Center" />
+          </Grid>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding EstVideAssignations}" Icon="{DynamicResource IconWallet}"
+                                Title="Aucun élève ne correspond à ces critères"
+                                Text="Changez vos filtres ou votre recherche." />
+
+          <Border IsVisible="{Binding TableauAssignationsVisible}"
+                  MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True">
+            <StackPanel>
+
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid ColumnDefinitions="2.2*,0.9*,1.6*,Auto">
+                  <Border Grid.Column="0" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="1" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Assignations" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="3" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <ListBox x:Name="ListeAssignations"
+                       ItemsSource="{Binding LignesAssignationsAffichees}"
+                       ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
+                       Background="Transparent"
+                       BorderThickness="0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:AssignationLigne">
+                    <Border Classes="data-row"
+                            Height="{DynamicResource RowHeightComfortable}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="2.2*,0.9*,1.6*,Auto">
+                        <Border Grid.Column="0" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                          </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding Classe}" />
+                        </Border>
+
+                        <Border Grid.Column="2" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <controls:Badge Classes.danger="{Binding JamaisAssigne}"
+                                          Content="{Binding NombreAssignationsLibelle}" />
+                        </Border>
+
+                        <Border Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <Button Classes="ghost sm"
+                                  Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourEleveIdCommand, ElementName=ListeAssignations}"
+                                  CommandParameter="{Binding EleveId}">
+                            <TextBlock Text="Assigner des frais" />
+                          </Button>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding TableauAssignationsVisible}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Grid.Margin>
+            <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichageAssignations}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteAssignationsCommand}" ToolTip.Tip="Page précédente">
+                <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+              </Button>
+              <TextBlock Classes="small" VerticalAlignment="Center">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="Page {0} sur {1}">
+                    <Binding Path="PageActuelleAssignations" />
+                    <Binding Path="NombreDePagesAssignations" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <Button Classes="ghost icon sm" Command="{Binding PageSuivanteAssignationsCommand}" ToolTip.Tip="Page suivante">
+                <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </StackPanel>
+          </Grid>
         </StackPanel>
 
       </StackPanel>
