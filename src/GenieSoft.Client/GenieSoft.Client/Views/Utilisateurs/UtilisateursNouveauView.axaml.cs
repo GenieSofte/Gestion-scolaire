@@ -41,4 +41,16 @@ public partial class UtilisateursNouveauView : UserControl
         await topLevel.Clipboard.SetDataAsync(donnees);
         viewModel.SignalerMotDePasseCopie();
     }
+
+    private async void SurClicCopierIdentifiant(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not UtilisateursNouveauViewModel viewModel || viewModel.IdentifiantCree is not { } identifiant) return;
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.Clipboard is null) return;
+
+        using var donnees = new DataTransfer();
+        donnees.Add(DataTransferItem.CreateText(identifiant));
+        await topLevel.Clipboard.SetDataAsync(donnees);
+        viewModel.SignalerIdentifiantCopie();
+    }
 }

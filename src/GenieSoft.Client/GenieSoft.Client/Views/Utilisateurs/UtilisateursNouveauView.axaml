@@ -70,26 +70,46 @@
               <TextBlock Classes="card-title" Text="Compte créé — mot de passe temporaire" />
               <TextBlock Classes="small" TextWrapping="Wrap">
                 <TextBlock.Text>
-                  <MultiBinding StringFormat="{}Transmettez ce mot de passe à {0} dès maintenant : il ne sera plus jamais affiché. Un changement de mot de passe lui sera demandé à sa première connexion.">
-                    <Binding Path="NomUtilisateurCree" />
+                  <MultiBinding StringFormat="{}Communiquez CES DEUX informations à {0} dès maintenant : ni l'identifiant ni le mot de passe ne seront plus jamais affichés. Un changement de mot de passe lui sera demandé à sa première connexion.">
+                    <Binding Path="NomCompletCree" />
                   </MultiBinding>
                 </TextBlock.Text>
               </TextBlock>
-              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
                 <Border Grid.Column="0" Classes="card" Background="{DynamicResource SurfaceSunkenBrush}">
                   <Border.Padding>
                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="Space4,Space3" />
                   </Border.Padding>
-                  <TextBlock Text="{Binding MotDePasseGenere}" FontFamily="monospace" FontSize="{DynamicResource TextLg}" />
+                  <StackPanel Spacing="{DynamicResource Space1}">
+                    <TextBlock Classes="small" Text="Identifiant" />
+                    <TextBlock Text="{Binding IdentifiantCree}" FontFamily="monospace" FontSize="{DynamicResource TextLg}" />
+                  </StackPanel>
                 </Border>
-                <Button Grid.Column="1" Classes="secondary" Click="SurClicCopierMotDePasse">
+                <Button Grid.Column="1" Classes="secondary" Click="SurClicCopierIdentifiant" VerticalAlignment="Bottom">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <TextBlock Text="Copier" IsVisible="{Binding !IdentifiantCopie}" />
+                    <TextBlock Text="Copié" IsVisible="{Binding IdentifiantCopie}" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <Border Grid.Column="0" Classes="card" Background="{DynamicResource SurfaceSunkenBrush}">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="Space4,Space3" />
+                  </Border.Padding>
+                  <StackPanel Spacing="{DynamicResource Space1}">
+                    <TextBlock Classes="small" Text="Mot de passe temporaire" />
+                    <TextBlock Text="{Binding MotDePasseGenere}" FontFamily="monospace" FontSize="{DynamicResource TextLg}" />
+                  </StackPanel>
+                </Border>
+                <Button Grid.Column="1" Classes="secondary" Click="SurClicCopierMotDePasse" VerticalAlignment="Bottom">
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                     <TextBlock Text="Copier" IsVisible="{Binding !MotDePasseCopie}" />
                     <TextBlock Text="Copié" IsVisible="{Binding MotDePasseCopie}" />
                   </StackPanel>
                 </Button>
-                <Button Grid.Column="2" Classes="primary" Content="J'ai transmis ce mot de passe" Command="{Binding FermerPanneauMotDePasseCommand}" />
               </Grid>
+              <Button Classes="primary" Content="J'ai transmis ces informations" Command="{Binding FermerPanneauMotDePasseCommand}" HorizontalAlignment="Right" />
             </StackPanel>
           </Border>
 

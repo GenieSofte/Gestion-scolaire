@@ -71,7 +71,27 @@ public class UtilisateursNouveauViewModelTests
         Assert.Equal("+227 90000000", fake.DerniereRequete.Telephone);
         Assert.Equal("rabi.idrissa@ecole.ne", fake.DerniereRequete.Email);
         Assert.Equal("Genere123Secret!", vm.MotDePasseGenere);
-        Assert.Equal("Rabi Idrissa", vm.NomUtilisateurCree);
+        Assert.Equal("Rabi Idrissa", vm.NomCompletCree);
+        Assert.Equal("rabi.idrissa", vm.IdentifiantCree);
+    }
+
+    [Fact]
+    public async Task Creer_expose_lidentifiant_reellement_saisi_meme_modifie_manuellement()
+    {
+        // Point 3.1 de l'audit : si l'administrateur a modifié l'identifiant suggéré, le
+        // panneau de succès doit refléter ce qu'il a réellement saisi (ce qui est transmis à
+        // l'Api), pas une valeur recalculée depuis le nom complet.
+        var fake = new FakeUtilisateurRepository();
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Rabi Idrissa";
+        vm.Identifiant = "r.idrissa2";
+        vm.RoleSelectionne = RoleEnseignant;
+
+        await vm.CreerCommand.ExecuteAsync(null);
+
+        Assert.Equal("r.idrissa2", fake.DerniereRequete!.NomUtilisateur);
+        Assert.Equal("r.idrissa2", vm.IdentifiantCree);
+        Assert.Equal("Rabi Idrissa", vm.NomCompletCree);
     }
 
     [Fact]
@@ -145,7 +165,8 @@ public class UtilisateursNouveauViewModelTests
         vm.FermerPanneauMotDePasseCommand.Execute(null);
 
         Assert.Null(vm.MotDePasseGenere);
-        Assert.Null(vm.NomUtilisateurCree);
+        Assert.Null(vm.NomCompletCree);
+        Assert.Null(vm.IdentifiantCree);
         Assert.Equal(string.Empty, vm.NomComplet);
         Assert.Equal(string.Empty, vm.Identifiant);
         Assert.Equal(string.Empty, vm.Telephone);

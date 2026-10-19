@@ -135,8 +135,19 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string? MotDePasseGenere { get; set; }
 
+    /// <summary>Nom complet du compte créé — renommé le 2026-10-19 (Point 3.1 de l'audit) : son
+    /// ancien nom <c>NomUtilisateurCree</c> laissait croire qu'il portait l'identifiant de connexion,
+    /// alors qu'il a toujours contenu le nom complet (<see cref="NomComplet"/>). C'est <see
+    /// cref="IdentifiantCree"/> ci-dessous qui porte le vrai identifiant à communiquer.</summary>
     [ObservableProperty]
-    public partial string? NomUtilisateurCree { get; set; }
+    public partial string? NomCompletCree { get; set; }
+
+    /// <summary>Identifiant de connexion réel du compte créé (Point 3.1 de l'audit, RECOMMANDATIONS.md) :
+    /// jusqu'ici absent du panneau de succès, qui n'affichait que le nom complet — un administrateur
+    /// tendait alors à transmettre le nom complet comme identifiant de connexion, provoquant
+    /// "identifiants incorrects" à la première connexion.</summary>
+    [ObservableProperty]
+    public partial string? IdentifiantCree { get; set; }
 
     /// <summary>Bascule "Copier" -&gt; "Copié" après un clic réussi — posée par
     /// le code-behind (le presse-papiers est une dépendance de plateforme,
@@ -145,6 +156,11 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     /// client).</summary>
     [ObservableProperty]
     public partial bool MotDePasseCopie { get; set; }
+
+    /// <summary>Même bascule que <see cref="MotDePasseCopie"/>, pour le bouton "Copier" de
+    /// l'identifiant.</summary>
+    [ObservableProperty]
+    public partial bool IdentifiantCopie { get; set; }
 
     public UtilisateursNouveauViewModel()
         : this(
@@ -283,9 +299,11 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
                 Identifiant, NomComplet, RoleSelectionne!.Id, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null);
             var resultat = await _serviceUtilisateurs.CreerUtilisateurAsync(requete, CancellationToken.None);
 
-            NomUtilisateurCree = NomComplet;
+            NomCompletCree = NomComplet;
+            IdentifiantCree = Identifiant;
             MotDePasseGenere = resultat.MotDePasseTemporaire;
             MotDePasseCopie = false;
+            IdentifiantCopie = false;
             StatutFormulaire = "Utilisateur créé avec succès.";
         }
         catch (AppelApiEchoueException ex)
@@ -315,6 +333,10 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     /// commentaire de <see cref="MotDePasseCopie"/>).</summary>
     public void SignalerMotDePasseCopie() => MotDePasseCopie = true;
 
+    /// <summary>Appelée par le code-behind après une écriture réussie de l'identifiant
+    /// dans le presse-papiers (même mécanisme que <see cref="SignalerMotDePasseCopie"/>).</summary>
+    public void SignalerIdentifiantCopie() => IdentifiantCopie = true;
+
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
@@ -341,8 +363,10 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     private void FermerPanneauMotDePasse()
     {
         MotDePasseGenere = null;
-        NomUtilisateurCree = null;
+        NomCompletCree = null;
+        IdentifiantCree = null;
         MotDePasseCopie = false;
+        IdentifiantCopie = false;
 
         NomComplet = string.Empty;
         Identifiant = string.Empty;
