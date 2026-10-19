@@ -89,6 +89,7 @@ public static class CodesPermission
     public const string EvaluationValider = "evaluation.valider";
     public const string SynthesePeriodeGenerer = "synthese_periode.generer";
     public const string BulletinGenerer = "bulletin.generer";
+    public const string BulletinPublier = "bulletin.publier";
 
     // Échéanciers (Finances) : même code que [RequierPermission("echeancier.modifier")] sur EcheanciersController.
     // EcheancierCreer existe déjà plus haut.
@@ -136,4 +137,10 @@ public static class CodesPermission
     public const string DocumentGenereCreer = "document_genere.creer";
     public const string DocumentGenereSupprimer = "document_genere.supprimer";
     public const string InscriptionCreer = "inscription.creer";
+
+    // Sessions d'examen : mêmes codes que les [RequierPermission] de SessionsExamenController.
+    public const string SessionExamenCreer = "session_examen.creer";
+    public const string SessionExamenTransmettre = "session_examen.transmettre";
+    public const string SessionExamenConvoquer = "session_examen.convoquer";
+    public const string CandidatExamenEnregistrerResultat = "candidat_examen.enregistrer_resultat";
 }
