@@ -515,6 +515,15 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-19** (`d73eecb`, branche `integration/fusion-2026-09-22`) — Point 3.2, lot 6
+  (zone Application, pas Services/*.cs) — **Point 3.2 de l'audit entièrement traité.**
+  `PousserChangementsHandler` revalide désormais une permission métier précise pour les
+  14 tables sécurisées côté client dans les lots 1-5, fermant le dernier contournement
+  possible (un client modifié/recompilé qui ignorerait `GardeDroits`). `PousserChangementsCommand`
+  porte un nouveau champ `Permissions`. Un lot 7 futur étendra la même revalidation aux
+  ~19 services déjà conformes avant ce chantier (Eleve/Enseignant/Note/Evaluation inclus) —
+  pas encore fait. Suites `Application` (483/483) et `Api` (88/88) vertes.
+
 - **2026-10-19** (`ae16612`→`57cfb2d`, branche `integration/fusion-2026-09-22`) — Point 3.2,
   lot 5 (Bulletins, SessionsExamen) — **dernier lot côté Services/*.cs**, tous traités. Suite
   verte (2084/2085, 1 ignoré sans rapport). Reste le lot 6, zone Application

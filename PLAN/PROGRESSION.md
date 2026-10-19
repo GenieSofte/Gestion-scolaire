@@ -85,11 +85,21 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Écarts** : aucun.
 
-**Point 3.2 — tous les services locaux listés par l'audit sont désormais traités (lots 1 à 5).** Reste le lot 6 (revalidation serveur, voir ci-dessous) pour fermer complètement la faille.
+### Lot 6 — Revalidation serveur au push générique — ✅ Terminé (2026-10-19)
 
-### Lot restant (Point 3.2)
+**Fait** : `PousserChangementsCommand` porte désormais `Permissions` (claims JWT, lues par `SyncController` comme `UtilisateurId` l'était déjà). `PousserChangementsHandler` revalide, pour les 14 tables sécurisées côté client dans les lots 1-5, qu'au moins une permission du bon ensemble (OR — "Modification" regroupe Modifier ET Archiver, indistincts au niveau du protocole) est détenue, AVANT d'appliquer le changement. Décision retenue : réutiliser `DomainException` (pas de nouvelle exception/403) — dans le protocole V2 (isolation par élément), elle produit un résultat "Rejete" avec motif lisible dans la Quarantaine, exactement comme les blocages déjà existants sur `appareil`/`utilisateur`/`utilisateurrole`.
 
-- **Lot 6** — Revalidation serveur au push générique (`PousserChangementsHandler`) : injecter `ICurrentUserService`, construire la table de correspondance `(NomTable, TypeOperation) → code permission`, décider du mécanisme de refus (nouvelle exception → 403, ou `DomainException` existante → 400). C'est ce lot qui ferme réellement la faille pour un client qui contournerait le garde côté poste (modifié/recompilé) — les lots 1-5 protègent l'UI officielle mais pas un appel direct à `POST /api/sync/push`.
+**Portée volontairement conservatrice** : seules les (table, opération) dont le chemin client légitime est *connu avec certitude* (lots 1-5) sont couvertes. Les ~19 autres services déjà conformes côté client avant ce chantier (16 pré-existants + les 4 ajoutés par Kader : Eleve/Enseignant/Note/Evaluation) ne sont PAS encore revalidées côté serveur — à faire dans un lot 7 futur, après avoir réaudité précisément leurs permissions Creer/Modifier une à une (même démarche que les lots 1-5).
+
+**Tests** : 5 nouveaux tests sur `PousserChangementsHandlerTests` (refus sans permission, acceptation avec, acceptation avec une seule permission d'un ensemble OR, non-régression explicite sur une table hors périmètre). `GenieSoft.Application.Tests` 483/483, `GenieSoft.Api.Tests` 88/88.
+
+**Commit** : `d73eecb`.
+
+**Point 3.2 de l'audit est maintenant intégralement traité (lots 1 à 6).**
+
+### Lot 7 (futur, hors scope immédiat)
+
+Étendre la revalidation serveur du lot 6 aux ~19 services déjà conformes côté client avant ce chantier (Eleve, Enseignant, Note, Evaluation, AnneeScolaire, Filiere, NiveauClasse, PeriodeNotation, TypeEvaluation, StatutEleve, StatutEnseignant, TypeFiliere, TypeFrais, PeriodeFrais, GrilleTarifaire…) — même mécanisme, juste plus de lignes dans les deux tableaux de `PousserChangementsHandler`, après avoir réaudité chacune une à une.
 
 ---
 
