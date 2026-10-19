@@ -160,9 +160,24 @@ Collision de vocabulaire (pas un bug) : `PeriodeNotation` (Académique, interval
 
 **Écarts** : aucun.
 
-## Autres points de l'audit (Points 2, 4-6, 8-14)
+## Point 10.1 — Archiver/Réactiver une matière — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+L'archivage de Matière fonctionnait déjà de bout en bout (Application/Api/Client), mais avait été conçu comme une **suppression logique définitive** — `EfMatiereRepository` filtrait unconditionnellement `!EstSupprime` sur `ObtenirParIdAsync` ET `ObtenirToutesAsync`, contrairement à la convention du reste du code (CategorieDepense/ModePaiement ne filtrent jamais au niveau repository ; chaque handler consommateur vérifie `EstSupprime` lui-même). Ce filtre rendait toute réactivation structurellement impossible : une matière archivée devenait introuvable, y compris par le handler censé la réactiver.
+
+**Fait** :
+- `EfMatiereRepository` : filtre `!EstSupprime` retiré des deux méthodes (commentaire explicite sur la raison). Corrige au passage un bug latent : `GenererBulletinsHandler` résolvait `nameMatiere` → "Matière inconnue" pour toute matière archivée après la génération d'un bulletin historique.
+- Nouvelles `ReactiverMatiereCommand`/`Handler`/`Validator` (Application), endpoint `POST /api/matieres/{id}/reactiver` (Api, même permission `matiere.archiver`), `IMatiereRepository.ReactiverMatiereAsync` (Client), `ServiceMatieres`/`ServiceMatieresLocal` l'implémentent.
+- **6 handlers Application qui référencent une Matière par Id pour une NOUVELLE écriture** (`CreerAffectationEnseignant`, `CreerCoefficientMatiere`, `CreerEvaluation`, `CreerPresence`, `CreerCreneau`, `ModifierCreneau`) gagnent un garde explicite `if (matiere.EstSupprime) throw ErreurValidationException(...)` — sans quoi le retrait du filtre aurait permis de référencer une matière archivée. `CreerEnseignantHandler`/`ModifierEnseignantHandler` filtrent désormais explicitement les matières archivées de `idsConnus` (même raison).
+- `MatiereDto`/`MatiereApiDto` gagnent `EstSupprime` (même plomberie que `ClasseDto` au Point 7.5). 4 ViewModels client qui proposent une matière en sélection pour du NOUVEAU contenu (`EnseignantsNouveauViewModel`, `ModifierEnseignantViewModel`, `ClassesNouveauViewModel`, `CreneauEdtViewModel`, `ModifierClasseViewModel`) filtrent désormais `!EstSupprime` — les listes de RÉSOLUTION DE NOM pour l'affichage historique (Classes/EmploiDuTemps/Notes/Portails/Présences) restent volontairement non filtrées.
+- `MatieresListeViewModel`/`MatieresFicheViewModel` : segmented control `FiltreStatutMatiere`, `ReactiverCommand`, badge de statut — même patron que Classe (Point 7.5).
+
+**Tests** : 1 nouveau test par handler guard (6) + 2 (CreerEnseignant/ModifierEnseignant) + `ReactiverMatiereHandlerTests.cs` (2) + `MatieresListeViewModelArchivageTests.cs`/`MatieresFicheViewModelArchivageTests.cs` côté Client. `GenieSoft.Application.Tests` 508/508, `GenieSoft.Api.Tests` 88/88, `GenieSoft.Client.Tests` 2105/2106 (1 ignoré, pré-existant) — aucune régression.
+
+**Écarts par rapport à l'audit** : le texte de l'audit comparait ce chantier à « NiveauClasse (Point 7.5) et Stages (9.1) » comme si ces entités avaient déjà une réactivation fonctionnelle — en réalité ni l'une ni l'autre n'a jamais eu de `Reactiver*` à aucun niveau (même filtre `!EstSupprime` bloquant sur `EfNiveauClasseRepository`/`EfStageRepository`, jamais résolu). Point 9.1 (Stages) devra donc répliquer le même correctif de filtre + audit des consommateurs, pas seulement ajouter une commande.
+
+## Autres points de l'audit (Points 2, 4-6, 7.1-7.4, 8-9, 11-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, reste 7.1-7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart ci-dessus) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 

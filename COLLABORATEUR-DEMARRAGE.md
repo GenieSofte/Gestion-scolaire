@@ -118,6 +118,18 @@ de l'emploi du temps et des examens, et `JournalAuditDecisions` sur
 — un seul fichier Services touché (`ServiceCreneauxEdtLocal.cs`), aucun autre
 service local.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, continuation de la même
+autorisation "foncez sur tout" donnée pour le chantier d'implémentation de
+l'audit — pas un nouveau point sécurité, mais le même principe : rester
+transparent plutôt que de supposer) :** Point 10.1 (réactivation d'une
+matière). Touche largement ta zone habituelle : `src/GenieSoft.Client/GenieSoft.Client/Services/{IMatiereRepository,ServiceMatieres,ServiceMatieresLocal}.cs`,
+`ViewModels/Matieres/*`, `ViewModels/Classes/ClassesNouveauViewModel.cs`,
+`ViewModels/Enseignants/EnseignantsNouveauViewModel.cs`,
+`ViewModels/Modals/{CreneauEdtViewModel,ModifierClasseViewModel,ModifierEnseignantViewModel}.cs`,
+`Views/Matieres/*.axaml`. **Terminé le 2026-10-19** (commits `337e6a1`,
+`bac271c`). Si tu avais une branche ouverte sur l'un de ces fichiers précis,
+dis-le-moi et on compare avant de pousser quoi que ce soit.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -533,6 +545,20 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`bac271c`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 10.1 ci-dessus — zone ViewModels/Matieres + Services) — Point 10.1, Client : `ReactiverCommand`
+  câblé sur `MatieresListeViewModel`/`MatieresFicheViewModel`, segmented control de statut,
+  et filtre `!EstSupprime` sur les 5 ViewModels qui proposent une matière en sélection pour
+  du nouveau contenu (titulaire de classe, créneau EDT, matières enseignées d'un enseignant).
+  Suite `Client.Tests` verte (2105/2106, 1 ignoré sans rapport).
+
+- **2026-10-19** (`337e6a1`, branche `integration/fusion-2026-09-22`) — Point 10.1, Application/
+  Api/Infrastructure : `EfMatiereRepository` ne filtre plus "!EstSupprime" (sans quoi aucune
+  réactivation n'était possible — une matière archivée devenait introuvable, y compris par le
+  handler censé la réactiver). Nouvelle commande `ReactiverMatiere` + endpoint, et 8 handlers
+  qui référencent une matière pour du contenu NOUVEAU gagnent un garde explicite contre
+  l'archivage. Suites `Application` (508/508) et `Api` (88/88) vertes.
 
 - **2026-10-19** (`9411c18`, branche `integration/fusion-2026-09-22`) — Point 1 (zone
   ViewModels/Views Parametres) : renommage d'affichage pour lever la collision de
