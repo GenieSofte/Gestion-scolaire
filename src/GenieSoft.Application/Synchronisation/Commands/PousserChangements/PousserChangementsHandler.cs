@@ -104,12 +104,17 @@ public sealed class PousserChangementsHandler
         // ="Modification" dans ce protocole ne permet pas de les distinguer ici.
         ["sessionexamen"] = ["session_examen.transmettre", "session_examen.convoquer"],
         ["candidatexamen"] = ["candidat_examen.enregistrer_resultat"],
-        // coefficientmatiere, affectationenseignant, documentgenere, inscription : volontairement
-        // absentes — aucun Service*Local ne modifie ces lignes après création (confirmé lots 1-5),
-        // donc aucune permission ne pourrait jamais satisfaire une Modification poussée sur ces
-        // tables. Les y ajouter bloquerait un chemin légitime qui n'existe pas plutôt que d'en
-        // fermer un réel — les laisser hors de ce tableau revient au comportement actuel (non
-        // revalidé), ce qui est sans risque puisqu'aucun client ne poussera jamais ce cas.
+        // Point 7.3 de l'audit (2026-10-19) : ServiceAffectationsEnseignantsLocal.
+        // ArchiverAffectationEnseignantAsync modifie désormais une ligne affectationenseignant
+        // après création (retire l'ancien titulaire lors d'un changement) — même permission que
+        // la création, voir ArchiverAffectationEnseignantHandler/AffectationsEnseignantsController.
+        ["affectationenseignant"] = ["affectation_enseignant.creer"],
+        // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
+        // Service*Local ne modifie ces lignes après création (confirmé lots 1-5), donc aucune
+        // permission ne pourrait jamais satisfaire une Modification poussée sur ces tables. Les y
+        // ajouter bloquerait un chemin légitime qui n'existe pas plutôt que d'en fermer un réel —
+        // les laisser hors de ce tableau revient au comportement actuel (non revalidé), ce qui est
+        // sans risque puisqu'aucun client ne poussera jamais ce cas.
     };
 
     /// <summary>Lève si aucune des permissions associées à (table, opération) n'est détenue par

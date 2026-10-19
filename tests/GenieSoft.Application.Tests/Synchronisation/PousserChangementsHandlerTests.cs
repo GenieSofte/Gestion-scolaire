@@ -1302,6 +1302,63 @@ public class PousserChangementsHandlerTests
         Assert.Equal("Fusionne", resultats[0].Statut);
     }
 
+    /// <summary>Point 7.3 de l'audit (2026-10-19) : ArchiverAffectationEnseignantAsync
+    /// (retire l'ancien titulaire lors d'un changement) pousse une Modification —
+    /// même permission que la création.</summary>
+    [Fact]
+    public async Task TraiterChangementAsync_modification_affectationenseignant_sans_permission_est_refusee()
+    {
+        var enregistrementId = Guid.NewGuid();
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "affectationenseignant", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["synchronisation.pousser"]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        registre.Verify(r => r.ObtenirParIdAsync("affectationenseignant", It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_affectationenseignant_avec_affectation_enseignant_creer_est_acceptee()
+    {
+        var enregistrementId = Guid.NewGuid();
+        var affectation = new GenieSoft.Domain.Entities.AffectationEnseignant(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("affectationenseignant", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(affectation);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "affectationenseignant", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(affectation.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["affectation_enseignant.creer"]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+    }
+
     [Fact]
     public async Task TraiterChangementAsync_une_table_hors_du_perimetre_du_correctif_n_est_jamais_refusee()
     {
