@@ -25,4 +25,10 @@ public static class ModulesAudit
 
     /// <summary>Notes et évaluations : création, soumission et validation d'une évaluation (RAPPORT.md §110). Les notes elles-mêmes ont leur propre journal (<see cref="Entities.JournalAuditNotes"/>).</summary>
     public const string Notes = "notes";
+
+    /// <summary>Emploi du temps : création, modification et archivage d'un créneau (PLAN/RECOMMANDATIONS.md, Point 8.2). Jusqu'à ce point, aucun des handlers concernés n'écrivait dans <see cref="Interfaces.IJournalAuditRepository"/>.</summary>
+    public const string EmploiDuTemps = "emploi_du_temps";
+
+    /// <summary>Examens nationaux (BEPC, Baccalauréat) : création d'une session, transmission, convocation, résultat d'un candidat (PLAN/RECOMMANDATIONS.md, Point 12.4) — aucune journalisation n'existait avant ce point.</summary>
+    public const string Examen = "examen";
 }

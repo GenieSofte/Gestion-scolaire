@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 
@@ -13,6 +14,17 @@ namespace GenieSoft.Client.Services;
 /// <summary>Implémentation locale (SQLite) d'ICreneauEdtRepository (Client.Services).</summary>
 public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
 {
+    private static IReadOnlyDictionary<string, object?> Valeurs(CreneauEdt creneau) => new Dictionary<string, object?>
+    {
+        ["ClasseId"] = creneau.ClasseId,
+        ["MatiereId"] = creneau.MatiereId,
+        ["EnseignantId"] = creneau.EnseignantId,
+        ["JourSemaine"] = creneau.JourSemaine,
+        ["HeureDebut"] = creneau.HeureDebut.ToString(),
+        ["HeureFin"] = creneau.HeureFin.ToString(),
+        ["Salle"] = creneau.Salle,
+    };
+
     public async Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -37,6 +49,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
             requete.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle);
 
         repository.Ajouter(creneau);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(CreneauEdt), creneau.Id,
+            Valeurs(creneau), module: ModulesAudit.EmploiDuTemps);
         await contexte.SaveChangesAsync(ct);
         return creneau.Id;
     }
@@ -50,7 +64,10 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Créneau introuvable.");
 
+        var anciennes = Valeurs(creneau);
         creneau.Modifier(requete.MatiereId, requete.EnseignantId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(CreneauEdt), creneau.Id,
+            Valeurs(creneau), anciennes, ModulesAudit.EmploiDuTemps);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -63,7 +80,10 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Créneau introuvable.");
 
+        var anciennes = Valeurs(creneau);
         creneau.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(CreneauEdt), creneau.Id, null,
+            anciennes, ModulesAudit.EmploiDuTemps);
         await contexte.SaveChangesAsync(ct);
     }
 }

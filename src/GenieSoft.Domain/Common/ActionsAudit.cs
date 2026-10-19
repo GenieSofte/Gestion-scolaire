@@ -24,4 +24,9 @@ public static class ActionsAudit
     /// <summary>Circuit d'une évaluation (RAPPORT.md §110) : l'enseignant la soumet, la direction la valide (ses notes sont alors figées).</summary>
     public const string Soumission = "soumission";
     public const string Validation = "validation";
+
+    /// <summary>Étapes du stepper d'une session d'examen (PLAN/RECOMMANDATIONS.md, Point 12.4) : transmission de la liste de candidats, convocation, puis résultat individuel de chaque candidat.</summary>
+    public const string Transmission = "transmission";
+    public const string Convocation = "convocation";
+    public const string EnregistrementResultat = "enregistrement_resultat";
 }

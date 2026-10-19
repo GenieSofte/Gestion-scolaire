@@ -11,4 +11,5 @@ public sealed record CreerCreneauCommand(
     int JourSemaine,
     TimeSpan HeureDebut,
     TimeSpan HeureFin,
-    string? Salle) : IRequest<Guid>;
+    string? Salle,
+    Guid? UtilisateurId = null) : IRequest<Guid>;

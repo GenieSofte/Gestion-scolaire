@@ -1,4 +1,7 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -10,15 +13,18 @@ public sealed class ModifierCreneauHandler : IRequestHandler<ModifierCreneauComm
     private readonly IMatiereRepository _matieres;
     private readonly IEnseignantRepository _enseignants;
     private readonly IDateTimeProvider _horloge;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public ModifierCreneauHandler(
-        ICreneauEdtRepository creneaux, IMatiereRepository matieres, IEnseignantRepository enseignants, IDateTimeProvider horloge, IUnitOfWork uow)
+        ICreneauEdtRepository creneaux, IMatiereRepository matieres, IEnseignantRepository enseignants,
+        IDateTimeProvider horloge, IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _creneaux = creneaux;
         _matieres = matieres;
         _enseignants = enseignants;
         _horloge = horloge;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -41,7 +47,34 @@ public sealed class ModifierCreneauHandler : IRequestHandler<ModifierCreneauComm
             creneauxExistants, creneau.ClasseId, request.EnseignantId, request.JourSemaine, creneau.AnneeScolaireId,
             request.HeureDebut, request.HeureFin, creneauIdAExclure: creneau.Id);
 
+        var anciennesValeurs = JsonSerializer.Serialize(new
+        {
+            creneau.MatiereId,
+            creneau.EnseignantId,
+            creneau.JourSemaine,
+            creneau.HeureDebut,
+            creneau.HeureFin,
+            creneau.Salle,
+        });
+
         creneau.Modifier(request.MatiereId, request.EnseignantId, request.JourSemaine, request.HeureDebut, request.HeureFin, request.Salle, _horloge.Maintenant);
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            var nouvellesValeurs = JsonSerializer.Serialize(new
+            {
+                creneau.MatiereId,
+                creneau.EnseignantId,
+                creneau.JourSemaine,
+                creneau.HeureDebut,
+                creneau.HeureFin,
+                creneau.Salle,
+            });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.Modification, _horloge.Maintenant,
+                ModulesAudit.EmploiDuTemps, nameof(CreneauEdt), creneau.Id, anciennesValeurs, nouvellesValeurs));
+        }
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

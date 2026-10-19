@@ -50,7 +50,7 @@ public sealed class CreneauxEdtController : ControllerBase
     {
         var commande = new CreerCreneauCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.ClasseId, requete.MatiereId, requete.EnseignantId, requete.AnneeScolaireId,
-            requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle);
+            requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, _utilisateurCourant.UtilisateurId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -66,7 +66,7 @@ public sealed class CreneauxEdtController : ControllerBase
     {
         var commande = new ModifierCreneauCommand(
             _utilisateurCourant.EtablissementId!.Value, id, requete.MatiereId, requete.EnseignantId,
-            requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle);
+            requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }

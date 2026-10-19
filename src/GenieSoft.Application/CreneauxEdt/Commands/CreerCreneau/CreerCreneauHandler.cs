@@ -1,4 +1,6 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -12,6 +14,7 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
     private readonly IMatiereRepository _matieres;
     private readonly IEnseignantRepository _enseignants;
     private readonly IAnneeScolaireRepository _anneesScolaires;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public CreerCreneauHandler(
@@ -20,6 +23,7 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
         IMatiereRepository matieres,
         IEnseignantRepository enseignants,
         IAnneeScolaireRepository anneesScolaires,
+        IJournalAuditRepository journalAudit,
         IUnitOfWork uow)
     {
         _creneaux = creneaux;
@@ -27,6 +31,7 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
         _matieres = matieres;
         _enseignants = enseignants;
         _anneesScolaires = anneesScolaires;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -58,6 +63,24 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
             request.JourSemaine, request.HeureDebut, request.HeureFin, request.Salle);
 
         _creneaux.Ajouter(creneau);
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            var nouvellesValeurs = JsonSerializer.Serialize(new
+            {
+                creneau.ClasseId,
+                creneau.MatiereId,
+                creneau.EnseignantId,
+                creneau.JourSemaine,
+                creneau.HeureDebut,
+                creneau.HeureFin,
+                creneau.Salle,
+            });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.Creation, DateTime.UtcNow,
+                ModulesAudit.EmploiDuTemps, nameof(CreneauEdt), creneau.Id, null, nouvellesValeurs));
+        }
+
         await _uow.EnregistrerAsync(ct);
 
         return creneau.Id;

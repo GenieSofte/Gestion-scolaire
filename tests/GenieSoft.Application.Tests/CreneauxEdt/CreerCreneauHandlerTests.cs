@@ -14,7 +14,7 @@ public class CreerCreneauHandlerTests
     private static (Guid etablissementId, Guid classeId, Guid matiereId, Guid enseignantId, Guid anneeScolaireId) NouveauxIdentifiants() =>
         (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
-    private static (CreerCreneauHandler handler, Mock<ICreneauEdtRepository> creneaux, Mock<IUnitOfWork> uow) CreerHandler(
+    private static (CreerCreneauHandler handler, Mock<ICreneauEdtRepository> creneaux, Mock<IUnitOfWork> uow, Mock<IJournalAuditRepository> journalAudit) CreerHandler(
         Guid etablissementId, Guid classeId, Guid matiereId, Guid enseignantId, Guid anneeScolaireId,
         bool classeTrouvee = true, bool matiereTrouvee = true, bool enseignantTrouve = true, bool anneeScolaireTrouvee = true,
         IReadOnlyList<CreneauEdt>? creneauxExistants = null)
@@ -40,16 +40,17 @@ public class CreerCreneauHandlerTests
             .ReturnsAsync(anneeScolaireTrouvee ? new AnneeScolaire(etablissementId, "2026-2027", DateTime.UtcNow, DateTime.UtcNow.AddMonths(9)) : null);
 
         var uow = new Mock<IUnitOfWork>();
-        var handler = new CreerCreneauHandler(creneaux.Object, classes.Object, matieres.Object, enseignants.Object, anneesScolaires.Object, uow.Object);
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var handler = new CreerCreneauHandler(creneaux.Object, classes.Object, matieres.Object, enseignants.Object, anneesScolaires.Object, journalAudit.Object, uow.Object);
 
-        return (handler, creneaux, uow);
+        return (handler, creneaux, uow, journalAudit);
     }
 
     [Fact]
     public async Task Handle_cree_un_creneau_et_retourne_son_identifiant()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
-        var (handler, creneaux, uow) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId);
+        var (handler, creneaux, uow, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId);
 
         var id = await handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
@@ -61,11 +62,46 @@ public class CreerCreneauHandlerTests
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>Point 8.2 de l'audit : aucun handler de créneau n'écrivait dans IJournalAuditRepository avant ce correctif.</summary>
+    [Fact]
+    public async Task Handle_persiste_une_entree_de_journal_audit_quand_un_utilisateur_est_fourni()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var (handler, _, _, journalAudit) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId);
+        var utilisateurId = Guid.NewGuid();
+
+        var id = await handler.Handle(
+            new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+                1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle 12", utilisateurId),
+            CancellationToken.None);
+
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
+            a.UtilisateurId == utilisateurId
+            && a.Module == GenieSoft.Domain.Common.ModulesAudit.EmploiDuTemps
+            && a.Action == GenieSoft.Domain.Common.ActionsAudit.Creation
+            && a.TypeEntite == nameof(CreneauEdt)
+            && a.EntiteId == id)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_necrit_aucune_entree_de_journal_audit_sans_utilisateur()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var (handler, _, _, journalAudit) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId);
+
+        await handler.Handle(
+            new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+                1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle 12"),
+            CancellationToken.None);
+
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
+    }
+
     [Fact]
     public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_la_classe_nappartient_pas_a_letablissement()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
-        var (handler, creneaux, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, classeTrouvee: false);
+        var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, classeTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
@@ -78,7 +114,7 @@ public class CreerCreneauHandlerTests
     public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_la_matiere_nappartient_pas_a_letablissement()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
-        var (handler, creneaux, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, matiereTrouvee: false);
+        var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
@@ -91,7 +127,7 @@ public class CreerCreneauHandlerTests
     public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_lenseignant_nappartient_pas_a_letablissement()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
-        var (handler, creneaux, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, enseignantTrouve: false);
+        var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, enseignantTrouve: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
@@ -104,7 +140,7 @@ public class CreerCreneauHandlerTests
     public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_lannee_scolaire_nappartient_pas_a_letablissement()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
-        var (handler, creneaux, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, anneeScolaireTrouvee: false);
+        var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, anneeScolaireTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
@@ -119,7 +155,7 @@ public class CreerCreneauHandlerTests
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
         var creneauExistant = new CreneauEdt(etablissementId, Guid.NewGuid(), Guid.NewGuid(), enseignantId, anneeScolaireId,
             1, TimeSpan.FromHours(8), TimeSpan.FromHours(9));
-        var (handler, creneaux, uow) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+        var (handler, creneaux, uow, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
             creneauxExistants: new[] { creneauExistant });
 
         await Assert.ThrowsAsync<DomainException>(() => handler.Handle(

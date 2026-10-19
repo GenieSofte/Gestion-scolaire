@@ -10,4 +10,5 @@ public sealed record ModifierCreneauCommand(
     int JourSemaine,
     TimeSpan HeureDebut,
     TimeSpan HeureFin,
-    string? Salle) : IRequest<Unit>;
+    string? Salle,
+    Guid? UtilisateurId = null) : IRequest<Unit>;
