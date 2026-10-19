@@ -65,7 +65,18 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 ### Lots restants (Point 3.2) — ⏳ À faire, dans cet ordre
 
-- **Lot 4** — Coefficients matière, Affectations enseignant, Documents générés, Inscriptions (constantes simples, 1-2 méthodes chacun).
+### Lot 4 — Coefficients matière, Affectations enseignant, Documents générés, Inscriptions — ✅ Terminé (2026-10-19)
+
+**Fait** : 5 constantes `CodesPermission`, `GardeDroits.Exiger` sur les 5 méthodes mutantes (1 par service, sauf Documents générés qui en a 2 : Créer + Supprimer). 5 nouveaux tests.
+
+**Tests** : `GenieSoft.Client.Tests` 2079/2080 (1 ignoré) — aucune régression.
+
+**Commits** : `5d9f6b3` (constantes), `14a1a4b` (CoefficientsMatiere), `76b6269` (AffectationsEnseignants), `fe8afd5` (DocumentsGeneres), `1e62b85` (Inscriptions).
+
+**Écarts** : aucun.
+
+### Lots restants (Point 3.2)
+
 - **Lot 5** — Bulletins (`BulletinPublier`, manque encore), Sessions d'examen (`ServiceSessionsExamenLocal` : 4 constantes, 4 méthodes).
 - **Lot 6** — Revalidation serveur au push générique (`PousserChangementsHandler`) : injecter `ICurrentUserService`, construire la table de correspondance `(NomTable, TypeOperation) → code permission`, décider du mécanisme de refus (nouvelle exception → 403, ou `DomainException` existante → 400). C'est ce lot qui ferme réellement la faille pour un client qui contournerait le garde côté poste (modifié/recompilé) — les lots 1-5 protègent l'UI officielle mais pas un appel direct à `POST /api/sync/push`.
 

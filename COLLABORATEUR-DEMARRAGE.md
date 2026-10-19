@@ -88,12 +88,12 @@ hors-ligne). Ça touche directement `src/GenieSoft.Client/GenieSoft.Client/Servi
 exact et la liste des lots restants. **Si tu dois retoucher un des fichiers listés
 ci-dessous, vérifie d'abord `PLAN/PROGRESSION.md`/`git log` pour savoir si ce service
 a déjà reçu son garde dans ce lot, et rebase plutôt que de repartir d'une copie plus
-ancienne.** Services déjà traités (lots 1 à 3) : `ServiceEcheanciersLocal`,
+ancienne.** Services déjà traités (lots 1 à 4) : `ServiceEcheanciersLocal`,
 `ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`, `ServiceModesPaiementLocal`,
-`ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`, `ServiceCreneauxEdtLocal`.
-Services encore à traiter (lots 4-5, pas encore commencés) :
-CoefficientsMatiere, AffectationsEnseignants, DocumentsGeneres, Inscriptions,
-Bulletins, SessionsExamen. **Si tu dois toucher les permissions système** (`PermissionConfiguration.cs`/
+`ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`, `ServiceCreneauxEdtLocal`,
+`ServiceCoefficientsMatiereLocal`, `ServiceAffectationsEnseignantsLocal`,
+`ServiceDocumentsGeneresLocal`, `ServiceInscriptionsLocal`.
+Services encore à traiter (lot 5, pas encore commencé) : Bulletins, SessionsExamen. **Si tu dois toucher les permissions système** (`PermissionConfiguration.cs`/
 `RolePermissionConfiguration.cs`, mes fichiers habituels mais partagés par construction) : n'insère jamais
 un `Guid` au milieu du tableau `permissionIds` d'un rôle, toujours à la fin (voir le commit `3811eda`
 et son commentaire — sinon tu régénères les Guids de toutes les lignes suivantes).
@@ -513,6 +513,11 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`5d9f6b3`→`1e62b85`, branche `integration/fusion-2026-09-22`) — Point 3.2,
+  lot 4 (CoefficientsMatiere, AffectationsEnseignants, DocumentsGeneres, Inscriptions) : même
+  traitement que les lots précédents, 5 constantes, 5 gardes, 5 tests. Suite verte (2079/2080,
+  1 ignoré sans rapport).
 
 - **2026-10-19** (`3811eda`→`ac6240d`, branche `integration/fusion-2026-09-22`) — Point 3.2,
   lot 3 (Emploi du temps). **Bug serveur trouvé et corrigé au passage** : la permission
