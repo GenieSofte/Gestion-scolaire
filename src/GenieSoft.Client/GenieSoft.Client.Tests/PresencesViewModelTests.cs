@@ -233,6 +233,70 @@ public class PresencesViewModelTests
         }
     }
 
+    /// <summary>Point 11.2 de l'audit (PLAN/RECOMMANDATIONS.md, 2026-10-19) — reproduit
+    /// exactement le bug signalé : avant ce correctif, MarquerJustifiee ne mutait que la
+    /// propriété en mémoire de la ligne sans jamais rappeler AppliquerFiltreRegistre, donc
+    /// une ligne juste justifiée restait affichée dans le registre filtré sur
+    /// "Justification : En attente" — donnant l'impression trompeuse que la justification
+    /// n'avait pas été enregistrée, alors que la base était correcte.</summary>
+    [Fact]
+    public async Task MarquerJustifiee_retire_la_ligne_du_filtre_En_attente_apres_succes()
+    {
+        try
+        {
+            var (vm, presences) = await CreerViewModelPretAsync();
+
+            var ligne = vm.LignesAppel.Single(l => l.EleveId == IdEleveDeja);
+            ligne.Statut = "absent";
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+            for (var i = 0; i < 50 && vm.LignesRegistre.Count == 0; i++) await Task.Delay(10);
+
+            vm.FiltreJustificationVisible = true;
+            Assert.Single(vm.LignesRegistre);
+            var ligneAJustifier = vm.LignesRegistre[0];
+            Assert.True(ligneAJustifier.EstEnAttente);
+
+            await vm.MarquerJustifieeCommand.ExecuteAsync(ligneAJustifier);
+
+            Assert.Single(presences.Justifications);
+            Assert.Empty(vm.LignesRegistre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Même correctif que ci-dessus, pour la variante "barre de sélection groupée"
+    /// (MarquerSelectionJustifiees) — une seule requête par ligne sélectionnée, mais un seul
+    /// rechargement après la boucle.</summary>
+    [Fact]
+    public async Task MarquerSelectionJustifiees_retire_les_lignes_du_filtre_En_attente_apres_succes()
+    {
+        try
+        {
+            var (vm, presences) = await CreerViewModelPretAsync();
+
+            var ligne = vm.LignesAppel.Single(l => l.EleveId == IdEleveDeja);
+            ligne.Statut = "absent";
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+            for (var i = 0; i < 50 && vm.LignesRegistre.Count == 0; i++) await Task.Delay(10);
+
+            vm.FiltreJustificationVisible = true;
+            var ligneAJustifier = vm.LignesRegistre[0];
+            ligneAJustifier.EstSelectionne = true;
+
+            await vm.MarquerSelectionJustifieesCommand.ExecuteAsync(null);
+
+            Assert.Single(presences.Justifications);
+            Assert.Empty(vm.LignesRegistre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public void VoirFicheEleve_positionne_le_contexte_et_demande_la_navigation()
     {

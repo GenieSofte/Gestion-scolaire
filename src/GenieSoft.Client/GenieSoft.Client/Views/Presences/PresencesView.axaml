@@ -716,21 +716,23 @@
                             </Border>
 
                             <!-- .row-actions (presences.html:332-334/396-398/
-                                 412-414/428-430/444-446) — dropdown à 3 ÉTATS,
-                                 pas le même contenu partout (contrairement à
-                                 UtilisateursListeView où le dropdown est
-                                 identique sur toutes les lignes) :
-                                   - En attente (lignes 1-4) : 2 items —
-                                     "Marquer comme justifiée" (réellement câblé,
-                                     PresencesViewModel.MarquerJustifiee) +
-                                     "Voir la fiche élève".
-                                   - Justifiée (lignes 5-6) : 1 seul item —
-                                     "Voir la fiche élève".
-                                   - Non justifiée (lignes 7-8) : 1 seul item
-                                     "Voir la fiche élève" + un TextBlock "Délai
-                                     dépassé" À CÔTÉ du bouton "..." (:428).
+                                 412-414/428-430/444-446) — dropdown à 2 ÉTATS
+                                 depuis le correctif du Point 11.2 de l'audit
+                                 (2026-10-19), pas le même contenu partout
+                                 (contrairement à UtilisateursListeView où le
+                                 dropdown est identique sur toutes les lignes) :
+                                   - Justifiée : 1 seul item — "Voir la fiche élève".
+                                   - En attente OU Non justifiée (délai de 7 jours
+                                     dépassé) : 2 items — "Marquer comme justifiée"
+                                     (réellement câblé, PresencesViewModel.
+                                     MarquerJustifiee ; auparavant visible
+                                     uniquement pour "En attente", laissant les
+                                     lignes "Non justifiée" sans aucun moyen
+                                     d'être justifiées) + "Voir la fiche élève".
+                                     Le TextBlock "Délai dépassé" À CÔTÉ du bouton
+                                     "..." (:428) reste propre à "Non justifiée".
                                  Un seul Flyout avec des IsVisible bindés sur
-                                 EstEnAttente/EstDelaiDepasse (AbsenceLigne),
+                                 EstJustifiee/EstDelaiDepasse (AbsenceLigne),
                                  pas 3 DataTemplate différents. -->
                             <Border Grid.Column="6" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -768,7 +770,13 @@
                                   <Button.Flyout>
                                     <Flyout>
                                       <StackPanel>
-                                        <Button Classes="dropdown-item" IsVisible="{Binding EstEnAttente}"
+                                        <!-- IsVisible="{Binding !EstJustifiee}" (Point 11.2 de l'audit,
+                                             2026-10-19), pas seulement EstEnAttente : une ligne "Non
+                                             justifiée" (délai de 7 jours dépassé) n'avait jusqu'ici AUCUN
+                                             moyen d'être justifiée depuis le Registre — seul "Voir la
+                                             fiche élève" restait proposé, malgré un Handler serveur qui
+                                             acceptait déjà n'importe quelle transition. -->
+                                        <Button Classes="dropdown-item" IsVisible="{Binding !EstJustifiee}"
                                                 Command="{Binding ((vm:PresencesViewModel)DataContext).MarquerJustifieeCommand, ElementName=ListeRegistre}"
                                                 CommandParameter="{Binding}">
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

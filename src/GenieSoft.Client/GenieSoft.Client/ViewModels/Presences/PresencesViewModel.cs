@@ -846,8 +846,15 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    /// <summary>"Marquer comme justifiée" du menu de ligne (visible seulement
-    /// pour les lignes EnAttente, voir PresencesView.axaml).</summary>
+    /// <summary>"Marquer comme justifiée" du menu de ligne (visible pour les
+    /// lignes EnAttente ET Non justifiée, voir PresencesView.axaml). Recharge
+    /// systématiquement _presences puis LignesRegistre après succès — correctif
+    /// du Point 11.2 de l'audit (2026-10-19) : avant ce correctif, seule la
+    /// propriété en mémoire de cette ligne était mutée, sans jamais rappeler
+    /// AppliquerFiltreRegistre (contrairement à EnregistrerAppel) — le chip
+    /// "Justification : En attente" ne retirait donc jamais la ligne justifiée
+    /// de la liste filtrée, donnant l'impression trompeuse que rien n'avait été
+    /// enregistré alors que la base était correcte.</summary>
     [RelayCommand]
     private async Task MarquerJustifiee(AbsenceLigne ligne)
     {
@@ -857,8 +864,8 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         {
             await _servicePresences.JustifierAsync(
                 ligne.PresenceId, new JustifierPresenceApiRequest(StatutJustificationApi.Justifiee), CancellationToken.None);
-            ligne.Justification = StatutJustificationApi.Justifiee;
-            ligne.LignesHistorique.Clear();
+            _presences = await _servicePresences.ObtenirPresencesAsync(CancellationToken.None);
+            RafraichirLignesRegistre();
             MessageConfirmationRegistre = $"{ligne.Nom} : absence marquée comme justifiée.";
         }
         catch (DomainException ex)
@@ -877,7 +884,8 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 
     /// <summary>"Marquer comme justifiées" de la barre de sélection groupée :
     /// justifie chaque ligne cochée, une requête par ligne (l'Api n'expose pas
-    /// d'action en masse).</summary>
+    /// d'action en masse). Recharge une seule fois après la boucle, même
+    /// correctif que MarquerJustifiee (Point 11.2 de l'audit).</summary>
     [RelayCommand]
     private async Task MarquerSelectionJustifiees()
     {
@@ -890,9 +898,9 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
             {
                 await _servicePresences.JustifierAsync(
                     ligne.PresenceId, new JustifierPresenceApiRequest(StatutJustificationApi.Justifiee), CancellationToken.None);
-                ligne.Justification = StatutJustificationApi.Justifiee;
-                ligne.LignesHistorique.Clear();
             }
+            _presences = await _servicePresences.ObtenirPresencesAsync(CancellationToken.None);
+            RafraichirLignesRegistre();
             MessageConfirmationRegistre = $"{selection.Count} absence(s) marquée(s) comme justifiée(s).";
             AnnulerSelectionRegistre();
         }
