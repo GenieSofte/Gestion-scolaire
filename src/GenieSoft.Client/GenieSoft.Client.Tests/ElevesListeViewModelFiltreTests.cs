@@ -162,18 +162,4 @@ public class ElevesListeViewModelFiltreTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
-    [Fact]
-    public void LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif()
-    {
-        SessionUtilisateur.Fermer();
-        try
-        {
-            var vm = CreerViewModelConnecte();
-            vm.FiltreStatut = FiltreStatutEleve.Actifs;
-
-            Assert.Single(vm.ElevesArchivesRecemment);
-            Assert.False(vm.ElevesArchivesRecemment[0].Actif);
-        }
-        finally { SessionUtilisateur.Fermer(); }
-    }
 }

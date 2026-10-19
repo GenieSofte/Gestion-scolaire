@@ -362,27 +362,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         TexteAffichage = total == 0
             ? "Aucun élève"
             : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} élève(s)";
-
-        // Bloc "Élèves archivés récemment" (Task 5) : INDÉPENDANT de
-        // FiltreStatut à dessein — toujours les (jusqu'à 5) derniers élèves
-        // inactifs de Lignes, même quand FiltreStatut ne montre que les
-        // actifs, pour que l'utilisateur puisse réactiver un élève sans
-        // changer de filtre (voir
-        // LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif).
-        ElevesArchivesRecemment.Clear();
-        foreach (var ligne in Lignes.Where(l => !l.Actif).Take(5)) ElevesArchivesRecemment.Add(ligne);
     }
-
-    /// <summary>Élèves inactifs les plus récents (jusqu'à 5), recalculés à
-    /// chaque <see cref="AppliquerFiltre"/> — visible quel que soit
-    /// <see cref="FiltreStatut"/>, pour permettre une réactivation en un clic
-    /// (<see cref="ReactiverCommand"/>) sans quitter la vue "Actifs".</summary>
-    public ObservableCollection<EleveLigne> ElevesArchivesRecemment { get; } = [];
-
-    /// <summary>Replié/déplié du bloc "Élèves archivés récemment" —
-    /// <see cref="BasculerBlocAttentionCommand"/> l'inverse.</summary>
-    [ObservableProperty]
-    public partial bool BlocAttentionDeplie { get; set; }
 
     /// <summary>Élève actuellement consultée dans le volet latéral (Task 6) —
     /// liée en TwoWay à ListBox.SelectedItem (ElevesListeView.axaml) : cliquer
@@ -847,11 +827,6 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         await AppliquerResultatAsync(resultat, ligne.Id);
     }
 
-    /// <summary>Ouvre/ferme le bloc "Élèves archivés récemment" (aucun état
-    /// persisté, purement visuel — se referme si la vue est recréée).</summary>
-    [RelayCommand]
-    private void BasculerBlocAttention() => BlocAttentionDeplie = !BlocAttentionDeplie;
-
     /// <summary>Réactive un élève : sans confirmation (n'est pas destructif), mais avec un message de succès et un message d'échec PROPRE — l'échec ne passe plus par
     /// <see cref="ErreurChargement"/>, dont dépend l'affichage du tableau (une réactivation ratée remplaçait toute la liste par « Impossible de charger les élèves »).</summary>
     [RelayCommand]
@@ -859,16 +834,8 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         MessageConfirmation = null;
         MessageEchec = null;
-        ligne.EstEnCoursDeReactivation = true;
-        try
-        {
-            var resultat = await ChangementStatut.ReactiverAsync(ligne);
-            await AppliquerResultatAsync(resultat, ligne.Id);
-        }
-        finally
-        {
-            ligne.EstEnCoursDeReactivation = false;
-        }
+        var resultat = await ChangementStatut.ReactiverAsync(ligne);
+        await AppliquerResultatAsync(resultat, ligne.Id);
     }
 
     private async Task AppliquerResultatAsync(ResultatChangementStatut resultat, Guid eleveId)

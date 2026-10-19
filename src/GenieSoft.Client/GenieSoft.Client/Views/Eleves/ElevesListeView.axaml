@@ -330,56 +330,6 @@
                               Title="Impossible de charger les élèves"
                               Text="{Binding ErreurChargement}" />
 
-        <!-- Bloc "Élèves archivés récemment" (Task 5) : indépendant du
-             segmented control de statut (visible même en "Actifs", voir
-             ElevesListeViewModel.AppliquerFiltre) — permet de réactiver un
-             élève en un clic sans changer de filtre. WarnTintBrush/WarnBrush
-             ici à dessein (contrairement à Task 2 sur la teinte d'avatar,
-             purement décorative) : ce bloc EST une vraie alerte d'attention. -->
-        <Border IsVisible="{Binding ElevesArchivesRecemment.Count}"
-                Classes="card"
-                Background="{DynamicResource WarnTintBrush}"
-                BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource RadiusCard}">
-          <Border.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </Border.Margin>
-          <Border.Padding>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-          </Border.Padding>
-          <StackPanel Spacing="{DynamicResource Space2}">
-            <Button Classes="ghost" Command="{Binding BasculerBlocAttentionCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource WarnBrush}" />
-                <TextBlock Text="{Binding ElevesArchivesRecemment.Count, StringFormat='{}{0} élève(s) archivé(s) récemment'}" FontWeight="{DynamicResource WeightSemibold}" />
-                <controls:Icon Data="{DynamicResource IconChevronDown}" />
-              </StackPanel>
-            </Button>
-            <ItemsControl x:Name="ListeAttention" IsVisible="{Binding BlocAttentionDeplie}"
-                          ItemsSource="{Binding ElevesArchivesRecemment}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:EleveLigne">
-                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,4">
-                    <Border Grid.Column="0" Classes="avatar avatar-sm"
-                            Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
-                            Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
-                      <TextBlock Text="{Binding Initiales}" />
-                    </Border>
-                    <TextBlock Grid.Column="1" Text="{Binding Nom}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <controls:Spinner Grid.Column="2" IsVisible="{Binding EstEnCoursDeReactivation}" />
-                    <Button Grid.Column="2" Classes="ghost sm"
-                            IsVisible="{Binding !EstEnCoursDeReactivation}"
-                            Command="{Binding ((vm:ElevesListeViewModel)DataContext).ReactiverCommand, ElementName=ListeAttention}"
-                            CommandParameter="{Binding}"
-                            Content="Réactiver" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-
         <!-- .table-scroll (eleves.html:108, design-system.css:451) -->
         <Border IsVisible="{Binding EstPret}"
                 MinWidth="{DynamicResource TableMinW}"
