@@ -123,6 +123,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdSynchronisationPousser = Guid.Parse("00000000-0000-0000-0003-000000000114");
     public static readonly Guid IdSynchronisationTirer = Guid.Parse("00000000-0000-0000-0003-000000000115");
     public static readonly Guid IdClasseModifier = Guid.Parse("00000000-0000-0000-0003-000000000116");
+    public static readonly Guid IdClasseArchiver = Guid.Parse("00000000-0000-0000-0003-000000000165");
     public static readonly Guid IdEnseignantModifier = Guid.Parse("00000000-0000-0000-0003-000000000117");
     public static readonly Guid IdEnseignantDesactiver = Guid.Parse("00000000-0000-0000-0003-000000000118");
     public static readonly Guid IdDocumentEnseignantConsulter = Guid.Parse("00000000-0000-0000-0003-000000000119");
@@ -305,6 +306,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdSynchronisationPousser, "synchronisation", "pousser"),
             Seed(IdSynchronisationTirer, "synchronisation", "tirer"),
             Seed(IdClasseModifier, "classe", "modifier"),
+            Seed(IdClasseArchiver, "classe", "archiver"),
             Seed(IdEnseignantModifier, "enseignant", "modifier"),
             Seed(IdEnseignantDesactiver, "enseignant", "desactiver"),
             Seed(IdDocumentEnseignantConsulter, "document_enseignant", "consulter"),

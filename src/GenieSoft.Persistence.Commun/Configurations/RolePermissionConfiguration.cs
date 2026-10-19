@@ -196,7 +196,12 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             // archiver un créneau. Ajoutée EN DERNIER (jamais insérée au milieu : l'index de chaque
             // élément de ce tableau dérive le Guid de sa ligne role_permission ci-dessous — un insert
             // au milieu décalerait tous les index suivants et régénérerait leurs Guids).
-            PermissionConfiguration.IdCreneauEdtArchiver
+            PermissionConfiguration.IdCreneauEdtArchiver,
+            // Ajoutée le 2026-10-19 (Point 7.5 de l'audit, mécanisme transverse Archiver/Réactiver) :
+            // Classe n'avait jusqu'ici aucune commande Archiver/Réactiver du tout. Même permission
+            // pour les deux actions (ArchiverClasseCommand/ReactiverClasseCommand) — voir leur
+            // commentaire. Toujours en dernier, pour la même raison que ci-dessus.
+            PermissionConfiguration.IdClasseArchiver
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

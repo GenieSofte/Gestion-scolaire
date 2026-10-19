@@ -4926,6 +4926,15 @@ namespace GenieSoft.Client.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0003-000000000165"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "classe"
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0003-000000000117"),
                             Action = "modifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -7182,6 +7191,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000164"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000165"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000165"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
                         new
