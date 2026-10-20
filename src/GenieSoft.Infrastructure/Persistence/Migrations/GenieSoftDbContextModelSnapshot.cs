@@ -539,6 +539,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
+                    b.Property<Guid?>("GabaritBulletinId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gabarit_bulletin_id");
+
                     b.Property<Guid?>("GenerePar")
                         .HasColumnType("uuid")
                         .HasColumnName("genere_par");
@@ -581,6 +585,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClasseId");
 
                     b.HasIndex("EleveId");
+
+                    b.HasIndex("GabaritBulletinId");
 
                     b.HasIndex("GenerePar");
 
@@ -2287,6 +2293,30 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             HorodatagesChamps = "{}",
                             Nom = "Gabarit standard",
                             ParDefaut = true,
+                            Systeme = true,
+                            ValidationAvantPublication = false
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0005-000000000002"),
+                            ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":true,\"AfficherRangParMatiere\":true,\"AfficherRangGlobal\":true}",
+                            DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Général (avec rang)",
+                            ParDefaut = false,
+                            Systeme = true,
+                            ValidationAvantPublication = false
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0005-000000000003"),
+                            ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":false,\"AfficherRangParMatiere\":false,\"AfficherRangGlobal\":false}",
+                            DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Professionnel (sans rang)",
+                            ParDefaut = false,
                             Systeme = true,
                             ValidationAvantPublication = false
                         });
@@ -9964,6 +9994,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.GabaritBulletin", null)
+                        .WithMany()
+                        .HasForeignKey("GabaritBulletinId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
                         .WithMany()

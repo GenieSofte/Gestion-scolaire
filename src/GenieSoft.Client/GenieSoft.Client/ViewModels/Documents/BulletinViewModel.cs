@@ -44,6 +44,8 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     private readonly IClasseRepository _serviceClasses;
     private readonly IPeriodeNotationRepository _servicePeriodes;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IGabaritBulletinRepository _serviceGabaritsBulletin;
+    private readonly IEtablissementRepository _serviceEtablissement;
     private readonly (Guid BulletinId, Guid EleveId)? _cible;
 
     [ObservableProperty]
@@ -99,24 +101,69 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     [ObservableProperty]
     public partial bool EstEnCoursPublication { get; set; }
 
+    /// <summary>Lettre d'en-tête réelle de l'établissement (Point 2 de l'audit) — remplace le
+    /// placeholder fixe "Complexe Scolaire Le Sahel" qui s'affichait jusqu'ici quel que soit
+    /// l'établissement réellement connecté.</summary>
+    [ObservableProperty]
+    public partial string NomEtablissementAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AdresseEtablissementAffichee { get; set; } = string.Empty;
+
+    /// <summary>Titre du signataire de la direction (ex. "Le Proviseur", "Le Directeur Général")
+    /// — propriété de l'établissement (Paramètres > Identité), pas du gabarit : c'est la même
+    /// personne/fonction qui signe quel que soit le gabarit de rendu choisi.</summary>
+    [ObservableProperty]
+    public partial string FonctionSignataireAffichee { get; set; } = "La Direction";
+
+    [ObservableProperty]
+    public partial string? NomSignataireAffiche { get; set; }
+
+    /// <summary>Colonnes pilotées par le gabarit (Point 2 de l'audit §6.A) — les données
+    /// sous-jacentes (MoyenneClasse/RangMatiere par LigneBulletin) sont déjà calculées et
+    /// stockées par GenererBulletinsHandler, quel que soit le gabarit ; seul leur AFFICHAGE
+    /// varie, pour les établissements dont le modèle de bulletin réel ne les montre pas.</summary>
+    [ObservableProperty]
+    public partial bool AfficherMoyenneClasseParMatiere { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AfficherRangParMatiere { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AfficherRangGlobal { get; set; } = true;
+
+    /// <summary>Décision (ex. "Admis", "Refusé", "Passe", "Redouble") — SyntheseBulletin.Decision
+    /// existe et est déjà tracée par PublierBulletinHandler, mais n'était jusqu'ici jamais
+    /// affichée (Point 2 de l'audit, "Bloc Décision" listé absent). Aucune saisie de cette valeur
+    /// n'existe encore côté UI (PublierAsync l'envoie toujours à null) — seul l'affichage, pour
+    /// le jour où une décision aura été renseignée par un autre moyen (API directe, ou une future
+    /// modale de publication), est couvert par ce lot.</summary>
+    [ObservableProperty]
+    public partial string? DecisionAffichee { get; set; }
+
     public BulletinViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IGabaritBulletinRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>())
     {
     }
 
     public BulletinViewModel(
         IBulletinRepository serviceBulletins, IEleveRepository serviceEleves, IClasseRepository serviceClasses,
-        IPeriodeNotationRepository servicePeriodes, IAnneeScolaireRepository serviceAnneesScolaires)
+        IPeriodeNotationRepository servicePeriodes, IAnneeScolaireRepository serviceAnneesScolaires,
+        IGabaritBulletinRepository serviceGabaritsBulletin, IEtablissementRepository serviceEtablissement)
     {
         _serviceBulletins = serviceBulletins;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
         _servicePeriodes = servicePeriodes;
         _serviceAnneesScolaires = serviceAnneesScolaires;
+        _serviceGabaritsBulletin = serviceGabaritsBulletin;
+        _serviceEtablissement = serviceEtablissement;
 
         _cible = ContexteBulletin.Prochain;
         ContexteBulletin.Prochain = null;
@@ -144,7 +191,9 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tachePeriodes = _servicePeriodes.ObtenirPeriodesNotationAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
-            await Task.WhenAll(tacheBulletins, tacheEleves, tacheClasses, tachePeriodes, tacheAnnees);
+            var tacheGabarits = _serviceGabaritsBulletin.ObtenirGabaritsBulletinAsync(ct);
+            var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(ct);
+            await Task.WhenAll(tacheBulletins, tacheEleves, tacheClasses, tachePeriodes, tacheAnnees, tacheGabarits, tacheEtablissement);
 
             var bulletin = tacheBulletins.Result.FirstOrDefault(b => b.Id == _cible.Value.BulletinId);
             if (bulletin is null)
@@ -152,6 +201,20 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                 ErreurChargement = "Ce bulletin est introuvable.";
                 return;
             }
+
+            var etablissement = tacheEtablissement.Result;
+            NomEtablissementAffiche = etablissement.Nom;
+            AdresseEtablissementAffichee = string.Join(" · ", new[] { etablissement.Ville, etablissement.Region }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            FonctionSignataireAffichee = string.IsNullOrWhiteSpace(etablissement.FonctionSignataire) ? "La Direction" : etablissement.FonctionSignataire;
+            NomSignataireAffiche = string.IsNullOrWhiteSpace(etablissement.NomSignataire) ? null : etablissement.NomSignataire;
+
+            var gabarit = bulletin.GabaritBulletinId is { } gabaritId
+                ? tacheGabarits.Result.FirstOrDefault(g => g.Id == gabaritId)
+                : null;
+            var schema = SchemaMisePageBulletin.DepuisJson(gabarit?.ConfigurationMisePage);
+            AfficherMoyenneClasseParMatiere = schema.AfficherMoyenneClasseParMatiere;
+            AfficherRangParMatiere = schema.AfficherRangParMatiere;
+            AfficherRangGlobal = schema.AfficherRangGlobal;
 
             var eleve = tacheEleves.Result.FirstOrDefault(e => e.Id == bulletin.EleveId);
             var classe = tacheClasses.Result.FirstOrDefault(c => c.Id == bulletin.ClasseId);
@@ -184,7 +247,12 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                     auMoinsUnCoefficient = true;
                 }
 
-                Lignes.Add(new MatiereNoteLigne(ligne.NomMatiere, coefficientAffiche, noteAffichee, pointsAffiches, ligne.Appreciation ?? "—"));
+                var moyenneClasseAffichee = ligne.MoyenneClasse is { } mc ? FormaterUneDecimale(mc) : "—";
+                var rangMatiereAffiche = ligne.RangMatiere is { } rg ? $"{rg}e" : "—";
+
+                Lignes.Add(new MatiereNoteLigne(
+                    ligne.NomMatiere, coefficientAffiche, noteAffichee, pointsAffiches, ligne.Appreciation ?? "—",
+                    moyenneClasseAffichee, rangMatiereAffiche));
             }
 
             TotalCoefficientAffiche = auMoinsUnCoefficient ? FormaterUneDecimale(sommeCoefficients) : "—";
@@ -195,6 +263,7 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
             RangAffiche = synthese?.Rang is { } rang && synthese.EffectifClasse is { } effectif ? $"{rang}e / {effectif}" : "—";
             MentionAffichee = synthese?.MoyenneGenerale is { } moyenneGenerale ? CalculerMention(moyenneGenerale) : null;
             RemarqueAffichee = string.IsNullOrWhiteSpace(synthese?.CommentaireDirection) ? null : synthese.CommentaireDirection;
+            DecisionAffichee = string.IsNullOrWhiteSpace(synthese?.Decision) ? null : synthese.Decision;
             EstPublie = bulletin.Statut == StatutBulletinApi.Publie;
 
             _bulletinCourant = bulletin.Id;

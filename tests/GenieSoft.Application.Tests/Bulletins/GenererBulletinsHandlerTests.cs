@@ -71,13 +71,16 @@ public class GenererBulletinsHandlerTests
     [Fact]
     public async Task Handle_genere_un_bulletin_une_ligne_et_une_synthese_pour_chaque_inscrit()
     {
-        var (_, _, _, _, _, _, _, _, _, bulletins, lignesBulletin, synthesesBulletin, uow, handler, inscription, _, _) = CreerHandler();
+        var (_, _, _, _, _, _, _, _, _, bulletins, lignesBulletin, synthesesBulletin, uow, handler, inscription, gabarit, _) = CreerHandler();
         var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, Guid.NewGuid());
 
         await handler.Handle(commande, CancellationToken.None);
 
         bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(
-            bu => bu.InscriptionId == inscription.Id && bu.Version == 1 && bu.Statut == StatutBulletin.Publie)), Times.Once);
+            // GabaritBulletinId (Point 2 de l'audit) : le bulletin trace le gabarit effectivement
+            // résolu pour sa génération — nécessaire pour que le Client sache quel gabarit
+            // appliquer au rendu.
+            bu => bu.InscriptionId == inscription.Id && bu.Version == 1 && bu.Statut == StatutBulletin.Publie && bu.GabaritBulletinId == gabarit.Id)), Times.Once);
         lignesBulletin.Verify(l => l.Ajouter(It.Is<LigneBulletin>(
             li => li.NomMatiere == "Mathématiques" && li.MoyenneEleve == 15m && li.Appreciation == "Encouragements")), Times.Once);
         synthesesBulletin.Verify(s => s.Ajouter(It.Is<SyntheseBulletin>(sy => sy.MoyenneGenerale == 14m)), Times.Once);

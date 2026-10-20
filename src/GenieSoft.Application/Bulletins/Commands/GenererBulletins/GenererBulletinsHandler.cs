@@ -114,7 +114,7 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
 
             var bulletin = new Bulletin(
                 request.EtablissementId, inscription.Id, request.PeriodeId, inscription.EleveId, request.ClasseId,
-                version, statutInitial, request.GenerePar);
+                version, statutInitial, request.GenerePar, gabarit.Id);
             _bulletins.Ajouter(bulletin);
 
             if (lignesCalculeesParEleve.TryGetValue(inscription.EleveId, out var lignesCalculees))

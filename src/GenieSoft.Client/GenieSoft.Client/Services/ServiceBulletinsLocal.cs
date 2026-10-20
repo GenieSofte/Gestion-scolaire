@@ -54,7 +54,8 @@ public sealed class ServiceBulletinsLocal : IBulletinRepository
                 ? new SyntheseBulletinApiDto(
                     synthese.Id, synthese.MoyenneGenerale, synthese.MoyenneClasse, synthese.Rang,
                     synthese.EffectifClasse, synthese.CommentaireDirection, synthese.Decision)
-                : null))
+                : null,
+            b.GabaritBulletinId))
             .ToList();
     }
 

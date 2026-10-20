@@ -35,6 +35,7 @@ public static class MigrationsLocales
         (13, Etape13),
         (14, Etape14),
         (15, Etape15),
+        (16, Etape16),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -410,6 +411,69 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "appareil");
     }
 
+    /// <summary>Même bug latent qu'Etape10, trouvé en implémentant
+    /// AjoutGabaritBulletinIdFk (Point 2 de l'audit, lot 1 — rendu de bulletin piloté par
+    /// gabarit, 2026-10-19) : "gabarit_bulletin"/"bulletin"/"ligne_bulletin"/"synthese_bulletin"
+    /// sont elles aussi créées exclusivement par le Up() d'InitialCreate (HasData pour
+    /// gabarit_bulletin), jamais par une étape de ce pont — sans conséquence jusqu'ici puisqu'aucune
+    /// migration postérieure à InitialCreate ne les retouchait, jusqu'à celle-ci : la paire
+    /// AjoutGabaritBulletinIdEtGabaritsSystemeBulletin (colonne + seed) / AjoutGabaritBulletinIdFk
+    /// (FK + index, dans une migration séparée — voir BulletinConfiguration.cs) ajoute
+    /// gabarit_bulletin_id à "bulletin", ce qui aurait fait échouer le Migrate() qui suit avec
+    /// "no such table: bulletin" sur une base vraiment ancienne, jamais rattrapée. "bulletin" a
+    /// donc besoin du même traitement qu'"echeancier" dans Etape9 (RetirerColonneGabaritBulletinId,
+    /// même raison : une colonne posée par une migration postérieure à InitialCreate doit rester
+    /// absente de la table recréée ici, pour que cette migration puisse encore légitimement
+    /// l'ajouter elle-même sans "duplicate column name").
+    ///
+    /// Les 3 autres tables de bulletin, jamais retouchées depuis InitialCreate, se rattrapent sans
+    /// risque via CreerTableSiAbsente(scriptCreation) seul — même "vide puis réconcilié" qu'Etape10
+    /// pour permission/role/role_permission.
+    ///
+    /// "classe"/"utilisateur"/"inscription"/"periode_notation" (découvert en testant cette étape
+    /// contre une base n'ayant RÉELLEMENT plus aucune de ces 4 tables) : "bulletin" porte une
+    /// contrainte FOREIGN KEY vers chacune d'elles. AjoutGabaritBulletinIdFk force un rebuild de
+    /// table (CREATE TABLE "ef_temp_bulletin" avec TOUTES ses FK, INSERT INTO ... SELECT FROM
+    /// "bulletin", DROP, RENAME — seule façon pour SQLite d'ajouter une FK à une table existante).
+    /// Database.Migrate() exécute ce rebuild avec PRAGMA foreign_keys=1 effectivement actif (le
+    /// PRAGMA foreign_keys=0 qu'émet EF Core juste avant est un no-op silencieux ici — SQLite
+    /// refuse de (dés)activer ce pragma au milieu d'une transaction, et Migrate() exécute TOUTES
+    /// les migrations en attente dans une seule transaction — EF journalise seulement un
+    /// RelationalEventId.NonTransactionalMigrationOperationWarning, il ne fait pas échouer la
+    /// migration pour autant). Avec foreign_keys=1, SQLite refuse de créer/reconstruire une table
+    /// dont une contrainte FOREIGN KEY référence une table qui n'existe pas encore :
+    /// "no such table: main.utilisateur" (constaté empiriquement, pas une hypothèse). Ces 4
+    /// tables doivent donc exister avant la reconstruction de "bulletin" — même "vide puis
+    /// réconcilié" que les autres : aucune migration postérieure à InitialCreate ne les retouche
+    /// (vérifié), CreerTableSiAbsente(scriptCreation) seul suffit, sans transform.</summary>
+    private static void Etape16(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "classe");
+        CreerTableSiAbsente(cx, scriptCreation, "utilisateur");
+        CreerTableSiAbsente(cx, scriptCreation, "inscription");
+        CreerTableSiAbsente(cx, scriptCreation, "periode_notation");
+        CreerTableSiAbsente(cx, scriptCreation, "gabarit_bulletin");
+        CreerTableSiAbsente(cx, scriptCreation, "bulletin", RetirerColonneGabaritBulletinId, indexesAIgnorer: ["IX_bulletin_gabarit_bulletin_id"]);
+        CreerTableSiAbsente(cx, scriptCreation, "ligne_bulletin");
+        CreerTableSiAbsente(cx, scriptCreation, "synthese_bulletin");
+    }
+
+    /// <summary>Retire la colonne gabarit_bulletin_id — à la fois sa définition et la contrainte
+    /// FOREIGN KEY qui la référence — du CREATE TABLE "bulletin" généré depuis le modèle courant.
+    /// Contrairement à RetirerColonnesDeReduction (Etape9, colonnes sans FK), gabarit_bulletin_id
+    /// porte une contrainte dédiée (CONSTRAINT "FK_bulletin_gabarit_bulletin_gabarit_bulletin_id"
+    /// FOREIGN KEY ("gabarit_bulletin_id") ...) sur sa propre ligne : la laisser référencer une
+    /// colonne retirée produirait un CREATE TABLE invalide.</summary>
+    private static string RetirerColonneGabaritBulletinId(string createTableBulletin)
+    {
+        var lignes = createTableBulletin.Split('\n');
+        var lignesGardees = lignes.Where(ligne =>
+            !ligne.TrimStart().StartsWith("\"gabarit_bulletin_id\"", StringComparison.Ordinal) &&
+            !ligne.Contains("FOREIGN KEY (\"gabarit_bulletin_id\")", StringComparison.Ordinal));
+
+        return string.Join('\n', lignesGardees);
+    }
+
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
     /// TABLE et ses CREATE INDEX / CREATE UNIQUE INDEX) que
     /// contexte.Database.GenerateCreateScript() a produites pour le modèle
@@ -428,8 +492,19 @@ public static class MigrationsLocales
     /// transformerCreateTable (ajouté par Etape9, optionnel) : appliqué SEULEMENT à
     /// l'instruction CREATE TABLE elle-même, jamais à ses CREATE INDEX — pour qu'une étape
     /// puisse recréer une table sans certaines colonnes posées par une migration postérieure
-    /// à InitialCreate (voir RetirerColonnesDeReduction et le commentaire de tête d'Etape9).</summary>
-    private static void CreerTableSiAbsente(DbConnection cx, string scriptCreation, string table, Func<string, string>? transformerCreateTable = null)
+    /// à InitialCreate (voir RetirerColonnesDeReduction et le commentaire de tête d'Etape9).
+    ///
+    /// indexesAIgnorer (ajouté par Etape16, optionnel) : par nom, jamais rejoué — nécessaire
+    /// quand la colonne retirée par transformerCreateTable porte elle-même un index dédié
+    /// (CREATE INDEX séparé, jamais inline dans le CREATE TABLE contrairement aux colonnes) :
+    /// sans cette exclusion, Etape16 recréerait IX_bulletin_gabarit_bulletin_id ici, puis
+    /// AjoutGabaritBulletinIdEtGabaritsSystemeBulletin tenterait de le recréer une seconde fois
+    /// au Migrate() qui suit — "index ... already exists". Aucune étape antérieure n'en avait
+    /// besoin : RetirerColonnesDeReduction (Etape9) retire montant_reduction/motif_reduction,
+    /// deux colonnes sans aucun index dédié.</summary>
+    private static void CreerTableSiAbsente(
+        DbConnection cx, string scriptCreation, string table, Func<string, string>? transformerCreateTable = null,
+        IReadOnlyCollection<string>? indexesAIgnorer = null)
     {
         // COLLATE NOCASE : SQLite résout les noms de table sans distinction de
         // casse à la création (CREATE TABLE) — une comparaison de chaîne
@@ -464,6 +539,11 @@ public static class MigrationsLocales
             }
             else if (estIndexPourCetteTable)
             {
+                if (indexesAIgnorer is not null && indexesAIgnorer.Any(nom => texte.Contains("\"" + nom + "\"", StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
                 Executer(cx, texte.TrimEnd(';'));
             }
         }

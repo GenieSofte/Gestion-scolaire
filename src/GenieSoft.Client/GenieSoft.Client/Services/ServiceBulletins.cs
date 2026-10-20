@@ -26,10 +26,12 @@ public sealed record SyntheseBulletinApiDto(
     Guid Id, decimal? MoyenneGenerale, decimal? MoyenneClasse, int? Rang, int? EffectifClasse,
     string? CommentaireDirection, string? Decision);
 
-/// <summary>Un bulletin tel que renvoyé par GET /api/bulletins.</summary>
+/// <summary>Un bulletin tel que renvoyé par GET /api/bulletins. GabaritBulletinId (Point 2 de
+/// l'audit, rendu piloté par gabarit) : nullable — absent sur tout bulletin généré avant
+/// l'introduction de ce champ, voir Domain.Entities.Bulletin.GabaritBulletinId.</summary>
 public sealed record BulletinApiDto(
     Guid Id, Guid InscriptionId, Guid PeriodeId, Guid EleveId, Guid ClasseId, int Version, StatutBulletinApi Statut,
-    IReadOnlyList<LigneBulletinApiDto> Lignes, SyntheseBulletinApiDto? Synthese);
+    IReadOnlyList<LigneBulletinApiDto> Lignes, SyntheseBulletinApiDto? Synthese, Guid? GabaritBulletinId = null);
 
 /// <summary>Appelle les endpoints de gestion des bulletins de l'Api GénieSoft.</summary>
 public sealed class ServiceBulletins : ServiceApiBase, IBulletinRepository

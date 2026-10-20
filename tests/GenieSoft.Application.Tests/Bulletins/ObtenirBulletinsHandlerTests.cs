@@ -14,7 +14,8 @@ public class ObtenirBulletinsHandlerTests
     {
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
-        var bulletin = new Bulletin(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), classeId, 1, StatutBulletin.Publie, null);
+        var gabaritBulletinId = Guid.NewGuid();
+        var bulletin = new Bulletin(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), classeId, 1, StatutBulletin.Publie, null, gabaritBulletinId);
         var ligne = new LigneBulletin(etablissementId, bulletin.Id, Guid.NewGuid(), "Mathématiques", 2m, "Amadou Ibrahim", 15m, 12m, 1);
         var synthese = new SyntheseBulletin(etablissementId, bulletin.Id, 14m, 11m, 2, 20);
 
@@ -33,6 +34,9 @@ public class ObtenirBulletinsHandlerTests
         Assert.Equal("Mathématiques", dto.Lignes.Single().NomMatiere);
         Assert.NotNull(dto.Synthese);
         Assert.Equal(14m, dto.Synthese!.MoyenneGenerale);
+        // GabaritBulletinId (Point 2 de l'audit) : doit atteindre le DTO exposé au Client, qui en
+        // a besoin pour résoudre quel gabarit appliquer au rendu.
+        Assert.Equal(gabaritBulletinId, dto.GabaritBulletinId);
     }
 
     [Fact]

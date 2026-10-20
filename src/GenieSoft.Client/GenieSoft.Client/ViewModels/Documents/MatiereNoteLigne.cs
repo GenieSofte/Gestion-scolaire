@@ -8,4 +8,6 @@ namespace GenieSoft.Client.ViewModels.Documents;
 /// pour les Matières (même politique de dérivation plutôt que de stockage
 /// redondant).
 /// </summary>
-public sealed record MatiereNoteLigne(string Matiere, string Coefficient, string Note, string Points, string Appreciation);
+public sealed record MatiereNoteLigne(
+    string Matiere, string Coefficient, string Note, string Points, string Appreciation,
+    string MoyenneClasse = "—", string RangMatiere = "—");

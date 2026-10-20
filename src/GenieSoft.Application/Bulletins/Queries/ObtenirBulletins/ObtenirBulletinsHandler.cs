@@ -39,7 +39,8 @@ public sealed class ObtenirBulletinsHandler : IRequestHandler<ObtenirBulletinsQu
                 .ToList(),
             synthesesParBulletin.TryGetValue(b.Id, out var synthese)
                 ? new SyntheseBulletinDto(synthese.Id, synthese.MoyenneGenerale, synthese.MoyenneClasse, synthese.Rang, synthese.EffectifClasse, synthese.CommentaireDirection, synthese.Decision)
-                : null))
+                : null,
+            b.GabaritBulletinId))
             .ToList();
     }
 }

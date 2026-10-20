@@ -24,6 +24,22 @@ public class BulletinTests
         Assert.Equal(StatutBulletin.Genere, bulletin.Statut);
         Assert.Null(bulletin.CheminFichier);
         Assert.Equal(generePar, bulletin.GenerePar);
+        // GabaritBulletinId (Point 2 de l'audit) : null par défaut si omis — compatible avec
+        // tout appelant antérieur à l'introduction de ce champ.
+        Assert.Null(bulletin.GabaritBulletinId);
+    }
+
+    /// <summary>Point 2 de l'audit — GenererBulletinsHandler renseigne toujours ce champ avec le
+    /// gabarit effectivement résolu pour la génération.</summary>
+    [Fact]
+    public void Constructeur_accepte_un_gabaritBulletinId_explicite()
+    {
+        var gabaritBulletinId = Guid.NewGuid();
+
+        var bulletin = new Bulletin(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, StatutBulletin.Genere, null, gabaritBulletinId);
+
+        Assert.Equal(gabaritBulletinId, bulletin.GabaritBulletinId);
     }
 
     [Fact]

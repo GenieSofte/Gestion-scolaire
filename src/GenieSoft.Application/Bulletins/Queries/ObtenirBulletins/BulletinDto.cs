@@ -12,4 +12,4 @@ public sealed record SyntheseBulletinDto(
 
 public sealed record BulletinDto(
     Guid Id, Guid InscriptionId, Guid PeriodeId, Guid EleveId, Guid ClasseId, int Version, StatutBulletin Statut,
-    IReadOnlyList<LigneBulletinDto> Lignes, SyntheseBulletinDto? Synthese);
+    IReadOnlyList<LigneBulletinDto> Lignes, SyntheseBulletinDto? Synthese, Guid? GabaritBulletinId = null);

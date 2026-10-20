@@ -27,7 +27,10 @@ public class BulletinViewModelTests
     private static readonly Guid IdPeriode = Guid.NewGuid();
     private static readonly Guid IdAnnee = Guid.NewGuid();
 
-    private sealed class FakeBulletinRepository : IBulletinRepository
+    /// <summary>gabaritBulletinId/decision (Point 2 de l'audit, lot 1) — configurables pour les
+    /// tests dédiés au rendu piloté par gabarit et à l'affichage de la décision ; null par
+    /// défaut, comportement inchangé pour tous les tests pré-existants.</summary>
+    private sealed class FakeBulletinRepository(Guid? gabaritBulletinId = null, string? decision = null) : IBulletinRepository
     {
         public Guid? DernierBulletinPublie { get; private set; }
 
@@ -38,7 +41,8 @@ public class BulletinViewModelTests
                         new LigneBulletinApiDto(Guid.NewGuid(), Guid.NewGuid(), "Mathématiques", 4m, "Halima Issoufou", 15m, 12.5m, 1, "Encouragements"),
                         new LigneBulletinApiDto(Guid.NewGuid(), Guid.NewGuid(), "Français", 3m, null, 10m, 11m, 5, "Passable"),
                     ],
-                    new SyntheseBulletinApiDto(Guid.NewGuid(), 12.86m, 11.9m, 3, 40, null, null))
+                    new SyntheseBulletinApiDto(Guid.NewGuid(), 12.86m, 11.9m, 3, 40, null, decision),
+                    gabaritBulletinId)
             ]);
 
         public Task GenererBulletinsAsync(Guid classeId, Guid periodeId, CancellationToken ct) => throw new NotSupportedException();
@@ -87,11 +91,37 @@ public class BulletinViewModelTests
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private static BulletinViewModel CreerViewModel(FakeBulletinRepository bulletins)
+    /// <summary>Point 2 de l'audit (lot 1, rendu piloté par gabarit) — liste configurable par
+    /// test ; vide par défaut (un bulletin sans GabaritBulletinId n'en a de toute façon besoin
+    /// d'aucun, voir SchemaMisePageBulletin.ParDefaut).</summary>
+    private sealed class FakeGabaritBulletinRepository : IGabaritBulletinRepository
+    {
+        public List<GabaritBulletinApiDto> Gabarits { get; set; } = [];
+        public Task<IReadOnlyList<GabaritBulletinApiDto>> ObtenirGabaritsBulletinAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<GabaritBulletinApiDto>>(Gabarits);
+    }
+
+    /// <summary>Point 2 de l'audit (lot 1) — établissement par défaut proche d'une installation
+    /// réelle minimale (nom/ville renseignés, signataire non renseigné : couvre le repli "La
+    /// Direction" générique).</summary>
+    private sealed class FakeEtablissementRepository : IEtablissementRepository
+    {
+        public EtablissementApiDto Etablissement { get; set; } = new(
+            Guid.NewGuid(), "Lycée Moderne de Test", SecteurApi.Public, "Niamey", "Niamey", null, null, null, null, null, null,
+            10m, 7, 50, false, false);
+        public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct) => Task.FromResult(Etablissement);
+        public Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static BulletinViewModel CreerViewModel(
+        FakeBulletinRepository bulletins, FakeGabaritBulletinRepository? gabarits = null, FakeEtablissementRepository? etablissement = null)
     {
         ContexteBulletin.Prochain = (IdBulletin, IdEleve);
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-        return new BulletinViewModel(bulletins, new FakeEleveRepository(), new FakeClasseRepository(), new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository());
+        return new BulletinViewModel(
+            bulletins, new FakeEleveRepository(), new FakeClasseRepository(), new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
+            gabarits ?? new FakeGabaritBulletinRepository(), etablissement ?? new FakeEtablissementRepository());
     }
 
     [Fact]
@@ -118,6 +148,10 @@ public class BulletinViewModelTests
             // 15 (note) x 4 (coefficient) = 60.
             Assert.Equal("60,00", ligneMaths.Points);
             Assert.Equal("Encouragements", ligneMaths.Appreciation);
+            // Point 2 de l'audit : MoyenneClasse/RangMatiere sont déjà calculées côté serveur —
+            // ce test couvre qu'elles atteignent bien le ViewModel, pas seulement le DTO.
+            Assert.Equal("12,50", ligneMaths.MoyenneClasse);
+            Assert.Equal("1e", ligneMaths.RangMatiere);
 
             // Total coefficients = 4 + 3 = 7 ; total points = 60 + (10*3=30) = 90.
             Assert.Equal("7,00", vm.TotalCoefficientAffiche);
@@ -129,6 +163,17 @@ public class BulletinViewModelTests
             // pas de l'appréciation d'une matière en particulier.
             Assert.Equal("Satisfaisant", vm.MentionAffichee);
             Assert.False(vm.EstPublie);
+
+            // Point 2 de l'audit : lettre d'en-tête réelle (remplace le placeholder fixe
+            // "Complexe Scolaire Le Sahel"), et toutes les colonnes affichées par défaut
+            // (bulletin sans GabaritBulletinId -> SchemaMisePageBulletin.ParDefaut).
+            Assert.Equal("Lycée Moderne de Test", vm.NomEtablissementAffiche);
+            Assert.Equal("Niamey · Niamey", vm.AdresseEtablissementAffichee);
+            Assert.Equal("La Direction", vm.FonctionSignataireAffichee);
+            Assert.True(vm.AfficherMoyenneClasseParMatiere);
+            Assert.True(vm.AfficherRangParMatiere);
+            Assert.True(vm.AfficherRangGlobal);
+            Assert.Null(vm.DecisionAffichee);
         }
         finally
         {
@@ -154,6 +199,91 @@ public class BulletinViewModelTests
             await tache;
 
             Assert.Equal(IdBulletin, bulletins.DernierBulletinPublie);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteBulletin.Prochain = null;
+        }
+    }
+
+    /// <summary>Point 2 de l'audit (lot 1, rendu piloté par gabarit) — le gabarit système
+    /// "Professionnel (sans rang)" masque la moyenne de classe/le rang par matière ET le rang
+    /// global, sans que les données sous-jacentes (toujours calculées par
+    /// GenererBulletinsHandler) ne changent.</summary>
+    [Fact]
+    public async Task UnGabaritSansRangMasqueLesColonnesDeMoyenneDeClasseEtDeRang()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteBulletin.Prochain = null;
+        try
+        {
+            var idGabarit = Guid.NewGuid();
+            var bulletins = new FakeBulletinRepository(idGabarit);
+            var gabarits = new FakeGabaritBulletinRepository
+            {
+                Gabarits = [new GabaritBulletinApiDto(
+                    idGabarit, "Professionnel (sans rang)", null, null,
+                    """{"AfficherMoyenneClasseParMatiere":false,"AfficherRangParMatiere":false,"AfficherRangGlobal":false}""",
+                    false, true, null, false)],
+            };
+            var vm = CreerViewModel(bulletins, gabarits);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.False(vm.AfficherMoyenneClasseParMatiere);
+            Assert.False(vm.AfficherRangParMatiere);
+            Assert.False(vm.AfficherRangGlobal);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteBulletin.Prochain = null;
+        }
+    }
+
+    /// <summary>Point 2 de l'audit — le titre du signataire (ex. "Le Directeur Général") et son
+    /// nom sont ceux réellement configurés dans Paramètres > Identité, pas un libellé générique
+    /// ni un gabarit : c'est la même personne qui signe quel que soit le gabarit de rendu.</summary>
+    [Fact]
+    public async Task LeSignataireAffermeEstCeluiDeLetablissementReel()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteBulletin.Prochain = null;
+        try
+        {
+            var bulletins = new FakeBulletinRepository();
+            var etablissement = new FakeEtablissementRepository
+            {
+                Etablissement = new EtablissementApiDto(
+                    Guid.NewGuid(), "EPP Aigle", SecteurApi.Prive, "Dosso", "Dosso", null, null, null,
+                    "M. Issa Boubacar", "Le Directeur Général", null, 10m, 7, 50, false, false),
+            };
+            var vm = CreerViewModel(bulletins, etablissement: etablissement);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("Le Directeur Général", vm.FonctionSignataireAffichee);
+            Assert.Equal("M. Issa Boubacar", vm.NomSignataireAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteBulletin.Prochain = null;
+        }
+    }
+
+    /// <summary>Point 2 de l'audit — SyntheseBulletin.Decision existe et est tracée dès la
+    /// publication (PublierBulletinHandler), mais n'était jusqu'ici jamais affichée.</summary>
+    [Fact]
+    public async Task UneDecisionDejaRenseigneeEstAffichee()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteBulletin.Prochain = null;
+        try
+        {
+            var vm = CreerViewModel(new FakeBulletinRepository(decision: "Admis"));
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("Admis", vm.DecisionAffichee);
         }
         finally
         {

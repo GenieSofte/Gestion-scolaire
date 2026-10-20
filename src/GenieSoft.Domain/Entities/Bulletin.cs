@@ -15,13 +15,20 @@ public sealed class Bulletin : EntiteEtablissement
     public string? CheminFichier { get; private set; }
     public Guid? GenerePar { get; private set; }
 
+    /// <summary>Gabarit effectivement utilisé pour générer ce bulletin (Point 2 de l'audit,
+    /// rendu piloté par gabarit) — nullable pour rester compatible avec tout bulletin déjà
+    /// généré avant l'introduction de ce champ. <see cref="GenererBulletinsHandler"/> le
+    /// renseigne toujours désormais (le gabarit est obligatoire à la génération, voir ce
+    /// handler) ; seul un bulletin historique peut légitimement l'avoir à null.</summary>
+    public Guid? GabaritBulletinId { get; private set; }
+
     private Bulletin()
     {
     }
 
     public Bulletin(
         Guid etablissementId, Guid inscriptionId, Guid periodeId, Guid eleveId, Guid classeId,
-        int version, StatutBulletin statutInitial, Guid? generePar)
+        int version, StatutBulletin statutInitial, Guid? generePar, Guid? gabaritBulletinId = null)
     {
         if (inscriptionId == Guid.Empty)
             throw new DomainException("L'inscription est obligatoire.");
@@ -43,6 +50,7 @@ public sealed class Bulletin : EntiteEtablissement
         Version = version;
         Statut = statutInitial;
         GenerePar = generePar;
+        GabaritBulletinId = gabaritBulletinId;
         DateCreation = DateTime.UtcNow;
     }
 

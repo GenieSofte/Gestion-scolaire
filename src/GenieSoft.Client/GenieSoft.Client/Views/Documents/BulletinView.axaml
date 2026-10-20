@@ -70,10 +70,14 @@
         <Border Classes="doc-sheet" IsVisible="{Binding !EstChargement}">
           <StackPanel>
 
+            <!-- En-tête réelle de l'établissement (Point 2 de l'audit) : remplaçait jusqu'ici un
+                 nom/adresse fixes ("Complexe Scolaire Le Sahel"), identiques quel que soit
+                 l'établissement réellement connecté. -->
             <Border Classes="doc-letterhead">
               <StackPanel HorizontalAlignment="Center">
-                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
-                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
+                <TextBlock Classes="doc-etab-name" Text="{Binding NomEtablissementAffiche}" TextAlignment="Center" />
+                <TextBlock Classes="doc-etab-detail" Text="{Binding AdresseEtablissementAffichee}" TextAlignment="Center"
+                           IsVisible="{Binding AdresseEtablissementAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <StackPanel Classes="doc-title-row">
                   <TextBlock Classes="doc-title" Text="BULLETIN DE NOTES" TextAlignment="Center" />
                   <TextBlock Classes="doc-period" Text="{Binding TitrePeriodeAffiche}" TextAlignment="Center" />
@@ -111,8 +115,14 @@
                     ClipToBounds="True">
               <StackPanel>
 
+                <!-- 2 colonnes additionnelles pilotées par le gabarit (Point 2 de l'audit §6.A) :
+                     MoyenneClasse/RangMatiere sont déjà calculées et stockées par
+                     GenererBulletinsHandler pour TOUTE génération, quel que soit le gabarit —
+                     seul leur affichage est désormais conditionnel (IsVisible), pour les
+                     établissements dont le bulletin réel ne les montre pas (ex. gabarit système
+                     "Professionnel (sans rang)"). -->
                 <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                  <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                  <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
                     <TextBlock Grid.Column="0" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
@@ -125,17 +135,25 @@
                     <TextBlock Grid.Column="3" Text="Points" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
-                    <TextBlock Grid.Column="4" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock Grid.Column="4" Text="Moy. classe" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}"
+                               IsVisible="{Binding AfficherMoyenneClasseParMatiere}">
+                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="5" Text="Rang" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}"
+                               IsVisible="{Binding AfficherRangParMatiere}">
+                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="6" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
                   </Grid>
                 </Border>
 
-                <ItemsControl ItemsSource="{Binding Lignes}">
+                <ItemsControl x:Name="ListeMatieres" ItemsSource="{Binding Lignes}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:MatiereNoteLigne">
                       <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                        <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
                           <TextBlock Grid.Column="0" Text="{Binding Matiere}" VerticalAlignment="Center">
                             <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                           </TextBlock>
@@ -148,7 +166,15 @@
                           <TextBlock Grid.Column="3" Text="{Binding Points}" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                           </TextBlock>
-                          <TextBlock Grid.Column="4" Text="{Binding Appreciation}" VerticalAlignment="Center">
+                          <TextBlock Grid.Column="4" Text="{Binding MoyenneClasse}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsVisible="{Binding ((vm:BulletinViewModel)DataContext).AfficherMoyenneClasseParMatiere, ElementName=ListeMatieres}">
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="5" Text="{Binding RangMatiere}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsVisible="{Binding ((vm:BulletinViewModel)DataContext).AfficherRangParMatiere, ElementName=ListeMatieres}">
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="6" Text="{Binding Appreciation}" VerticalAlignment="Center">
                             <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                           </TextBlock>
                         </Grid>
@@ -158,7 +184,7 @@
                 </ItemsControl>
 
                 <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,2,0,0">
-                  <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                  <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
                     <TextBlock Grid.Column="0" Text="Total" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
@@ -171,7 +197,9 @@
                     <TextBlock Grid.Column="3" Text="{Binding TotalPointsAffiche}" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
-                    <TextBlock Grid.Column="4" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="4" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="5" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="6" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
                       <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                     </TextBlock>
                   </Grid>
@@ -196,12 +224,19 @@
                   <TextBlock Classes="xs" Text="Moyenne générale" />
                   <TextBlock Text="{Binding MoyenneGeneraleAffichee}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightBold}" />
                 </StackPanel>
-                <StackPanel Spacing="2">
+                <StackPanel Spacing="2" IsVisible="{Binding AfficherRangGlobal}">
                   <TextBlock Classes="xs" Text="Rang" />
                   <TextBlock Text="{Binding RangAffiche}" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightBold}" />
                 </StackPanel>
                 <controls:Badge Classes="info" Content="{Binding MentionAffichee}" VerticalAlignment="Center"
                                  IsVisible="{Binding MentionAffichee, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- Bloc Décision (Point 2 de l'audit, "Admis"/"Refusé" ou "Passe"/"Redouble"
+                     selon l'établissement) — SyntheseBulletin.Decision existe et est tracée dès
+                     la publication, mais n'avait jamais été affichée jusqu'ici. -->
+                <StackPanel Spacing="2" IsVisible="{Binding DecisionAffichee, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="xs" Text="Décision" />
+                  <TextBlock Text="{Binding DecisionAffichee}" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightBold}" />
+                </StackPanel>
               </StackPanel>
             </Border>
 
@@ -228,9 +263,15 @@
                 <Border Classes="doc-signature-line" />
                 <TextBlock Classes="xs" Text="Professeur principal" TextAlignment="Center" />
               </StackPanel>
+              <!-- Titre réel du signataire de la direction (ex. "Le Proviseur", "Le Directeur
+                   Général" — Paramètres > Identité de l'établissement), remplace le libellé fixe
+                   "Direction" (Point 2 de l'audit, les 2 bulletins exemples ont des signataires
+                   différents). -->
               <StackPanel Grid.Column="1" Classes="doc-signature">
                 <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Direction" TextAlignment="Center" />
+                <TextBlock Classes="xs" Text="{Binding FonctionSignataireAffichee}" TextAlignment="Center" />
+                <TextBlock Classes="xs" Text="{Binding NomSignataireAffiche}" TextAlignment="Center"
+                           IsVisible="{Binding NomSignataireAffiche, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Classes="doc-signature">
                 <Border Classes="doc-signature-line" />

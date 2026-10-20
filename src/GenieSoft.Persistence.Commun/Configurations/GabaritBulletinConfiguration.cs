@@ -8,6 +8,24 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
 {
     public static readonly Guid IdGabaritSystemeParDefaut = Guid.Parse("00000000-0000-0000-0005-000000000001");
 
+    /// <summary>"Général (avec rang)" — Point 2 de l'audit (§6.A), calqué sur l'exemple "collège
+    /// général" : moyenne de classe et rang affichés pour chaque matière, rang global affiché.</summary>
+    public static readonly Guid IdGabaritSystemeGeneralAvecRang = Guid.Parse("00000000-0000-0000-0005-000000000002");
+
+    /// <summary>"Professionnel (sans rang)" — Point 2 de l'audit (§6.A), calqué sur l'exemple
+    /// "formation professionnelle" : pas de moyenne de classe ni de rang par matière, pas de rang
+    /// global (cet établissement juge un élève sur ses propres notes, pas par comparaison).</summary>
+    public static readonly Guid IdGabaritSystemeProfessionnelSansRang = Guid.Parse("00000000-0000-0000-0005-000000000003");
+
+    /// <summary>JSON commun aux 2 gabarits ci-dessous — schéma interprété par
+    /// GenieSoft.Client.ViewModels.Documents.SchemaMisePageBulletin (Client, non référencé ici :
+    /// ce projet ne connaît que la colonne brute, jamais son contenu).</summary>
+    private const string ConfigurationAvecRang =
+        """{"AfficherMoyenneClasseParMatiere":true,"AfficherRangParMatiere":true,"AfficherRangGlobal":true}""";
+
+    private const string ConfigurationSansRang =
+        """{"AfficherMoyenneClasseParMatiere":false,"AfficherRangParMatiere":false,"AfficherRangGlobal":false}""";
+
     public void Configure(EntityTypeBuilder<GabaritBulletin> builder)
     {
         builder.ToTable("gabarit_bulletin");
@@ -41,6 +59,44 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             EtablissementId = (Guid?)null,
             ValidationAvantPublication = false,
             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}"
+        });
+
+        builder.HasData(new
+        {
+            Id = IdGabaritSystemeGeneralAvecRang,
+            Nom = "Général (avec rang)",
+            EnteteHtml = (string?)null,
+            PiedPageHtml = (string?)null,
+            ConfigurationMisePage = (string?)ConfigurationAvecRang,
+            ParDefaut = false,
+            Systeme = true,
+            EtablissementId = (Guid?)null,
+            ValidationAvantPublication = false,
+            DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, DateTimeKind.Utc),
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}"
+        });
+
+        builder.HasData(new
+        {
+            Id = IdGabaritSystemeProfessionnelSansRang,
+            Nom = "Professionnel (sans rang)",
+            EnteteHtml = (string?)null,
+            PiedPageHtml = (string?)null,
+            ConfigurationMisePage = (string?)ConfigurationSansRang,
+            ParDefaut = false,
+            Systeme = true,
+            EtablissementId = (Guid?)null,
+            ValidationAvantPublication = false,
+            DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, DateTimeKind.Utc),
             DateModification = (DateTime?)null,
             EstSupprime = false,
             SupprimeLe = (DateTime?)null,

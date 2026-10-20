@@ -93,8 +93,14 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "adresse"));
+            Assert.Equal(1, CompterColonne(chemin, "bulletin", "gabarit_bulletin_id"));
+            // 3 = "Gabarit standard" (seedé depuis l'origine) + "Général (avec rang)" + "Professionnel (sans
+            // rang)" (Point 2 de l'audit, lot 1).
+            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom = 'Général (avec rang)'"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom = 'Professionnel (sans rang)'"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            // 18 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // 20 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
             // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
             // + AjoutDepensesEtCategoriesDepense (§66) + AjoutReductionEcheancier (§67)
             // + AjoutPermissionSupprimerDocumentGenere + AjoutRolesSystemeRbac (§69)
@@ -104,8 +110,12 @@ public class GenieSoftLocalDbContextMigrationTests
             // + AjoutPermissionsSynchronisationRolesSysteme (socle synchro des rôles non-admin)
             // + AjoutPermissionArchiverCreneauEdt (Point 3.2, lot 3 : permission orpheline, jamais seedée)
             // + AjoutPermissionArchiverClasse (Point 7.5 de l'audit : mécanisme Archiver/Réactiver pour Classe)
+            // + AjoutGabaritBulletinIdEtGabaritsSystemeBulletin (Point 2 de l'audit, lot 1 : rendu de bulletin
+            // piloté par gabarit — colonne Bulletin.GabaritBulletinId + 2 gabarits système seedés)
+            // + AjoutGabaritBulletinIdFk (FK + index sur cette colonne, dans une migration séparée —
+            // voir BulletinConfiguration.cs et le commentaire de tête d'Etape16 pour la raison du découpage)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(18, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -133,7 +143,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(18, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -238,6 +248,22 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterColonne(chemin, "niveau_classe", "type_examen_associe"));
+            // Etape16 (Point 2 de l'audit, lot 1) : "bulletin"/"gabarit_bulletin"/"ligne_bulletin"/
+            // "synthese_bulletin" n'existaient pas du tout sur cette base — jamais créées que par
+            // InitialCreate (HasData), jamais par ce pont, jusqu'à l'ajout de cette étape.
+            Assert.Equal(1, CompterTable(chemin, "bulletin"));
+            Assert.Equal(1, CompterTable(chemin, "gabarit_bulletin"));
+            Assert.Equal(1, CompterTable(chemin, "ligne_bulletin"));
+            Assert.Equal(1, CompterTable(chemin, "synthese_bulletin"));
+            Assert.Equal(1, CompterColonne(chemin, "bulletin", "gabarit_bulletin_id"));
+            // "classe"/"utilisateur"/"inscription"/"periode_notation" n'existaient pas non plus sur
+            // cette base — nécessaires pour que le rebuild SQLite de "bulletin" (AjoutGabaritBulletinIdFk,
+            // AddForeignKey) trouve bien ses 4 tables référencées par contrainte FOREIGN KEY ; voir le
+            // commentaire de tête d'Etape16 pour le mécanisme exact ("no such table: main.utilisateur").
+            Assert.Equal(1, CompterTable(chemin, "classe"));
+            Assert.Equal(1, CompterTable(chemin, "utilisateur"));
+            Assert.Equal(1, CompterTable(chemin, "inscription"));
+            Assert.Equal(1, CompterTable(chemin, "periode_notation"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
@@ -312,7 +338,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(18, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -358,7 +384,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(18, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }
