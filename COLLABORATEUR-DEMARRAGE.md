@@ -202,6 +202,26 @@ seedée, donc aucune migration. Périmètre simplifié par rapport à l'audit
 pas un mode d'affichage dédié, et l'indicateur "oublis probables" reste hors
 périmètre.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-20, même autorisation) :** Point 2
+(Notes & Bulletins), lot 1 — rendu de bulletin piloté par gabarit. Touche
+`ViewModels/Documents/BulletinViewModel.cs` et
+`Views/Documents/BulletinView.axaml`. **Terminé le 2026-10-20**
+(commit `8aad66a`) — nouvelle colonne `Bulletin.GabaritBulletinId` (nullable,
+migration en 2 parties, voir ci-dessous) et 2 gabarits système seedés,
+aucune nouvelle permission. Lot 1 seulement (sur 4 au total pour ce point,
+"le plus gros chantier" de l'audit) — reste PDF/DOCX/signatures/impression,
+sélection/annulation de notes tracée, mode de moyenne finale ; voir
+PLAN/PROGRESSION.md pour le détail des lots restants.
+
+**Migration en 2 parties, pas une seule** (`AjoutGabaritBulletinIdEtGabaritsSystemeBulletin`
+puis `AjoutGabaritBulletinIdFk`) — recommandation d'EF Core lui-même : ajouter
+une FOREIGN KEY à une table SQLite existante force un rebuild de table, qui a
+besoin de désactiver PRAGMA foreign_keys (opération non transactionnelle), ce
+qu'EF Core refuse de mélanger avec un InsertData (transactionnel) dans UNE même
+migration. Si tu ajoutes toi-même une FK à une table existante côté SQLite
+(Client.Data), scinde en 2 migrations dès le départ plutôt que de découvrir
+l'avertissement après coup.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -617,6 +637,23 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-20** (`8aad66a`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 2 ci-dessus) — Point 2 (Notes & Bulletins), lot 1/4 : rendu de bulletin piloté par
+  gabarit. Nouveau `SchemaMisePageBulletin` (Client) interprète enfin `GabaritBulletin.
+  ConfigurationMisePage` (jamais lu jusqu'ici) ; 2 gabarits système seedés ("Général (avec
+  rang)"/"Professionnel (sans rang)") calqués sur les 2 bulletins exemples de l'audit.
+  `Bulletin.GabaritBulletinId` trace quel gabarit a servi à chaque génération.
+  `BulletinView`/`BulletinViewModel` : lettre d'en-tête et signataire réels (établissement
+  connecté, plus de placeholder "Complexe Scolaire Le Sahel"), colonnes Moy. classe/Rang par
+  matière et rang global désormais affichés (déjà calculés, jamais montrés), bloc Décision.
+  Nouvelle chaîne Client `IGabaritBulletinRepository` (HTTP + SQLite local) : le Client ne
+  pouvait lire aucun gabarit avant ce lot. Bug latent corrigé en préalable : `MigrationsLocales`
+  (pont SQLite pour bases très anciennes) n'avait aucune étape pour les 4 tables de bulletin ni
+  pour classe/utilisateur/inscription/periode_notation — nouvelle Etape16. Migration scindée en
+  2 (colonne+seed, puis FK+index) — voir la note juste au-dessus. Suites `Domain` (926/926),
+  `Application` (559/559), `Infrastructure` (55/55), `Api` (88/88), `Client.Data.Tests`
+  (211/211), `Client.Tests` (2149/2150, 1 ignoré sans rapport) vertes.
 
 - **2026-10-19** (`bd2d43d`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 13.2 ci-dessus) — Point 13.2 (Finance) : traçabilité des assignations. Nouvelle
