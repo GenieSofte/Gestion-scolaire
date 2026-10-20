@@ -231,6 +231,16 @@ l'avertissement après coup.
 résumé "Emploi du temps" de cette même fiche reste démonstratif (bloqué sur
 le Point 8, pas encore traité) ; voir PLAN/PROGRESSION.md.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-20, même autorisation) :** Point 7.2
+(créer une classe) — sélection multi-matières, remplace l'ancienne paire
+"Professeur principal"/"Matière" (une seule matière possible) par une liste à
+cocher (matière × enseignant × drapeau "Titulaire"). Touche
+`ViewModels/Classes/ClassesNouveauViewModel.cs` et
+`Views/Classes/ClassesNouveauView.axaml`. **Terminé le 2026-10-20**
+(commit `4fc8141`) — aucune nouvelle permission/migration (AffectationEnseignant
+supportait déjà le N:N). Seul l'écran de CRÉATION est concerné — "Modifier une
+classe" garde sa sélection unique, voir PLAN/PROGRESSION.md.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -646,6 +656,18 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-20** (`4fc8141`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 7.2 ci-dessus) — Point 7.2 (créer une classe) : sélection multi-matières. Remplace
+  `ProfPrincipalSelectionne`/`MatiereSelectionnee` (une seule matière possible) par
+  `MatieresChoix` (une ligne `MatiereChoixLigne` par matière : case à cocher, enseignant,
+  drapeau "Titulaire" — au plus une ligne titulaire à la fois, la désigner coche
+  automatiquement sa ligne et décoche l'ancienne). Une `AffectationEnseignant` par ligne
+  cochée à la création, au lieu d'une seule au maximum — recommandation explicite de l'audit
+  ("professeur principal = drapeau sur une affectation, pas un champ séparé"). Seul l'écran de
+  création est concerné ; "Modifier une classe" garde sa sélection unique (correctif de fond
+  du Point 7.3, déjà différé). Aucune nouvelle permission/migration. Suite `Client.Tests`
+  (2154/2155, 1 ignoré sans rapport) verte.
 
 - **2026-10-20** (`f3080e4`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 7.1 ci-dessus) — Point 7.1 (fiche classe) : carte "Présence aujourd'hui" calcule le
