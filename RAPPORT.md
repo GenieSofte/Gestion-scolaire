@@ -9424,7 +9424,26 @@ Application non lancée, base réelle non lue. Les rendus utilisent des données
 5. La date proposée par défaut ne doit pas porter d'heure (une évaluation « à 15 h » basculait au lendemain par la normalisation de fuseau) : la règle compare des jours, et la modale propose toujours une date valide.
 
 ### 110.3 Vérifications
-<<RESULTATS_110>>
+Vérifié le 2026-10-20 sur l'arbre **intégré** (HEAD `8be3c6e`, après la synchronisation avec les 115 commits de Sidikou), pas seulement sur mon poste de travail d'origine.
+
+| Projet | Résultat |
+|---|---|
+| `GenieSoft.Domain.Tests` | **926 / 926** réussis (dont 24 nouveaux : `ReglesNoteEtEvaluationTests`) |
+| `GenieSoft.Application.Tests` | **559 / 559** réussis (dont 4 nouveaux dans `EnregistrerNotesLotHandlerTests`, `CreerEvaluationHandlerTests` corrigé et complété) |
+| `GenieSoft.Persistence.Commun.Tests` | **6 / 6** réussis |
+| Compilation du client | **0 erreur** |
+| `GenieSoft.Client.Tests` | **2 176 réussis, 0 échec, 1 ignoré** |
+| `GenieSoft.Client.Data.Tests` (sous-ensemble) | **30 réussis, 0 échec** ; une classe se bloque (voir ci-dessous) |
+
+**Tests ajoutés ou réécrits pour cette phase (client)** : `ServicesNotesLocalTests` (19, vraie base SQLite), `NotesViewModelTests` (31), `NotesViewModelEvaluationsEtBulletinsTests` (33), `NotesBriquesTests` (23, modales et ViewModels de présentation), avec le support commun `NotesSupport`.
+
+**Suite du client : exécutée en deux passes.** La suite est lente (chaque test SQLite prend de 2 à 12 s) : la première passe a atteint mon délai de 15 minutes (1 945 réussis, 0 échec, 1 ignoré) avant d'avoir tout couvert. Je n'ai donc relancé que les classes manquantes (197 méthodes, 231 cas) : 231 réussis, 0 échec. La réunion des deux passes couvre toutes les méthodes de test découvertes. Aucun des tests restants ne concernait les notes. `GalerieTokensTests`, qui échouait avant la synchronisation, passe désormais.
+
+**Rendus sans affichage** (Avalonia headless) de la saisie, de la vue d'ensemble et des bulletins à 1 366, 900 et 420 px, qui ont révélé les défauts 1 et 3 du §110.2. Le test de rendu était **temporaire** et a été supprimé : il n'est pas dans le dépôt.
+
+**Limites de l'environnement de vérification (à connaître)**
+- `GenieSoft.Client.Data.Tests` ne peut pas être lancé en entier ici : `SynchronisationBoutEnBoutTests` exige Docker (Testcontainers) et l'hôte de test se bloque. J'ai donc lancé **un sous-ensemble ciblé** : `LocalNoteRepositoryTests`, `LocalEvaluationRepositoryTests`, `LocalBulletinRepositoryTests` (2 tests chacun) et `MigrationsLocalesTests` (24) passent tous.
+- **Classe `GenieSoftLocalDbContextMigrationTests` (8 tests) : se bloque**, y compris lancée seule (`Fichier_ancien_adopte_reste_utilisable_pour_de_vraies_ecritures`, coupée par la détection d'inactivité). **Cause non investiguée.** Rien dans la Phase 1 ne touche à la persistance locale ni aux migrations (la Phase 1 n'ajoute aucune migration ; la seule modification de `GenieSoft.Client.Data` dans le commit `3a3a703` est la migration `AjoutAdresseEleve`, du chantier Fiche Élève). Je ne peux toutefois pas prouver que le blocage préexistait : à faire examiner par la personne qui connaît ces migrations (Sidikou).
 
 ### 110.4 Ce qui n'a PAS été vérifié
 L'application n'a pas été lancée et la base réelle n'a pas été lue. Les rendus (1366, 900, 420 px) sont **statiques** et utilisent des données de démonstration : ils ne prouvent pas le comportement à l'usage. **Non exercés** : la touche Entrée qui passe à l'élève suivant (code-behind, dépend du focus de la plateforme), l'ouverture réelle des menus « … » (commandes dans une fenêtre flottante), le verrouillage des sélecteurs avec un vrai `ComboBox` (la désactivation est testée sur le ViewModel, pas sur le contrôle), le défilement horizontal de la vue d'ensemble, la saisie avec le clavier d'un poste réel. Le comportement du serveur face à la **règle de date dans la période** n'a pas été éprouvé par un client réel (les tests d'API demandent Docker). L'atomicité de la génération des bulletins côté serveur reste non vérifiée. Le chargement « de toutes les notes de l'établissement » à chaque changement de contexte (F3) est **inchangé** (Phase 3).
