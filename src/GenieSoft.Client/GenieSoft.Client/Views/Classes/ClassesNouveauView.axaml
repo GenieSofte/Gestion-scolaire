@@ -188,54 +188,59 @@
                   <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" Maximum="500" FormatString="0" HorizontalAlignment="Stretch" />
                 </controls:Field>
 
-                <!-- Professeur principal (:114-135). Facultatif, mais
-                     réellement assigné depuis le 2026-10-04 (RAPPORT.md
-                     §44) si une matière est aussi choisie (voir le champ
-                     "Matière" ci-dessous) : POST /api/affectations-enseignants
-                     est appelé juste après la création de la classe. Avant
-                     cette revue, la sélection était chargée depuis l'Api
-                     réelle mais toujours jetée, signalée seulement par un
-                     texte d'aide — risque réel de confusion. -->
-                <controls:Field Grid.Column="0" Grid.Row="3" Label="Professeur principal"
-                                 Help="Sélectionnez aussi une matière pour assigner ce professeur comme titulaire">
-                  <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
-                            SelectedItem="{Binding ProfPrincipalSelectionne}"
-                            PlaceholderText="Aucun"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                          <TextBlock Text="{Binding Prenom}" />
-                          <TextBlock Text="{Binding Nom}" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </controls:Field>
-
-                <!-- Matière (2026-10-04, RAPPORT.md §44) : obligatoire
-                     seulement si "Professeur principal" est renseigné —
-                     AffectationEnseignant exige les deux ensemble, même
-                     règle que ModifierClasseViewModel. -->
-                <controls:Field Grid.Column="1" Grid.Row="3" Label="Matière" Error="{Binding MatiereErreur}">
-                  <ComboBox ItemsSource="{Binding MatieresDisponibles}"
-                            SelectedItem="{Binding MatiereSelectionnee}"
-                            PlaceholderText="Sélectionner…"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Nom}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </controls:Field>
-
                 <!-- Salle habituelle (:146-148). Facultative, DEVENUE réelle
                      le 2026-09-20 : Classe porte désormais un champ Salle
                      (voir le commentaire de tête de ClasseCarte), donc
                      réellement envoyée dans CreerClasseApiRequest. -->
-                <controls:Field Grid.Column="0" Grid.Row="4" Label="Salle habituelle" Error="{Binding SalleHabituelleErreur}">
+                <controls:Field Grid.Column="0" Grid.Row="3" Label="Salle habituelle" Error="{Binding SalleHabituelleErreur}">
                   <TextBox Text="{Binding SalleHabituelle}" MaxLength="100" PlaceholderText="ex. Salle 4" />
+                </controls:Field>
+
+                <!-- Matières enseignées (Point 7.2 de l'audit, 2026-10-20) : remplace
+                     l'ancienne paire "Professeur principal"/"Matière" (une seule matière
+                     possible à la création) — une classe en enseigne normalement plusieurs.
+                     Grid.ColumnSpan="4" (clampé automatiquement à colonnesVoulues par
+                     GrilleFormulaire, même mécanisme que Border.field-full dans
+                     ParametresView, ici sans passer par un Style puisque ce form-grid pose
+                     ColonnesMax="4" et non 2) pour occuper toute la largeur de la rangée. -->
+                <controls:Field Grid.Column="0" Grid.Row="4" Grid.ColumnSpan="4"
+                                 Label="Matières enseignées" Error="{Binding MatiereErreur}"
+                                 Help="Cochez chaque matière enseignée dans cette classe et choisissez son enseignant. « Titulaire » désigne le professeur principal (une seule matière à la fois).">
+                  <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{DynamicResource RadiusCard}">
+                    <ItemsControl x:Name="ListeMatieresChoix" ItemsSource="{Binding MatieresChoix}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:MatiereChoixLigne">
+                          <Grid ColumnDefinitions="Auto,2*,2*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                            <Grid.Margin>
+                              <Binding RelativeSource="{RelativeSource Self}"
+                                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                       ConverterParameter="Space3,Space2" />
+                            </Grid.Margin>
+                            <CheckBox Grid.Column="0" IsChecked="{Binding EstCochee}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Matiere.Nom}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="2"
+                                      ItemsSource="{Binding ((vm:ClassesNouveauViewModel)DataContext).EnseignantsDisponibles, ElementName=ListeMatieresChoix}"
+                                      SelectedItem="{Binding EnseignantSelectionne}"
+                                      PlaceholderText="Enseignant…"
+                                      HorizontalAlignment="Stretch">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                    <TextBlock Text="{Binding Prenom}" />
+                                    <TextBlock Text="{Binding Nom}" />
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <CheckBox Grid.Column="3" Content="Titulaire" IsChecked="{Binding EstTitulaire}" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
                 </controls:Field>
               </Grid>
             </StackPanel>

@@ -44,6 +44,7 @@ public class ClassesNouveauViewModelTests
     private static readonly Guid IdAnnee = Guid.NewGuid();
     private static readonly Guid IdEnseignant = Guid.NewGuid();
     private static readonly Guid IdMatiere = Guid.NewGuid();
+    private static readonly Guid IdMatiere2 = Guid.NewGuid();
 
     private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
     {
@@ -77,7 +78,10 @@ public class ClassesNouveauViewModelTests
     private sealed class FakeMatiereRepository : IMatiereRepository
     {
         public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<MatiereApiDto>>([new MatiereApiDto(IdMatiere, "Mathématiques", null)]);
+            => Task.FromResult<IReadOnlyList<MatiereApiDto>>([
+                new MatiereApiDto(IdMatiere, "Mathématiques", null),
+                new MatiereApiDto(IdMatiere2, "Français", null),
+            ]);
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
@@ -122,7 +126,9 @@ public class ClassesNouveauViewModelTests
             Assert.Single(vm.NiveauxDisponibles);
             Assert.Single(vm.AnneesDisponibles);
             Assert.Single(vm.EnseignantsDisponibles);
-            Assert.Single(vm.MatieresDisponibles);
+            Assert.Equal(2, vm.MatieresDisponibles.Count);
+            // Point 7.2 de l'audit — une ligne de MatieresChoix par matière disponible.
+            Assert.Equal(2, vm.MatieresChoix.Count);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -184,8 +190,11 @@ public class ClassesNouveauViewModelTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
+    /// <summary>Point 7.2 de l'audit — généralisation à N matières de l'ancien
+    /// "MatiereSelectionnee obligatoire si ProfPrincipalSelectionne est choisi" : une ligne
+    /// cochée sans enseignant est refusée, quel que soit le nombre de lignes cochées.</summary>
     [Fact]
-    public async Task MatiereDevientObligatoireSeulementSiUnProfesseurEstSelectionne()
+    public async Task UneLigneCocheeSansEnseignantEstRefusee()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try
@@ -193,19 +202,44 @@ public class ClassesNouveauViewModelTests
             var vm = await CreerEtAttendreChargementAsync();
             Assert.Null(vm.MatiereErreur);
 
-            vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
+            vm.MatieresChoix[0].EstCochee = true;
 
-            Assert.Equal("La matière est obligatoire pour assigner un titulaire.", vm.MatiereErreur);
+            Assert.Equal("Choisissez un enseignant pour chaque matière cochée.", vm.MatiereErreur);
 
-            vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+            vm.MatieresChoix[0].EnseignantSelectionne = vm.EnseignantsDisponibles[0];
 
             Assert.Null(vm.MatiereErreur);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
 
+    /// <summary>Point 7.2 de l'audit — au plus une ligne titulaire à la fois ; la désigner
+    /// coche automatiquement sa ligne (le titulaire enseigne nécessairement cette matière),
+    /// et décoche le titulaire de toute autre ligne qui l'était déjà.</summary>
     [Fact]
-    public async Task CreerEnvoieLaClasseEtAssigneLeTitulaireSiMatiereChoisie()
+    public async Task DesignerUneLigneTitulaireDecocheLeTitulaireDuneAutreEtCocheLaSienne()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var vm = await CreerEtAttendreChargementAsync();
+            var premiere = vm.MatieresChoix[0];
+            var seconde = vm.MatieresChoix[1];
+            premiere.EstTitulaire = true;
+            Assert.True(premiere.EstCochee);
+            Assert.True(premiere.EstTitulaire);
+
+            seconde.EstTitulaire = true;
+
+            Assert.False(premiere.EstTitulaire);
+            Assert.True(seconde.EstCochee);
+            Assert.True(seconde.EstTitulaire);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task CreerEnvoieLaClasseEtUneAffectationParMatiereCochee()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try
@@ -218,8 +252,8 @@ public class ClassesNouveauViewModelTests
             vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
             vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
             vm.EffectifMaximum = 30;
-            vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
-            vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+            vm.MatieresChoix[0].EnseignantSelectionne = vm.EnseignantsDisponibles[0];
+            vm.MatieresChoix[0].EstTitulaire = true;
 
             await vm.CreerCommand.ExecuteAsync(null);
 
@@ -234,8 +268,47 @@ public class ClassesNouveauViewModelTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
+    /// <summary>Point 7.2 de l'audit — c'est tout le but du correctif : une classe peut
+    /// recevoir plusieurs matières à sa création (ici 2, le fixture de ce fichier en propose 2),
+    /// pas une seule au maximum comme avant ce correctif.</summary>
     [Fact]
-    public async Task CreerNAssigneAucunTitulaireSiAucunProfesseurNestSelectionne()
+    public async Task CreerEnvoieUneAffectationParLigneCocheeQuandPlusieursMatieresSontChoisies()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var classes = new FakeClasseRepository();
+            var affectations = new FakeAffectationRepository();
+            var vm = await CreerEtAttendreChargementAsync(classes, affectations);
+            vm.Nom = "4ème C";
+            vm.CycleIndex = 1;
+            vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
+            vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
+            vm.EffectifMaximum = 30;
+            vm.MatieresChoix[0].EstCochee = true;
+            vm.MatieresChoix[0].EnseignantSelectionne = vm.EnseignantsDisponibles[0];
+            vm.MatieresChoix[1].EstCochee = true;
+            vm.MatieresChoix[1].EnseignantSelectionne = vm.EnseignantsDisponibles[0];
+
+            await vm.CreerCommand.ExecuteAsync(null);
+
+            Assert.Single(classes.Creations);
+            Assert.Equal(2, affectations.Creations.Count);
+            Assert.Contains(affectations.Creations, a => a.MatiereId == IdMatiere);
+            Assert.Contains(affectations.Creations, a => a.MatiereId == IdMatiere2);
+            Assert.DoesNotContain(affectations.Creations, a => a.ProfesseurPrincipal);
+
+            // Réinitialisé après une création réussie (voir Creer()) : recocher et créer une
+            // seconde classe doit donc fonctionner de la même façon, pas rester bloqué sur
+            // l'état de la classe précédente.
+            Assert.All(vm.MatieresChoix, l => Assert.False(l.EstCochee));
+            Assert.All(vm.MatieresChoix, l => Assert.Null(l.EnseignantSelectionne));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task CreerNAssigneAucuneAffectationSiAucuneMatiereNestCochee()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try

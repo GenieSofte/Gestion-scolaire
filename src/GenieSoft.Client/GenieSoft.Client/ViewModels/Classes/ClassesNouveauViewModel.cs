@@ -51,6 +51,14 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// - Message d'échec contextualisé : "Impossible de créer la classe :
 ///   {raison}" au lieu du texte brut de l'exception seul.
 /// - Message de succès personnalisé, nommant la classe créée.
+///
+/// Point 7.2 de l'audit (2026-10-20) : la paire ProfPrincipalSelectionne/MatiereSelectionnee
+/// ci-dessus ne permettait de saisir qu'UNE seule matière à la création, alors qu'une classe en
+/// enseigne normalement plusieurs — remplacée par <see cref="MatieresChoix"/>, une ligne par
+/// matière de l'établissement (case à cocher + enseignant), chacune pouvant devenir la ligne
+/// "titulaire" (recommandation explicite de l'audit : le professeur principal devient un
+/// drapeau sur une des affectations choisies, plutôt qu'un champ séparé). Une AffectationEnseignant
+/// est créée par ligne cochée, exactement comme l'ancien mécanisme en créait une seule.
 /// </summary>
 public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -78,10 +86,17 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     /// est aussi sélectionnée — voir le commentaire de tête).</summary>
     public ObservableCollection<EnseignantApiDto> EnseignantsDisponibles { get; } = [];
 
-    /// <summary>Matières de l'établissement, pour le ComboBox "Matière"
-    /// (2026-10-04) — obligatoire seulement si un professeur principal est
-    /// choisi, jamais sinon (même règle que ModifierClasseViewModel).</summary>
+    /// <summary>Matières de l'établissement — alimente <see cref="MatieresChoix"/> (2026-10-04,
+    /// généralisé le 2026-10-20, Point 7.2 de l'audit). Conservée séparément de MatieresChoix
+    /// (plutôt que d'y lire directement les matières) car d'autres écrans de ce ViewModel
+    /// pourraient en avoir besoin sans la case à cocher — même séparation que NiveauxDisponibles/
+    /// NiveauSelectionne.</summary>
     public ObservableCollection<MatiereApiDto> MatieresDisponibles { get; } = [];
+
+    /// <summary>Point 7.2 de l'audit — une ligne par matière de l'établissement, remplace la
+    /// sélection simple ProfPrincipalSelectionne/MatiereSelectionnee. Voir le commentaire de tête
+    /// de la classe.</summary>
+    public ObservableCollection<MatiereChoixLigne> MatieresChoix { get; } = [];
 
     [ObservableProperty]
     public partial bool EstChargementReferences { get; set; } = true;
@@ -124,21 +139,9 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial int TypeEnseignementIndex { get; set; }
 
-    /// <summary>Professeur principal (classes-nouveau.html:114-135).
-    /// Facultatif : aucune erreur n'est jamais calculée directement sur ce
-    /// champ, mais il rend <see cref="MatiereSelectionnee"/> obligatoire
-    /// (voir <see cref="ValiderMatiere"/>). Réellement envoyé depuis le
-    /// 2026-10-04 (création d'affectation), si une matière est aussi
-    /// choisie — voir le commentaire de tête.</summary>
-    [ObservableProperty]
-    public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
-
-    /// <summary>Matière enseignée par le titulaire (2026-10-04), obligatoire
-    /// seulement si <see cref="ProfPrincipalSelectionne"/> est renseigné —
-    /// AffectationEnseignant exige les deux ensemble.</summary>
-    [ObservableProperty]
-    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
-
+    /// <summary>Point 7.2 de l'audit — erreur portée par la section "Matières enseignées"
+    /// dans son ensemble (une ligne cochée sans enseignant choisi), pas par ligne : cohérent
+    /// avec le fait qu'une AffectationEnseignant exige toujours les deux ensemble.</summary>
     [ObservableProperty]
     public partial string? MatiereErreur { get; set; }
 
@@ -171,8 +174,6 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     partial void OnNiveauSelectionneChanged(NiveauClasseApiDto? value) { ValiderNiveau(); MarquerModifie(); }
     partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) { ValiderAnnee(); MarquerModifie(); }
     partial void OnTypeEnseignementIndexChanged(int value) => MarquerModifie();
-    partial void OnProfPrincipalSelectionneChanged(EnseignantApiDto? value) { ValiderMatiere(); MarquerModifie(); }
-    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) { ValiderMatiere(); MarquerModifie(); }
     partial void OnSalleHabituelleChanged(string value) { ValiderSalleHabituelle(); MarquerModifie(); }
 
     /// <summary>Arrondit systématiquement à l'entier le plus proche avant de
@@ -209,10 +210,27 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private void ValiderAnnee() =>
         AnneeErreur = AnneeSelectionnee is null ? "L'année scolaire est obligatoire." : null;
 
+    /// <summary>Point 7.2 de l'audit — une ligne cochée sans enseignant choisi est refusée,
+    /// même règle que l'ancien "MatiereSelectionnee obligatoire si un professeur est choisi",
+    /// généralisée à N lignes au lieu d'une seule.</summary>
     private void ValiderMatiere() =>
-        MatiereErreur = ProfPrincipalSelectionne is not null && MatiereSelectionnee is null
-            ? "La matière est obligatoire pour assigner un titulaire."
+        MatiereErreur = MatieresChoix.Any(l => l.EstCochee && l.EnseignantSelectionne is null)
+            ? "Choisissez un enseignant pour chaque matière cochée."
             : null;
+
+    /// <summary>Désigne la ligne titulaire (Point 7.2 de l'audit) — au plus une à la fois parmi
+    /// les lignes cochées ; la désigner la coche automatiquement (le titulaire enseigne
+    /// nécessairement cette matière à cette classe). Appelé UNIQUEMENT quand EstTitulaire
+    /// vient de passer à true (voir la garde posée dans ChargerReferencesAsync) : jamais
+    /// réentrant malgré la désactivation des autres lignes ci-dessous, qui redéclenche leur
+    /// propre PropertyChanged avec EstTitulaire=false, ignoré par cette même garde.</summary>
+    private void DesignerTitulaire(MatiereChoixLigne ligneTitulaire)
+    {
+        foreach (var ligne in MatieresChoix.Where(l => l != ligneTitulaire && l.EstTitulaire))
+            ligne.EstTitulaire = false;
+
+        ligneTitulaire.EstCochee = true;
+    }
 
     private void ValiderSalleHabituelle() =>
         SalleHabituelleErreur = SalleHabituelle.Trim().Length > 100 ? "La salle habituelle ne doit pas dépasser 100 caractères." : null;
@@ -285,6 +303,26 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             // plus être proposable comme titulaire d'une NOUVELLE classe.
             MatieresDisponibles.Clear();
             foreach (var matiere in tacheMatieres.Result.Where(m => !m.EstSupprime)) MatieresDisponibles.Add(matiere);
+
+            // Point 7.2 de l'audit — une ligne par matière disponible, construite une seule fois
+            // (contrairement à AssignerFraisViewModel.RegenererPeriodesChoix, rien sur cet écran
+            // n'ajoute de matière pendant la saisie).
+            MatieresChoix.Clear();
+            foreach (var matiere in MatieresDisponibles)
+            {
+                var ligne = new MatiereChoixLigne(matiere);
+                ligne.PropertyChanged += (_, e) =>
+                {
+                    // ligne.EstTitulaire (pas seulement le nom de propriété) : DesignerTitulaire
+                    // décoche les AUTRES lignes titulaires, ce qui redéclenche cet événement pour
+                    // elles — sans cette garde, leur passage à false rappellerait DesignerTitulaire
+                    // une seconde fois et déciderait à tort la ligne d'origine.
+                    if (e.PropertyName == nameof(MatiereChoixLigne.EstTitulaire) && ligne.EstTitulaire) DesignerTitulaire(ligne);
+                    ValiderMatiere();
+                    MarquerModifie();
+                };
+                MatieresChoix.Add(ligne);
+            }
         }
         catch (AppelApiEchoueException ex)
         {
@@ -342,12 +380,15 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 Salle: string.IsNullOrWhiteSpace(SalleHabituelle) ? null : SalleHabituelle);
             var classeId = await _serviceClasses.CreerClasseAsync(requete, CancellationToken.None);
 
-            if (ProfPrincipalSelectionne is not null && MatiereSelectionnee is not null)
+            // Point 7.2 de l'audit — une AffectationEnseignant par matière cochée, au lieu
+            // d'une seule au maximum ; EnseignantSelectionne est garanti non-null ici, la
+            // validation (ValiderMatiere) ayant déjà refusé toute ligne cochée sans enseignant.
+            foreach (var ligne in MatieresChoix.Where(l => l.EstCochee))
             {
                 await _serviceAffectations.CreerAffectationEnseignantAsync(
                     new CreerAffectationEnseignantApiRequest(
-                        ProfPrincipalSelectionne.Id, classeId, MatiereSelectionnee.Id, AnneeSelectionnee!.Id,
-                        Coefficient: null, HeuresParSemaine: null, ProfesseurPrincipal: true),
+                        ligne.EnseignantSelectionne!.Id, classeId, ligne.Matiere.Id, AnneeSelectionnee!.Id,
+                        Coefficient: null, HeuresParSemaine: null, ProfesseurPrincipal: ligne.EstTitulaire),
                     CancellationToken.None);
             }
 
@@ -356,8 +397,12 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             NiveauSelectionne = null;
             AnneeSelectionnee = null;
             TypeEnseignementIndex = 0;
-            ProfPrincipalSelectionne = null;
-            MatiereSelectionnee = null;
+            foreach (var ligne in MatieresChoix)
+            {
+                ligne.EstCochee = false;
+                ligne.EnseignantSelectionne = null;
+                ligne.EstTitulaire = false;
+            }
             SalleHabituelle = string.Empty;
             EffectifMaximum = null;
             StatutFormulaire = $"{nom} créée avec succès.";
