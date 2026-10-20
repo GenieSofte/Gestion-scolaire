@@ -222,6 +222,15 @@ migration. Si tu ajoutes toi-même une FK à une table existante côté SQLite
 (Client.Data), scinde en 2 migrations dès le départ plutôt que de découvrir
 l'avertissement après coup.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-20, même autorisation) :** Point 7.1
+(fiche classe) — carte "Présence aujourd'hui" (vrai décompte du jour, plus de
+"8/10" en dur) et "Faire l'appel" câblé vers l'écran Présences réel. Touche
+`ViewModels/Classes/ClassesFicheViewModel.cs` et
+`Views/Classes/ClassesFicheView.axaml`. **Terminé le 2026-10-20**
+(commit `f3080e4`) — aucune nouvelle permission/migration. Partiel : le
+résumé "Emploi du temps" de cette même fiche reste démonstratif (bloqué sur
+le Point 8, pas encore traité) ; voir PLAN/PROGRESSION.md.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -637,6 +646,17 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-20** (`f3080e4`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 7.1 ci-dessus) — Point 7.1 (fiche classe) : carte "Présence aujourd'hui" calcule le
+  vrai décompte du jour via `IPresenceRepository` (présents/effectif/taux/détail
+  absents-retards réels, plus de "8/10", "96,4 % établissement" ni "5 septembre 2026" en
+  dur) — distingue "aucun appel fait" de "0 % de présence". Nouveau `ContextePresencesClasse`
+  (même patron que `ContexteEmploiDuTempsClasse`) : "Faire l'appel" navigue désormais vers
+  l'écran Présences réel (Point 11) avec cette classe présélectionnée, au lieu d'être inerte.
+  "Imprimer la liste" retiré (aucune capacité d'impression réelle dans ce projet). Reste de ce
+  point (résumé "Emploi du temps", bloqué sur le Point 8) non traité. Aucune nouvelle
+  permission/migration. Suite `Client.Tests` (2152/2153, 1 ignoré sans rapport) verte.
 
 - **2026-10-20** (`8aad66a`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 2 ci-dessus) — Point 2 (Notes & Bulletins), lot 1/4 : rendu de bulletin piloté par
