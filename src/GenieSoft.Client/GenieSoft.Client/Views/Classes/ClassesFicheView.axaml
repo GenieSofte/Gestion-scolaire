@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Classes.ClassesFicheView"
              x:DataType="vm:ClassesFicheViewModel">
   <!-- Transcrit classes-fiche.html (328 lignes, main.main-content) : fil
@@ -15,6 +16,12 @@
   <UserControl.DataContext>
     <vm:ClassesFicheViewModel />
   </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- Même instance partagée que ClassesListeView/StatistiquesView — voir le commentaire
+         de tête de ProgressionConverters.cs. -->
+    <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+  </UserControl.Resources>
 
   <ScrollViewer>
     <!-- .page (design-system.css:190-194), même gabarit que les fiches
@@ -96,9 +103,14 @@
                DataTemplate d'item, contrairement à celui de chaque carte
                dans ClassesListeView — {Binding} direct suffit, même patron
                qu'ElevesListeView pour son Flyout d'en-tête (Importer/
-               Inscrire un élève). "Imprimer la liste" reste inerte, hors
-               périmètre. "Archiver la classe" câblé le 2026-10-19 (Point 7.5
-               de l'audit) — voir ClassesFicheViewModel.ArchiverCommand. -->
+               Inscrire un élève). "Imprimer la liste" retiré (Point 7.1 de
+               l'audit) : aucune capacité d'impression réelle n'existe dans ce
+               projet, même raisonnement que partout ailleurs (Bulletins,
+               Emploi du temps, Enseignants…). "Archiver la classe" câblé le
+               2026-10-19 (Point 7.5 de l'audit) — voir
+               ClassesFicheViewModel.ArchiverCommand. Spacing explicite sur le
+               StackPanel du Flyout (Point 7.1, manquait jusqu'ici
+               contrairement au reste de ce fichier). -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
             <Button Classes="secondary" Command="{Binding ModifierCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -111,7 +123,7 @@
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
-                  <StackPanel>
+                  <StackPanel Spacing="{DynamicResource Space1}">
                     <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
@@ -122,12 +134,6 @@
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconUsers}" />
                         <TextBlock Text="Voir les élèves" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconFileText}" />
-                        <TextBlock Text="Imprimer la liste" />
                       </StackPanel>
                     </Button>
                     <Border Classes="dropdown-sep" />
@@ -360,11 +366,11 @@
           <!-- .fiche-side (:645), 3 cartes. -->
           <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
 
-            <!-- "Présence aujourd'hui" (:179-189). side-stat (8/10 présents,
-                 badge success) + progress-track 80% (littéral, UNE seule
-                 instance figée sur cet écran — contrairement à
-                 ClassesListeView, pas besoin du converter de pourcentage
-                 variable) + détail + side-divider + bouton. -->
+            <!-- "Présence aujourd'hui" (Point 7.1 de l'audit) : décompte réel du jour pour
+                 cette classe (RafraichirPresenceAujourdhui), plus le converter de pourcentage
+                 variable déjà utilisé par ClassesListeView pour sa barre de remplissage —
+                 remplace les valeurs en dur ("8/10", "96,4 % établissement",
+                 "5 septembre 2026"). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Présence aujourd'hui" />
@@ -376,10 +382,11 @@
                              ConverterParameter="Space2" />
                   </Grid.Margin>
                   <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <TextBlock Classes="stat" Text="8" />
-                    <TextBlock Classes="small" Text=" / 10 présents" VerticalAlignment="Bottom" />
+                    <TextBlock Classes="stat" Text="{Binding NombrePresentsAffiche}" />
+                    <TextBlock Classes="small" Text="{Binding EffectifPresenceAffiche}" VerticalAlignment="Bottom" />
                   </StackPanel>
-                  <controls:Badge Grid.Column="1" Classes="success" Content="96,4 % établissement" VerticalAlignment="Center" />
+                  <controls:Badge Grid.Column="1" Classes.success="{Binding AAppelAujourdhui}" Classes.neutral="{Binding !AAppelAujourdhui}"
+                                   Content="{Binding TauxPresenceAffiche}" VerticalAlignment="Center" />
                 </Grid>
 
                 <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
@@ -388,11 +395,15 @@
                              Converter="{StaticResource RessourceEnMargeHaute}"
                              ConverterParameter="Space3" />
                   </Border.Margin>
-                  <Grid ColumnDefinitions="80*,20*">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="{Binding TauxPresenceAujourdhui, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                      <ColumnDefinition Width="{Binding TauxPresenceAujourdhui, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                    </Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
                   </Grid>
                 </Border>
-                <TextBlock Classes="xs" Text="1 absent, 1 retard · 5 septembre 2026">
+                <TextBlock Classes="xs" Text="{Binding DetailPresenceAffiche}">
                   <TextBlock.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"
@@ -408,9 +419,10 @@
                   </Border.Margin>
                 </Border>
 
-                <!-- "Faire l'appel" (:188) cible presences.html, un écran
-                     pas encore construit — inerte. -->
-                <Button Classes="secondary sm" Content="Faire l'appel" HorizontalAlignment="Left" />
+                <!-- "Faire l'appel" (Point 7.1 de l'audit) : navigue désormais vers l'écran
+                     Présences réel (Point 11) avec cette classe présélectionnée — était inerte
+                     ("cible un écran qui n'existe pas encore"), devenu faux depuis le Point 11. -->
+                <Button Classes="secondary sm" Content="Faire l'appel" HorizontalAlignment="Left" Command="{Binding FaireAppelCommand}" />
               </StackPanel>
             </Border>
 

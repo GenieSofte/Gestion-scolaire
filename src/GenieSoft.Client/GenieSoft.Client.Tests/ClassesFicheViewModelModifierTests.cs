@@ -114,6 +114,15 @@ public class ClassesFicheViewModelModifierTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    private sealed class FakePresenceRepository : IPresenceRepository
+    {
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PresenceApiDto>>([]);
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [Fact]
     public async Task ModifierMetAJourLesChampsAffichesApresEnregistrementReussi()
     {
@@ -129,7 +138,7 @@ public class ClassesFicheViewModelModifierTests
             var vm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
 
             Assert.Equal("3ème A", vm.NomAffiche);
 

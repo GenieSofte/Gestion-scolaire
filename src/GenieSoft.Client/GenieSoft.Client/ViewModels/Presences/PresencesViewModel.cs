@@ -442,8 +442,18 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         _serviceMotifs = serviceMotifs;
         _serviceCreneaux = serviceCreneaux;
         _serviceMatieresRepo = serviceMatieresRepo;
+
+        // Point 7.1 de l'audit : la fiche classe ("Faire l'appel") peut présélectionner une
+        // classe précise, même patron que ContexteEmploiDuTempsClasse — lu ici puis remis à
+        // null immédiatement, appliqué dans ChargerDonneesInitialesAsync une fois
+        // ClassesDisponibles peuplée.
+        _classeIdPreselectionnee = ContextePresencesClasse.Prochain;
+        ContextePresencesClasse.Prochain = null;
+
         _ = ChargerDonneesInitialesAsync();
     }
+
+    private readonly Guid? _classeIdPreselectionnee;
 
     private async Task ChargerDonneesInitialesAsync()
     {
@@ -482,7 +492,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
             // ClasseSelectionnee déclenche RafraichirLignesAppel (OnClasseSelectionneeChanged) ;
             // affecté seulement maintenant que _eleves/_inscriptions/_presences/_motifs sont prêts.
             EstChargementAppel = false;
-            ClasseSelectionnee = ClassesDisponibles.FirstOrDefault();
+            var classeCiblee = _classeIdPreselectionnee is { } classeId
+                ? ClassesDisponibles.FirstOrDefault(c => c.Id == classeId)
+                : null;
+            ClasseSelectionnee = classeCiblee ?? ClassesDisponibles.FirstOrDefault();
             if (ClasseSelectionnee is null) RafraichirLignesAppel();
         }
         catch (AppelApiEchoueException ex)

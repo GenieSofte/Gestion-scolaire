@@ -121,6 +121,15 @@ public class ClassesFicheViewModelArchivageTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    private sealed class FakePresenceRepository : IPresenceRepository
+    {
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PresenceApiDto>>([]);
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     private static ClassesFicheViewModel CreerViewModel(FakeClasseRepository classes, ClasseCarte carte)
     {
         ContexteFicheClasse.Prochain = carte;
@@ -128,7 +137,7 @@ public class ClassesFicheViewModelArchivageTests
         return new ClassesFicheViewModel(
             new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
             new FakeEnseignantRepository(), new FakeEleveRepository(), classes,
-            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
+            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
     }
 
     [Fact]

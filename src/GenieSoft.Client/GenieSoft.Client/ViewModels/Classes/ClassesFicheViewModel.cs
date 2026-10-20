@@ -41,8 +41,14 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// croisés avec INiveauClasseRepository/IAnneeScolaireRepository dans
 /// ChargerAsync — même patron asynchrone que Matieres/Eleves ci-dessous, donc
 /// affichés une fois le chargement terminé plutôt que dans le constructeur.
-/// Présence aujourd'hui reste démonstrative — aucune donnée de présence n'est
-/// chargée par cette tâche.
+///
+/// "Présence aujourd'hui" (Point 7.1 de l'audit, 2026-10-20) : remplace
+/// "8/10 présents · 96,4 % établissement · 5 septembre 2026" (en dur) par le
+/// vrai décompte du jour via IPresenceRepository — voir
+/// RafraichirPresenceAujourdhui. "Faire l'appel" navigue désormais vers
+/// l'écran Présences réel (Point 11) avec cette classe présélectionnée
+/// (ContextePresencesClasse) — jusqu'ici inerte, "cible un écran qui n'existe
+/// pas encore" selon le commentaire d'origine, devenu faux depuis le Point 11.
 /// </summary>
 public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -54,6 +60,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     private readonly IClasseRepository _serviceClasses;
     private readonly INiveauClasseRepository _serviceNiveauxClasses;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IPresenceRepository _servicePresences;
     private readonly ClasseCarte? _classe;
 
     private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
@@ -120,6 +127,28 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     public bool EstActive => !EstSupprime;
     public bool EstArchivee => EstSupprime;
 
+    /// <summary>Carte "Présence aujourd'hui" (Point 7.1 de l'audit) — remplace les valeurs en
+    /// dur ("8/10 présents", "96,4 % établissement", "5 septembre 2026") par le vrai décompte
+    /// du jour pour cette classe, via IPresenceRepository. true seulement si au moins une
+    /// Presence existe pour aujourd'hui (distingue "appel déjà fait" de "0 % de présence").</summary>
+    [ObservableProperty]
+    public partial bool AAppelAujourdhui { get; set; }
+
+    [ObservableProperty]
+    public partial string NombrePresentsAffiche { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string EffectifPresenceAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial decimal TauxPresenceAujourdhui { get; set; }
+
+    [ObservableProperty]
+    public partial string TauxPresenceAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DetailPresenceAffiche { get; set; } = string.Empty;
+
     public ClassesFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -128,7 +157,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>())
     {
     }
 
@@ -140,7 +170,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         IEleveRepository serviceEleves,
         IClasseRepository serviceClasses,
         INiveauClasseRepository serviceNiveauxClasses,
-        IAnneeScolaireRepository serviceAnneesScolaires)
+        IAnneeScolaireRepository serviceAnneesScolaires,
+        IPresenceRepository servicePresences)
     {
         _serviceAffectations = serviceAffectations;
         _serviceInscriptions = serviceInscriptions;
@@ -150,6 +181,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         _serviceClasses = serviceClasses;
         _serviceNiveauxClasses = serviceNiveauxClasses;
         _serviceAnneesScolaires = serviceAnneesScolaires;
+        _servicePresences = servicePresences;
 
         _classe = ContexteFicheClasse.Prochain;
         ContexteFicheClasse.Prochain = null;
@@ -193,7 +225,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
             var tacheNiveaux = _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves, tacheNiveaux, tacheAnnees);
+            var tachePresences = _servicePresences.ObtenirPresencesAsync(ct);
+            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves, tacheNiveaux, tacheAnnees, tachePresences);
 
             NiveauAffiche = tacheNiveaux.Result.FirstOrDefault(n => n.Id == _classe.NiveauClasseId)?.Nom ?? "—";
             AnneeScolaireAffichee = tacheAnnees.Result.FirstOrDefault(a => a.Id == _classe.AnneeScolaireId)?.Libelle ?? "—";
@@ -229,6 +262,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             TexteAffichageEleves = elevesDeLaClasse.Count == 0
                 ? "Aucun élève inscrit."
                 : $"{Eleves.Count} sur {elevesDeLaClasse.Count} élève(s) affiché(s).";
+
+            RafraichirPresenceAujourdhui(tachePresences.Result, elevesDeLaClasse.Count);
         }
         catch (AppelApiEchoueException)
         {
@@ -248,6 +283,57 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         {
             EstChargement = false;
         }
+    }
+
+    /// <summary>Point 7.1 de l'audit — remplace "8/10 présents · 96,4 % établissement · 5
+    /// septembre 2026" (en dur) par le vrai décompte du jour pour cette classe. Distingue
+    /// explicitement "aucun appel fait aujourd'hui" (aucune Presence pour cette classe à la
+    /// date du jour) de "0 % de présence" (appel fait, personne présent) — les deux auraient
+    /// sinon affiché le même "0" trompeur.</summary>
+    private void RafraichirPresenceAujourdhui(IReadOnlyList<PresenceApiDto> presences, int effectifClasse)
+    {
+        if (_classe is null) return;
+
+        var presencesAujourdhui = presences.Where(p => p.ClasseId == _classe.Id && p.Date.Date == DateTime.Today).ToList();
+        var dateAffichee = DateTime.Today.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+        AAppelAujourdhui = presencesAujourdhui.Count > 0;
+
+        if (!AAppelAujourdhui)
+        {
+            NombrePresentsAffiche = "—";
+            EffectifPresenceAffiche = effectifClasse > 0 ? $" sur {effectifClasse} élève(s)" : string.Empty;
+            TauxPresenceAujourdhui = 0;
+            TauxPresenceAffiche = "Appel non fait";
+            DetailPresenceAffiche = $"Aucun appel enregistré pour cette classe · {dateAffichee}";
+            return;
+        }
+
+        var nombrePresents = presencesAujourdhui.Count(p => p.Statut == StatutPresenceApi.Present);
+        var nombreAbsents = presencesAujourdhui.Count(p => p.Statut == StatutPresenceApi.Absent);
+        var nombreRetards = presencesAujourdhui.Count(p => p.Statut == StatutPresenceApi.Retard);
+        var taux = effectifClasse > 0 ? Math.Round(nombrePresents * 100m / effectifClasse, 1) : 0m;
+
+        NombrePresentsAffiche = nombrePresents.ToString();
+        EffectifPresenceAffiche = $" / {effectifClasse} présents";
+        TauxPresenceAujourdhui = taux;
+        TauxPresenceAffiche = $"{taux:0.#} % de présence";
+
+        var details = new List<string>();
+        if (nombreAbsents > 0) details.Add(nombreAbsents == 1 ? "1 absent" : $"{nombreAbsents} absents");
+        if (nombreRetards > 0) details.Add(nombreRetards == 1 ? "1 retard" : $"{nombreRetards} retards");
+        DetailPresenceAffiche = (details.Count == 0 ? "Aucun absent ni retard" : string.Join(", ", details)) + $" · {dateAffichee}";
+    }
+
+    /// <summary>"Faire l'appel" (carte "Présence aujourd'hui", Point 7.1 de l'audit) —
+    /// jusqu'ici inerte, "cible un écran qui n'existe pas encore" selon le commentaire
+    /// d'origine ; l'écran Présences existe désormais (Point 11), donc présélection de cette
+    /// classe via ContextePresencesClasse, même patron que VoirEmploiDuTemps ci-dessus.</summary>
+    [RelayCommand]
+    private void FaireAppel()
+    {
+        if (_classe is null) return;
+        ContextePresencesClasse.Prochain = _classe.Id;
+        NavigationDemandee?.Invoke(this, "presences");
     }
 
     /// <summary>Permet à cette fiche de demander une navigation (Élèves

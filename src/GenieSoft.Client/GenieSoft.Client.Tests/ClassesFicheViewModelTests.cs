@@ -113,13 +113,25 @@ public class ClassesFicheViewModelTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    /// <summary>Point 7.1 de l'audit — configurable par test, vide par défaut (reproduit
+    /// alors "aucun appel aujourd'hui", pas "0 % de présence").</summary>
+    private sealed class FakePresenceRepository(IReadOnlyList<PresenceApiDto> valeurs) : IPresenceRepository
+    {
+        public FakePresenceRepository() : this([]) { }
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult(valeurs);
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [Fact]
     public void ConstructeurDiTestable_se_construit_sans_exception()
     {
         var vm = new ClassesFicheViewModel(
             new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
             new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
+            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
 
         Assert.NotNull(vm);
     }
@@ -153,7 +165,7 @@ public class ClassesFicheViewModelTests
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
                 new FakeNiveauClasseRepository([new NiveauClasseApiDto(idNiveau4eme, "4ème", CycleApi.College)]),
-                new FakeAnneeScolaireRepository([]));
+                new FakeAnneeScolaireRepository([]), new FakePresenceRepository());
 
             Assert.Equal("4ème", vm.NiveauAffiche);
             Assert.NotEqual("3ème", vm.NiveauAffiche);
@@ -162,6 +174,130 @@ public class ClassesFicheViewModelTests
         {
             SessionUtilisateur.Fermer();
             ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    private sealed class FakeInscriptionAvecDonnees(IReadOnlyList<InscriptionApiDto> valeurs) : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct) => Task.FromResult(valeurs);
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeEleveAvecDonnees(IReadOnlyList<EleveApiDto> valeurs) : IEleveRepository
+    {
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => Task.FromResult(valeurs);
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    /// <summary>Point 7.1 de l'audit — remplace "8/10 présents · 96,4 % établissement" (en dur)
+    /// par le vrai décompte du jour pour cette classe.</summary>
+    [Fact]
+    public async Task PresenceAujourdhui_calcule_le_vrai_taux_depuis_les_presences_du_jour()
+    {
+        var idClasse = Guid.NewGuid();
+        var eleve1 = Guid.NewGuid();
+        var eleve2 = Guid.NewGuid();
+        var carte = new ClasseCarte(idClasse, "3ème A", CycleApi.College, TypeEnseignementApi.General, null, null, Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, 0);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionAvecDonnees([
+                    new InscriptionApiDto(Guid.NewGuid(), eleve1, Guid.NewGuid(), idClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive),
+                    new InscriptionApiDto(Guid.NewGuid(), eleve2, Guid.NewGuid(), idClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive),
+                ]),
+                new FakeMatiereRepository(), new FakeEnseignantRepository(),
+                new FakeEleveAvecDonnees([
+                    new EleveApiDto(eleve1, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true),
+                    new EleveApiDto(eleve2, "NE-0002", "Boubacar", "Issa", Guid.NewGuid(), true),
+                ]),
+                new FakeClasseRepository(), new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(),
+                new FakePresenceRepository([
+                    new PresenceApiDto(Guid.NewGuid(), eleve1, idClasse, DateTime.Today, StatutPresenceApi.Present, null, null, null),
+                    new PresenceApiDto(Guid.NewGuid(), eleve2, idClasse, DateTime.Today, StatutPresenceApi.Absent, null, null, null),
+                ]));
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.True(vm.AAppelAujourdhui);
+            Assert.Equal("1", vm.NombrePresentsAffiche);
+            Assert.Equal(" / 2 présents", vm.EffectifPresenceAffiche);
+            Assert.Equal(50m, vm.TauxPresenceAujourdhui);
+            Assert.Contains("1 absent", vm.DetailPresenceAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    /// <summary>Distingue "aucun appel fait aujourd'hui" de "0 % de présence" — les deux
+    /// afficheraient sinon le même "0" trompeur.</summary>
+    [Fact]
+    public async Task PresenceAujourdhui_distingue_aucun_appel_de_zero_pourcent()
+    {
+        var idClasse = Guid.NewGuid();
+        var carte = new ClasseCarte(idClasse, "3ème A", CycleApi.College, TypeEnseignementApi.General, null, null, Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, 0);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.False(vm.AAppelAujourdhui);
+            Assert.Equal("—", vm.NombrePresentsAffiche);
+            Assert.Equal("Appel non fait", vm.TauxPresenceAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    /// <summary>"Faire l'appel" était inerte ("cible un écran qui n'existe pas encore") —
+    /// navigue désormais vers Présences avec cette classe présélectionnée.</summary>
+    [Fact]
+    public void FaireAppel_preselectionne_la_classe_et_demande_la_navigation()
+    {
+        var idClasse = Guid.NewGuid();
+        var carte = new ClasseCarte(idClasse, "3ème A", CycleApi.College, TypeEnseignementApi.General, null, null, Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, 0);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+
+            string? cleDemandee = null;
+            vm.NavigationDemandee += (_, cle) => cleDemandee = cle;
+            vm.FaireAppelCommand.Execute(null);
+
+            Assert.Equal(idClasse, ContextePresencesClasse.Prochain);
+            Assert.Equal("presences", cleDemandee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+            ContextePresencesClasse.Prochain = null;
         }
     }
 }

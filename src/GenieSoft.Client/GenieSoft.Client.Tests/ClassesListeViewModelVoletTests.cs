@@ -56,6 +56,15 @@ public class ClassesListeViewModelVoletTests
         public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
+    private sealed class FakePresenceRepository : IPresenceRepository
+    {
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PresenceApiDto>>([]);
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     private sealed class FakeEleveRepository : IEleveRepository
     {
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
@@ -198,7 +207,7 @@ public class ClassesListeViewModelVoletTests
             var ficheVm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
             Assert.Equal(carte.Nom, ficheVm.NomAffiche);
             Assert.Equal(carte.TypeEnseignementLibelle, ficheVm.TypeAffiche);
             Assert.Equal(carte.TexteEffectif, ficheVm.EffectifAffiche);
