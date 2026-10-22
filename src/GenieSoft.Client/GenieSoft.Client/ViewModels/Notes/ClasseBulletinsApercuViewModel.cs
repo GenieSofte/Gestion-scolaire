@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
@@ -33,14 +34,16 @@ public sealed partial class ClasseBulletinsApercuViewModel : ModalViewModelBase<
     {
         NomClasse = nomClasse;
 
-        foreach (var bulletin in bulletins)
+        // Une ligne par élève : la DERNIÈRE version de son bulletin (une régénération ajoute une version, elle ne
+        // remplace pas l'ancienne), triée par nom — c'est aussi l'ordre de « précédent / suivant » sur le bulletin et
+        // celui des pages d'un export de la classe (RAPPORT.md §117).
+        foreach (var bulletin in ServiceDocumentsBulletin.DernieresVersions(bulletins, elevesParId))
         {
-            if (!elevesParId.TryGetValue(bulletin.EleveId, out var eleve)) continue;
-
+            var eleve = elevesParId[bulletin.EleveId];
             var moyenne = bulletin.Synthese?.MoyenneGenerale;
             Lignes.Add(new EleveBulletinLigne(
                 bulletin.Id, bulletin.EleveId, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
-                moyenne is { } m ? $"{m.ToString("F1", CultureInfo.InvariantCulture).Replace('.', ',')} / 20" : "—",
+                moyenne is { } m ? $"{m.ToString("F2", CultureInfo.InvariantCulture).Replace('.', ',')} / 20" : "—",
                 LibelleStatut(bulletin.Statut)));
         }
     }

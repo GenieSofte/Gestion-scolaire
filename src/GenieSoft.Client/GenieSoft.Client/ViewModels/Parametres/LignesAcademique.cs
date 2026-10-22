@@ -124,7 +124,7 @@ public sealed class LigneTypeEvaluation
 
     public bool EstPersonnalise => !Type.Systeme;
 
-    public string OrigineTexte => Type.Systeme ? "Fourni par GénieSoft" : "Propre à votre établissement";
+    public string OrigineTexte => Type.Systeme ? "Fourni par GénieSchool" : "Propre à votre établissement";
 }
 
 public sealed class LigneStatut
@@ -158,7 +158,7 @@ public sealed class LigneStatut
         _ => string.Empty,
     };
 
-    public string OrigineTexte => EstSysteme ? "Fourni par GénieSoft" : "Propre à votre établissement";
+    public string OrigineTexte => EstSysteme ? "Fourni par GénieSchool" : "Propre à votre établissement";
 }
 
 public sealed class LigneFiliere

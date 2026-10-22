@@ -462,7 +462,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
                 NavigationDemandee?.Invoke(this, "recu");
                 break;
             case TypeDocument.Bulletin when ligne.BulletinId is { } bulletinId:
-                ContexteBulletin.Prochain = (bulletinId, ligne.EleveId);
+                ContexteBulletin.Ouvrir((bulletinId, ligne.EleveId), new OrigineBulletin("documents", "Documents"));
                 NavigationDemandee?.Invoke(this, "bulletin");
                 break;
         }

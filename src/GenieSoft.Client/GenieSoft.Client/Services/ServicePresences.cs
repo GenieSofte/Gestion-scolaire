@@ -56,7 +56,7 @@ public sealed record HistoriquePresenceApiDto(
     StatutJustificationApi? AncienneJustification, StatutJustificationApi? NouvelleJustification,
     Guid? ModifiePar, DateTime DateAction);
 
-/// <summary>Appelle les endpoints de gestion des présences de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des présences de l'Api GénieSchool.</summary>
 public sealed class ServicePresences : ServiceApiBase, IPresenceRepository
 {
     /// <summary>Liste les présences de l'établissement du poste courant.</summary>

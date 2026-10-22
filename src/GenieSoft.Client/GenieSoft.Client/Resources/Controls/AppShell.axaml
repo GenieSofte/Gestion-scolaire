@@ -22,6 +22,18 @@
        Sage700Brush). -->
   <SolidColorBrush x:Key="SidebarBgBrush">#1E4636</SolidColorBrush>
 
+  <!-- Échelle d'encre propre à la sidebar (RAPPORT.md §112). Le fond étant
+       FIXE (#1E4636) dans les deux thèmes, les encres du thème (InkMuted,
+       InkFaint, dont les ratios annoncés dans Theme.*.axaml sont calculés
+       « sur Paper ») ne s'y appliquent pas : #9AA8A0 donnait 4,27:1 et
+       #7D8C83 seulement 3,00:1 sur ce fond. Ratios mesurés sur #1E4636 :
+       Ink 10,14:1 (AAA) ; Muted 7,69:1 (AAA) ; Faint 5,89:1 (AA, texte
+       12 px : titres de groupes, rôle de l'utilisateur). AppShellContrasteTests
+       relit ces valeurs dans le rendu et échoue sous 4,5:1. -->
+  <SolidColorBrush x:Key="SidebarInkBrush">#FBFAF7</SolidColorBrush>
+  <SolidColorBrush x:Key="SidebarInkMutedBrush">#D8DDD8</SolidColorBrush>
+  <SolidColorBrush x:Key="SidebarInkFaintBrush">#B9C4BD</SolidColorBrush>
+
   <!-- §3, design-system.css:72-186 (tâche « coquille + primitives », P2a).
        Grid deux colonnes (SidebarW puis *) : sidebar en colonne 0, Content
        (la page hôte) en colonne 1 — c'est TOUT ce qu'un futur écran métier
@@ -81,15 +93,23 @@
                sync-status ; Avatar.axaml : avatar "HG") retrouve bien CETTE
                valeur locale pour tout élément logé ici, sans rien changer
                au reste de l'appli. -->
+          <!-- TextElement.Foreground (RAPPORT.md §112) : tout TextBlock SANS
+               Foreground explicite de la sidebar (nom de marque, nom de
+               l'utilisateur...) héritait de la couleur du THÈME, résolue plus
+               haut que ce panneau : en thème clair, #12211B sur #1E4636, donc
+               quasi illisible (les Foreground explicites, eux, lisaient bien
+               l'encre locale ci-dessous). L'encre de la sidebar est maintenant
+               posée ici, une fois, pour toute la descendance. -->
           <Border Grid.Column="0"
                   Background="{DynamicResource SidebarBgBrush}"
+                  TextElement.Foreground="{DynamicResource InkBrush}"
                   BorderBrush="{DynamicResource LineBrush}"
                   BorderThickness="0,0,1,0">
             <Border.Resources>
               <ResourceDictionary>
-                <SolidColorBrush x:Key="InkBrush">#FBFAF7</SolidColorBrush>
-                <SolidColorBrush x:Key="InkMutedBrush">#9AA8A0</SolidColorBrush>
-                <SolidColorBrush x:Key="InkFaintBrush">#7D8C83</SolidColorBrush>
+                <StaticResource x:Key="InkBrush" ResourceKey="SidebarInkBrush" />
+                <StaticResource x:Key="InkMutedBrush" ResourceKey="SidebarInkMutedBrush" />
+                <StaticResource x:Key="InkFaintBrush" ResourceKey="SidebarInkFaintBrush" />
                 <SolidColorBrush x:Key="SurfaceSunkenBrush">#24523B</SolidColorBrush>
                 <SolidColorBrush x:Key="LineStrongBrush">#4C7560</SolidColorBrush>
                 <SolidColorBrush x:Key="SageTintBrush">#2A5943</SolidColorBrush>
@@ -101,35 +121,67 @@
               <!-- .sidebar-brand (:91-101). "G" recopié tel quel
                    (sidebar-brand-mark, eleves.html:18) : la maquette ne
                    tokenise jamais l'initiale de marque, c'est un texte
-                   libre comme "GénieSoft" juste à côté. -->
-              <StackPanel Grid.Row="0"
-                          Orientation="Horizontal"
-                          Spacing="{DynamicResource Space3}"
-                          VerticalAlignment="Center">
-                <StackPanel.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                           ConverterParameter="Space4,Space6,Space4" />
-                </StackPanel.Margin>
-                <Border Width="{DynamicResource BrandMark}"
-                        Height="{DynamicResource BrandMark}"
-                        CornerRadius="{DynamicResource RadiusControl}"
-                        Background="{DynamicResource Sage600Brush}">
-                  <TextBlock Text="G"
-                             Foreground="{DynamicResource PaperBrush}"
-                             FontWeight="{DynamicResource WeightBold}"
-                             FontSize="{DynamicResource TextMd}"
-                             HorizontalAlignment="Center"
-                             VerticalAlignment="Center" />
-                </Border>
-                <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
-                     (design-system.css §15, @media max-width:1024px). -->
-                <TextBlock Text="GénieSoft"
-                           FontWeight="{DynamicResource WeightSemibold}"
-                           FontSize="{DynamicResource TextMd}"
-                           VerticalAlignment="Center"
-                           IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
-              </StackPanel>
+                   libre comme "GénieSchool" juste à côté. -->
+              <!-- Présentation de la marque (RAPPORT.md §112) :
+                   - en-tête de 64 px de haut, filet fin dessous ;
+                   - pastille CLAIRE (InkBrush de la sidebar) portant un "G"
+                     vert foncé : 10,14:1 contre le fond dans les DEUX thèmes
+                     (l'ancienne pastille Sage600 ne faisait que 1,66:1 en
+                     thème clair, quasi invisible) ;
+                   - déplié : pastille centrée sur la colonne des icônes de
+                     navigation (barre active 3 px + marges 12 + 12 + 12 =
+                     icône à 39 px, 20 px de large, centre à 49 px ; pastille
+                     de 32 px => marge gauche 33 px) et nom aligné sur le
+                     début des libellés (71 px : d'où l'écart de 6 px,
+                     littéral non tokenisé) ;
+                   - replié (72 px) : pastille seule, centrée sur la colonne
+                     des icônes (voir Button.nav-item.replie). -->
+              <Border Grid.Row="0"
+                      Height="64"
+                      BorderBrush="#1FFBFAF7"
+                      BorderThickness="0,0,0,1">
+                <Grid>
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="6"
+                              Margin="33,0,12,0"
+                              VerticalAlignment="Center"
+                              IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}">
+                    <Border Width="{DynamicResource BrandMark}"
+                            Height="{DynamicResource BrandMark}"
+                            CornerRadius="{DynamicResource RadiusControl}"
+                            Background="{DynamicResource InkBrush}">
+                      <TextBlock Text="G"
+                                 Foreground="{DynamicResource SidebarBgBrush}"
+                                 FontWeight="{DynamicResource WeightBold}"
+                                 FontSize="{DynamicResource TextMd}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Border>
+                    <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
+                         (design-system.css §15, @media max-width:1024px). -->
+                    <TextBlock Text="GénieSchool"
+                               FontWeight="{DynamicResource WeightSemibold}"
+                               FontSize="{DynamicResource TextLg}"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                  <!-- Variante repliée : même pastille, seule et centrée. -->
+                  <Border Width="{DynamicResource BrandMark}"
+                          Height="{DynamicResource BrandMark}"
+                          CornerRadius="{DynamicResource RadiusControl}"
+                          Background="{DynamicResource InkBrush}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Margin="3,0,0,0"
+                          IsVisible="{TemplateBinding EstReplie}">
+                    <TextBlock Text="G"
+                               Foreground="{DynamicResource SidebarBgBrush}"
+                               FontWeight="{DynamicResource WeightBold}"
+                               FontSize="{DynamicResource TextMd}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+              </Border>
 
               <!-- .sidebar-search (:106-116). Ouvre désormais la vraie palette de recherche
                    globale (RAPPORT.md §91, RecherchePaletteView) — élèves/enseignants/classes/
@@ -140,8 +192,12 @@
                       Command="{Binding OuvrirRechercheCommand, RelativeSource={RelativeSource TemplatedParent}}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
                   <controls:Icon Grid.Column="0" Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Grid.Column="1" Text="Rechercher…" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                  <TextBlock Grid.Column="2" Text="⌘K" FontSize="{DynamicResource TextXs}" VerticalAlignment="Center" />
+                  <!-- Masqués sidebar repliée (RAPPORT.md §112) : sans cela, un fragment de « ⌘K »
+                       dépassait à droite du bouton de 47 px (« : » coupé, constaté au rendu). -->
+                  <TextBlock Grid.Column="1" Text="Rechercher…" VerticalAlignment="Center" HorizontalAlignment="Left"
+                             IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
+                  <TextBlock Grid.Column="2" Text="⌘K" FontSize="{DynamicResource TextXs}" VerticalAlignment="Center"
+                             IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
                 </Grid>
               </Button>
 
@@ -198,9 +254,10 @@
                                    comparaison de chaîne ici. -->
                               <Button Classes="nav-item"
                                       Classes.actif="{Binding EstActif}"
+                                      Classes.replie="{Binding $parent[controls:AppShell].EstReplie}"
                                       Command="{Binding $parent[controls:AppShell].NaviguerCommand}"
                                       CommandParameter="{Binding Cle}">
-                                <Grid ColumnDefinitions="3,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                                <Grid ColumnDefinitions="3,Auto,*,Auto">
                                   <!-- .nav-item.is-active::before (:134-137).
                                        Colonne fixe 3px (jamais Auto) pour
                                        que la présence/absence de la barre ne
@@ -281,7 +338,13 @@
                                     VerticalAlignment="Top"
                                     Data="{TemplateBinding EtatSynchroIcone, Converter={StaticResource RessourceEnGeometrie}}"
                                     Size="{DynamicResource IconSm}"
-                                    Foreground="{DynamicResource Sage600Brush}" />
+                                    Foreground="{DynamicResource InkFaintBrush}" />
+                    <!-- InkFaintBrush de la sidebar (5,89:1) et non Sage600Brush (RAPPORT.md §112) :
+                         Sage600 est une couleur du THÈME, #2D6A4F en thème clair, soit 1,66:1 sur le
+                         fond vert foncé fixe et 1,40:1 sur le bouton : l'icône d'état était invisible. Le signal reste
+                         discret (même teinte pour tous les états, la forme seule les distingue).
+                         L'icône du panneau déroulant, plus bas, est posée sur une surface claire
+                         et garde Sage600Brush. -->
                     <TextBlock Grid.Column="1"
                                TextWrapping="Wrap"
                                Text="{TemplateBinding EtatSynchroTexte}"

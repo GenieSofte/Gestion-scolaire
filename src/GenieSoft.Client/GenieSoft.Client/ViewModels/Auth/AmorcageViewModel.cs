@@ -9,7 +9,7 @@ using GenieSoft.Domain.Regles;
 namespace GenieSoft.Client.ViewModels.Auth;
 
 /// <summary>
-/// Alimente AmorcageView : outil de provisionnement interne GénieSoft (jamais
+/// Alimente AmorcageView : outil de provisionnement interne GénieSchool (jamais
 /// une auto-inscription publique — l'Api exige la clé secrète d'amorçage,
 /// voir AmorcageController). Contrairement à ConnexionViewModel, un succès ne
 /// déclenche PAS de connexion automatique ni de redirection : ce poste est

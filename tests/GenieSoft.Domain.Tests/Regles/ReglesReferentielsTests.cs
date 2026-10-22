@@ -57,7 +57,7 @@ public class ReglesReferentielsTests
     {
         var resultat = ReglesTypeEvaluation.Valider("examen", "Mon examen", [Examen]);
 
-        Assert.Equal("Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre.", resultat.Erreur("Code"));
+        Assert.Equal("Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre.", resultat.Erreur("Code"));
         Assert.Equal("EXAMEN", ReglesTypeEvaluation.NormaliserCode("  examen "));
     }
 
@@ -135,7 +135,7 @@ public class ReglesReferentielsTests
     {
         var existants = new[] { new TypeFiliereExistant("CAP", "Certificat d'aptitude professionnelle", true) };
 
-        Assert.Equal("Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre.", ReglesFiliere.ValiderTypeFiliere("cap", "Autre", existants).Erreur("Code"));
+        Assert.Equal("Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre.", ReglesFiliere.ValiderTypeFiliere("cap", "Autre", existants).Erreur("Code"));
         Assert.StartsWith("Le code ne peut contenir que", ReglesFiliere.ValiderTypeFiliere("MON TYPE", "Autre", existants).Erreur("Code"));
         Assert.Equal("Un type de filière équivalent existe déjà.", ReglesFiliere.ValiderTypeFiliere("CFPT", "certificat d'aptitude professionnelle", existants).Erreur("Nom"));
         Assert.True(ReglesFiliere.ValiderTypeFiliere("cfpt", "Formation courte", existants).EstValide);

@@ -76,7 +76,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
 
         var periode = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
         if (periode.Systeme)
-            throw new DomainException($"« {periode.Libelle} » est une période de frais fournie par GénieSoft et ne peut pas être archivée.");
+            throw new DomainException($"« {periode.Libelle} » est une période de frais fournie par GénieSchool et ne peut pas être archivée.");
         if (periode.EstSupprime)
             return;
 
@@ -113,7 +113,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
 
         var periode = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
         if (periode.Systeme)
-            throw new DomainException($"« {periode.Libelle} » est une période de frais fournie par GénieSoft et ne peut pas être renommée.");
+            throw new DomainException($"« {periode.Libelle} » est une période de frais fournie par GénieSchool et ne peut pas être renommée.");
         if (periode.EstSupprime)
             throw new DomainException($"« {periode.Libelle} » est archivée : restaurez-la avant de la renommer.");
 

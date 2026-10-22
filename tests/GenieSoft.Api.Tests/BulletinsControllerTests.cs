@@ -127,7 +127,8 @@ public class BulletinsControllerTests
         var bulletin = liste!.Single(b => b.EleveId == scenario.EleveId);
 
         Assert.Equal(1, bulletin.Version);
-        Assert.Equal(StatutBulletin.Publie, bulletin.Statut);
+        // Générer ne publie jamais (RAPPORT.md §114, F8), même avec le gabarit système sans validation préalable.
+        Assert.Equal(StatutBulletin.Genere, bulletin.Statut);
         var ligne = bulletin.Lignes.Single(l => l.MatiereId == scenario.MatiereId);
         Assert.Equal("Amadou Ibrahim", ligne.NomEnseignant);
         Assert.Equal(2m, ligne.Coefficient);
@@ -158,7 +159,7 @@ public class BulletinsControllerTests
     }
 
     [Fact]
-    public async Task Publier_refuse_une_seconde_publication_quand_le_gabarit_systeme_publie_immediatement()
+    public async Task Avec_le_gabarit_systeme_la_publication_reste_explicite_et_une_seconde_est_refusee()
     {
         var client = await ObtenirClientAuthentifieAsync("bulletin-publier-refus");
         var scenario = await CreerScenarioAvecUneMatiereNoteeAsync(client, "bulletin-publier-refus");
@@ -167,10 +168,48 @@ public class BulletinsControllerTests
         var liste = await client.GetFromJsonAsync<List<BulletinDto>>($"/api/bulletins?eleveId={scenario.EleveId}");
         var bulletinId = liste!.Single().Id;
 
-        // Le gabarit système par défaut publie immédiatement (ValidationAvantPublication=false) : la publication explicite doit donc être refusée.
+        // Avant le §114 (F8), le gabarit système publiait dès la génération et cette première publication était refusée : elle est désormais le seul moyen de publier.
         var publication = await client.PostAsJsonAsync($"/api/bulletins/{bulletinId}/publier", new PublierBulletinRequeteApi("Commentaire", "Décision"));
+        Assert.Equal(HttpStatusCode.NoContent, publication.StatusCode);
 
-        Assert.Equal(HttpStatusCode.BadRequest, publication.StatusCode);
+        var secondePublication = await client.PostAsJsonAsync($"/api/bulletins/{bulletinId}/publier", new PublierBulletinRequeteApi("Autre", "Autre"));
+        Assert.Equal(HttpStatusCode.BadRequest, secondePublication.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generer_refuse_400_une_matiere_notee_sans_coefficient_pour_le_niveau()
+    {
+        // RAPPORT.md §114, F5 : plus de coefficient 1 en silence. Le refus a lieu dès le calcul des synthèses, qui précède la génération.
+        var client = await ObtenirClientAuthentifieAsync("bulletin-sans-coefficient");
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi("6e-sans-coef", Cycle.College));
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>();
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi(
+            "2025-2026-sans-coef", new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
+            "6e Y", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>();
+        var reponsePeriode = await client.PostAsJsonAsync("/api/periodes-notation", new CreerPeriodeNotationRequeteApi(
+            anneeScolaireId, "Trimestre 1 sans coef", new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc)));
+        var periodeId = await reponsePeriode.Content.ReadFromJsonAsync<Guid>();
+        var matiereId = await (await client.PostAsJsonAsync("/api/matieres", new CreerMatiereRequeteApi("Physique sans coef", null))).Content.ReadFromJsonAsync<Guid>();
+        var statutEnseignantId = await (await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi("TITU-sans-coef", "Titulaire"))).Content.ReadFromJsonAsync<Guid>();
+        var enseignantId = await (await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Moussa", "Garba", statutEnseignantId, null, null, null, null, null))).Content.ReadFromJsonAsync<Guid>();
+        var typeId = await (await client.PostAsJsonAsync("/api/types-evaluation", new CreerTypeEvaluationRequeteApi("DEVOIR-sans-coef", "Devoir"))).Content.ReadFromJsonAsync<Guid>();
+        var evalId = await (await client.PostAsJsonAsync("/api/evaluations", new CreerEvaluationRequeteApi(
+            periodeId, classeId, matiereId, enseignantId, typeId, "Devoir sans coef", new DateTime(2025, 10, 1, 0, 0, 0, DateTimeKind.Utc), 20, 1))).Content.ReadFromJsonAsync<Guid>();
+        var statutEleveId = await (await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi("INSCRIT-sans-coef", "Inscrit"))).Content.ReadFromJsonAsync<Guid>();
+        var eleveId = await (await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi(
+            "MAT-sans-coef", "Awa", "Issa", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), statutEleveId, null))).Content.ReadFromJsonAsync<Guid>();
+        (await client.PostAsJsonAsync("/api/inscriptions", new CreerInscriptionRequeteApi(eleveId, anneeScolaireId, classeId, TypeInscription.Nouvelle))).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/notes", new CreerNoteRequeteApi(evalId, eleveId, 12m, false))).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/evaluations/{evalId}/soumettre", content: null)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/evaluations/{evalId}/valider", content: null)).EnsureSuccessStatusCode();
+
+        var synthese = await client.PostAsJsonAsync("/api/syntheses-periode/generer", new GenererSynthesesPeriodeRequeteApi(classeId, periodeId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, synthese.StatusCode);
+        Assert.Contains("Physique sans coef", await synthese.Content.ReadAsStringAsync());
     }
 
     [Fact]

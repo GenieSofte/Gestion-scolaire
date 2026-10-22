@@ -28,7 +28,7 @@ public class BulletinCalculateurTests
     }
 
     [Fact]
-    public void CalculerLignesParMatiere_departage_les_egalites_par_eleve_id_croissant()
+    public void CalculerLignesParMatiere_donne_le_meme_rang_aux_ex_aequo()
     {
         var matiereA = Guid.NewGuid();
         var eleveMin = Guid.Parse("00000000-0000-0000-0000-000000000001");
@@ -41,8 +41,9 @@ public class BulletinCalculateurTests
 
         var resultat = BulletinCalculateur.CalculerLignesParMatiere(moyennes);
 
+        // Égalité : même rang pour les deux, plus de départage par identifiant (RAPPORT.md §114, F2).
         Assert.Equal(1, resultat[eleveMin].Single().RangMatiere);
-        Assert.Equal(2, resultat[eleveMax].Single().RangMatiere);
+        Assert.Equal(1, resultat[eleveMax].Single().RangMatiere);
     }
 
     [Fact]

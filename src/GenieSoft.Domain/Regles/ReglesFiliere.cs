@@ -7,7 +7,7 @@ public sealed record FiliereExistante(Guid Id, string Nom, Guid TypeFiliereId);
 public sealed record TypeFiliereExistant(string Code, string Nom, bool Systeme);
 
 /// <summary>Règles des filières professionnelles et de leurs types (RAPPORT.md §96, Phase 1) : noms propres et uniques (une filière
-/// est unique DANS son type), code de type en majuscules sans espace et unique y compris face aux types fournis par GénieSoft.</summary>
+/// est unique DANS son type), code de type en majuscules sans espace et unique y compris face aux types fournis par GénieSchool.</summary>
 public static class ReglesFiliere
 {
     public const string ChampNom = "Nom";
@@ -75,7 +75,7 @@ public static class ReglesFiliere
             if (identique is not null)
             {
                 resultat.AjouterErreur(ChampCode, identique.Systeme
-                    ? "Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre."
+                    ? "Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre."
                     : "Un type de filière avec ce code existe déjà.");
             }
         }

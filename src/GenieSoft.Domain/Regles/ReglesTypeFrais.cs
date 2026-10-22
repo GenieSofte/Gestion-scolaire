@@ -14,7 +14,7 @@ public static class ReglesTypeFrais
 
     public const int LongueurMax = 60;
 
-    /// <summary>Nombre maximal de types de frais ACTIFS (fournis par GénieSoft compris).</summary>
+    /// <summary>Nombre maximal de types de frais ACTIFS (fournis par GénieSchool compris).</summary>
     public const int NombreMax = 30;
 
     /// <param name="actifs">Les types non archivés (système compris).</param>

@@ -21,7 +21,9 @@ public class GenererSynthesesPeriodeHandlerTests
         IReadOnlyList<Evaluation>? evaluations = null,
         IReadOnlyList<Note>? notes = null,
         IReadOnlyList<CoefficientMatiere>? coefficients = null,
-        IReadOnlyList<SynthesePeriodeEleve>? synthesesExistantes = null)
+        IReadOnlyList<SynthesePeriodeEleve>? synthesesExistantes = null,
+        IReadOnlyCollection<Guid>? elevesPartis = null,
+        IReadOnlyList<TypeEvaluation>? types = null)
     {
         var classes = new Mock<IClasseRepository>();
         classes.Setup(c => c.ObtenirParIdAsync(ctx.ClasseId, ctx.EtablissementId, It.IsAny<CancellationToken>()))
@@ -43,9 +45,28 @@ public class GenererSynthesesPeriodeHandlerTests
         notesRepo.Setup(n => n.ObtenirToutesAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(notes ?? new List<Note>());
 
+        // Par défaut, chaque matière évaluée a un coefficient 1 : un coefficient manquant est désormais refusé (§114, F5).
+        var coefficientsParDefaut = (evaluations ?? new List<Evaluation>()).Select(e => e.MatiereId).Distinct()
+            .Select(m => new CoefficientMatiere(ctx.EtablissementId, m, ctx.NiveauClasseId, ctx.AnneeScolaireId, 1m))
+            .ToList();
         var coefficientsRepo = new Mock<ICoefficientMatiereRepository>();
         coefficientsRepo.Setup(c => c.ObtenirTousAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(coefficients ?? new List<CoefficientMatiere>());
+            .ReturnsAsync(coefficients ?? coefficientsParDefaut);
+
+        // Chaque inscrit a une fiche élève active, sauf ceux déclarés partis.
+        var elevesRepo = new Mock<IEleveRepository>();
+        elevesRepo.Setup(e => e.ObtenirTousAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((inscriptions ?? new List<Inscription>()).Select(i => i.EleveId).Distinct().Select(id =>
+            {
+                var eleve = new Eleve(id, ctx.EtablissementId, "M-" + id.ToString("N")[..6], "Prénom", "NOM", DateTime.UtcNow.AddYears(-12), Guid.NewGuid());
+                if (elevesPartis?.Contains(id) == true)
+                    eleve.ChangerStatut(Guid.NewGuid(), compteCommeActif: false, DateTime.UtcNow);
+                return eleve;
+            }).ToList());
+
+        var matieresRepo = new Mock<IMatiereRepository>();
+        matieresRepo.Setup(m => m.ObtenirToutesAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Matiere>());
 
         syntheses = new Mock<ISynthesePeriodeEleveRepository>();
         syntheses.Setup(s => s.ObtenirTousAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
@@ -55,7 +76,57 @@ public class GenererSynthesesPeriodeHandlerTests
 
         return new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, uow.Object);
+            coefficientsRepo.Object, syntheses.Object, elevesRepo.Object, matieresRepo.Object, TypesEvaluationVides(types), uow.Object);
+    }
+
+    /// <summary>Aucun type d'évaluation connu : toutes les évaluations comptent dans les notes de classe (déduction
+    /// prudente de ClassementProvisoire), comme avant le moteur unique.</summary>
+    private static ITypeEvaluationRepository TypesEvaluationVides(IReadOnlyList<TypeEvaluation>? connus = null)
+    {
+        var types = new Mock<ITypeEvaluationRepository>();
+        types.Setup(r => r.ObtenirTousAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(connus ?? new List<TypeEvaluation>());
+        return types.Object;
+    }
+
+    /// <summary>Moteur unique (RAPPORT.md §116) : la composition forme sa propre composante, comme sur le bulletin papier —
+    /// moyenne de la matière = (moyenne des devoirs + composition) ÷ 2 = (10 + 14) ÷ 2 = 12, et non plus la moyenne des
+    /// trois notes mélangées (11,33).</summary>
+    [Fact]
+    public async Task Handle_fait_la_moyenne_des_notes_de_classe_et_de_la_composition()
+    {
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var maths = Guid.NewGuid();
+        var devoir = new TypeEvaluation("DEV", "Devoir surveillé", false, ctx.EtablissementId);
+        var composition = new TypeEvaluation("COMP", "Composition", false, ctx.EtablissementId);
+
+        Evaluation Evaluation(TypeEvaluation type, string nom)
+        {
+            var evaluation = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, maths, Guid.NewGuid(), type.Id, nom, DateTime.UtcNow, noteMaximale: 20);
+            evaluation.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+            evaluation.Valider(Guid.NewGuid(), DateTime.UtcNow);
+            return evaluation;
+        }
+
+        var d1 = Evaluation(devoir, "Devoir 1");
+        var d2 = Evaluation(devoir, "Devoir 2");
+        var compo = Evaluation(composition, "Composition");
+        var notes = new List<Note>
+        {
+            new(ctx.EtablissementId, d1.Id, eleve, valeur: 8m),
+            new(ctx.EtablissementId, d2.Id, eleve, valeur: 12m),
+            new(ctx.EtablissementId, compo.Id, eleve, valeur: 14m),
+        };
+        var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
+
+        var handler = CreerHandler(ctx, out var syntheses,
+            evaluations: new List<Evaluation> { d1, d2, compo }, notes: notes, inscriptions: inscriptions, types: new List<TypeEvaluation> { devoir, composition });
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        Assert.Equal(12m, Assert.Single(captures).MoyenneGenerale);
     }
 
     [Fact]
@@ -201,7 +272,7 @@ public class GenererSynthesesPeriodeHandlerTests
     }
 
     [Fact]
-    public async Task Handle_utilise_un_coefficient_par_defaut_de_1_si_aucune_correspondance()
+    public async Task Handle_refuse_un_coefficient_manquant_au_lieu_de_compter_1()
     {
         var ctx = Contexte();
         var eleve = Guid.NewGuid();
@@ -214,14 +285,109 @@ public class GenererSynthesesPeriodeHandlerTests
         var notes = new List<Note> { new(ctx.EtablissementId, evaluation.Id, eleve, valeur: 14m) };
         var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
 
-        // Aucun CoefficientMatiere fourni -> coefficient par défaut = 1
+        var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { evaluation }, notes: notes,
+            inscriptions: inscriptions, coefficients: new List<CoefficientMatiere>());
+
+        var erreur = await Assert.ThrowsAsync<ErreurValidationException>(() =>
+            handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));
+        Assert.Contains("coefficient", string.Join(" ", erreur.Erreurs));
+        syntheses.Verify(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_donne_le_meme_rang_aux_ex_aequo_et_saute_le_suivant()
+    {
+        var ctx = Contexte();
+        var matiere = Guid.NewGuid();
+        var evaluation = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, matiere, Guid.NewGuid(), Guid.NewGuid(), "Devoir 1", DateTime.UtcNow, noteMaximale: 20);
+        evaluation.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        evaluation.Valider(Guid.NewGuid(), DateTime.UtcNow);
+
+        var eleves = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToList();
+        var valeurs = new[] { 15m, 12.4m, 12.4m, 9m };
+        var notes = eleves.Select((e, i) => new Note(ctx.EtablissementId, evaluation.Id, e, valeur: valeurs[i])).ToList();
+        var inscriptions = eleves.Select(e => new Inscription(ctx.EtablissementId, e, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle)).ToList();
+
         var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { evaluation }, notes: notes, inscriptions: inscriptions);
         var captures = new List<SynthesePeriodeEleve>();
         syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
 
         await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
 
-        Assert.Equal(14.00m, captures.Single().MoyenneGenerale);
+        Assert.Equal(new int?[] { 1, 2, 2, 4 }, eleves.Select(e => captures.Single(c => c.EleveId == e).Rang).ToArray());
+    }
+
+    [Fact]
+    public async Task Handle_ne_classe_pas_un_eleve_parti_et_ne_le_compte_pas_dans_leffectif()
+    {
+        var ctx = Contexte();
+        var matiere = Guid.NewGuid();
+        var evaluation = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, matiere, Guid.NewGuid(), Guid.NewGuid(), "Devoir 1", DateTime.UtcNow, noteMaximale: 20);
+        evaluation.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        evaluation.Valider(Guid.NewGuid(), DateTime.UtcNow);
+
+        var present = Guid.NewGuid();
+        var parti = Guid.NewGuid();
+        var notes = new List<Note>
+        {
+            new(ctx.EtablissementId, evaluation.Id, present, valeur: 10m),
+            new(ctx.EtablissementId, evaluation.Id, parti, valeur: 18m),
+        };
+        var inscriptions = new[] { present, parti }
+            .Select(e => new Inscription(ctx.EtablissementId, e, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle)).ToList();
+
+        var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { evaluation }, notes: notes,
+            inscriptions: inscriptions, elevesPartis: new[] { parti });
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        var synthesePresent = captures.Single(c => c.EleveId == present);
+        var synthesesParti = captures.Single(c => c.EleveId == parti);
+        Assert.Equal(1, synthesePresent.Rang);
+        Assert.Equal(1, synthesePresent.EffectifClasse);
+        Assert.Null(synthesesParti.Rang);
+        Assert.Equal(18m, synthesesParti.MoyenneGenerale);
+    }
+
+    [Fact]
+    public async Task Handle_narrondit_pas_les_moyennes_de_matiere_avant_la_moyenne_generale()
+    {
+        // Bulletin réel 1 (RAPPORT.md §114.4), réduit à deux matières : Anglais 12,375 (coef 2) et Mathématiques 7,375 (coef 5).
+        // Exact : (24,75 + 36,875) / 7 = 8,8036 → 8,80. Avec arrondi intermédiaire : (12,38×2 + 7,38×5) / 7 = 8,8086 → 8,81.
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var anglais = Guid.NewGuid();
+        var maths = Guid.NewGuid();
+        Evaluation Eval(Guid matiere)
+        {
+            var e = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, matiere, Guid.NewGuid(), Guid.NewGuid(), "Devoir", DateTime.UtcNow, noteMaximale: 20);
+            e.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+            e.Valider(Guid.NewGuid(), DateTime.UtcNow);
+            return e;
+        }
+        var a1 = Eval(anglais); var a2 = Eval(anglais); var m1 = Eval(maths); var m2 = Eval(maths);
+        var notes = new List<Note>
+        {
+            new(ctx.EtablissementId, a1.Id, eleve, valeur: 13m), new(ctx.EtablissementId, a2.Id, eleve, valeur: 11.75m),
+            new(ctx.EtablissementId, m1.Id, eleve, valeur: 8m), new(ctx.EtablissementId, m2.Id, eleve, valeur: 6.75m),
+        };
+        var coefficients = new List<CoefficientMatiere>
+        {
+            new(ctx.EtablissementId, anglais, ctx.NiveauClasseId, ctx.AnneeScolaireId, 2m),
+            new(ctx.EtablissementId, maths, ctx.NiveauClasseId, ctx.AnneeScolaireId, 5m),
+        };
+        var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
+
+        var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { a1, a2, m1, m2 }, notes: notes,
+            coefficients: coefficients, inscriptions: inscriptions);
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        Assert.Equal(8.80m, captures.Single().MoyenneGenerale);
     }
 
     [Fact]
@@ -241,7 +407,7 @@ public class GenererSynthesesPeriodeHandlerTests
         Assert.Null(synthese.MoyenneGenerale);
         Assert.Null(synthese.Rang);
         Assert.Equal("{}", synthese.MoyennesMatieres);
-        Assert.Equal(1, synthese.EffectifClasse);
+        Assert.Equal(0, synthese.EffectifClasse); // l'effectif ne compte que les élèves classés (§114, F6)
     }
 
     [Fact]
@@ -275,7 +441,7 @@ public class GenererSynthesesPeriodeHandlerTests
 
         var handler = new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, uow.Object);
+            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));
@@ -300,7 +466,7 @@ public class GenererSynthesesPeriodeHandlerTests
 
         var handlerReel = new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, uow.Object);
+            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handlerReel.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));

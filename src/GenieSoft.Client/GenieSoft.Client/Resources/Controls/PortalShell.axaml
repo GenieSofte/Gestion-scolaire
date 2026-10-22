@@ -46,7 +46,7 @@
                 <!-- .portal-brand/.portal-brand-mark (:26-38) : pastille "G"
                      28×28 (littéral non tokenisé, comme le "G" lui-même —
                      voir le commentaire équivalent d'AppShell.axaml sur son
-                     propre BrandMark/sidebar-brand-mark) + texte "GénieSoft"
+                     propre BrandMark/sidebar-brand-mark) + texte "GénieSchool"
                      en gras. -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
@@ -59,7 +59,7 @@
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                   </Border>
-                  <TextBlock Text="GénieSoft"
+                  <TextBlock Text="GénieSchool"
                              FontWeight="{DynamicResource WeightSemibold}"
                              VerticalAlignment="Center" />
                 </StackPanel>

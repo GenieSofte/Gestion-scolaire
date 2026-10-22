@@ -34,19 +34,36 @@
       <Setter Property="Grid.Column" Value="2" />
       <Setter Property="Grid.Row" Value="0" />
     </Style>
+    <Style Selector="Grid.contexte > StackPanel.c-detail">
+      <Setter Property="Grid.Column" Value="3" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+      <Setter Property="MaxWidth" Value="260" />
+    </Style>
+    <Style Selector="Grid.contexte.compact > StackPanel.c-detail">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+      <Setter Property="MaxWidth" Value="NaN" />
+    </Style>
+    <Style Selector="Border.barre-contexte">
+      <Setter Property="Padding" Value="20,14" />
+    </Style>
     <Style Selector="Grid.contexte.compact > controls|Field.f-classe">
-      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
     </Style>
     <Style Selector="Grid.contexte.compact > controls|Field.f-matiere">
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
       <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
     <Style Selector="Grid.contexte.compact > controls|Field.f-periode">
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.Row" Value="2" />
-      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
       <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
 
@@ -55,13 +72,99 @@
       <Setter Property="Height" Value="NaN" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Padding" Value="12,8" />
-      <Setter Property="MinWidth" Value="150" />
+      <Setter Property="MinWidth" Value="200" />
+      <Setter Property="MaxWidth" Value="300" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
     </Style>
+    <!-- Liste des évaluations : rangées de puces qui se replient (aucune puce cachée hors de l'écran) ; colonne pleine largeur dans le panneau de gauche. -->
+    <Style Selector="ItemsControl.liste-evaluations">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ItemsControl.liste-evaluations.large">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Vertical" Spacing="8" />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ItemsControl.liste-evaluations.large Button.puce-eval">
+      <Setter Property="MaxWidth" Value="NaN" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- Deux panneaux à partir de 1 200 px : évaluations à gauche (280 px), zone de travail à droite ; sinon l'une au-dessus de l'autre. -->
+    <Style Selector="Grid.espace-saisie > Border.panneau-evaluations">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid.espace-saisie.large > Border.panneau-evaluations">
+      <Setter Property="Grid.ColumnSpan" Value="1" />
+      <Setter Property="Width" Value="280" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Grid.espace-saisie > Border.zone-travail">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid.espace-saisie.large > Border.zone-travail">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="1" />
+    </Style>
+
+    <!-- En-tête de la carte de travail : titre | interrupteur | menu ; sous 760 px, l'interrupteur passe sous le titre (le titre n'est jamais écrasé). -->
+    <Style Selector="Grid.entete-carte > StackPanel.e-titre">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="0" />
+    </Style>
+    <Style Selector="Grid.entete-carte > Border.segments">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.Row" Value="0" />
+    </Style>
+    <Style Selector="Grid.entete-carte > Button.e-menu">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.Row" Value="0" />
+    </Style>
+    <Style Selector="Grid.entete-carte.compact > StackPanel.e-titre">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid.entete-carte.compact > Border.segments">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+    </Style>
+
+    <!-- Interrupteur de mode à deux segments : un seul contour, le segment actif est plein (rien à voir avec une puce d'évaluation, S5). -->
+    <Style Selector="Border.segments">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Button.segment">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14,6" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="Button.segment.actif">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    </Style>
+
     <Style Selector="Button.puce-eval.selectionnee">
       <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
       <Setter Property="BorderThickness" Value="2" />
@@ -87,46 +190,97 @@
       <Setter Property="BorderThickness" Value="2" />
     </Style>
 
-    <!-- Ligne de saisie : identité | note | statut sur grand écran ; identité, puis note et statut dessous, sous 760 px. -->
-    <Style Selector="Grid.ligne-saisie > StackPanel.l-identite">
+    <!-- Tableau de saisie (S9) : colonnes de largeur FIXE, identiques sur l'en-tête et chaque ligne — N° 44, Élève 280, Note 170, État 180, menu à droite.
+         Le champ de note est juste après le nom. Sous 760 px : numéro et identité sur la première ligne, note et état dessous. -->
+    <Style Selector="Border.entete-saisie">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="16,8" />
+    </Style>
+    <Style Selector="Border.entete-saisie TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.t-numero"><Setter Property="Width" Value="44" /></Style>
+    <Style Selector="TextBlock.t-eleve"><Setter Property="Width" Value="280" /></Style>
+    <Style Selector="TextBlock.t-note"><Setter Property="Width" Value="170" /></Style>
+    <Style Selector="TextBlock.t-etat"><Setter Property="Width" Value="180" /></Style>
+
+    <Style Selector="Grid.ligne-saisie > TextBlock.l-numero">
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Width" Value="44" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="Grid.ligne-saisie > StackPanel.l-identite">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Width" Value="280" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Grid.ligne-saisie > StackPanel.l-note">
-      <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Grid.Row" Value="0" />
-    </Style>
-    <Style Selector="Grid.ligne-saisie > StackPanel.l-statut">
       <Setter Property="Grid.Column" Value="2" />
       <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Width" Value="170" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.ligne-saisie > StackPanel.l-statut">
+      <Setter Property="Grid.Column" Value="3" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Width" Value="180" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.ligne-saisie > Button.l-menu">
+      <Setter Property="Grid.Column" Value="5" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Grid.ligne-saisie > TextBlock.l-erreur">
-      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.Column" Value="2" />
       <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
     </Style>
     <Style Selector="Grid.ligne-saisie.compact > StackPanel.l-identite">
-      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="Width" Value="NaN" />
+    </Style>
+    <Style Selector="Grid.ligne-saisie.compact > TextBlock.l-numero">
+      <Setter Property="Width" Value="32" />
     </Style>
     <Style Selector="Grid.ligne-saisie.compact > StackPanel.l-note">
-      <Setter Property="Grid.Column" Value="0" />
-      <Setter Property="Grid.Row" Value="1" />
-    </Style>
-    <Style Selector="Grid.ligne-saisie.compact > StackPanel.l-statut">
       <Setter Property="Grid.Column" Value="1" />
       <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Width" Value="NaN" />
+    </Style>
+    <Style Selector="Grid.ligne-saisie.compact > StackPanel.l-statut">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="Margin" Value="12,0,0,0" />
     </Style>
     <Style Selector="Grid.ligne-saisie.compact > TextBlock.l-erreur">
-      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Column" Value="1" />
       <Setter Property="Grid.Row" Value="2" />
-      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="5" />
     </Style>
 
     <Style Selector="Border.ligne-saisie-fond">
       <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Padding" Value="16,6" />
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.ligne-saisie-fond.paire">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Border.ligne-saisie-fond:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
     </Style>
 
     <!-- Barre d'actions épinglée en bas : filet haut, fond de surface. Sous 760 px, les boutons passent sous l'état. -->
@@ -206,45 +360,42 @@
             <TabItem Header="Saisie des notes">
               <StackPanel Spacing="{DynamicResource Space4}">
 
-                <!-- Contexte : classe, matière et période (de Paramètres). Verrouillé tant que des notes saisies ne sont pas enregistrées. -->
-                <Border Classes="card card-pad">
-                  <StackPanel Spacing="{DynamicResource Space3}">
-                    <Grid Classes="contexte" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto"
-                          ColumnSpacing="{DynamicResource Space4}" RowSpacing="0">
-                      <controls:Field Classes="f-classe" Label="Classe">
-                        <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
-                                  PlaceholderText="Choisir une classe…" HorizontalAlignment="Stretch">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ClasseChoix"><TextBlock Text="{Binding Libelle}" /></DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </controls:Field>
-                      <controls:Field Classes="f-matiere" Label="Matière">
-                        <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
-                                  PlaceholderText="Choisissez d'abord une classe…" HorizontalAlignment="Stretch">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </controls:Field>
-                      <controls:Field Classes="f-periode" Label="Période">
-                        <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
-                                  PlaceholderText="Choisir une période…" HorizontalAlignment="Stretch">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </controls:Field>
-                    </Grid>
-
-                    <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !ContexteModifiable}"
-                               Text="Des notes saisies ne sont pas enregistrées : enregistrez-les ou abandonnez-les (barre du bas) pour changer de classe, de matière ou de période." />
-
-                    <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding ContexteComplet}">
-                      <TextBlock Classes="card-title" Text="{Binding TitreContexte}" TextWrapping="Wrap" />
-                      <TextBlock Classes="small" Text="{Binding DetailContexte}" TextWrapping="Wrap" />
+                <!-- Contexte sur UNE ligne (RAPPORT.md §114, S1-S2) : classe, matière, période, puis enseignant et effectif. Pendant une saisie non enregistrée, les sélecteurs
+                     sont grisés et un cadenas en dit la raison dans son info-bulle : aucune phrase ne s'insère, rien ne saute. -->
+                <Border Classes="card barre-contexte">
+                  <Grid Classes="contexte" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,*,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
+                        ColumnSpacing="{DynamicResource Space4}" RowSpacing="0">
+                    <controls:Field Classes="f-classe" Label="Classe">
+                      <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
+                                PlaceholderText="Choisir une classe…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ClasseChoix"><TextBlock Text="{Binding Libelle}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <controls:Field Classes="f-matiere" Label="Matière">
+                      <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
+                                PlaceholderText="Choisissez d'abord une classe…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <controls:Field Classes="f-periode" Label="Période">
+                      <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
+                                PlaceholderText="Choisir une période…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <StackPanel Classes="c-detail" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <Border Background="Transparent" ToolTip.Tip="{Binding RaisonContexteVerrouille}" IsVisible="{Binding !ContexteModifiable}" VerticalAlignment="Center">
+                        <controls:Icon Data="{DynamicResource IconLock}" Size="{DynamicResource IconSm}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <TextBlock Classes="small" Text="{Binding DetailContexte}" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
-                  </StackPanel>
+                  </Grid>
                 </Border>
 
                 <!-- Aucun enseignant affecté : on ne peut pas créer d'évaluation. -->
@@ -276,251 +427,271 @@
                   </StackPanel>
                 </Border>
 
-                <!-- Évaluations : une puce par évaluation, avec son état en mots (Brouillon, À valider, Verrouillée). -->
-                <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AUneEvaluation}">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Classes="card-title" Text="Évaluations" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="ghost sm" Command="{Binding AjouterEvaluationCommand}" IsVisible="{Binding PeutAjouterEvaluation}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                        <TextBlock Text="Ajouter une évaluation" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
+                <!-- Deux panneaux (S4, S6) : à partir de 1 200 px, la liste des évaluations est à gauche et le tableau à droite ; en dessous, les évaluations forment
+                     des rangées de puces au-dessus du tableau. « + Ajouter une évaluation » est en dernière position de la liste. -->
+                <Grid Classes="espace-saisie" Classes.large="{Binding EstLarge}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                      ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}" IsVisible="{Binding AUneEvaluation}">
 
-                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Evaluations}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:EvaluationPuce">
-                          <Button Classes="puce-eval" Classes.selectionnee="{Binding EstSelectionnee}" ToolTip.Tip="{Binding Description}"
-                                  Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).SelectionnerEvaluationCommand}" CommandParameter="{Binding}">
-                            <StackPanel Spacing="{DynamicResource Space1}">
-                              <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
-                              <TextBlock Classes="xs" Text="{Binding Detail}" />
-                              <controls:Badge Classes.neutral="{Binding EstBrouillon}" Classes.warn="{Binding EstAValider}" Classes.success="{Binding EstVerrouillee}"
-                                              Content="{Binding EtatLibelle}" HorizontalAlignment="Left" />
+                  <Border Classes="card card-pad panneau-evaluations">
+                    <StackPanel Spacing="{DynamicResource Space3}">
+                      <TextBlock Classes="card-title" Text="Évaluations" />
+                      <ItemsControl Classes="liste-evaluations" Classes.large="{Binding EstLarge}" ItemsSource="{Binding Evaluations}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:EvaluationPuce">
+                            <Button Classes="puce-eval" Classes.selectionnee="{Binding EstSelectionnee}" ToolTip.Tip="{Binding Description}"
+                                    Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).SelectionnerEvaluationCommand}" CommandParameter="{Binding}">
+                              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="2">
+                                <TextBlock Grid.Column="0" Grid.Row="0" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap" />
+                                <controls:Badge Grid.Column="1" Grid.Row="0" Classes.neutral="{Binding EstBrouillon}" Classes.warn="{Binding EstAValider}"
+                                                Classes.success="{Binding EstVerrouillee}" Content="{Binding EtatLibelle}" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Classes="xs" TextWrapping="Wrap">
+                                  <TextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0} · {1}">
+                                      <Binding Path="DateAffichee" />
+                                      <Binding Path="Detail" />
+                                    </MultiBinding>
+                                  </TextBlock.Text>
+                                </TextBlock>
+                                <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Classes="xs" Text="{Binding Progression}" TextWrapping="Wrap" />
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding AjouterEvaluationCommand}" IsVisible="{Binding PeutAjouterEvaluation}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                          <TextBlock Text="Ajouter une évaluation" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Zone de travail : UNE carte, dont l'en-tête porte le titre, l'interrupteur de mode (S5) et le menu de l'évaluation (S8). -->
+                  <Border Classes="card zone-travail">
+                    <StackPanel>
+                      <Border Classes="card-pad" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                        <StackPanel Spacing="{DynamicResource Space3}">
+                          <Grid Classes="entete-carte" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto"
+                                ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}">
+                            <StackPanel Classes="e-titre" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
+                              <TextBlock Classes="card-title" Text="{Binding EnteteEvaluation}" TextWrapping="Wrap" IsVisible="{Binding !ModeVueEnsemble}" />
+                              <TextBlock Classes="card-title" Text="Vue d'ensemble de la matière" TextWrapping="Wrap" IsVisible="{Binding ModeVueEnsemble}" />
+                              <!-- Une seule ligne d'état (S7) : l'état et la progression ne sont plus répétés ailleurs dans la carte. -->
+                              <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space1}" IsVisible="{Binding !ModeVueEnsemble}">
+                                <controls:Badge Classes.neutral="{Binding EvaluationSelectionnee.EstBrouillon}" Classes.warn="{Binding EvaluationSelectionnee.EstAValider}"
+                                                Classes.success="{Binding EvaluationSelectionnee.EstVerrouillee}" Content="{Binding EvaluationSelectionnee.EtatLibelle}" />
+                                <TextBlock Classes="small" Text="{Binding ProgressionTexte}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                              </WrapPanel>
                             </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
+                            <!-- Interrupteur de mode à deux segments, distinct des puces d'évaluation (S5). -->
+                            <Border Classes="segments" VerticalAlignment="Top" HorizontalAlignment="Left">
+                              <StackPanel Orientation="Horizontal">
+                                <Button Classes="segment" Classes.actif="{Binding !ModeVueEnsemble}" Content="Notes" ToolTip.Tip="Saisir les notes de l'évaluation choisie"
+                                        Command="{Binding AfficherSaisieCommand}" />
+                                <Button Classes="segment" Classes.actif="{Binding ModeVueEnsemble}" Content="Vue d'ensemble" ToolTip.Tip="Toutes les évaluations de la matière, en lecture seule"
+                                        Command="{Binding AfficherVueEnsembleCommand}" />
+                              </StackPanel>
+                            </Border>
+                            <Button Classes="ghost icon e-menu" ToolTip.Tip="Actions de l'évaluation" VerticalAlignment="Top" IsVisible="{Binding !ModeVueEnsemble}">
+                              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                              <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                  <StackPanel>
+                                    <Button Classes="dropdown-item" Command="{Binding ModifierEvaluationCommand}" IsEnabled="{Binding PeutModifierEvaluation}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconEdit}" />
+                                        <TextBlock Text="Modifier l'évaluation" />
+                                      </StackPanel>
+                                    </Button>
+                                    <Button Classes="dropdown-item" Command="{Binding VoirHistoriqueEvaluationCommand}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconClock}" />
+                                        <TextBlock Text="Historique de l'évaluation" />
+                                      </StackPanel>
+                                    </Button>
+                                  </StackPanel>
+                                </Flyout>
+                              </Button.Flyout>
+                            </Button>
+                          </Grid>
 
-                  <!-- Mode : saisir une évaluation, ou voir toute la matière en lecture seule. -->
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                    <Button Classes="sm" Classes.primary="{Binding !ModeVueEnsemble}" Classes.secondary="{Binding ModeVueEnsemble}" Content="Saisir une évaluation"
-                            Command="{Binding AfficherSaisieCommand}" />
-                    <Button Classes="sm" Classes.primary="{Binding ModeVueEnsemble}" Classes.secondary="{Binding !ModeVueEnsemble}" Content="Vue d'ensemble de la matière"
-                            Command="{Binding AfficherVueEnsembleCommand}" />
-                  </StackPanel>
-                </StackPanel>
-
-                <!-- ============ SAISIE D'UNE ÉVALUATION ============ -->
-                <Border Classes="card" IsVisible="{Binding ModeSaisieAffiche}">
-                  <StackPanel>
-                    <Border Classes="card-pad">
-                      <StackPanel Spacing="{DynamicResource Space3}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space2}">
-                            <TextBlock Classes="card-title" Text="{Binding EnteteEvaluation}" TextWrapping="Wrap" />
-                            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space1}">
-                              <controls:Badge Classes.neutral="{Binding EvaluationSelectionnee.EstBrouillon}" Classes.warn="{Binding EvaluationSelectionnee.EstAValider}"
-                                              Classes.success="{Binding EvaluationSelectionnee.EstVerrouillee}" Content="{Binding EvaluationSelectionnee.EtatLibelle}" />
-                              <TextBlock Classes="small" Text="{Binding ProgressionTexte}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                          <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding ModeSaisieAffiche}">
+                            <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" Text="{Binding InfoLectureSeule}" IsVisible="{Binding AUneInfoLectureSeule}" />
+                            <controls:Banner Classes="info" Icon="{DynamicResource IconClock}" IsVisible="{Binding EnAttenteDeValidation}"
+                                             Text="Cette évaluation attend la validation de la direction. Vous pouvez encore corriger ses notes tant qu'elle n'est pas validée." />
+                            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space2}">
+                              <TextBox Classes="recherche" Classes.compact="{Binding EstCompact}" Text="{Binding Recherche}" Watermark="Rechercher un élève (nom ou matricule)" />
+                              <TextBlock Classes="xs" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding !EstEnLectureSeule}"
+                                         Text="Entrée ou ↓ : élève suivant · ↑ : précédent · « a » : absent (compte 0) · « n » : non noté" />
                             </WrapPanel>
                           </StackPanel>
-                          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Plus d'actions" VerticalAlignment="Top">
-                            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
-                            <Button.Flyout>
-                              <Flyout Placement="BottomEdgeAlignedRight">
-                                <StackPanel>
-                                  <Button Classes="dropdown-item" Command="{Binding VoirHistoriqueEvaluationCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                      <controls:Icon Data="{DynamicResource IconClock}" />
-                                      <TextBlock Text="Historique de l'évaluation" />
-                                    </StackPanel>
-                                  </Button>
-                                </StackPanel>
-                              </Flyout>
-                            </Button.Flyout>
-                          </Button>
-                        </Grid>
-
-                        <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" Text="{Binding InfoLectureSeule}" IsVisible="{Binding AUneInfoLectureSeule}" />
-                        <controls:Banner Classes="info" Icon="{DynamicResource IconClock}" IsVisible="{Binding EnAttenteDeValidation}"
-                                         Text="Cette évaluation attend la validation de la direction. Vous pouvez encore corriger ses notes tant qu'elle n'est pas validée." />
-
-                        <TextBox Classes="recherche" Classes.compact="{Binding EstCompact}" Text="{Binding Recherche}" Watermark="Rechercher un élève (nom ou matricule)" />
-                      </StackPanel>
-                    </Border>
-
-                    <ItemsControl ItemsSource="{Binding LignesAffichees}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NoteSaisieLigne">
-                          <Border Classes="ligne-saisie-fond">
-                            <Grid Classes="ligne-saisie" Classes.compact="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).EstCompact}"
-                                  ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space2}">
-                              <StackPanel Classes="l-identite" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center" MinWidth="0">
-                                <Border Classes="avatar avatar-sm"><TextBlock Text="{Binding Initiales}" /></Border>
-                                <StackPanel Spacing="0" VerticalAlignment="Center" MinWidth="0">
-                                  <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextTrimming="CharacterEllipsis" />
-                                  <TextBlock Classes="xs" Text="{Binding Matricule}" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                              </StackPanel>
-
-                              <StackPanel Classes="l-note" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                                <TextBox Classes="champ-note" Classes.erreur="{Binding AUneErreur}" Text="{Binding Texte}" Watermark="—"
-                                         IsReadOnly="{Binding !EstEditable}" ToolTip.Tip="Note de l'élève (ex. 14,5)" />
-                                <TextBlock Classes="small" Text="{Binding BaremeAffiche, StringFormat='/ {0}'}" VerticalAlignment="Center" />
-                              </StackPanel>
-
-                              <StackPanel Classes="l-statut" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                                <controls:Badge Classes.success="{Binding EstNote}" Classes.warn="{Binding EstAbsentAffiche}" Classes.neutral="{Binding EstNonNote}"
-                                                Content="{Binding EtatLibelle}" />
-                                <Button Classes="ghost icon sm" ToolTip.Tip="Statut et historique de cette note">
-                                  <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
-                                  <Button.Flyout>
-                                    <Flyout Placement="BottomEdgeAlignedRight">
-                                      <StackPanel>
-                                        <Button Classes="dropdown-item" Command="{Binding MarquerAbsentCommand}" IsEnabled="{Binding EstEditable}">
-                                          <TextBlock Text="Marquer absent (compte 0)" />
-                                        </Button>
-                                        <Button Classes="dropdown-item" Command="{Binding MarquerNonNoteCommand}" IsEnabled="{Binding EstEditable}">
-                                          <TextBlock Text="Remettre à « non noté »" />
-                                        </Button>
-                                        <Button Classes="dropdown-item" Command="{Binding VoirHistoriqueCommand}">
-                                          <TextBlock Text="Historique de cette note" />
-                                        </Button>
-                                      </StackPanel>
-                                    </Flyout>
-                                  </Button.Flyout>
-                                </Button>
-                              </StackPanel>
-
-                              <TextBlock Classes="l-erreur small" Text="{Binding Erreur}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" IsVisible="{Binding AUneErreur}" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <TextBlock Classes="small" Text="{Binding MessageAucuneLigne}" IsVisible="{Binding AucuneLigneAffichee}" Margin="16,16,16,16" TextWrapping="Wrap" />
-
-                    <!-- Résumé de l'évaluation : moyenne, meilleure et plus faible NOTE, taux de réussite (notés seulement). -->
-                    <Border Classes="card-pad">
-                      <Border Classes="resume">
-                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space6}" LineSpacing="{DynamicResource Space2}">
-                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Moyenne de l'évaluation" /><TextBlock Text="{Binding ResumeMoyenne}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Meilleure note" /><TextBlock Text="{Binding ResumeMeilleure}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Plus faible note" /><TextBlock Text="{Binding ResumePlusFaible}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Réussite (à partir de la moitié du barème)" /><TextBlock Text="{Binding ResumeReussite}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                        </WrapPanel>
+                        </StackPanel>
                       </Border>
-                    </Border>
-                  </StackPanel>
-                </Border>
 
-                <!-- ============ VUE D'ENSEMBLE DE LA MATIÈRE (lecture seule) ============ -->
-                <Border Classes="card card-pad" IsVisible="{Binding VueEnsembleAffichee}">
-                  <StackPanel Spacing="{DynamicResource Space3}">
-                    <StackPanel Spacing="{DynamicResource Space1}">
-                      <TextBlock Classes="card-title" Text="Vue d'ensemble de la matière" />
-                      <TextBlock Classes="xs" TextWrapping="Wrap"
-                                 Text="Notes enregistrées. La moyenne provisoire compte toutes les évaluations ; la moyenne officielle, celle du bulletin, ne compte que les évaluations verrouillées." />
-                      <TextBlock Classes="xs" Text="{Binding VueEnsembleRetenues}" />
-                    </StackPanel>
-
-                    <!-- Première colonne (élèves) figée : seules les évaluations défilent. Les lignes ont une hauteur fixe, donc les deux colonnes restent alignées. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                      <StackPanel Grid.Column="0">
-                        <Border Height="64" Width="210" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,1" Background="{DynamicResource SurfaceSunkenBrush}">
-                          <TextBlock Text="Élève" Classes="small" VerticalAlignment="Center" Margin="12,0" />
+                      <!-- ============ SAISIE : un vrai tableau (S9) ============
+                           Colonnes de largeur FIXE identiques sur l'en-tête et chaque ligne : N°, Élève, Note (le champ juste après le nom), État, menu.
+                           Fond alterné une ligne sur deux ; sous 760 px, chaque ligne devient une petite carte (identité, puis note et état). -->
+                      <StackPanel IsVisible="{Binding ModeSaisieAffiche}">
+                        <Border Classes="entete-saisie" IsVisible="{Binding !EstCompact}">
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="t-numero" Text="N°" />
+                            <TextBlock Classes="t-eleve" Text="Élève" />
+                            <TextBlock Classes="t-note" Text="Note" />
+                            <TextBlock Classes="t-etat" Text="État" />
+                          </StackPanel>
                         </Border>
-                        <ItemsControl ItemsSource="{Binding LignesVueEnsemble}">
+
+                        <ItemsControl ItemsSource="{Binding LignesAffichees}">
                           <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:LigneVueEnsemble">
-                              <Border Height="48" Width="210" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,1">
-                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center" Margin="12,0">
-                                  <Border Classes="avatar avatar-sm"><TextBlock Text="{Binding Initiales}" /></Border>
-                                  <TextBlock Text="{Binding Nom}" TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center" />
-                                </StackPanel>
+                            <DataTemplate x:DataType="vm:NoteSaisieLigne">
+                              <Border Classes="ligne-saisie-fond" Classes.paire="{Binding EstLignePaire}">
+                                <Grid Classes="ligne-saisie" Classes.compact="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).EstCompact}"
+                                      ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="{DynamicResource Space1}">
+                                  <TextBlock Classes="l-numero" Text="{Binding Numero}" />
+                                  <StackPanel Classes="l-identite" Spacing="0">
+                                    <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="xs" Text="{Binding Matricule}" TextWrapping="Wrap" />
+                                  </StackPanel>
+
+                                  <StackPanel Classes="l-note" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <TextBox Classes="champ-note" Classes.erreur="{Binding AUneErreur}" Text="{Binding Texte}" Watermark="{Binding Indication}"
+                                             IsReadOnly="{Binding !EstEditable}" ToolTip.Tip="Note de l'élève (ex. 14,5) · « a » : absent · « n » : non noté" />
+                                    <TextBlock Classes="small" Text="{Binding BaremeAffiche, StringFormat='/ {0}'}" VerticalAlignment="Center" />
+                                  </StackPanel>
+
+                                  <StackPanel Classes="l-statut" Orientation="Horizontal">
+                                    <controls:Badge Classes.warn="{Binding EstAbsentAffiche}" Classes.neutral="{Binding EstNonNote}"
+                                                    Content="{Binding EtatLibelle}" IsVisible="{Binding EtatAAfficher}" />
+                                  </StackPanel>
+
+                                  <Button Classes="ghost icon sm l-menu" ToolTip.Tip="Statut et historique de cette note">
+                                    <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                                    <Button.Flyout>
+                                      <Flyout Placement="BottomEdgeAlignedRight">
+                                        <StackPanel>
+                                          <Button Classes="dropdown-item" Command="{Binding MarquerAbsentCommand}" IsEnabled="{Binding EstEditable}">
+                                            <TextBlock Text="Marquer absent (compte 0)" />
+                                          </Button>
+                                          <Button Classes="dropdown-item" Command="{Binding MarquerNonNoteCommand}" IsEnabled="{Binding EstEditable}">
+                                            <TextBlock Text="Remettre à « non noté »" />
+                                          </Button>
+                                          <Button Classes="dropdown-item" Command="{Binding VoirHistoriqueCommand}">
+                                            <TextBlock Text="Historique de cette note" />
+                                          </Button>
+                                        </StackPanel>
+                                      </Flyout>
+                                    </Button.Flyout>
+                                  </Button>
+
+                                  <TextBlock Classes="l-erreur small" Text="{Binding Erreur}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" IsVisible="{Binding AUneErreur}" />
+                                </Grid>
                               </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <TextBlock Classes="small" Text="{Binding MessageAucuneLigne}" IsVisible="{Binding AucuneLigneAffichee}" Margin="16,16,16,16" TextWrapping="Wrap" />
                       </StackPanel>
 
-                      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                          <StackPanel Orientation="Horizontal" Height="64" HorizontalAlignment="Left" Background="{DynamicResource SurfaceSunkenBrush}">
-                            <ItemsControl ItemsSource="{Binding Evaluations}">
-                              <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                              </ItemsControl.ItemsPanel>
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:EvaluationPuce">
-                                  <Border Width="110" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
-                                    <StackPanel Spacing="0" VerticalAlignment="Center">
-                                      <TextBlock Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
-                                      <TextBlock Text="{Binding Detail}" Classes="xs" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                      <TextBlock Text="{Binding EtatLibelle}" Classes="xs" TextAlignment="Center" />
-                                    </StackPanel>
-                                  </Border>
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Border Width="120" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
-                              <TextBlock Text="Moyenne provisoire" Classes="small" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}" />
-                            </Border>
-                            <Border Width="120" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
-                              <TextBlock Text="Moyenne officielle" Classes="small" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}" />
-                            </Border>
+                      <!-- ============ VUE D'ENSEMBLE DE LA MATIÈRE (lecture seule) ============ -->
+                      <Border Classes="card-pad" IsVisible="{Binding VueEnsembleAffichee}">
+                        <StackPanel Spacing="{DynamicResource Space3}">
+                          <StackPanel Spacing="{DynamicResource Space1}">
+                            <TextBlock Classes="xs" TextWrapping="Wrap"
+                                       Text="Notes enregistrées. La moyenne provisoire compte toutes les évaluations ; la moyenne officielle, celle du bulletin, ne compte que les évaluations verrouillées." />
+                            <TextBlock Classes="xs" Text="{Binding VueEnsembleRetenues}" TextWrapping="Wrap" />
                           </StackPanel>
 
+                      <!-- Première colonne (élèves) figée : seules les évaluations défilent. Les lignes ont une hauteur fixe, donc les deux colonnes restent alignées. -->
+                      <Grid ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="0">
+                          <Border Height="64" Width="210" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,1" Background="{DynamicResource SurfaceSunkenBrush}">
+                            <TextBlock Text="Élève" Classes="small" VerticalAlignment="Center" Margin="12,0" />
+                          </Border>
                           <ItemsControl ItemsSource="{Binding LignesVueEnsemble}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:LigneVueEnsemble">
-                                <StackPanel Orientation="Horizontal" Height="48">
-                                  <ItemsControl ItemsSource="{Binding Cellules}">
-                                    <ItemsControl.ItemsPanel>
-                                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                      <DataTemplate x:DataType="vm:CelluleLecture">
-                                        <Border Width="110" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                          <TextBlock Text="{Binding Texte}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                      </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                  </ItemsControl>
-                                  <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                    <TextBlock Text="{Binding MoyenneProvisoire}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
-                                  </Border>
-                                  <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                    <TextBlock Text="{Binding MoyenneOfficielle}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
-                                  </Border>
-                                </StackPanel>
+                                <Border Height="48" Width="210" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,1">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center" Margin="12,0">
+                                    <Border Classes="avatar avatar-sm"><TextBlock Text="{Binding Initiales}" /></Border>
+                                    <TextBlock Text="{Binding Nom}" TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                </Border>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
                         </StackPanel>
-                      </ScrollViewer>
-                    </Grid>
 
-                    <Border Classes="resume">
-                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space6}" LineSpacing="{DynamicResource Space2}">
-                        <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Moyenne de la classe (provisoire)" /><TextBlock Text="{Binding VueEnsembleMoyenne}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                        <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Meilleure moyenne" /><TextBlock Text="{Binding VueEnsembleMeilleure}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                        <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Plus faible moyenne" /><TextBlock Text="{Binding VueEnsemblePlusFaible}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
-                      </WrapPanel>
-                    </Border>
-                  </StackPanel>
-                </Border>
+                        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                          <StackPanel>
+                            <StackPanel Orientation="Horizontal" Height="64" HorizontalAlignment="Left" Background="{DynamicResource SurfaceSunkenBrush}">
+                              <ItemsControl ItemsSource="{Binding Evaluations}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:EvaluationPuce">
+                                    <Border Width="110" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
+                                      <StackPanel Spacing="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
+                                        <TextBlock Text="{Binding Detail}" Classes="xs" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding EtatLibelle}" Classes="xs" TextAlignment="Center" />
+                                      </StackPanel>
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <Border Width="120" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
+                                <TextBlock Text="Moyenne provisoire" Classes="small" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}" />
+                              </Border>
+                              <Border Width="120" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
+                                <TextBlock Text="Moyenne officielle" Classes="small" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}" />
+                              </Border>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding LignesVueEnsemble}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LigneVueEnsemble">
+                                  <StackPanel Orientation="Horizontal" Height="48">
+                                    <ItemsControl ItemsSource="{Binding Cellules}">
+                                      <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                      </ItemsControl.ItemsPanel>
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CelluleLecture">
+                                          <Border Width="110" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                            <TextBlock Text="{Binding Texte}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                          </Border>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                      <TextBlock Text="{Binding MoyenneProvisoire}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
+                                    </Border>
+                                    <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                      <TextBlock Text="{Binding MoyenneOfficielle}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
+                                    </Border>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </ScrollViewer>
+                      </Grid>
+
+                      <Border Classes="resume">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space6}" LineSpacing="{DynamicResource Space2}">
+                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Moyenne de la classe (provisoire)" /><TextBlock Text="{Binding VueEnsembleMoyenne}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Meilleure moyenne" /><TextBlock Text="{Binding VueEnsembleMeilleure}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+                          <StackPanel Spacing="0"><TextBlock Classes="xs" Text="Plus faible moyenne" /><TextBlock Text="{Binding VueEnsemblePlusFaible}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+                        </WrapPanel>
+                      </Border>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                </Grid>
               </StackPanel>
             </TabItem>
 
@@ -566,6 +737,11 @@
                       <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
                     </StackPanel>
 
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding EstExportEnCours}" HorizontalAlignment="Center">
+                      <controls:Spinner />
+                      <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
+                    </StackPanel>
+
                     <!-- Grand écran : un tableau dont les colonnes restent alignées (groupes de tailles partagés entre l'en-tête et les lignes). -->
                     <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}"
                             ClipToBounds="True" IsVisible="{Binding !EstCompact}">
@@ -606,6 +782,31 @@
                                   <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
                                     <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
+                                    <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}" ToolTip.Tip="Enregistrer les bulletins de la classe, un élève par page"
+                                            IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                        <TextBlock Text="Exporter" />
+                                        <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                                      </StackPanel>
+                                      <Button.Flyout>
+                                        <Flyout Placement="BottomEdgeAlignedRight">
+                                          <StackPanel>
+                                            <Button Classes="dropdown-item" Click="SurClicExporterClassePdf">
+                                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                                <controls:Icon Data="{DynamicResource IconFileText}" />
+                                                <TextBlock Text="Tous les bulletins en PDF" />
+                                              </StackPanel>
+                                            </Button>
+                                            <Button Classes="dropdown-item" Click="SurClicExporterClasseWord">
+                                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                                <controls:Icon Data="{DynamicResource IconEdit}" />
+                                                <TextBlock Text="Tous les bulletins en Word (.docx)" />
+                                              </StackPanel>
+                                            </Button>
+                                          </StackPanel>
+                                        </Flyout>
+                                      </Button.Flyout>
+                                    </Button>
                                     <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                             ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
@@ -637,6 +838,31 @@
                               <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
                                 <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
+                                <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}"
+                                        IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                    <TextBlock Text="Exporter" />
+                                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                                  </StackPanel>
+                                  <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                      <StackPanel>
+                                        <Button Classes="dropdown-item" Click="SurClicExporterClassePdf">
+                                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                            <controls:Icon Data="{DynamicResource IconFileText}" />
+                                            <TextBlock Text="Tous les bulletins en PDF" />
+                                          </StackPanel>
+                                        </Button>
+                                        <Button Classes="dropdown-item" Click="SurClicExporterClasseWord">
+                                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                            <controls:Icon Data="{DynamicResource IconEdit}" />
+                                            <TextBlock Text="Tous les bulletins en Word (.docx)" />
+                                          </StackPanel>
+                                        </Button>
+                                      </StackPanel>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
                                 <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
                               </WrapPanel>
@@ -654,15 +880,22 @@
       </Border>
     </ScrollViewer>
 
-    <!-- ============ BARRE D'ACTIONS ÉPINGLÉE (onglet Saisie) : l'état à gauche, les actions à droite, « Enregistrer » et « Verrouiller » SÉPARÉS ============ -->
-    <Border Grid.Row="1" Classes="barre-actions" Classes.compact="{Binding EstCompact}" IsVisible="{Binding BarreActionsVisible}">
+    <!-- ============ BARRE ÉPINGLÉE EN BAS (onglet Saisie) ============
+         À gauche : l'état des modifications, la progression et le RÉSUMÉ de l'évaluation (moyenne, meilleure, plus faible, réussite), toujours visibles même dans une
+         classe de 70 élèves (RAPPORT.md §114, S12). À droite : Abandonner, Enregistrer, puis Verrouiller — désactivé avec sa raison écrite en clair (S13). -->
+    <Border Grid.Row="1" Classes="barre-actions" Classes.compact="{Binding EstCompact}" IsVisible="{Binding BarreVisible}">
       <Grid Classes="barre" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
             ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space2}">
-        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0" VerticalAlignment="Center">
-          <TextBlock Text="{Binding StatutBarre}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap" />
-          <TextBlock Classes="xs" Text="{Binding ProgressionTexte}" TextWrapping="Wrap" />
+        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding StatutBarre}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap"
+                     IsVisible="{Binding StatutBarre, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="small" Text="{Binding ResumeLigne}" TextWrapping="Wrap"
+                     IsVisible="{Binding ResumeLigne, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="xs" Text="{Binding RaisonActionImpossible}" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}"
+                     IsVisible="{Binding ARaisonActionImpossible}" />
         </StackPanel>
-        <WrapPanel Classes="b-actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" VerticalAlignment="Center">
+        <WrapPanel Classes="b-actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" VerticalAlignment="Center"
+                   IsVisible="{Binding BarreActionsVisible}">
           <Button Classes="ghost" Content="Abandonner" IsVisible="{Binding ADesModifications}" Command="{Binding AbandonnerModificationsCommand}" />
           <Button Classes="primary" Classes.loading="{Binding EstEnCoursEnregistrement}" IsEnabled="{Binding PeutEnregistrer}" IsVisible="{Binding !EstEnLectureSeule}"
                   Command="{Binding EnregistrerCommand}">
@@ -671,9 +904,15 @@
               <TextBlock Text="Enregistrer" />
             </StackPanel>
           </Button>
-          <Button Classes="secondary" IsVisible="{Binding AUneAction}" Content="{Binding LibelleAction}" Command="{Binding VerrouillerCommand}" Margin="16,0,0,0" />
+          <Button Classes="secondary" IsVisible="{Binding AUneAction}" Content="{Binding LibelleAction}" Command="{Binding VerrouillerCommand}" Margin="16,0,0,0"
+                  IsEnabled="{Binding PeutLancerAction}" ToolTip.Tip="{Binding RaisonActionImpossible}" ToolTip.ShowOnDisabled="True" />
         </WrapPanel>
       </Grid>
     </Border>
+
+    <!-- Hôte des exports de bulletins (RAPPORT.md §117) : chaque page à exporter y est mise en page le temps de son dessin.
+         0 × 0 et rogné : rien n'apparaît à l'écran. -->
+    <Canvas x:Name="HoteExport" Grid.Row="0" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False"
+            HorizontalAlignment="Left" VerticalAlignment="Top" />
   </Grid>
 </UserControl>

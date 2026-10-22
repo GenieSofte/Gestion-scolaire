@@ -104,7 +104,7 @@ public sealed record AjouterClasseSessionExamenApiRequest(Guid ClasseId);
 /// <summary>Un candidat détecté mais pas encore ajouté (Point 12.3 de l'audit).</summary>
 public sealed record NouveauCandidatDetecteApiDto(Guid EleveId, Guid ClasseId);
 
-/// <summary>Appelle les endpoints des sessions d'examens de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints des sessions d'examens de l'Api GénieSchool.</summary>
 public sealed class ServiceSessionsExamen : ServiceApiBase, ISessionExamenRepository
 {
     public async Task<IReadOnlyList<SessionExamenApiDto>> ObtenirSessionsExamenAsync(CancellationToken ct)

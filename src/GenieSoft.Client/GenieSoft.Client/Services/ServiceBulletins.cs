@@ -33,7 +33,7 @@ public sealed record BulletinApiDto(
     Guid Id, Guid InscriptionId, Guid PeriodeId, Guid EleveId, Guid ClasseId, int Version, StatutBulletinApi Statut,
     IReadOnlyList<LigneBulletinApiDto> Lignes, SyntheseBulletinApiDto? Synthese, Guid? GabaritBulletinId = null);
 
-/// <summary>Appelle les endpoints de gestion des bulletins de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des bulletins de l'Api GénieSchool.</summary>
 public sealed class ServiceBulletins : ServiceApiBase, IBulletinRepository
 {
     /// <summary>Liste les bulletins de l'établissement du poste courant, filtrés par classe, période et/ou élève si précisés.</summary>

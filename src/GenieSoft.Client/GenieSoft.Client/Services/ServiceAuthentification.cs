@@ -30,7 +30,7 @@ internal sealed record ReponseConnexion(string Token, Guid UtilisateurId, string
 /// <summary>Corps d'une réponse d'erreur de l'Api (voir backend/README.md, section Conventions transverses).</summary>
 internal sealed record ReponseErreur(string Erreur);
 
-/// <summary>Appelle l'endpoint d'authentification de l'Api GénieSoft et ouvre la session utilisateur.</summary>
+/// <summary>Appelle l'endpoint d'authentification de l'Api GénieSchool et ouvre la session utilisateur.</summary>
 public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentification
 {
     /// <summary>Le serveur répond mais ne sait pas servir la connexion : page d'erreur HTML d'un hébergeur qui redémarre

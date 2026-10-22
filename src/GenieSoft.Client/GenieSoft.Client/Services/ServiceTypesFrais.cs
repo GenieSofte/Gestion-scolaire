@@ -16,7 +16,7 @@ public sealed record TypeFraisApiDto(Guid Id, string Nom, string? Code, bool Obl
 /// <summary>Corps de la requête POST /api/types-frais.</summary>
 public sealed record CreerTypeFraisApiRequest(string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut);
 
-/// <summary>Appelle les endpoints de gestion des types de frais de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des types de frais de l'Api GénieSchool.</summary>
 public sealed class ServiceTypesFrais : ServiceApiBase, ITypeFraisRepository
 {
     /// <summary>Liste les types de frais disponibles (système + propres à l'établissement du poste courant).</summary>

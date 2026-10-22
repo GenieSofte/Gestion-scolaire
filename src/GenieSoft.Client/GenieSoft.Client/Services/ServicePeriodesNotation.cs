@@ -16,7 +16,7 @@ public sealed record CreerPeriodeNotationApiRequest(Guid AnneeScolaireId, string
 /// <summary>Corps de la requête PUT /api/periodes-notation/{id}.</summary>
 public sealed record ModifierPeriodeNotationApiRequest(string Nom, DateTime DateDebut, DateTime DateFin);
 
-/// <summary>Appelle les endpoints de gestion des périodes de notation de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des périodes de notation de l'Api GénieSchool.</summary>
 public sealed class ServicePeriodesNotation : ServiceApiBase, IPeriodeNotationRepository
 {
     /// <summary>Liste les périodes de notation de l'établissement du poste courant.</summary>

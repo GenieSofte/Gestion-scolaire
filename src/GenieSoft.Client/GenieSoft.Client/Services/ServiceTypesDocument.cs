@@ -10,7 +10,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un type de document tel que renvoyé par GET /api/types-document.</summary>
 public sealed record TypeDocumentApiDto(Guid Id, string Nom, bool Obligatoire, bool Systeme);
 
-/// <summary>Appelle l'endpoint de lecture des types de document de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de lecture des types de document de l'Api GénieSchool.</summary>
 public sealed class ServiceTypesDocument : ServiceApiBase, ITypeDocumentRepository
 {
     /// <summary>Liste les types de document disponibles (système + propres à l'établissement du poste courant).</summary>

@@ -28,7 +28,7 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         types.Select(t => new TypeEvaluationExistant(t.Id, t.Code, t.Libelle, t.Systeme)).ToList();
 
     /// <summary>Crée un type propre à l'établissement : droit <c>type_evaluation.creer</c>, règles du Domaine (code en majuscules, unique
-    /// y compris face aux types fournis par GénieSoft ; libellé unique — RAPPORT.md §96), audit dans la même sauvegarde.</summary>
+    /// y compris face aux types fournis par GénieSchool ; libellé unique — RAPPORT.md §96), audit dans la même sauvegarde.</summary>
     public async Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeEvaluationCreer, GardeDroits.MessageRefus("créer un type d'évaluation"));

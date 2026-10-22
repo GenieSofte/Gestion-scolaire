@@ -350,7 +350,7 @@ public class ServicesAcademiqueTests : IDisposable
         var erreur = await Assert.ThrowsAsync<DomainException>(() => service.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest(systeme.Code.ToLowerInvariant(), "Autre libellé"), Ct));
         var id = await service.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest("tp", "  Travaux pratiques "), Ct);
 
-        Assert.Equal("Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre.", erreur.Message);
+        Assert.Equal("Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre.", erreur.Message);
         var cree = (await service.ObtenirTypesEvaluationAsync(Ct)).Single(t => t.Id == id);
         Assert.Equal("TP", cree.Code);
         Assert.Equal("Travaux pratiques", cree.Libelle);

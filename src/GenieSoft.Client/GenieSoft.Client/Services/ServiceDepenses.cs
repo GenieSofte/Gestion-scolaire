@@ -18,7 +18,7 @@ public sealed record CreerDepenseApiRequest(
     Guid CategorieDepenseId, Guid ModePaiementId, decimal Montant, DateTime DateDepense,
     string Fournisseur, string? ReferenceFacture, string? CheminJustificatif, string? Description);
 
-/// <summary>Appelle les endpoints de gestion des dépenses de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des dépenses de l'Api GénieSchool.</summary>
 public sealed class ServiceDepenses : ServiceApiBase, IDepenseRepository
 {
     public async Task<IReadOnlyList<DepenseApiDto>> ObtenirDepensesAsync(CancellationToken ct)

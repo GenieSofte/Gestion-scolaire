@@ -26,7 +26,7 @@ public interface IFiliereRepository
     Task ArchiverFiliereAsync(Guid filiereId, CancellationToken ct);
 }
 
-/// <summary>Appelle les endpoints de gestion des filières d'études de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des filières d'études de l'Api GénieSchool.</summary>
 public sealed class ServiceFilieres : ServiceApiBase, IFiliereRepository
 {
     public async Task<IReadOnlyList<FiliereApiDto>> ObtenirFilieresAsync(CancellationToken ct)

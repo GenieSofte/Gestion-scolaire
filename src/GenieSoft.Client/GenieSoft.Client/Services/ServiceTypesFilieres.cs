@@ -21,7 +21,7 @@ public interface ITypeFiliereRepository
     Task<Guid> CreerTypeFiliereAsync(CreerTypeFiliereApiRequest requete, CancellationToken ct);
 }
 
-/// <summary>Appelle les endpoints de gestion des types de filières de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des types de filières de l'Api GénieSchool.</summary>
 public sealed class ServiceTypesFilieres : ServiceApiBase, ITypeFiliereRepository
 {
     public async Task<IReadOnlyList<TypeFiliereApiDto>> ObtenirTypesFilieresAsync(CancellationToken ct)

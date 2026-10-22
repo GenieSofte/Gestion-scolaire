@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using GenieSoft.Client.Services;
+
+namespace GenieSoft.Client.ViewModels.Documents;
+
+/// <summary>Format d'un export de bulletins (RAPPORT.md §117).</summary>
+public enum FormatExportBulletin
+{
+    /// <summary>La page A4 de l'écran, à l'identique : à imprimer ou à envoyer.</summary>
+    Pdf,
+
+    /// <summary>La même page refaite en tableaux Word (.docx) : modifiable avant l'impression.</summary>
+    Word,
+}
+
+/// <summary>Un export prêt à écrire (RAPPORT.md §117) : les pages A4 (une par élève), le nom de fichier proposé, le titre rangé
+/// dans les propriétés du fichier, et ce que dira la confirmation. <paramref name="ElevesAbsents"/> : élèves de la classe
+/// dont le bulletin n'a pas pu être refait (désinscrits) ; la confirmation les nomme.</summary>
+public sealed record ExportBulletins(
+    FormatExportBulletin Format,
+    IReadOnlyList<DocumentBulletin> Pages,
+    string NomFichier,
+    string Titre,
+    string Sujet,
+    IReadOnlyList<string> ElevesAbsents)
+{
+    /// <summary>Extension du fichier, sans le point.</summary>
+    public string Extension => Format == FormatExportBulletin.Pdf ? "pdf" : "docx";
+
+    /// <summary>« Le bulletin de SOULEY Ibrahim est enregistré : bulletin-….pdf. », ou « Les 28 bulletins de 6ème A sont
+    /// enregistrés : … », complété des élèves absents de l'export.</summary>
+    public string MessageConfirmation(string nomFichier)
+    {
+        var message = $"{Sujet} {(Pages.Count > 1 ? "sont enregistrés" : "est enregistré")} : {nomFichier}.";
+        return ElevesAbsents.Count switch
+        {
+            0 => message,
+            1 => $"{message} {ElevesAbsents[0]} n'y figure pas : cet élève n'est plus inscrit dans la classe.",
+            _ => $"{message} {ElevesAbsents.Count} élèves n'y figurent pas, car ils ne sont plus inscrits dans la classe : "
+                 + $"{string.Join(", ", ElevesAbsents)}.",
+        };
+    }
+
+    /// <summary>Le bulletin d'un seul élève : « bulletin-souley-ibrahim-semestre-1-2025-2026.pdf ».</summary>
+    public static ExportBulletins PourEleve(FormatExportBulletin format, DocumentBulletin page, string periode)
+    {
+        var eleve = page.Identite.NomPrenom;
+        var annee = page.Entete.AnneeScolaire;
+        return new ExportBulletins(
+            format,
+            [page],
+            NommerFichier(format, "bulletin", eleve, periode, annee),
+            $"Bulletin de {eleve} — {page.Identite.Classe} — {Periode(periode, page)} {annee}",
+            $"Le bulletin de {eleve}",
+            []);
+    }
+
+    /// <summary>Les bulletins de toute une classe, un élève par page : « bulletins-6eme-a-semestre-1-2025-2026.pdf ».</summary>
+    public static ExportBulletins PourClasse(FormatExportBulletin format, PagesBulletinsClasse classe)
+    {
+        var premiere = classe.Pages[0];
+        var annee = premiere.Entete.AnneeScolaire;
+        return new ExportBulletins(
+            format,
+            classe.Pages,
+            NommerFichier(format, "bulletins", classe.Classe, classe.Periode, annee),
+            $"Bulletins de {classe.Classe} — {Periode(classe.Periode, premiere)} {annee}",
+            classe.Pages.Count > 1 ? $"Les {classe.Pages.Count} bulletins de {classe.Classe}" : $"Le bulletin de {classe.Classe}",
+            classe.ElevesNonRecalcules);
+    }
+
+    private static string Periode(string periode, DocumentBulletin page) =>
+        string.IsNullOrWhiteSpace(periode) ? page.SousTitre : periode.Trim();
+
+    /// <summary>Nom de fichier sans accent ni espace (même convention que les autres exports de l'application), accepté par
+    /// tous les systèmes et les messageries.</summary>
+    private static string NommerFichier(FormatExportBulletin format, params string[] parties)
+    {
+        var builder = new StringBuilder();
+        foreach (var caractere in string.Join(' ', parties).Normalize(NormalizationForm.FormD).ToLowerInvariant())
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(caractere) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsAsciiLetterOrDigit(caractere)) builder.Append(caractere);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+
+        var nom = builder.ToString().Trim('-');
+        return $"{(nom.Length > 0 ? nom : "bulletins")}.{(format == FormatExportBulletin.Pdf ? "pdf" : "docx")}";
+    }
+}
+
+/// <summary>Ce qu'un écran fait voir pendant et après un export : l'avancement, puis la confirmation ou l'échec (RAPPORT.md
+/// §117). L'enregistrement lui-même (choix du fichier, écriture) vit dans le code-behind, comme les autres exports.</summary>
+public interface ISuiviExportBulletins
+{
+    /// <summary>« Création du PDF : page 12 sur 28… » ; null quand l'export est fini.</summary>
+    void SignalerAvancement(string? avancement);
+
+    void ConfirmerExport(string message);
+
+    void SignalerEchecExport(string message);
+}

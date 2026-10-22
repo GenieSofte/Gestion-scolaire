@@ -28,7 +28,7 @@ public sealed class LigneTypeFrais
     /// <summary>Seuls les types propres à l'établissement, et non archivés, se renomment ou se retirent.</summary>
     public bool PeutEtreModifie => !Type.Systeme && !Type.EstArchive;
 
-    public string OrigineTexte => Type.Systeme ? "Fourni par GénieSoft" : "Propre à votre établissement";
+    public string OrigineTexte => Type.Systeme ? "Fourni par GénieSchool" : "Propre à votre établissement";
 
     public string UsageTexte => Usage.UsageCourt;
 
@@ -58,7 +58,7 @@ public sealed class LignePeriodeFrais
 
     public bool PeutEtreModifiee => !Periode.Systeme && !Periode.EstArchive;
 
-    public string OrigineTexte => Periode.Systeme ? "Fournie par GénieSoft" : "Propre à votre établissement";
+    public string OrigineTexte => Periode.Systeme ? "Fournie par GénieSchool" : "Propre à votre établissement";
 
     public string UsageTexte => Usage.UsageCourt;
 

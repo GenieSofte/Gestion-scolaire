@@ -7,7 +7,7 @@
              x:DataType="vm:TypesFraisViewModel"
              x:Name="RacineTypes">
   <!-- Section « Types de frais » (RAPPORT.md §100, Phase 1). Chaque ligne dit D'OÙ vient le type et CE QUI S'Y RATTACHE (« 12 tarifs et 340 échéanciers » ou
-       « Jamais utilisé ») : l'action de retrait porte le bon mot — « Supprimer » ce qui n'a jamais servi, « Archiver » ce qui sert. Les types fournis par GénieSoft
+       « Jamais utilisé ») : l'action de retrait porte le bon mot — « Supprimer » ce qui n'a jamais servi, « Archiver » ce qui sert. Les types fournis par GénieSchool
        portent un cadenas au lieu d'un bouton absent sans explication. -->
   <UserControl.Resources>
     <DataTemplate x:Key="LigneTypeModele" x:DataType="vm:LigneTypeFrais">
@@ -15,7 +15,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
           <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
             <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
-                           ToolTip.Tip="Fourni par GénieSoft : ce type ne peut pas être modifié." />
+                           ToolTip.Tip="Fourni par GénieSchool : ce type ne peut pas être modifié." />
           </Panel>
           <StackPanel Grid.Column="1" Spacing="2">
             <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />

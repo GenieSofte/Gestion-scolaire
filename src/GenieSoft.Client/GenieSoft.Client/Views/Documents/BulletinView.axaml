@@ -2,45 +2,118 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.BulletinView"
              x:DataType="vm:BulletinViewModel">
-  <!-- Réécrite intégralement le 2026-09-20 (recommandation UX/UI validée) :
-       voir le commentaire de tête de BulletinViewModel. "Imprimer" retiré
-       (aucune capacité PDF/impression réelle dans ce projet) ; "Date de
-       naissance" retirée (EleveApiDto ne l'expose pas) ; "Publier" ajouté,
-       réel, visible seulement si le bulletin n'est pas déjà publié. -->
+  <!-- Écran « Bulletin » (RAPPORT.md §116) : la page A4 de la maquette validée (DocumentBulletinView), posée sur un fond
+       gris comme une feuille sur un bureau. La page ne se recompose jamais : sur un écran plus étroit qu'une feuille A4,
+       elle est réduite en entier (Viewbox) au lieu de couper ou de replier ses colonnes. -->
   <UserControl.DataContext>
     <vm:BulletinViewModel />
   </UserControl.DataContext>
 
-  <ScrollViewer>
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
-      <Border.Padding>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                 ConverterParameter="Space8,Space6,Space24" />
-      </Border.Padding>
-      <StackPanel>
+  <!-- Placement des actions par STYLE (une valeur locale l'emporterait sur le style étroit) : à droite de « Retour », ou
+       dessous sur un écran étroit. -->
+  <UserControl.Styles>
+    <Style Selector="Grid.barre > WrapPanel.actions">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.barre.etroit > WrapPanel.actions">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+  </UserControl.Styles>
 
-        <controls:Breadcrumb Items="{Binding FilAriane}">
-          <controls:Breadcrumb.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space2" />
-          </controls:Breadcrumb.Margin>
-        </controls:Breadcrumb>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Stretch">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space4" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}">
 
-        <controls:PageHeader Title="Bulletin de notes">
-          <controls:PageHeader.Eyebrow>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="{Binding EyebrowAffiche}" VerticalAlignment="Center" />
-            </StackPanel>
-          </controls:PageHeader.Eyebrow>
-          <controls:PageHeader.Actions>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="ghost" Content="Retour à la liste" Command="{Binding RetourCommand}" />
-              <Button Classes="primary" IsVisible="{Binding !EstPublie}"
+          <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+          <controls:PageHeader Title="{Binding TitrePage}">
+            <controls:PageHeader.Eyebrow>
+              <TextBlock Text="{Binding PositionAffichee}" VerticalAlignment="Center"
+                         IsVisible="{Binding PositionAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </controls:PageHeader.Eyebrow>
+          </controls:PageHeader>
+
+          <!-- Barre d'actions sous le titre, pleine largeur : retour à gauche, navigation dans la classe, export puis publication
+               à droite. Sous 760 px (classe « etroit », posée par le code-behind), les actions passent sous « Retour » et se
+               replient sur plusieurs lignes au besoin (RAPPORT.md §117 : avant, elles sortaient de l'écran). -->
+          <Grid x:Name="BarreActions" Classes="barre" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+            <Button Grid.Column="0" Classes="ghost" Command="{Binding RetourCommand}" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="{Binding LibelleRetour}" />
+              </StackPanel>
+            </Button>
+            <WrapPanel Classes="actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="secondary" Command="{Binding ElevePrecedentCommand}" ToolTip.Tip="Bulletin de l'élève précédent de la classe"
+                      IsVisible="{Binding PositionAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Précédent" />
+                </StackPanel>
+              </Button>
+              <Button Classes="secondary" Command="{Binding EleveSuivantCommand}" ToolTip.Tip="Bulletin de l'élève suivant de la classe"
+                      IsVisible="{Binding PositionAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <TextBlock Text="Suivant" />
+                  <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+              </Button>
+              <!-- « Exporter » (RAPPORT.md §117) : ce bulletin ou ceux de toute la classe (un élève par page), en PDF (la page
+                   de l'écran, à l'identique) ou en Word (modifiable). Le fichier est choisi et écrit par le code-behind. -->
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}"
+                      ToolTip.Tip="Enregistrer ce bulletin, ou ceux de toute la classe, en PDF ou en Word">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="240">
+                      <Button Classes="dropdown-item" Click="SurClicExporterElevePdf">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="Ce bulletin en PDF" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporterEleveWord">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconEdit}" />
+                          <TextBlock Text="Ce bulletin en Word (.docx)" />
+                        </StackPanel>
+                      </Button>
+                      <Border Classes="dropdown-sep" />
+                      <Button Classes="dropdown-item" Click="SurClicExporterClassePdf">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUsers}" />
+                          <TextBlock Text="Toute la classe en PDF" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporterClasseWord">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUsers}" />
+                          <TextBlock Text="Toute la classe en Word (.docx)" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="primary" IsVisible="{Binding PeutPublier}"
                       Classes.loading="{Binding EstEnCoursPublication}"
                       Command="{Binding PublierCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -49,240 +122,63 @@
                 </StackPanel>
               </Button>
               <controls:Badge Classes="success" Content="Publié" IsVisible="{Binding EstPublie}" VerticalAlignment="Center" />
-            </StackPanel>
-          </controls:PageHeader.Actions>
-        </controls:PageHeader>
+            </WrapPanel>
+          </Grid>
 
-        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
-                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
-          </StackPanel.Margin>
-          <controls:Spinner />
-          <TextBlock Classes="small" Text="Chargement du bulletin…" VerticalAlignment="Center" />
-        </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
 
-        <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
-                              Icon="{DynamicResource IconAlertCircle}"
-                              Title="Impossible d'afficher le bulletin"
-                              Text="{Binding ErreurChargement}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageErreurExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreurExport}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
 
-        <Border Classes="doc-sheet" IsVisible="{Binding !EstChargement}">
-          <StackPanel>
-
-            <!-- En-tête réelle de l'établissement (Point 2 de l'audit) : remplaçait jusqu'ici un
-                 nom/adresse fixes ("Complexe Scolaire Le Sahel"), identiques quel que soit
-                 l'établissement réellement connecté. -->
-            <Border Classes="doc-letterhead">
-              <StackPanel HorizontalAlignment="Center">
-                <TextBlock Classes="doc-etab-name" Text="{Binding NomEtablissementAffiche}" TextAlignment="Center" />
-                <TextBlock Classes="doc-etab-detail" Text="{Binding AdresseEtablissementAffichee}" TextAlignment="Center"
-                           IsVisible="{Binding AdresseEtablissementAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <StackPanel Classes="doc-title-row">
-                  <TextBlock Classes="doc-title" Text="BULLETIN DE NOTES" TextAlignment="Center" />
-                  <TextBlock Classes="doc-period" Text="{Binding TitrePeriodeAffiche}" TextAlignment="Center" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
-
-            <!-- info-grid : 3 paires réelles (Élève/Matricule/Classe) — Date
-                 de naissance retirée (EleveApiDto ne l'expose pas, voir le
-                 commentaire de tête du ViewModel). -->
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-              <Grid.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeBasse}"
-                         ConverterParameter="Space6" />
-              </Grid.Margin>
-              <StackPanel Grid.Column="0" Spacing="0">
-                <TextBlock Classes="xs" Text="Élève" />
-                <TextBlock Classes="body" Text="{Binding NomEleveAffiche}" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="0">
-                <TextBlock Classes="xs" Text="Matricule" />
-                <TextBlock Classes="body" Text="{Binding MatriculeAffiche}" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Spacing="0">
-                <TextBlock Classes="xs" Text="Classe" />
-                <TextBlock Classes="body" Text="{Binding ClasseAffichee}" />
-              </StackPanel>
-            </Grid>
-
-            <Border Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource LineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource RadiusCard}"
-                    ClipToBounds="True">
-              <StackPanel>
-
-                <!-- 2 colonnes additionnelles pilotées par le gabarit (Point 2 de l'audit §6.A) :
-                     MoyenneClasse/RangMatiere sont déjà calculées et stockées par
-                     GenererBulletinsHandler pour TOUTE génération, quel que soit le gabarit —
-                     seul leur affichage est désormais conditionnel (IsVisible), pour les
-                     établissements dont le bulletin réel ne les montre pas (ex. gabarit système
-                     "Professionnel (sans rang)"). -->
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                  <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
-                    <TextBlock Grid.Column="0" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" Text="Coef." HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="2" Text="Note /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="3" Text="Points" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="4" Text="Moy. classe" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}"
-                               IsVisible="{Binding AfficherMoyenneClasseParMatiere}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="5" Text="Rang" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}"
-                               IsVisible="{Binding AfficherRangParMatiere}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="6" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                  </Grid>
-                </Border>
-
-                <ItemsControl x:Name="ListeMatieres" ItemsSource="{Binding Lignes}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:MatiereNoteLigne">
-                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
-                          <TextBlock Grid.Column="0" Text="{Binding Matiere}" VerticalAlignment="Center">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="1" Text="{Binding Coefficient}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="2" Text="{Binding Note}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="3" Text="{Binding Points}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="4" Text="{Binding MoyenneClasse}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     IsVisible="{Binding ((vm:BulletinViewModel)DataContext).AfficherMoyenneClasseParMatiere, ElementName=ListeMatieres}">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="5" Text="{Binding RangMatiere}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     IsVisible="{Binding ((vm:BulletinViewModel)DataContext).AfficherRangParMatiere, ElementName=ListeMatieres}">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                          <TextBlock Grid.Column="6" Text="{Binding Appreciation}" VerticalAlignment="Center">
-                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                          </TextBlock>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,2,0,0">
-                  <Grid ColumnDefinitions="3*,1*,1*,1*,1.2*,0.8*,3*">
-                    <TextBlock Grid.Column="0" Text="Total" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" Text="{Binding TotalCoefficientAffiche}" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="2" Text="" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="3" Text="{Binding TotalPointsAffiche}" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="4" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="5" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="6" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
-                    </TextBlock>
-                  </Grid>
-                </Border>
-
-              </StackPanel>
-            </Border>
-
-            <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
-              <Border.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeHaute}"
-                         ConverterParameter="Space4" />
-              </Border.Margin>
-              <Border.Padding>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                         ConverterParameter="Space4,Space4" />
-              </Border.Padding>
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="xs" Text="Moyenne générale" />
-                  <TextBlock Text="{Binding MoyenneGeneraleAffichee}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightBold}" />
-                </StackPanel>
-                <StackPanel Spacing="2" IsVisible="{Binding AfficherRangGlobal}">
-                  <TextBlock Classes="xs" Text="Rang" />
-                  <TextBlock Text="{Binding RangAffiche}" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightBold}" />
-                </StackPanel>
-                <controls:Badge Classes="info" Content="{Binding MentionAffichee}" VerticalAlignment="Center"
-                                 IsVisible="{Binding MentionAffichee, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <!-- Bloc Décision (Point 2 de l'audit, "Admis"/"Refusé" ou "Passe"/"Redouble"
-                     selon l'établissement) — SyntheseBulletin.Decision existe et est tracée dès
-                     la publication, mais n'avait jamais été affichée jusqu'ici. -->
-                <StackPanel Spacing="2" IsVisible="{Binding DecisionAffichee, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Classes="xs" Text="Décision" />
-                  <TextBlock Text="{Binding DecisionAffichee}" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightBold}" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
-
-            <!-- Remarque : affichée seulement si SyntheseBulletin.CommentaireDirection
-                 est réellement renseigné (donc après publication) — voir le
-                 commentaire de tête du ViewModel. -->
-            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0"
-                    IsVisible="{Binding RemarqueAffichee, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <Border.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeHaute}"
-                         ConverterParameter="Space6" />
-              </Border.Margin>
-              <Border.Padding>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeHaute}"
-                         ConverterParameter="Space4" />
-              </Border.Padding>
-              <TextBlock Classes="body" FontStyle="Italic" TextWrapping="Wrap" Text="{Binding RemarqueAffichee}" />
-            </Border>
-
-            <Grid Classes="doc-signatures" ColumnDefinitions="*,*,*">
-              <StackPanel Grid.Column="0" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Professeur principal" TextAlignment="Center" />
-              </StackPanel>
-              <!-- Titre réel du signataire de la direction (ex. "Le Proviseur", "Le Directeur
-                   Général" — Paramètres > Identité de l'établissement), remplace le libellé fixe
-                   "Direction" (Point 2 de l'audit, les 2 bulletins exemples ont des signataires
-                   différents). -->
-              <StackPanel Grid.Column="1" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="{Binding FonctionSignataireAffichee}" TextAlignment="Center" />
-                <TextBlock Classes="xs" Text="{Binding NomSignataireAffiche}" TextAlignment="Center"
-                           IsVisible="{Binding NomSignataireAffiche, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Parent ou tuteur" TextAlignment="Center" />
-              </StackPanel>
-            </Grid>
-
+          <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
           </StackPanel>
-        </Border>
 
-      </StackPanel>
-    </Border>
+          <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AvertissementEcart}"
+                           IsVisible="{Binding AvertissementEcart, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Calcul du bulletin…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible d'afficher le bulletin"
+                                Text="{Binding ErreurChargement}" />
+        </StackPanel>
+      </Border>
+
+      <!-- La feuille : largeur d'une page A4 au plus (100 %), réduite d'un bloc sur un écran plus étroit. -->
+      <Border Background="{DynamicResource SurfaceSunkenBrush}" IsVisible="{Binding AfficherDocument}">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space4,Space6,Space24" />
+        </Border.Padding>
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="796" HorizontalAlignment="Center">
+          <Border BoxShadow="0 2 10 0 #33000000" BorderBrush="#C9CFC9" BorderThickness="1">
+            <docs:DocumentBulletinView x:Name="Page" DataContext="{Binding Document}" />
+          </Border>
+        </Viewbox>
+      </Border>
+
+      <!-- Hôte des exports (RAPPORT.md §117) : chaque page à exporter y est mise en page le temps de son dessin. 0 × 0 et rogné :
+           rien n'apparaît à l'écran. -->
+      <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -555,7 +555,7 @@ public class ParametresSecuriteViewModelTests : IDisposable
         // PostesViewModel.cs), donc plus pertinente ici pour distinguer un admin.
         SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", [CodesPermission.JournalAuditConsulter]);
         await vm.ChargerAsync();
-        Assert.Contains("support GénieSoft", vm.AideTexte);
+        Assert.Contains("support GénieSchool", vm.AideTexte);
     }
 
     // ====================================================================================================

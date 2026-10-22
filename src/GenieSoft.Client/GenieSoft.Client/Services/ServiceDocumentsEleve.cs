@@ -10,7 +10,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un document élève tel que renvoyé par GET /api/documents-eleve — métadonnées seulement (pas de contenu binaire, voir DocumentsEleveController).</summary>
 public sealed record DocumentEleveApiDto(Guid Id, Guid EleveId, Guid TypeDocumentId, bool Fourni, string? CheminFichier);
 
-/// <summary>Appelle l'endpoint de lecture des documents élève de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de lecture des documents élève de l'Api GénieSchool.</summary>
 public sealed class ServiceDocumentsEleve : ServiceApiBase, IDocumentEleveRepository
 {
     /// <summary>Liste les documents élève de l'établissement du poste courant.</summary>

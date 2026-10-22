@@ -13,7 +13,7 @@ public sealed record StatutEnseignantApiDto(Guid Id, string Code, string Libelle
 /// <summary>Corps de la requête POST /api/statuts-enseignants.</summary>
 public sealed record CreerStatutEnseignantApiRequest(string Code, string Libelle);
 
-/// <summary>Appelle les endpoints de gestion des statuts d'enseignant de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des statuts d'enseignant de l'Api GénieSchool.</summary>
 public sealed class ServiceStatutsEnseignants : ServiceApiBase, IStatutEnseignantRepository
 {
     /// <summary>Liste les statuts d'enseignant disponibles pour l'établissement du poste courant.</summary>

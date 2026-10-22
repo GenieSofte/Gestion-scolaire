@@ -42,7 +42,7 @@ public class TypesEvaluationViewModelTests : IDisposable
 
         Assert.Equal(["Devoir", "Examen", "Travaux pratiques"], vm.Types.Select(t => t.Libelle));
         Assert.True(vm.Types[0].EstSysteme);
-        Assert.Equal("Fourni par GénieSoft", vm.Types[0].OrigineTexte);
+        Assert.Equal("Fourni par GénieSchool", vm.Types[0].OrigineTexte);
         Assert.Equal("Propre à votre établissement", vm.Types[2].OrigineTexte);
         Assert.True(vm.Types[2].EstPersonnalise);
     }
@@ -87,7 +87,7 @@ public class TypesEvaluationViewModelTests : IDisposable
         vm.NouveauCode = "examen";
         await vm.AjouterCommand.ExecuteAsync(null);
 
-        Assert.Equal("Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre.", vm.NouveauCodeErreur);
+        Assert.Equal("Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre.", vm.NouveauCodeErreur);
         Assert.Single(types.Types, t => t.Code == "EXAMEN");
         Assert.Equal(2, types.Types.Count);
     }

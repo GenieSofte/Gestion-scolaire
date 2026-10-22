@@ -1,3 +1,5 @@
+using GenieSoft.Domain.Regles;
+
 namespace GenieSoft.Application.Bulletins;
 
 public static class BulletinCalculateur
@@ -20,16 +22,13 @@ public static class BulletinCalculateur
             if (moyennesElevesPourMatiere.Count == 0)
                 continue;
 
-            var moyenneClasse = Math.Round(moyennesElevesPourMatiere.Average(x => x.Moyenne), 2, MidpointRounding.AwayFromZero);
+            var moyenneClasse = ReglesClassement.Arrondir(moyennesElevesPourMatiere.Average(x => x.Moyenne));
 
-            var rangParEleve = moyennesElevesPourMatiere
-                .OrderByDescending(x => x.Moyenne)
-                .ThenBy(x => x.EleveId)
-                .Select((x, index) => (x.EleveId, Rang: index + 1))
-                .ToDictionary(x => x.EleveId, x => x.Rang);
+            // Égalités : même rang, le suivant est sauté (RAPPORT.md §114, F2) — plus de départage par identifiant.
+            var rangParEleve = ReglesClassement.Classer(moyennesElevesPourMatiere.Select(x => (x.EleveId, x.Moyenne)));
 
             foreach (var (eleveId, moyenne) in moyennesElevesPourMatiere)
-                resultat[eleveId].Add(new LigneCalculee(matiereId, moyenne, moyenneClasse, rangParEleve[eleveId]));
+                resultat[eleveId].Add(new LigneCalculee(matiereId, moyenne, moyenneClasse, rangParEleve[eleveId].Valeur));
         }
 
         return resultat.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<LigneCalculee>)kv.Value);
@@ -38,7 +37,7 @@ public static class BulletinCalculateur
     public static decimal? CalculerMoyenneClasseGenerale(IReadOnlyCollection<decimal?> moyennesGenerales)
     {
         var valeurs = moyennesGenerales.Where(m => m.HasValue).Select(m => m!.Value).ToList();
-        return valeurs.Count > 0 ? Math.Round(valeurs.Average(), 2, MidpointRounding.AwayFromZero) : null;
+        return valeurs.Count > 0 ? ReglesClassement.Arrondir(valeurs.Average()) : null;
     }
 
     /// <summary>Appréciation dérivée d'une moyenne sur 20 — aucune règle officielle

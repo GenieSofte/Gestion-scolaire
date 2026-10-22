@@ -374,7 +374,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
             var textes = Textes(vue);
             Assert.Contains("Examen", textes);
             Assert.Contains("Travaux pratiques", textes);
-            Assert.Contains(textes, t => t.Contains("Code : EXAMEN") && t.Contains("Fourni par GénieSoft"));
+            Assert.Contains(textes, t => t.Contains("Code : EXAMEN") && t.Contains("Fourni par GénieSchool"));
             Assert.Contains(textes, t => t.Contains("Code : TP") && t.Contains("Propre à votre établissement"));
             Assert.Equal("ORAL", vue.GetVisualDescendants().OfType<TextBox>().Single(t => AutomationProperties.GetName(t).StartsWith("Code du nouveau")).Text);
             // Un seul menu « … » : celui du type personnalisé (le type système n'a rien à modifier).

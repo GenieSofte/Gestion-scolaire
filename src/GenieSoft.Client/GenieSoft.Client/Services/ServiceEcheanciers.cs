@@ -52,7 +52,7 @@ public sealed record CreerEcheanciersApiRequest(
 /// GET /api/echeanciers/assignations-par-eleve (Point 13.2 de l'audit, traçabilité).</summary>
 public sealed record AssignationEleveApiDto(Guid EleveId, int NombreAssignations);
 
-/// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSchool.</summary>
 public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
 {
     /// <summary>Liste les échéanciers de l'établissement du poste courant.</summary>

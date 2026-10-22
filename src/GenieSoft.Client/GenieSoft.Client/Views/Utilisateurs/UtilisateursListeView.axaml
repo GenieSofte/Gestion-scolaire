@@ -519,7 +519,7 @@
              c'est une contrainte métier documentée dans le HTML source, pas
              un détail cosmétique (brief D4, Écran 1). -->
         <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
-                   Text="Autorité de tutelle et Support technique GénieSoft n'apparaissent jamais dans cette liste ni dans les rôles attribuables (UC-011) — le premier est hors périmètre applicatif, le second est provisionné exclusivement par GénieSoft.">
+                   Text="Autorité de tutelle et Support technique GénieSchool n'apparaissent jamais dans cette liste ni dans les rôles attribuables (UC-011) — le premier est hors périmètre applicatif, le second est provisionné exclusivement par GénieSchool.">
           <TextBlock.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeHaute}"

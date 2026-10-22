@@ -45,7 +45,7 @@ public sealed record CreerClasseApiRequest(
 /// structurels, pas descriptifs (voir Classe.Modifier côté domaine).</summary>
 public sealed record ModifierClasseApiRequest(string Nom, CycleApi Cycle, int? Capacite, string? Salle);
 
-/// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSchool.</summary>
 public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
 {
     /// <summary>Liste les classes de l'établissement du poste courant.</summary>

@@ -47,7 +47,7 @@
   <x:Double x:Key="AvatarMd">32</x:Double>
   <x:Double x:Key="AvatarLg">56</x:Double>
   <x:Double x:Key="Avatar2Xl">96</x:Double>
-  <x:Double x:Key="SidebarW">200</x:Double>
+  <x:Double x:Key="SidebarW">248</x:Double>
   <x:Double x:Key="SidebarWCollapsed">72</x:Double>
   <x:Double x:Key="BrandMark">32</x:Double>
   <x:Double x:Key="SwitchW">40</x:Double>

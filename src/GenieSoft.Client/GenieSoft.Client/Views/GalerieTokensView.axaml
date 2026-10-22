@@ -13,7 +13,7 @@
   <ScrollViewer Padding="24">
     <StackPanel Spacing="32">
 
-      <TextBlock Text="Socle de tokens — GénieSoft"
+      <TextBlock Text="Socle de tokens — GénieSchool"
                  FontFamily="{DynamicResource FontUi}"
                  FontSize="{DynamicResource Text3Xl}"
                  FontWeight="{DynamicResource WeightBold}"

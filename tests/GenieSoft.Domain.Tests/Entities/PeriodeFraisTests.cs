@@ -103,7 +103,7 @@ public class PeriodeFraisTests
 
         var erreur = Assert.Throws<DomainException>(() => periode.Renommer("Autre", DateTime.UtcNow));
 
-        Assert.Contains("fournie par GénieSoft", erreur.Message);
+        Assert.Contains("fournie par GénieSchool", erreur.Message);
         Assert.Equal("Annuel", periode.Libelle);
     }
 

@@ -18,7 +18,7 @@ public sealed record AppareilApiDto(
     Guid Id, string NomAppareil, string TypeAppareil, DateTime? DerniereSync,
     GenieSoft.Domain.Enums.StatutLicenceAppareil? StatutLicence = null, DateTime? DateDebutAttente = null, bool CopieDetectee = false, bool EstCePoste = false);
 
-/// <summary>Appelle les endpoints de lecture des appareils de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de lecture des appareils de l'Api GénieSchool.</summary>
 public sealed class ServiceAppareils : ServiceApiBase, IAppareilRepository
 {
     public async Task<IReadOnlyList<AppareilApiDto>> ObtenirAppareilsAsync(CancellationToken ct)

@@ -13,7 +13,7 @@ public sealed record EleveTuteurApiDto(Guid Id, Guid EleveId, Guid TuteurId, boo
 /// <summary>Corps de la requête POST /api/eleves-tuteurs.</summary>
 public sealed record CreerEleveTuteurApiRequest(Guid EleveId, Guid TuteurId, bool ContactUrgence, int? OrdrePriorite);
 
-/// <summary>Appelle les endpoints de gestion des relations élève-tuteur de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des relations élève-tuteur de l'Api GénieSchool.</summary>
 public sealed class ServiceElevesTuteurs : ServiceApiBase, IEleveTuteurRepository
 {
     /// <summary>Liste les relations élève-tuteur de l'établissement du poste courant.</summary>

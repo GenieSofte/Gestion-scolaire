@@ -16,7 +16,7 @@ public sealed record ModePaiementApiDto(Guid Id, string Code, string Libelle, bo
 /// <summary>Corps de la requête POST /api/modes-paiement.</summary>
 public sealed record CreerModePaiementApiRequest(string Code, string Libelle);
 
-/// <summary>Appelle les endpoints de gestion des modes de paiement de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des modes de paiement de l'Api GénieSchool.</summary>
 public sealed class ServiceModesPaiement : ServiceApiBase, IModePaiementRepository
 {
     /// <summary>Liste les modes de paiement disponibles (système + propres à l'établissement du poste courant).</summary>

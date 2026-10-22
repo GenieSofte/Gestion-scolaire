@@ -43,7 +43,7 @@ public interface IEtablissementRepository
     Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct);
 }
 
-/// <summary>Appelle les endpoints de gestion de l'identité de l'établissement de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion de l'identité de l'établissement de l'Api GénieSchool.</summary>
 public sealed class ServiceEtablissement : ServiceApiBase, IEtablissementRepository
 {
     /// <summary>Récupère l'identité de l'établissement du poste courant.</summary>

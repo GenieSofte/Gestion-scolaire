@@ -35,12 +35,12 @@ public sealed class PeriodeFrais : EntiteBase, IEntiteHybrideEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
-    /// <summary>Corrige le libellé (RAPPORT.md §100, Phase 1). Le CODE ne change jamais : il identifie la période. Une période fournie par GénieSoft ne se
+    /// <summary>Corrige le libellé (RAPPORT.md §100, Phase 1). Le CODE ne change jamais : il identifie la période. Une période fournie par GénieSchool ne se
     /// renomme pas.</summary>
     public void Renommer(string libelle, DateTime maintenant)
     {
         if (Systeme)
-            throw new DomainException($"« {Libelle} » est une période de frais fournie par GénieSoft et ne peut pas être renommée.");
+            throw new DomainException($"« {Libelle} » est une période de frais fournie par GénieSchool et ne peut pas être renommée.");
         if (string.IsNullOrWhiteSpace(libelle))
             throw new DomainException("Le libellé de la période de frais est obligatoire.");
         Garde.Longueur(libelle, 150, "Le libellé");

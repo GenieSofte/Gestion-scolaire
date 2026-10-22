@@ -16,7 +16,11 @@ public sealed partial class EvaluationPuce : ObservableObject
         Coefficient = evaluation.Coefficient ?? 1m;
         Date = evaluation.DateEvaluation;
         Statut = evaluation.Statut;
+        TypeEvaluationId = evaluation.TypeEvaluationId;
     }
+
+    /// <summary>Type de l'évaluation : affiché (non modifiable) dans la modale « Modifier l'évaluation ».</summary>
+    public Guid TypeEvaluationId { get; }
 
     public Guid Id { get; }
     public string Nom { get; }
@@ -30,6 +34,14 @@ public sealed partial class EvaluationPuce : ObservableObject
 
     [ObservableProperty]
     public partial bool EstSelectionnee { get; set; }
+
+    /// <summary>« 24/28 notés » : où en est la saisie de cette évaluation, sans l'ouvrir (RAPPORT.md §114, S6).</summary>
+    [ObservableProperty]
+    public partial string Progression { get; set; } = string.Empty;
+
+    /// <summary>Met à jour la progression : élèves notés ou absents sur l'effectif.</summary>
+    public void DefinirProgression(int saisies, int effectif) =>
+        Progression = effectif == 0 ? string.Empty : $"{saisies}/{effectif} saisie{(saisies > 1 ? "s" : string.Empty)}";
 
     public bool EstBrouillon => Statut == StatutEvaluationApi.Brouillon;
     public bool EstAValider => Statut == StatutEvaluationApi.Soumise;

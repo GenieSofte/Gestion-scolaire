@@ -36,7 +36,7 @@ public sealed record ModifierEleveApiRequest(
     string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
     string? Adresse = null);
 
-/// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSchool.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
 {
     /// <summary>Liste les élèves de l'établissement du poste courant.</summary>

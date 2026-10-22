@@ -95,6 +95,21 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
             .Where(c => c.NiveauClasseId == classe.NiveauClasseId && c.AnneeScolaireId == classe.AnneeScolaireId)
             .ToDictionary(c => c.MatiereId, c => c.Coefficient);
 
+        // Coefficient manquant : refusé avec le nom des matières, jamais 1 en silence (RAPPORT.md §114, F5).
+        var matieresSansCoefficient = lignesCalculeesParEleve.Values
+            .SelectMany(l => l.Select(x => x.MatiereId))
+            .Distinct()
+            .Where(m => !coefficientsParMatiere.ContainsKey(m))
+            .Select(m => matieresParId.TryGetValue(m, out var matiere) ? $"« {matiere.Nom} »" : "une matière supprimée")
+            .OrderBy(n => n, StringComparer.CurrentCulture)
+            .ToList();
+        if (matieresSansCoefficient.Count > 0)
+            throw new ErreurValidationException(new[]
+            {
+                $"Le coefficient n'est pas défini pour le niveau de cette classe : {string.Join(", ", matieresSansCoefficient)}. "
+                + "Renseignez-le dans les coefficients des matières, puis relancez la génération."
+            });
+
         var bulletinsExistants = await _bulletins.ObtenirTousAsync(request.EtablissementId, ct);
 
         foreach (var inscription in roster)
@@ -107,10 +122,10 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
                 .Where(b => b.InscriptionId == inscription.Id && b.PeriodeId == request.PeriodeId)
                 .ToList();
             var version = bulletinsPrecedents.Count == 0 ? 1 : bulletinsPrecedents.Max(b => b.Version) + 1;
-            var dejaPublie = bulletinsPrecedents.Any(b => b.Statut == StatutBulletin.Publie);
-            var statutInitial = dejaPublie
-                ? StatutBulletin.Corrige
-                : (gabarit.ValidationAvantPublication ? StatutBulletin.Genere : StatutBulletin.Publie);
+            // Générer ne publie jamais (RAPPORT.md §114, F8) : un bulletin se relit avant d'être publié. Une
+            // nouvelle version d'un bulletin déjà publié reste « Corrigé », pour que la famille garde l'information.
+            var dejaPublie = bulletinsPrecedents.Any(b => b.Statut is StatutBulletin.Publie or StatutBulletin.Corrige);
+            var statutInitial = dejaPublie ? StatutBulletin.Corrige : StatutBulletin.Genere;
 
             var bulletin = new Bulletin(
                 request.EtablissementId, inscription.Id, request.PeriodeId, inscription.EleveId, request.ClasseId,
@@ -122,7 +137,7 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
                 foreach (var ligneCalculee in lignesCalculees)
                 {
                     var nomMatiere = matieresParId.TryGetValue(ligneCalculee.MatiereId, out var matiere) ? matiere.Nom : "Matière inconnue";
-                    var coefficient = coefficientsParMatiere.TryGetValue(ligneCalculee.MatiereId, out var c) ? c : 1m;
+                    var coefficient = coefficientsParMatiere[ligneCalculee.MatiereId];
                     string? nomEnseignant = null;
                     if (affectationsParMatiere.TryGetValue(ligneCalculee.MatiereId, out var affectation)
                         && enseignantsParId.TryGetValue(affectation.EnseignantId, out var enseignant))

@@ -51,8 +51,8 @@ public class AppShellResponsiveTests
         try
         {
             Assert.False(shell.EstReplie);
-            Assert.Equal(new GridLength(200), shell.SidebarLargeur);
-            Assert.Equal(200, LargeurSidebarRendue(shell));
+            Assert.Equal(new GridLength(248), shell.SidebarLargeur);
+            Assert.Equal(248, LargeurSidebarRendue(shell));
         }
         finally
         {
@@ -110,7 +110,7 @@ public class AppShellResponsiveTests
             shell.Arrange(new Avalonia.Rect(0, 0, 1200, 900));
 
             Assert.False(shell.EstReplie);
-            Assert.Equal(new GridLength(200), shell.SidebarLargeur);
+            Assert.Equal(new GridLength(248), shell.SidebarLargeur);
 
             // Pas de vérification LargeurSidebarRendue ici : la propagation
             // du changement de ColumnDefinition.Width jusqu'à l'ActualWidth

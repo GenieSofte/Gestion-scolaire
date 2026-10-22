@@ -17,7 +17,7 @@ public sealed partial class PostesViewModel : SectionParametresViewModelBase
     private const string EchecChargementTexte = "Les postes n'ont pas pu être chargés. Vos données restent sur ce poste ; réessayez.";
 
     private const string AideComplete =
-        "Les postes de l'établissement dont ce poste a connaissance, et la dernière fois où ils se sont synchronisés. Un poste bloqué ou en attente se règle auprès du support GénieSoft.";
+        "Les postes de l'établissement dont ce poste a connaissance, et la dernière fois où ils se sont synchronisés. Un poste bloqué ou en attente se règle auprès du support GénieSchool.";
 
     private const string AideRestreinte = "Vous voyez uniquement ce poste. La liste de tous les postes est réservée aux administrateurs.";
 

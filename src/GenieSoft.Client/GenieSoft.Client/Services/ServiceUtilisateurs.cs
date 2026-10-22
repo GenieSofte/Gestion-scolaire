@@ -34,7 +34,7 @@ public sealed record ChangerMotDePasseApiRequest(string MotDePasseActuel, string
 /// <summary>Corps de la requête PUT /api/utilisateurs/{id}/statut.</summary>
 public sealed record ChangerStatutActifUtilisateurApiRequest(bool Actif);
 
-/// <summary>Appelle les endpoints de gestion des utilisateurs de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des utilisateurs de l'Api GénieSchool.</summary>
 public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
 {
     /// <summary>Liste les utilisateurs de l'établissement du poste courant.</summary>

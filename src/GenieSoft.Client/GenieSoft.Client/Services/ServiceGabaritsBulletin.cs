@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Appelle les endpoints de lecture des gabarits de bulletin de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de lecture des gabarits de bulletin de l'Api GénieSchool.</summary>
 public sealed class ServiceGabaritsBulletin : ServiceApiBase, IGabaritBulletinRepository
 {
     /// <summary>Liste les gabarits de bulletin visibles par l'établissement du poste courant

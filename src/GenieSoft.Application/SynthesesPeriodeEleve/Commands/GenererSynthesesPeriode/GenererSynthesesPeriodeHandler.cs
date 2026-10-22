@@ -1,8 +1,10 @@
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.SynthesesPeriodeEleve.Commands.GenererSynthesesPeriode;
@@ -16,6 +18,9 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
     private readonly INoteRepository _notes;
     private readonly ICoefficientMatiereRepository _coefficients;
     private readonly ISynthesePeriodeEleveRepository _syntheses;
+    private readonly IEleveRepository _eleves;
+    private readonly IMatiereRepository _matieres;
+    private readonly ITypeEvaluationRepository _typesEvaluation;
     private readonly IUnitOfWork _uow;
 
     public GenererSynthesesPeriodeHandler(
@@ -26,6 +31,9 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         INoteRepository notes,
         ICoefficientMatiereRepository coefficients,
         ISynthesePeriodeEleveRepository syntheses,
+        IEleveRepository eleves,
+        IMatiereRepository matieres,
+        ITypeEvaluationRepository typesEvaluation,
         IUnitOfWork uow)
     {
         _classes = classes;
@@ -35,6 +43,9 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         _notes = notes;
         _coefficients = coefficients;
         _syntheses = syntheses;
+        _eleves = eleves;
+        _matieres = matieres;
+        _typesEvaluation = typesEvaluation;
         _uow = uow;
     }
 
@@ -59,16 +70,63 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         var evaluationsValidees = (await _evaluations.ObtenirToutesAsync(request.EtablissementId, ct))
             .Where(e => e.ClasseId == request.ClasseId && e.PeriodeId == request.PeriodeId && e.Statut == StatutEvaluation.Validee)
             .ToList();
-        var evaluationsParId = evaluationsValidees.ToDictionary(e => e.Id);
-
+        var idsEvaluations = evaluationsValidees.Select(e => e.Id).ToHashSet();
         var notesPertinentes = (await _notes.ObtenirToutesAsync(request.EtablissementId, ct))
-            .Where(n => evaluationsParId.ContainsKey(n.EvaluationId))
+            .Where(n => idsEvaluations.Contains(n.EvaluationId))
             .ToList();
 
-        // Coefficient par (Matiere, NiveauClasse, AnneeScolaire) de cette classe ; défaut = 1 si absent (règle 5)
+        // Coefficient par (Matiere, NiveauClasse, AnneeScolaire) de cette classe : une matière figure au calcul dès qu'elle
+        // a un coefficient ou une évaluation ; un coefficient manquant n'est jamais remplacé par 1 (RAPPORT.md §114, F5).
         var coefficientsParMatiere = (await _coefficients.ObtenirTousAsync(request.EtablissementId, ct))
             .Where(c => c.NiveauClasseId == classe.NiveauClasseId && c.AnneeScolaireId == classe.AnneeScolaireId)
             .ToDictionary(c => c.MatiereId, c => c.Coefficient);
+        var nomsMatieres = (await _matieres.ObtenirToutesAsync(request.EtablissementId, ct)).ToDictionary(m => m.Id, m => m.Nom);
+        var typesParId = (await _typesEvaluation.ObtenirTousAsync(request.EtablissementId, ct)).ToDictionary(t => t.Id);
+
+        // Élèves encore inscrits (fiche active) : seuls eux sont classés et comptés dans l'effectif (RAPPORT.md §114, F6).
+        // Un élève parti garde sa synthèse (ses notes existent), mais sans rang.
+        var elevesActifs = (await _eleves.ObtenirTousAsync(request.EtablissementId, ct))
+            .Where(e => e.Actif)
+            .Select(e => e.Id)
+            .ToHashSet();
+
+        // Moteur unique du Domaine (RAPPORT.md §116) : le même calcul que l'aperçu du bulletin sur le poste — moyenne de
+        // matière = moyenne des composantes du modèle « Collège / lycée » (notes de classe, composition), calcul exact,
+        // arrondi seulement à l'enregistrement, rangs ex aequo. Catégories et natures déduites (ClassementProvisoire)
+        // jusqu'à leur enregistrement au lot 2.
+        var matieresCalcul = coefficientsParMatiere.Keys
+            .Concat(evaluationsValidees.Select(e => e.MatiereId))
+            .Distinct()
+            .Select(id =>
+            {
+                var nom = nomsMatieres.TryGetValue(id, out var n) ? n : "Matière supprimée";
+                return new MatiereCalcul(id, nom, ClassementProvisoire.Nature(nom), coefficientsParMatiere.TryGetValue(id, out var c) ? c : null);
+            })
+            .ToList();
+        var evaluationsCalcul = evaluationsValidees
+            .Select(e =>
+            {
+                typesParId.TryGetValue(e.TypeEvaluationId, out var type);
+                return new EvaluationCalcul(
+                    e.Id, e.MatiereId, e.Nom, ClassementProvisoire.Categorie(type?.Code, type?.Libelle), e.NoteMaximale, e.Coefficient);
+            })
+            .ToList();
+        var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(
+            ModelesBulletinPrets.CollegeLycee.Calcul,
+            roster.Select(id => new EleveCalcul(id, elevesActifs.Contains(id))).ToList(),
+            matieresCalcul,
+            evaluationsCalcul,
+            notesPertinentes.Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent)).ToList()));
+
+        if (!resultat.EstCalculable)
+        {
+            var noms = resultat.MatieresSansCoefficient.Select(n => $"« {n} »");
+            throw new ErreurValidationException(new[]
+            {
+                $"Le coefficient n'est pas défini pour le niveau de cette classe : {string.Join(", ", noms)}. "
+                + "Renseignez-le dans les coefficients des matières, puis relancez le calcul."
+            });
+        }
 
         // Régénération idempotente : on supprime toute synthèse existante pour cette (ClasseId, PeriodeId) (règle 9)
         var anciennesSyntheses = (await _syntheses.ObtenirTousAsync(request.EtablissementId, ct))
@@ -77,85 +135,15 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         foreach (var ancienne in anciennesSyntheses)
             _syntheses.Supprimer(ancienne);
 
-        var resultats = new List<(Guid EleveId, string MoyennesJson, decimal? MoyenneGenerale)>();
-
-        foreach (var eleveId in roster)
+        foreach (var eleve in resultat.Eleves)
         {
-            var notesEleve = notesPertinentes.Where(n => n.EleveId == eleveId).ToList();
-
-            // Moyenne par matière pondérée par le coefficient de CHAQUE évaluation
-            // (Evaluation.Coefficient, ex. Devoir=1/Composition=2) — corrigé le
-            // 2026-09-20 : cette pondération existait dans le champ depuis le
-            // début mais n'était jamais lue ici (simple moyenne arithmétique),
-            // ce qui aurait produit une moyenne différente de celle affichée en
-            // temps réel dans l'écran de saisie (voir NotesViewModel).
-            var moyennesParMatiere = new Dictionary<Guid, decimal>();
-            foreach (var groupe in notesEleve.GroupBy(n => evaluationsParId[n.EvaluationId].MatiereId))
-            {
-                var sommePondereeMatiere = 0m;
-                var sommeCoefficientsMatiere = 0m;
-                foreach (var note in groupe)
-                {
-                    var evaluation = evaluationsParId[note.EvaluationId];
-                    var coefficientEvaluation = evaluation.Coefficient ?? 1m;
-
-                    decimal valeurNormalisee;
-                    if (note.Absent)
-                    {
-                        // Une note absente compte comme 0 (règle validée par l'utilisateur)
-                        valeurNormalisee = 0m;
-                    }
-                    else if (note.Valeur.HasValue)
-                    {
-                        var noteMaximale = evaluation.NoteMaximale ?? 20m;
-                        valeurNormalisee = note.Valeur.Value / noteMaximale * 20m;
-                    }
-                    else
-                    {
-                        continue;
-                    }
-
-                    sommePondereeMatiere += valeurNormalisee * coefficientEvaluation;
-                    sommeCoefficientsMatiere += coefficientEvaluation;
-                }
-
-                if (sommeCoefficientsMatiere > 0)
-                    moyennesParMatiere[groupe.Key] = Math.Round(sommePondereeMatiere / sommeCoefficientsMatiere, 2, MidpointRounding.AwayFromZero);
-            }
-
-            decimal? moyenneGenerale = null;
-            if (moyennesParMatiere.Count > 0)
-            {
-                var sommePonderee = 0m;
-                var sommeCoefficients = 0m;
-                foreach (var (matiereId, moyenne) in moyennesParMatiere)
-                {
-                    var coefficient = coefficientsParMatiere.TryGetValue(matiereId, out var c) ? c : 1m;
-                    sommePonderee += moyenne * coefficient;
-                    sommeCoefficients += coefficient;
-                }
-
-                moyenneGenerale = Math.Round(sommePonderee / sommeCoefficients, 2, MidpointRounding.AwayFromZero);
-            }
-
-            var moyennesJson = JsonSerializer.Serialize(moyennesParMatiere);
-            resultats.Add((eleveId, moyennesJson, moyenneGenerale));
-        }
-
-        // Classement : uniquement parmi les élèves ayant une moyenne, égalités départagées par EleveId (règle 8)
-        var rangParEleve = resultats
-            .Where(r => r.MoyenneGenerale.HasValue)
-            .OrderByDescending(r => r.MoyenneGenerale!.Value)
-            .ThenBy(r => r.EleveId)
-            .Select((r, index) => (r.EleveId, Rang: index + 1))
-            .ToDictionary(x => x.EleveId, x => x.Rang);
-
-        foreach (var resultat in resultats)
-        {
-            var rang = rangParEleve.TryGetValue(resultat.EleveId, out var r) ? r : (int?)null;
+            var moyennesJson = JsonSerializer.Serialize(eleve.Lignes
+                .Where(l => l.Moyenne.HasValue)
+                .ToDictionary(l => l.MatiereId, l => ReglesClassement.Arrondir(l.Moyenne!.Value)));
+            var moyenneGenerale = eleve.MoyenneGenerale is { } mg ? ReglesClassement.Arrondir(mg) : (decimal?)null;
             var synthese = new SynthesePeriodeEleve(
-                request.EtablissementId, resultat.EleveId, request.PeriodeId, request.ClasseId,
-                resultat.MoyennesJson, resultat.MoyenneGenerale, rang, roster.Count);
+                request.EtablissementId, eleve.EleveId, request.PeriodeId, request.ClasseId,
+                moyennesJson, moyenneGenerale, eleve.Rang?.Valeur, resultat.Effectif);
 
             _syntheses.Ajouter(synthese);
         }

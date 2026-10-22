@@ -13,7 +13,7 @@ public static class ReglesPeriodeFrais
 
     public const int LongueurMax = 40;
 
-    /// <summary>Nombre maximal de périodes ACTIVES (fournies par GénieSoft comprises).</summary>
+    /// <summary>Nombre maximal de périodes ACTIVES (fournies par GénieSchool comprises).</summary>
     public const int NombreMax = 12;
 
     /// <summary>Longueur maximale du code technique (celle de la colonne).</summary>

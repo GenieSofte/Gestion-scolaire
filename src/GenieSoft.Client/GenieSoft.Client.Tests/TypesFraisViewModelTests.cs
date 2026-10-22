@@ -274,7 +274,7 @@ public class TypesFraisViewModelTests : IDisposable
         await vm.RetirerCommand.ExecuteAsync(ligne);
 
         Assert.False(ligne.PeutEtreModifie);
-        Assert.Equal("Fourni par GénieSoft", ligne.OrigineTexte);
+        Assert.Equal("Fourni par GénieSchool", ligne.OrigineTexte);
         Assert.Equal(0, cadre.Modale.NombreOuvertures);
         Assert.Empty(cadre.Modale.Confirmations);
     }

@@ -30,7 +30,7 @@ public sealed record CreerCreneauApiRequest(
 public sealed record ModifierCreneauApiRequest(
     Guid MatiereId, Guid EnseignantId, int JourSemaine, TimeSpan HeureDebut, TimeSpan HeureFin, string? Salle);
 
-/// <summary>Appelle les endpoints des créneaux d'emploi du temps de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints des créneaux d'emploi du temps de l'Api GénieSchool.</summary>
 public sealed class ServiceCreneauxEdt : ServiceApiBase, ICreneauEdtRepository
 {
     /// <summary>Liste les créneaux de l'établissement du poste courant, filtrés par classe et/ou enseignant si précisés.</summary>

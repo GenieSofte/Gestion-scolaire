@@ -26,7 +26,7 @@ public sealed class ArchiverPeriodeFraisHandler : IRequestHandler<ArchiverPeriod
             throw new RessourceReferenceeIntrouvableException("période de frais");
 
         if (periodeFrais.Systeme)
-            throw new ErreurValidationException([$"« {periodeFrais.Libelle} » est une période de frais fournie par GénieSoft et ne peut pas être archivée."]);
+            throw new ErreurValidationException([$"« {periodeFrais.Libelle} » est une période de frais fournie par GénieSchool et ne peut pas être archivée."]);
 
         periodeFrais.MarquerSupprime(request.UtilisateurId, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);

@@ -14,7 +14,7 @@ public sealed class ConfigurationClient
 {
     private const string NomFichier = "client.settings.json";
 
-    /// <summary>Url de base de l'Api GénieSoft (ex. "http://localhost:5139").</summary>
+    /// <summary>Url de base de l'Api GénieSchool (ex. "http://localhost:5139").</summary>
     public required string ApiBaseUrl { get; init; }
 
     /// <summary>Identifiant de l'établissement rattaché à ce poste.</summary>

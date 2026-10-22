@@ -32,7 +32,7 @@ public sealed record InscriptionApiDto(
 /// <summary>Corps de la requête POST /api/inscriptions (voir backend/README.md, section Inscriptions).</summary>
 public sealed record CreerInscriptionApiRequest(Guid EleveId, Guid AnneeScolaireId, Guid ClasseId, TypeInscriptionApi TypeInscription);
 
-/// <summary>Appelle les endpoints de gestion des inscriptions de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des inscriptions de l'Api GénieSchool.</summary>
 public sealed class ServiceInscriptions : ServiceApiBase, IInscriptionRepository
 {
     /// <summary>Liste les inscriptions de l'établissement du poste courant.</summary>

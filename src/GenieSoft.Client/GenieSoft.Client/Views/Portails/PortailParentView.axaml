@@ -122,25 +122,10 @@
 
               <!-- .portal-shortcut-grid (:69-78, 2 colonnes, gap:space-3). -->
               <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}">
-                <!-- Cible bulletin.html, pas encore construit — inerte. -->
-                <Button Grid.Column="0" Classes="portal-shortcut">
-                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                    <Border Grid.Column="0" Width="36" Height="36"
-                            CornerRadius="{DynamicResource RadiusControl}"
-                            Background="{DynamicResource SageTintBrush}">
-                      <controls:Icon Data="{DynamicResource IconFileText}" Foreground="{DynamicResource Sage600Brush}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
-                      <TextBlock Classes="body" Text="Bulletin du Trimestre 1" />
-                      <!-- text-xs text-muted (:72) : Classes="xs" suffit déjà,
-                           TextBlock.xs pose InkMutedBrush par défaut
-                           (Resources/Text.axaml) — "muted" serait redondant. -->
-                      <TextBlock Classes="xs" Text="Encouragements" />
-                    </StackPanel>
-                  </Grid>
-                </Button>
+                <!-- Raccourci « Bulletin du Trimestre 1 — Encouragements » retiré (RAPPORT.md §114, H1) : texte figé et
+                     bouton inerte. Il reviendra, branché, au lot qui publiera réellement les bulletins aux familles. -->
                 <!-- Cible recu.html, pas encore construit — inerte. -->
-                <Button Grid.Column="1" Classes="portal-shortcut">
+                <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="portal-shortcut">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
                     <Border Grid.Column="0" Width="36" Height="36"
                             CornerRadius="{DynamicResource RadiusControl}"
@@ -188,7 +173,7 @@
           <!-- data-tab-panel="notes" (:89-124) : .simple-table/.grade-summary
                copiés verbatim de l'onglet Notes d'ElevesFicheView.axaml (même
                élève, mêmes 9 lignes). -->
-          <TabItem Header="Notes &amp; bulletin">
+          <TabItem Header="Notes">
             <Border Classes="card card-pad">
               <StackPanel>
                 <!-- .panel-title-row (:91-94, margin-bottom:space-4). -->
@@ -199,13 +184,7 @@
                              ConverterParameter="Space4" />
                   </Grid.Margin>
                   <TextBlock Grid.Column="0" Classes="card-title" Text="Relevé de notes — Trimestre 1" VerticalAlignment="Center" />
-                  <!-- Cible bulletin.html, pas encore construit — inerte. -->
-                  <Button Grid.Column="1" Classes="secondary sm">
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                      <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}" />
-                      <TextBlock Text="Bulletin imprimable" />
-                    </StackPanel>
-                  </Button>
+                  <!-- Bouton « Bulletin imprimable » retiré (RAPPORT.md §114, H1) : inerte. -->
                 </Grid>
 
                 <Border Background="{DynamicResource SurfaceBrush}"

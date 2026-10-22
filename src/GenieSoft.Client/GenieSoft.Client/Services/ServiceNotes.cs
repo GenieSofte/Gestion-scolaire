@@ -19,7 +19,7 @@ public sealed record CreerNoteApiRequest(Guid EvaluationId, Guid EleveId, decima
 /// <summary>Corps de la requête POST /api/notes/{id}/modifier.</summary>
 public sealed record ModifierNoteApiRequest(decimal? NouvelleValeur, bool Absent, string? Motif);
 
-/// <summary>Appelle les endpoints de gestion des notes de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des notes de l'Api GénieSchool.</summary>
 public sealed class ServiceNotes : ServiceApiBase, INoteRepository
 {
     /// <summary>Liste les notes de l'établissement du poste courant.</summary>

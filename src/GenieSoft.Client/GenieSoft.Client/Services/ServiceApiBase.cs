@@ -19,7 +19,7 @@ public sealed class AppelApiEchoueException(string message, int? codeHttp = null
 }
 
 /// <summary>
-/// Base commune aux services qui appellent l'Api GénieSoft : configure l'url
+/// Base commune aux services qui appellent l'Api GénieSchool : configure l'url
 /// de base une seule fois, joint le jeton de <see cref="SessionUtilisateur"/>
 /// à chaque requête authentifiée, et lit le message d'erreur d'une réponse en
 /// échec de façon robuste.

@@ -29,7 +29,7 @@ public sealed record ModifierEnseignantApiRequest(
     string Prenom, string Nom, Guid StatutEnseignantId, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
     string? Email, IReadOnlyList<Guid>? MatiereIds);
 
-/// <summary>Appelle les endpoints de gestion des enseignants de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des enseignants de l'Api GénieSchool.</summary>
 public sealed class ServiceEnseignants : ServiceApiBase, IEnseignantRepository
 {
     /// <summary>Liste les enseignants de l'établissement du poste courant.</summary>

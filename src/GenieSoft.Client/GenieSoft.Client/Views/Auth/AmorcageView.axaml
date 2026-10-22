@@ -6,7 +6,7 @@
              xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Auth.AmorcageView"
              x:DataType="vm:AmorcageViewModel">
-  <!-- Outil de provisionnement interne GénieSoft (pas une auto-inscription
+  <!-- Outil de provisionnement interne GénieSchool (pas une auto-inscription
        publique, voir AmorcageViewModel) : même gabarit auth-shell 2 colonnes
        que ConnexionView, pour une cohérence visuelle immédiate plutôt qu'un
        nouveau style d'écran. -->
@@ -34,11 +34,11 @@
                        Foreground="{DynamicResource AuthBrandBgBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+          <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
         </StackPanel>
 
         <TextBlock Grid.Row="1"
-                   Text="Provisionnement d'établissement —&#x0a;outil interne, réservé à l'équipe GénieSoft."
+                   Text="Provisionnement d'établissement —&#x0a;outil interne, réservé à l'équipe GénieSchool."
                    FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}"
                    FontWeight="{DynamicResource WeightMedium}"
                    TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -61,7 +61,7 @@
                 <TextBlock Text="Clé d'amorçage requise" FontSize="{DynamicResource TextSm}"
                            FontWeight="{DynamicResource WeightMedium}" />
                 <TextBlock Text="Sans elle, aucun établissement ne peut être créé."
-                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" TextWrapping="Wrap" />
+                           FontSize="{DynamicResource TextXs}" Foreground="#EBFBFAF7" TextWrapping="Wrap" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -98,7 +98,7 @@
 
           <StackPanel Spacing="{DynamicResource Space4}">
             <controls:Field Label="Clé d'amorçage" IsRequired="True" Error="{Binding CleAmorcageErreur}">
-              <TextBox Text="{Binding CleAmorcage}" PasswordChar="•" PlaceholderText="Fournie par GénieSoft" />
+              <TextBox Text="{Binding CleAmorcage}" PasswordChar="•" PlaceholderText="Fournie par GénieSchool" />
             </controls:Field>
 
             <TextBlock Classes="xs muted" Text="ÉTABLISSEMENT" FontWeight="{DynamicResource WeightMedium}" />

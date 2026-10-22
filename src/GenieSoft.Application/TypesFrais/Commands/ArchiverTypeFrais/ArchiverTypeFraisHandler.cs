@@ -30,7 +30,7 @@ public sealed class ArchiverTypeFraisHandler : IRequestHandler<ArchiverTypeFrais
             throw new RessourceReferenceeIntrouvableException("type de frais");
 
         if (typeFrais.Systeme)
-            throw new ErreurValidationException([$"« {typeFrais.Nom} » est un type de frais fourni par GénieSoft et ne peut pas être archivé."]);
+            throw new ErreurValidationException([$"« {typeFrais.Nom} » est un type de frais fourni par GénieSchool et ne peut pas être archivé."]);
 
         typeFrais.MarquerSupprime(request.UtilisateurId, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);

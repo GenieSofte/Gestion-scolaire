@@ -60,6 +60,21 @@
     <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
   </Style>
 
+  <!-- Sidebar repliée (72 px, icônes seules ; RAPPORT.md §112). Le Grid de
+       l'item garde ColumnSpacing=Space3 entre ses 4 colonnes même quand le
+       libellé et le badge sont masqués : l'icône restait calée à droite de
+       sa pastille d'item (39 px du bord, pastille de 12 à 59 px). Sans
+       espacement, l'icône (20 px) suit la barre active (3 px) dans les 23 px
+       de contenu : elle se retrouve centrée à 1,5 px près. L'espacement par
+       défaut est posé ICI et non sur le Grid du gabarit : une valeur locale
+       l'emporterait sur ce style. -->
+  <Style Selector="Button.nav-item Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource Space3}" />
+  </Style>
+  <Style Selector="Button.nav-item.replie Grid">
+    <Setter Property="ColumnSpacing" Value="0" />
+  </Style>
+
   <!-- .nav-item-badge (:139-143). Padding="Space2,1" (horizontale,verticale
        littérale) : même converter et même lecture du CSS que Badge
        (Resources/Controls/Badge.axaml) — 1px vertical écrit en dur dans le

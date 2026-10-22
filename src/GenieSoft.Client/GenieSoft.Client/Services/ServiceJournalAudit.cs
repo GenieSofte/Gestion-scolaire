@@ -16,7 +16,7 @@ public sealed record JournalAuditEntreeApiDto(
     Guid Id, DateTime Horodatage, string NomUtilisateur, string Action, string? Module, string? TypeEntite,
     Guid? UtilisateurId = null, string? AnciennesValeurs = null, string? NouvellesValeurs = null);
 
-/// <summary>Appelle les endpoints de lecture du journal d'audit de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de lecture du journal d'audit de l'Api GénieSchool.</summary>
 public sealed class ServiceJournalAudit : ServiceApiBase, IJournalAuditRepository
 {
     public async Task<IReadOnlyList<JournalAuditEntreeApiDto>> ObtenirJournalAuditAsync(CancellationToken ct)

@@ -19,13 +19,13 @@ public sealed class AmorcageEchoueException(string message) : Exception(message)
 
 /// <summary>Abstraction de l'amorçage d'un nouvel établissement, portée aujourd'hui par
 /// <see cref="ServiceAmorcage"/> (appel HTTP réel) — outil de provisionnement interne
-/// GénieSoft, jamais une auto-inscription publique (l'Api exige une clé secrète).</summary>
+/// GénieSchool, jamais une auto-inscription publique (l'Api exige une clé secrète).</summary>
 public interface IAmorcageRepository
 {
     Task<AmorcerEtablissementApiResult> AmorcerEtablissementAsync(string cleAmorcage, AmorcerEtablissementApiRequest requete, CancellationToken ct);
 }
 
-/// <summary>Appelle l'endpoint d'amorçage de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint d'amorçage de l'Api GénieSchool.</summary>
 public sealed class ServiceAmorcage : ServiceApiBase, IAmorcageRepository
 {
     public async Task<AmorcerEtablissementApiResult> AmorcerEtablissementAsync(string cleAmorcage, AmorcerEtablissementApiRequest requete, CancellationToken ct)

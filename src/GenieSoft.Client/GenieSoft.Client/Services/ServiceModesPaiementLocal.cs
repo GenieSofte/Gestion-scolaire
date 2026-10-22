@@ -57,7 +57,7 @@ public sealed class ServiceModesPaiementLocal : IModePaiementRepository
         if (mode is null || (!mode.Systeme && mode.EtablissementId != etablissementId))
             throw new DomainException("Mode de paiement introuvable.");
         if (mode.Systeme)
-            throw new DomainException($"« {mode.Libelle} » est un mode de paiement fourni par GénieSoft et ne peut pas être archivé.");
+            throw new DomainException($"« {mode.Libelle} » est un mode de paiement fourni par GénieSchool et ne peut pas être archivé.");
 
         mode.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);

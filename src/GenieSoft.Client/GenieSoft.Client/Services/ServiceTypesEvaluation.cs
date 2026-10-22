@@ -16,7 +16,7 @@ public sealed record CreerTypeEvaluationApiRequest(string Code, string Libelle);
 /// <summary>Corps de la requête PUT /api/types-evaluation/{id}.</summary>
 public sealed record ModifierTypeEvaluationApiRequest(string Code, string Libelle);
 
-/// <summary>Appelle les endpoints de gestion des types d'évaluation de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des types d'évaluation de l'Api GénieSchool.</summary>
 public sealed class ServiceTypesEvaluation : ServiceApiBase, ITypeEvaluationRepository
 {
     /// <summary>Liste les types d'évaluation disponibles (système + propres à l'établissement du poste courant).</summary>

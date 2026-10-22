@@ -13,7 +13,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
           <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
             <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
-                           ToolTip.Tip="Fourni par GénieSoft." />
+                           ToolTip.Tip="Fourni par GénieSchool." />
           </Panel>
           <StackPanel Grid.Column="1" Spacing="2">
             <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Notes;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Regles;
 
@@ -47,6 +49,22 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
     private readonly IEvaluationRepository _serviceEvaluations;
     private readonly DateTime? _debutPeriode;
     private readonly DateTime? _finPeriode;
+
+    /// <summary>Évaluation modifiée ; null en création (RAPPORT.md §114, S8 : « Modifier l'évaluation » enfin branché).</summary>
+    private readonly Guid? _evaluationModifiee;
+
+    /// <summary>Vrai en modification : le type n'est plus modifiable (la requête de modification ne le porte pas).</summary>
+    public bool EstModification => _evaluationModifiee is not null;
+
+    public bool TypeModifiable => !EstModification;
+
+    public string Titre => EstModification ? "Modifier l'évaluation" : "Ajouter une évaluation";
+
+    public string Explication => EstModification
+        ? "Corrigez l'intitulé, la date, le barème ou le coefficient. Les notes déjà saisies sont conservées ; elles doivent rester comprises dans le barème."
+        : "L'évaluation rejoint la liste des évaluations de la classe. Sa note maximale (le barème) borne les notes saisies ; son coefficient pèse dans la moyenne.";
+
+    public string LibelleValider => EstModification ? "Enregistrer les modifications" : "Ajouter l'évaluation";
 
     public IReadOnlyList<TypeEvaluationApiDto> TypesDisponibles { get; }
 
@@ -128,13 +146,27 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
         }
     }
 
+    /// <summary>Modale en mode « Modifier l'évaluation » : mêmes champs et mêmes règles, préremplis ; le type est affiché sans être modifiable.</summary>
+    public NouvelleEvaluationViewModel(
+        EvaluationPuce evaluation, IReadOnlyList<TypeEvaluationApiDto> typesDisponibles, IEvaluationRepository serviceEvaluations,
+        DateTime? debutPeriode = null, DateTime? finPeriode = null)
+        : this(Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty, typesDisponibles, serviceEvaluations, debutPeriode, finPeriode)
+    {
+        _evaluationModifiee = evaluation.Id;
+        TypeSelectionne = typesDisponibles.FirstOrDefault(t => t.Id == evaluation.TypeEvaluationId);
+        Nom = evaluation.Nom;
+        NoteMaximale = evaluation.Bareme;
+        Coefficient = evaluation.Coefficient;
+        DateEvaluation = new DateTimeOffset(evaluation.Date.Date, TimeZoneInfo.Local.GetUtcOffset(evaluation.Date.Date));
+    }
+
     [RelayCommand]
     private async Task CreerAsync()
     {
-        // Mêmes règles que le serveur et la voie locale : un seul texte pour chaque champ, où que l'évaluation soit créée.
+        // Mêmes règles que le serveur et la voie locale : un seul texte pour chaque champ, où que l'évaluation soit créée ou modifiée.
         var date = DateEvaluation?.Date;
         var regles = ReglesEvaluation.Valider(Nom, NoteMaximale, Coefficient, date, _debutPeriode, _finPeriode);
-        TypeErreur = TypeSelectionne is null ? "Sélectionnez un type d'évaluation." : null;
+        TypeErreur = TypeSelectionne is null && !EstModification ? "Sélectionnez un type d'évaluation." : null;
         NomErreur = regles.Erreur(ReglesEvaluation.ChampNom);
         NoteMaximaleErreur = regles.Erreur(ReglesEvaluation.ChampNoteMaximale);
         CoefficientErreur = regles.Erreur(ReglesEvaluation.ChampCoefficient);
@@ -149,6 +181,15 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
         MessageErreur = null;
         try
         {
+            if (_evaluationModifiee is { } idModifie)
+            {
+                await _serviceEvaluations.ModifierEvaluationAsync(
+                    idModifie, new ModifierEvaluationApiRequest(TexteNormalise.Nettoyer(Nom), date!.Value, NoteMaximale, Coefficient),
+                    CancellationToken.None);
+                Fermer(idModifie);
+                return;
+            }
+
             var id = await _serviceEvaluations.CreerEvaluationAsync(
                 new CreerEvaluationApiRequest(
                     _periodeId, _classeId, _matiereId, _enseignantId, TypeSelectionne!.Id,
@@ -164,7 +205,9 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
         }
         catch (Exception)
         {
-            MessageErreur = "L'évaluation n'a pas pu être créée. Aucune donnée n'a été modifiée. Réessayez.";
+            MessageErreur = EstModification
+                ? "L'évaluation n'a pas pu être modifiée. Aucune donnée n'a été changée. Réessayez."
+                : "L'évaluation n'a pas pu être créée. Aucune donnée n'a été modifiée. Réessayez.";
         }
         finally
         {

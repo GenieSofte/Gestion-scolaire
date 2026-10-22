@@ -31,7 +31,7 @@ public sealed record JournalConflitApiDto(
 public sealed record ChangerStatutConflitApiRequest(StatutConflitApi NouveauStatut);
 
 /// <summary>Appelle les endpoints de gestion des conflits de synchronisation
-/// de l'Api GénieSoft. Reste HTTP pour cette V1 : JournalConflit est déjà
+/// de l'Api GénieSchool. Reste HTTP pour cette V1 : JournalConflit est déjà
 /// synchronisé vers la base locale (EntitesSynchronisables) mais aucun
 /// LocalJournalConflitRepository n'existe encore côté Client.Data (territoire
 /// de Sidikou, voir la spec).</summary>

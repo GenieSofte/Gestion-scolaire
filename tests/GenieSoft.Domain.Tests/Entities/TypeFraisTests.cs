@@ -121,7 +121,7 @@ public class TypeFraisTests
 
         var erreur = Assert.Throws<DomainException>(() => type.Renommer("Autre", DateTime.UtcNow));
 
-        Assert.Contains("fourni par GénieSoft", erreur.Message);
+        Assert.Contains("fourni par GénieSchool", erreur.Message);
         Assert.Equal("Frais de scolarité", type.Nom);
     }
 

@@ -29,7 +29,7 @@ public sealed record ModifierStageApiRequest(
     string NomMaitreStage, string? TelephoneMaitreStage, string? EmailMaitreStage,
     DateTime DateDebut, DateTime DateFin, decimal? NoteFinale, string? Appreciation);
 
-/// <summary>Appelle les endpoints de gestion des stages de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des stages de l'Api GénieSchool.</summary>
 public sealed class ServiceStages : ServiceApiBase, IStageRepository
 {
     public async Task<IReadOnlyList<StageApiDto>> ObtenirStagesAsync(Guid? eleveId, Guid? classeId, Guid? anneeScolaireId, CancellationToken ct)

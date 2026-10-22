@@ -16,7 +16,7 @@ public sealed record DocumentGenereApiDto(Guid Id, Guid EleveId, string TypeDocu
 public sealed record CreerDocumentGenereApiRequest(Guid EleveId, string TypeDocument);
 
 /// <summary>Appelle les endpoints de lecture/écriture des documents générés
-/// de l'Api GénieSoft.</summary>
+/// de l'Api GénieSchool.</summary>
 public sealed class ServiceDocumentsGeneres : ServiceApiBase, IDocumentGenereRepository
 {
     /// <summary>Liste les documents générés de l'établissement du poste courant.</summary>

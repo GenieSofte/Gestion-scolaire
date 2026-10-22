@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Domain.Regles;
 
 public sealed record TypeEvaluationExistant(Guid Id, string Code, string Libelle, bool Systeme);
 
 /// <summary>Règles de création et de renommage d'un type d'évaluation (RAPPORT.md §96, Phase 1). Le code est en MAJUSCULES, sans
-/// espace, et unique y compris face aux types fournis par GénieSoft ; le libellé est unique sans casse ni accents. Le code d'un
+/// espace, et unique y compris face aux types fournis par GénieSchool ; le libellé est unique sans casse ni accents. Le code d'un
 /// type ne change jamais une fois créé (seul le libellé peut être renommé) : le faire dériver changerait le sens des évaluations
 /// déjà saisies.</summary>
 public static class ReglesTypeEvaluation
@@ -52,7 +53,7 @@ public static class ReglesTypeEvaluation
                 if (identique is not null)
                 {
                     resultat.AjouterErreur(ChampCode, identique.Systeme
-                        ? "Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre."
+                        ? "Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre."
                         : "Un type d'évaluation avec ce code existe déjà.");
                 }
             }
@@ -77,5 +78,33 @@ public static class ReglesTypeEvaluation
         }
 
         return resultat;
+    }
+
+    /// <summary>Catégorie déduite du code (RAPPORT.md §114.7) : « COMP… » → Composition, « EXA… » → Examen, « DEV… » ou
+    /// « CC » → Devoir, « INT… » → Interrogation, « TP » ou « PRAT… » → Pratique, sinon « Autre » (à vérifier).</summary>
+    public static CategorieEvaluation SuggererCategorie(string? code)
+    {
+        var propre = NormaliserCode(code);
+        if (propre.StartsWith("COMP", StringComparison.Ordinal))
+        {
+            return CategorieEvaluation.Composition;
+        }
+
+        if (propre.StartsWith("EXA", StringComparison.Ordinal))
+        {
+            return CategorieEvaluation.Examen;
+        }
+
+        if (propre.StartsWith("DEV", StringComparison.Ordinal) || propre == "CC")
+        {
+            return CategorieEvaluation.Devoir;
+        }
+
+        if (propre.StartsWith("INT", StringComparison.Ordinal))
+        {
+            return CategorieEvaluation.Interrogation;
+        }
+
+        return propre == "TP" || propre.StartsWith("PRAT", StringComparison.Ordinal) ? CategorieEvaluation.Pratique : CategorieEvaluation.Autre;
     }
 }

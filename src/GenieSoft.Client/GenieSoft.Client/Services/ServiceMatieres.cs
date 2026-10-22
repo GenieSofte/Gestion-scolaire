@@ -16,7 +16,7 @@ public sealed record CreerMatiereApiRequest(string Nom, string? Code);
 /// <summary>Corps de la requête PUT /api/matieres/{id}.</summary>
 public sealed record ModifierMatiereApiRequest(string Nom, string? Code);
 
-/// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSchool.</summary>
 public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository
 {
     /// <summary>Liste les matières de l'établissement du poste courant.</summary>

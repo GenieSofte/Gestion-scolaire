@@ -439,7 +439,7 @@
         <controls:Banner Classes="info"
                           Icon="{DynamicResource IconLock}"
                           Title="Transmission hors application"
-                          Text="GénieSoft ne transmet jamais directement une candidature à la direction régionale ou à l'OBEECS — la liste est préparée ici, la transmission reste un processus humain, hors système (UC-023).">
+                          Text="GénieSchool ne transmet jamais directement une candidature à la direction régionale ou à l'OBEECS — la liste est préparée ici, la transmission reste un processus humain, hors système (UC-023).">
           <controls:Banner.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"

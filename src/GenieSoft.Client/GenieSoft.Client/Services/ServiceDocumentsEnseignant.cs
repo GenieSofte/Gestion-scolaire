@@ -12,7 +12,7 @@ namespace GenieSoft.Client.Services;
 /// GET /api/enseignants/{id}/documents (métadonnées seulement, sans le contenu binaire).</summary>
 public sealed record DocumentEnseignantApiDto(Guid Id, string Type, string NomFichier, string TypeContenu, int TailleOctets, DateTime DateCreation);
 
-/// <summary>Appelle les endpoints de gestion des documents d'enseignant de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des documents d'enseignant de l'Api GénieSchool.</summary>
 public sealed class ServiceDocumentsEnseignant : ServiceApiBase, IDocumentEnseignantRepository
 {
     /// <summary>Liste les documents déposés pour un enseignant.</summary>

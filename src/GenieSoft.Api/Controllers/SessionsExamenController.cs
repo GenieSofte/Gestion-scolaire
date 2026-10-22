@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GenieSoft.Api.Controllers;
 
 /// <summary>Gère les sessions d'examens nationaux (BEPC, Baccalauréat) et
-/// leurs candidats. GénieSoft ne transmet jamais une liste de candidats à un
+/// leurs candidats. GénieSchool ne transmet jamais une liste de candidats à un
 /// tiers (direction régionale, OBEECS) : il suit seulement l'état de cette
 /// transmission, qui reste un processus humain hors application (UC-023).</summary>
 [ApiController]

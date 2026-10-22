@@ -22,7 +22,7 @@ public sealed record CreerNiveauClasseApiRequest(string Nom, CycleApi Cycle, Typ
 /// <summary>Corps de la requête PUT /api/niveaux-classes/{id}.</summary>
 public sealed record ModifierNiveauClasseApiRequest(string Nom, TypeExamenApi? TypeExamenAssocie = null);
 
-/// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSchool.</summary>
 public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseRepository
 {
     /// <summary>Liste les niveaux de classe disponibles pour l'établissement du poste courant.</summary>

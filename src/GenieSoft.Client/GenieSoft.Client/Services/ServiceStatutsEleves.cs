@@ -18,7 +18,7 @@ public sealed record StatutEleveApiDto(Guid Id, string Code, string Libelle, boo
 /// RAPPORT.md §39.19).</summary>
 public sealed record CreerStatutEleveApiRequest(string Code, string Libelle, bool CompteCommeActif = true);
 
-/// <summary>Appelle les endpoints de gestion des statuts d'élève de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des statuts d'élève de l'Api GénieSchool.</summary>
 public sealed class ServiceStatutsEleves : ServiceApiBase, IStatutEleveRepository
 {
     /// <summary>Liste les statuts d'élève disponibles pour l'établissement du poste courant.</summary>

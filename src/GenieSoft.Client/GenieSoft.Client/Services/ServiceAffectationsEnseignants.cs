@@ -18,7 +18,7 @@ public sealed record CreerAffectationEnseignantApiRequest(
     Guid EnseignantId, Guid ClasseId, Guid MatiereId, Guid AnneeScolaireId,
     decimal? Coefficient, decimal? HeuresParSemaine, bool ProfesseurPrincipal);
 
-/// <summary>Appelle les endpoints des affectations d'enseignants de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints des affectations d'enseignants de l'Api GénieSchool.</summary>
 public sealed class ServiceAffectationsEnseignants : ServiceApiBase, IAffectationEnseignantRepository
 {
     /// <summary>Liste les affectations d'enseignants de l'établissement du poste courant.</summary>

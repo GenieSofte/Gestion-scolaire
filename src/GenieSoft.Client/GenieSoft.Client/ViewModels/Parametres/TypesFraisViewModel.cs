@@ -21,7 +21,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// l'utilisateur en est prévenu AVANT de confirmer ;</item>
 /// <item><b>Restaurer</b> un type archivé depuis la liste « Archivés ».</item>
 /// </list>
-/// Un type fourni par GénieSoft ne se modifie pas : il porte un repère au lieu d'un bouton absent sans explication.
+/// Un type fourni par GénieSchool ne se modifie pas : il porte un repère au lieu d'un bouton absent sans explication.
 /// </summary>
 public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
 {
@@ -63,7 +63,7 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
 
     // ---------- Liste ----------
 
-    /// <summary>Les types actifs : fournis par GénieSoft d'abord, puis les vôtres, chacun par ordre alphabétique.</summary>
+    /// <summary>Les types actifs : fournis par GénieSchool d'abord, puis les vôtres, chacun par ordre alphabétique.</summary>
     public ObservableCollection<LigneTypeFrais> Types { get; } = [];
 
     public ObservableCollection<LigneTypeFrais> Archives { get; } = [];

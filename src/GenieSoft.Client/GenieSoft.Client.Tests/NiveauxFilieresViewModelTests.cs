@@ -313,7 +313,7 @@ public class NiveauxFilieresViewModelTests : IDisposable
         c.Vm.NouveauTypeFiliereCode = "cap";
         c.Vm.NouveauTypeFiliereNom = "Autre";
 
-        Assert.Equal("Ce code est réservé à un type fourni par GénieSoft. Choisissez-en un autre.", c.Vm.NouveauTypeFiliereCodeErreur);
+        Assert.Equal("Ce code est réservé à un type fourni par GénieSchool. Choisissez-en un autre.", c.Vm.NouveauTypeFiliereCodeErreur);
     }
 
     [Fact]

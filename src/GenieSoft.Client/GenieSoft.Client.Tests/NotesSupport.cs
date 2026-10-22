@@ -52,6 +52,9 @@ internal sealed class BancNotes
     public FauxBulletinsNotes Bulletins { get; }
     public FausseSynthesesNotes Syntheses { get; } = new();
 
+    /// <summary>Pages des bulletins d'une classe pour l'export (RAPPORT.md §117) ; null : l'export n'est pas disponible.</summary>
+    public IServiceDocumentsBulletin? Documents { get; set; }
+
     public NotesViewModel Vm { get; private set; } = null!;
 
     private BancNotes()
@@ -99,7 +102,7 @@ internal sealed class BancNotes
     {
         Vm = new NotesViewModel(
             Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Evaluations, Notes, Referentiels, Referentiels, Bulletins, Syntheses,
-            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie);
+            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie, Documents);
         await Vm.Initialisation;
         await Vm.ChargementContexte;
     }
@@ -243,7 +246,16 @@ internal sealed class FausseEvaluationsNotes : IEvaluationRepository
         return Task.FromResult(id);
     }
 
-    public Task ModifierEvaluationAsync(Guid evaluationId, ModifierEvaluationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    public List<(Guid Id, ModifierEvaluationApiRequest Requete)> Modifications { get; } = [];
+
+    /// <summary>« Modifier l'évaluation » (RAPPORT.md §114, S8) : enregistre l'appel et met à jour l'évaluation comme le ferait le serveur.</summary>
+    public Task ModifierEvaluationAsync(Guid evaluationId, ModifierEvaluationApiRequest requete, CancellationToken ct)
+    {
+        Modifications.Add((evaluationId, requete));
+        var i = Liste.FindIndex(e => e.Id == evaluationId);
+        Liste[i] = Liste[i] with { Nom = requete.Nom, DateEvaluation = requete.DateEvaluation, NoteMaximale = requete.NoteMaximale, Coefficient = requete.Coefficient };
+        return Task.CompletedTask;
+    }
 
     public Task SoumettreEvaluationAsync(Guid evaluationId, CancellationToken ct)
     {

@@ -39,7 +39,7 @@ public interface IGrilleTarifaireRepository
     Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct);
 }
 
-/// <summary>Appelle les endpoints de gestion de la grille tarifaire de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion de la grille tarifaire de l'Api GénieSchool.</summary>
 public sealed class ServiceGrillesTarifaires : ServiceApiBase, IGrilleTarifaireRepository
 {
     public async Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct)

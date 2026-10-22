@@ -12,7 +12,7 @@ public sealed record RecuApiDto(
     Guid Id, string NumeroRecu, Guid EleveId, Guid? PaiementId, decimal Montant, string? Motif, DateTime DateEmission,
     Guid? EmisPar, bool Annule, string? MotifAnnulation);
 
-/// <summary>Appelle l'endpoint de lecture des reçus de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de lecture des reçus de l'Api GénieSchool.</summary>
 public sealed class ServiceRecus : ServiceApiBase, IRecuRepository
 {
     /// <summary>Liste les reçus de l'établissement du poste courant.</summary>

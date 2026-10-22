@@ -30,11 +30,11 @@ public sealed record MotifBlocageLicence(string Titre, string Message)
 
     /// <summary>Message quand le serveur met trop de temps à répondre (hébergeur gratuit qui se réveille, réseau très lent).</summary>
     public const string MessageServeurTropLent =
-        "Le serveur met trop de temps à répondre. Patientez une minute, puis fermez et relancez GenieSoft ; si le problème persiste, contactez le support.";
+        "Le serveur met trop de temps à répondre. Patientez une minute, puis fermez et relancez GénieSchool ; si le problème persiste, contactez le support.";
 
     /// <summary>Message quand une erreur imprévue (lecture de la réponse, base locale…) a interrompu la vérification.</summary>
     public const string MessageErreurInattendue =
-        "Une erreur inattendue a empêché de vérifier l'autorisation de ce poste. Fermez et relancez GenieSoft ; si le problème persiste, contactez le support.";
+        "Une erreur inattendue a empêché de vérifier l'autorisation de ce poste. Fermez et relancez GénieSchool ; si le problème persiste, contactez le support.";
 
     /// <summary>Motif d'un refus explicite du serveur.</summary>
     public static MotifBlocageLicence Refuse() => new(TitreRefus, MessageRefus);
@@ -60,12 +60,12 @@ public sealed record MotifBlocageLicence(string Titre, string Message)
             401 or 403 =>
                 "Ce poste n'a pas pu confirmer votre connexion auprès du serveur. Reconnectez-le à internet, puis connectez-vous de nouveau à GenieSoft.",
             429 =>
-                "Le serveur a reçu trop de demandes en peu de temps. Patientez un instant, puis fermez et relancez GenieSoft.",
+                "Le serveur a reçu trop de demandes en peu de temps. Patientez un instant, puis fermez et relancez GénieSchool.",
             // Hébergeur qui redémarre ou se réveille.
             502 or 503 or 504 =>
-                $"Le serveur est momentanément indisponible{code}. Patientez une ou deux minutes, puis fermez et relancez GenieSoft ; si le problème persiste, {aide}.",
+                $"Le serveur est momentanément indisponible{code}. Patientez une ou deux minutes, puis fermez et relancez GénieSchool ; si le problème persiste, {aide}.",
             _ =>
-                $"Le serveur n'a pas pu vérifier l'autorisation de ce poste{code}. Patientez quelques minutes, puis fermez et relancez GenieSoft ; si le problème persiste, {aide}.",
+                $"Le serveur n'a pas pu vérifier l'autorisation de ce poste{code}. Patientez quelques minutes, puis fermez et relancez GénieSchool ; si le problème persiste, {aide}.",
         };
     }
 }

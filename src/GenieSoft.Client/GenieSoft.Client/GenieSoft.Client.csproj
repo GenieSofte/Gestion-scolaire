@@ -17,6 +17,10 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
+    <!-- Export des bulletins en PDF (RAPPORT.md §117) : la page A4 de l'écran est dessinée dans un document PDF Skia
+         (DrawingContextHelper, SKDocument). Skia est déjà le moteur de rendu de toutes les têtes (Desktop, iOS, Android,
+         Browser) ; la référence directe ne fait que donner accès à ces deux API. -->
+    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>

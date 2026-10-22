@@ -29,7 +29,7 @@ public enum StatutPaiementEleveApi
 /// <summary>Une synthèse financière d'élève telle que renvoyée par GET /api/syntheses-financieres.</summary>
 public sealed record SyntheseFinanciereApiDto(Guid Id, Guid EleveId, decimal TotalDu, decimal TotalPaye, decimal SoldeRestant, StatutPaiementEleveApi StatutPaiement);
 
-/// <summary>Appelle l'endpoint de synthèse financière de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de synthèse financière de l'Api GénieSchool.</summary>
 public sealed class ServiceSynthesesFinancieres : ServiceApiBase, ISyntheseFinanciereRepository
 {
     /// <summary>Obtient la synthèse financière de tous les élèves de l'établissement du poste courant.</summary>

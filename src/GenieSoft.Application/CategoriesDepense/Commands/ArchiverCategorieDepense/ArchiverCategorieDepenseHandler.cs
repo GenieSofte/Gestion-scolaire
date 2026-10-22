@@ -26,7 +26,7 @@ public sealed class ArchiverCategorieDepenseHandler : IRequestHandler<ArchiverCa
             throw new RessourceReferenceeIntrouvableException("catégorie de dépense");
 
         if (categorie.Systeme)
-            throw new ErreurValidationException([$"« {categorie.Nom} » est une catégorie fournie par GénieSoft et ne peut pas être archivée."]);
+            throw new ErreurValidationException([$"« {categorie.Nom} » est une catégorie fournie par GénieSchool et ne peut pas être archivée."]);
 
         categorie.MarquerSupprime(request.UtilisateurId, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);

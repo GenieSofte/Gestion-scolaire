@@ -36,7 +36,7 @@
                        Foreground="{DynamicResource AuthBrandBgBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+          <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
         </StackPanel>
 
         <!-- .auth-brand-mid (:728-729). "max-width:15ch" (:729) non repris :
@@ -71,19 +71,19 @@
                 <!-- Réel GET /api/etablissement (ServiceEtablissementLocal). -->
                 <TextBlock Text="{Binding NomEtablissement}" FontSize="{DynamicResource TextSm}"
                            FontWeight="{DynamicResource WeightMedium}" />
-                <!-- .auth-org-detail (:736) : rgba(251,250,247,0.7). Ville/Région
+                <!-- .auth-org-detail (:736) : rgba(251,250,247,0.7) dans la maquette, relevé à 0,92 (RAPPORT.md §112 : 4,98:1 -> AAA, texte de 12 px). Ville/Région
                      réelles ; année scolaire calculée par plage de dates
                      (AnneeScolaire n'a pas de champ "active" — voir le
                      commentaire de tête du ViewModel). -->
                 <TextBlock Text="{Binding LocalisationEtablissement}"
-                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" />
+                           FontSize="{DynamicResource TextXs}" Foreground="#EBFBFAF7" />
               </StackPanel>
             </StackPanel>
           </Border>
-          <!-- .auth-brand-foot (:737) : rgba(251,250,247,0.6). Réel GET JournalSynchronisation
+          <!-- .auth-brand-foot (:737) : rgba(251,250,247,0.6) dans la maquette, relevé à 0,80 (RAPPORT.md §112 : 4,79:1 -> 7,15:1). Réel GET JournalSynchronisation
                local (ServiceJournalSynchronisationLocal) — "Poste enregistré" de la maquette
                d'origine retiré : rien ne permet de le vérifier honnêtement côté client. -->
-          <TextBlock Classes="xs" Foreground="#99FBFAF7"
+          <TextBlock Classes="xs" Foreground="#CCFBFAF7"
                      Text="{Binding TexteDerniereSynchronisation}" />
         </StackPanel>
       </Grid>

@@ -10,7 +10,7 @@ namespace GenieSoft.Client.Tests;
 
 /// <summary>
 /// Couvre AmorcageViewModel (2026-09-20, recommandation UX/UI validée) :
-/// outil de provisionnement interne GénieSoft, pas une auto-inscription
+/// outil de provisionnement interne GénieSchool, pas une auto-inscription
 /// publique. Un succès n'ouvre PAS de session : il réécrit
 /// "client.settings.json" (poste configuré pour un seul établissement fixe,
 /// voir ConfigurationClient) et affiche un message invitant à redémarrer.

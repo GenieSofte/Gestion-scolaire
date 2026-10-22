@@ -571,7 +571,9 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     private void VoirBulletin()
     {
         if (Notes.Donnees?.BulletinId is not { } bulletinId || _eleve is null) return;
-        ContexteBulletin.Prochain = (bulletinId, _eleve.Id);
+        var eleve = _eleve;
+        ContexteBulletin.Ouvrir((bulletinId, eleve.Id),
+            new OrigineBulletin("eleves-fiche", "Fiche élève", () => ContexteFicheEleve.Prochain = eleve));
         NavigationDemandee?.Invoke(this, "bulletin");
     }
 

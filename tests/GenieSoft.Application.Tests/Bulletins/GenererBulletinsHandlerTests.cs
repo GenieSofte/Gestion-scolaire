@@ -56,7 +56,8 @@ public class GenererBulletinsHandlerTests
         matieres.Setup(m => m.ObtenirToutesAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Matiere> { matiere });
         affectations.Setup(a => a.ObtenirToutesAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<AffectationEnseignant>());
         enseignants.Setup(e => e.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Enseignant>());
-        coefficients.Setup(c => c.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<CoefficientMatiere>());
+        coefficients.Setup(c => c.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CoefficientMatiere> { new(_etablissementId, matiere.Id, _niveauClasseId, _anneeScolaireId, 2m) });
         gabarits.Setup(g => g.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<GabaritBulletin> { gabarit });
         bulletins.Setup(b => b.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(bulletinsExistantsFactory?.Invoke(inscription.Id) ?? new List<Bulletin>());
 
@@ -80,11 +81,36 @@ public class GenererBulletinsHandlerTests
             // GabaritBulletinId (Point 2 de l'audit) : le bulletin trace le gabarit effectivement
             // résolu pour sa génération — nécessaire pour que le Client sache quel gabarit
             // appliquer au rendu.
-            bu => bu.InscriptionId == inscription.Id && bu.Version == 1 && bu.Statut == StatutBulletin.Publie && bu.GabaritBulletinId == gabarit.Id)), Times.Once);
+            bu => bu.InscriptionId == inscription.Id && bu.Version == 1 && bu.Statut == StatutBulletin.Genere && bu.GabaritBulletinId == gabarit.Id)), Times.Once);
         lignesBulletin.Verify(l => l.Ajouter(It.Is<LigneBulletin>(
-            li => li.NomMatiere == "Mathématiques" && li.MoyenneEleve == 15m && li.Appreciation == "Encouragements")), Times.Once);
+            li => li.NomMatiere == "Mathématiques" && li.MoyenneEleve == 15m && li.Coefficient == 2m && li.Appreciation == "Encouragements")), Times.Once);
         synthesesBulletin.Verify(s => s.Ajouter(It.Is<SyntheseBulletin>(sy => sy.MoyenneGenerale == 14m)), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ne_publie_jamais_a_la_generation_meme_sans_validation_exigee_par_le_gabarit()
+    {
+        // RAPPORT.md §114, F8 : avant, le gabarit par défaut (sans validation) publiait dès la génération.
+        var (_, _, _, _, _, _, _, _, _, bulletins, _, _, _, handler, _, _, _) = CreerHandler(validationAvantPublication: false);
+        var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, null);
+
+        await handler.Handle(commande, CancellationToken.None);
+
+        bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(bu => bu.Statut == StatutBulletin.Genere)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_matiere_sans_coefficient_pour_le_niveau()
+    {
+        var (_, _, _, _, _, _, _, coefficients, _, bulletins, _, _, _, handler, _, _, _) = CreerHandler();
+        coefficients.Setup(c => c.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<CoefficientMatiere>());
+        var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, null);
+
+        var erreur = await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+
+        Assert.Contains("« Mathématiques »", erreur.Erreurs.Single());
+        bulletins.Verify(b => b.Ajouter(It.IsAny<Bulletin>()), Times.Never);
     }
 
     [Fact]
@@ -136,8 +162,7 @@ public class GenererBulletinsHandlerTests
     [Fact]
     public async Task Handle_prefere_le_gabarit_etablissement_au_gabarit_systeme()
     {
-        // Système = ValidationAvantPublication:false (naîtrait Publie), Établissement = true (doit naître Genere) :
-        // valeurs délibérément différentes pour que l'assertion distingue vraiment lequel des deux gabarits a été retenu.
+        // Le statut ne dépend plus du gabarit (§114, F8) : c'est GabaritBulletinId qui dit lequel a été retenu.
         var (_, _, _, _, _, _, _, _, gabarits, bulletins, _, _, _, handler, _, gabaritSysteme, _) = CreerHandler(validationAvantPublication: false);
         var gabaritEtablissement = new GabaritBulletin("Gabarit établissement", null, null, null, true, false, _etablissementId, true);
         gabarits.Setup(g => g.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>()))
@@ -146,7 +171,7 @@ public class GenererBulletinsHandlerTests
 
         await handler.Handle(commande, CancellationToken.None);
 
-        bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(bu => bu.Statut == StatutBulletin.Genere)), Times.Once);
+        bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(bu => bu.GabaritBulletinId == gabaritEtablissement.Id)), Times.Once);
     }
 
     [Fact]

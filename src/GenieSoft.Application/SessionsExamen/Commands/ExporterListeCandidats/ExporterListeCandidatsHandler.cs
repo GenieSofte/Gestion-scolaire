@@ -7,7 +7,7 @@ namespace GenieSoft.Application.SessionsExamen.Commands.ExporterListeCandidats;
 
 /// <summary>Fait passer la session de ListeConstituee à Transmise. Le
 /// fichier lui-même (CSV) est construit côté client à partir des candidats
-/// déjà chargés — GénieSoft ne transmet jamais la liste à une tierce partie
+/// déjà chargés — GénieSchool ne transmet jamais la liste à une tierce partie
 /// (bandeau "Transmission hors application" de la maquette), il ne fait que
 /// suivre l'état de cette transmission humaine.</summary>
 public sealed class ExporterListeCandidatsHandler : IRequestHandler<ExporterListeCandidatsCommand, Unit>

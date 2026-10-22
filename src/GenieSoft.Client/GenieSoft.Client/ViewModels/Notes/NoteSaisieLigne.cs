@@ -40,6 +40,15 @@ public sealed partial class NoteSaisieLigne : ObservableObject
     }
 
     public Guid EleveId { get; }
+
+    /// <summary>Numéro d'ordre dans la liste (1, 2, 3…) et fond alterné une ligne sur deux (RAPPORT.md §114, S9).</summary>
+    [ObservableProperty]
+    public partial int Numero { get; set; }
+
+    public bool EstLignePaire => Numero % 2 == 0;
+
+    partial void OnNumeroChanged(int value) => OnPropertyChanged(nameof(EstLignePaire));
+
     public string Nom { get; }
     public string Initiales { get; }
     public string Matricule { get; }
@@ -93,6 +102,12 @@ public sealed partial class NoteSaisieLigne : ObservableObject
         EtatNote.Note => "Noté",
         _ => "Non noté",
     };
+
+    /// <summary>Texte gris du champ vide : « abs » pour un absent, « — » sinon (le champ dit l'état sans colonne de plus, S10).</summary>
+    public string Indication => Etat == EtatNote.Absent ? "abs" : "—";
+
+    /// <summary>L'état n'est écrit à côté du champ que s'il ne s'y lit pas déjà : « Noté » est évident (S11).</summary>
+    public bool EtatAAfficher => Etat != EtatNote.Note;
 
     /// <summary>Vrai si la ligne diffère de ce qui est enregistré (valeur, absence), ou si le texte saisi est illisible (la ligne doit alors être corrigée, pas ignorée).</summary>
     public bool EstModifiee =>
@@ -245,6 +260,8 @@ public sealed partial class NoteSaisieLigne : ObservableObject
         OnPropertyChanged(nameof(EstAbsentAffiche));
         OnPropertyChanged(nameof(EstNonNote));
         OnPropertyChanged(nameof(EtatLibelle));
+        OnPropertyChanged(nameof(Indication));
+        OnPropertyChanged(nameof(EtatAAfficher));
         OnPropertyChanged(nameof(EstModifiee));
         OnPropertyChanged(nameof(TexteInitial));
         OnPropertyChanged(nameof(TexteActuel));

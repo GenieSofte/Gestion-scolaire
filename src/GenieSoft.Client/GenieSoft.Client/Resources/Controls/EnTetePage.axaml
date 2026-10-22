@@ -40,7 +40,8 @@
             <!-- "page-title" : classe de texte réutilisable de la tâche 2
                  (Resources/Text.axaml) plutôt que TextXl/WeightSemibold
                  reposés à la main. -->
-            <TextBlock Classes="page-title" Text="{TemplateBinding Title}" />
+            <!-- Retour à la ligne : un titre long (« Bulletin de … ») ne doit jamais être coupé quand les actions prennent la place (RAPPORT.md §114). -->
+            <TextBlock Classes="page-title" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
             <!-- Sous-titre (ajouté lors de la refonte Paramètres,
                  2026-09-21) : ContentPresenter plutôt que TextBlock, pour
                  accepter aussi bien une chaîne simple qu'un TextBlock

@@ -298,7 +298,7 @@ public class AppShell : TemplatedControl
     private string _iconeBasculeTheme = DeterminerIconeBasculeTheme(ServiceTheme.EstSombreActuellement());
 
     private bool _estReplie;
-    private GridLength _sidebarLargeur = new(ObtenirLargeurResource("SidebarW", 200));
+    private GridLength _sidebarLargeur = new(ObtenirLargeurResource("SidebarW", 248));
 
     /// <summary>Contenu de la page hôte, affiché dans la colonne principale
     /// (à droite de la sidebar).</summary>

@@ -19,7 +19,7 @@ public interface IEtablissementTypeEnseignementRepository
     Task<Guid> ActiverTypeEnseignementAsync(ActiverTypeEnseignementApiRequest requete, CancellationToken ct);
 }
 
-/// <summary>Appelle les endpoints de gestion des types d'enseignement activés de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des types d'enseignement activés de l'Api GénieSchool.</summary>
 public sealed class ServiceEtablissementTypesEnseignement : ServiceApiBase, IEtablissementTypeEnseignementRepository
 {
     public async Task<IReadOnlyList<TypeEnseignementActifApiDto>> ObtenirTypesEnseignementActifsAsync(CancellationToken ct)

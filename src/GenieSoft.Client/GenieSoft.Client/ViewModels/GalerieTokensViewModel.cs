@@ -142,7 +142,7 @@ public sealed class GalerieTokensViewModel
         new("AvatarMd", "32 px"),
         new("AvatarLg", "56 px"),
         new("Avatar2Xl", "96 px"),
-        new("SidebarW", "200 px"),
+        new("SidebarW", "248 px"),
         new("SidebarWCollapsed", "72 px"),
         new("BrandMark", "32 px"),
         new("SwitchW", "40 px"),

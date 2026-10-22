@@ -16,7 +16,7 @@ public sealed record CreerAnneeScolaireApiRequest(string Libelle, DateTime DateD
 /// <summary>Corps de la requête PUT /api/annees-scolaires/{id}.</summary>
 public sealed record ModifierAnneeScolaireApiRequest(string Libelle, DateTime DateDebut, DateTime DateFin);
 
-/// <summary>Appelle les endpoints de gestion des années scolaires de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des années scolaires de l'Api GénieSchool.</summary>
 public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepository
 {
     /// <summary>Liste les années scolaires de l'établissement du poste courant.</summary>

@@ -76,7 +76,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
 
         var type = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
         if (type.Systeme)
-            throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSoft et ne peut pas être archivé.");
+            throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSchool et ne peut pas être archivé.");
         if (type.EstSupprime)
             return;
 
@@ -113,7 +113,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
 
         var type = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
         if (type.Systeme)
-            throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSoft et ne peut pas être renommé.");
+            throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSchool et ne peut pas être renommé.");
         if (type.EstSupprime)
             throw new DomainException($"« {type.Nom} » est archivé : restaurez-le avant de le renommer.");
 

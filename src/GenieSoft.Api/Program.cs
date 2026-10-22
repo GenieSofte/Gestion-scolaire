@@ -102,9 +102,9 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "GénieSoft API",
+        Title = "GénieSchool API",
         Version = "v1",
-        Description = "Api backend du logiciel de gestion scolaire GénieSoft."
+        Description = "Api backend du logiciel de gestion scolaire GénieSchool."
     });
 
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme

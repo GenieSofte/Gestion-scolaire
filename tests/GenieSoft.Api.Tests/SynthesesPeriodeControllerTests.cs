@@ -94,7 +94,7 @@ public class SynthesesPeriodeControllerTests
     /// pondération par coefficient, classement) plutôt que le cas vide (0 évaluation/note) déjà couvert
     /// ci-dessus. Construit une classe à 2 matières et 3 élèves :
     ///   - Matière A (coefficient explicite = 2 via CoefficientMatiere), évaluation notée sur 20.
-    ///   - Matière B (aucune ligne CoefficientMatiere -> coefficient par défaut = 1), évaluation notée sur 10
+    ///   - Matière B (coefficient explicite = 1 : un coefficient manquant est désormais refusé, §114 F5), évaluation notée sur 10
     ///     (note normalisée = valeur / 10 * 20 = valeur * 2).
     ///
     /// Vérification arithmétique à la main (arrondi Math.Round(x, 2, AwayFromZero)) :
@@ -109,8 +109,8 @@ public class SynthesesPeriodeControllerTests
     ///               NoteB = Absent = true (compte comme 0, jamais exclue) -> moyenne matière B = 0.00
     ///               MoyenneGenerale = (8*2 + 0*1) / 3 = 16 / 3 = 5.333... -> 5.33 (nettement différent, dernier)
     ///
-    /// Classement : Élève 1 et Élève 2 se partagent les rangs 1 et 2, départagés de façon déterministe par
-    /// EleveId croissant (règle 8 du plan) ; Élève 3 est rang 3. EffectifClasse = 3 pour les trois lignes.
+    /// Classement : Élève 1 et Élève 2 sont EX AEQUO, tous deux 1er ; Élève 3 est 3e, le rang 2 étant sauté (RAPPORT.md §114, F2 —
+    /// avant, l'égalité était départagée par l'identifiant, donc au hasard). EffectifClasse = 3 pour les trois lignes.
     /// </summary>
     [Fact]
     public async Task Generer_calcule_moyennes_ponderees_egalite_et_est_idempotent()
@@ -138,16 +138,14 @@ public class SynthesesPeriodeControllerTests
         Assert.Equal(8.00m, syntheseEleve3.MoyennesMatieres[scenario.MatiereAId]);
         Assert.Equal(0.00m, syntheseEleve3.MoyennesMatieres[scenario.MatiereBId]);
 
-        // Moyenne générale pondérée (coefficient matière A = 2 explicite, matière B = 1 par défaut).
+        // Moyenne générale pondérée (coefficient matière A = 2, matière B = 1).
         Assert.Equal(12.00m, syntheseEleve1.MoyenneGenerale);
         Assert.Equal(12.00m, syntheseEleve2.MoyenneGenerale);
         Assert.Equal(5.33m, syntheseEleve3.MoyenneGenerale);
 
-        // Égalité génuine entre Élève 1 et Élève 2 : classement départagé de façon déterministe par EleveId croissant.
-        var (rangAttenduEleve1, rangAttenduEleve2) = scenario.Eleve1Id.CompareTo(scenario.Eleve2Id) < 0 ? (1, 2) : (2, 1);
-        Assert.Equal(rangAttenduEleve1, syntheseEleve1.Rang);
-        Assert.Equal(rangAttenduEleve2, syntheseEleve2.Rang);
-        Assert.NotEqual(syntheseEleve1.Rang, syntheseEleve2.Rang);
+        // Égalité génuine entre Élève 1 et Élève 2 : même rang, le suivant est sauté (1, 1, 3).
+        Assert.Equal(1, syntheseEleve1.Rang);
+        Assert.Equal(1, syntheseEleve2.Rang);
         Assert.Equal(3, syntheseEleve3.Rang);
 
         Assert.Equal(3, syntheseEleve1.EffectifClasse);
@@ -200,6 +198,10 @@ public class SynthesesPeriodeControllerTests
         var reponseCoefficient = await client.PostAsJsonAsync("/api/coefficients-matiere", new CreerCoefficientMatiereRequeteApi(
             matiereAId, niveauClasseId, anneeScolaireId, 2m));
         reponseCoefficient.EnsureSuccessStatusCode();
+
+        // RAPPORT.md §114, F5 : un coefficient manquant n'est plus remplacé par 1 en silence, il est refusé. Il est donc posé explicitement.
+        (await client.PostAsJsonAsync("/api/coefficients-matiere", new CreerCoefficientMatiereRequeteApi(
+            matiereBId, niveauClasseId, anneeScolaireId, 1m))).EnsureSuccessStatusCode();
 
         var reponseStatutEnseignant = await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi($"TITU-{suffixe}", "Titulaire"));
         reponseStatutEnseignant.EnsureSuccessStatusCode();

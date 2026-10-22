@@ -42,7 +42,7 @@ public class PeriodesFraisViewModelTests : IDisposable
         Assert.Equal(["Annuel", "Trimestre 1", "Trimestre 2"], vm.Periodes.Select(p => p.Libelle));
         Assert.Equal(["Mensuel"], vm.Archives.Select(p => p.Libelle));
         Assert.Equal("Afficher les archivées (1)", vm.TexteBasculeArchives);
-        Assert.Equal("Fournie par GénieSoft", vm.Periodes[0].OrigineTexte);
+        Assert.Equal("Fournie par GénieSchool", vm.Periodes[0].OrigineTexte);
     }
 
     [Fact]

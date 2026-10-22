@@ -13,7 +13,7 @@ public sealed record CategorieDepenseApiDto(Guid Id, string Nom, bool Systeme, G
 /// <summary>Corps de la requête POST /api/categories-depense.</summary>
 public sealed record CreerCategorieDepenseApiRequest(string Nom);
 
-/// <summary>Appelle les endpoints de gestion des catégories de dépense de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des catégories de dépense de l'Api GénieSchool.</summary>
 public sealed class ServiceCategoriesDepense : ServiceApiBase, ICategorieDepenseRepository
 {
     public async Task<IReadOnlyList<CategorieDepenseApiDto>> ObtenirCategoriesDepenseAsync(CancellationToken ct)

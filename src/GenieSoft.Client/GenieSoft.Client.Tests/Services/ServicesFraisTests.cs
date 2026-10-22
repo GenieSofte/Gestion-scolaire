@@ -72,7 +72,7 @@ public class ServicesFraisTests : IDisposable
     private static Task<Guid> CreerTypeAsync(string nom = "Scolarité") =>
         Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), Ct);
 
-    /// <summary>Les types propres à l'établissement du test : la base locale de test est partagée, un type fourni par GénieSoft inséré par un autre test y reste visible.</summary>
+    /// <summary>Les types propres à l'établissement du test : la base locale de test est partagée, un type fourni par GénieSchool inséré par un autre test y reste visible.</summary>
     private static async Task<List<TypeFraisApiDto>> TypesAsync() => (await Types.ObtenirTypesFraisAsync(Ct)).Where(t => !t.Systeme).ToList();
 
     private static Task<Guid> CreerPeriodeAsync(string libelle = "Annuel") =>
@@ -273,8 +273,8 @@ public class ServicesFraisTests : IDisposable
         var archivage = await Assert.ThrowsAsync<DomainException>(() => Types.ArchiverTypeFraisAsync(systeme, Ct));
         var renommage = await Assert.ThrowsAsync<DomainException>(() => Types.RenommerTypeFraisAsync(systeme, "Autre", Ct));
 
-        Assert.Equal("« Frais de scolarité » est un type de frais fourni par GénieSoft et ne peut pas être archivé.", archivage.Message);
-        Assert.Equal("« Frais de scolarité » est un type de frais fourni par GénieSoft et ne peut pas être renommé.", renommage.Message);
+        Assert.Equal("« Frais de scolarité » est un type de frais fourni par GénieSchool et ne peut pas être archivé.", archivage.Message);
+        Assert.Equal("« Frais de scolarité » est un type de frais fourni par GénieSchool et ne peut pas être renommé.", renommage.Message);
     }
 
     // ---------- Périodes de frais ----------

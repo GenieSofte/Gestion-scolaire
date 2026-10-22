@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Appelle l'endpoint de génération des synthèses de période de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de génération des synthèses de période de l'Api GénieSchool.</summary>
 public sealed class ServiceSynthesesPeriode : ServiceApiBase, ISynthesePeriodeRepository
 {
     /// <summary>Régénère les synthèses de période (moyennes, rangs) de tous les élèves

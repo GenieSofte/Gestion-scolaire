@@ -10,7 +10,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un rôle tel que renvoyé par GET /api/roles.</summary>
 public sealed record RoleApiDto(Guid Id, string Code, string Nom, string? Description, bool Systeme);
 
-/// <summary>Appelle l'endpoint de lecture des rôles de l'Api GénieSoft.</summary>
+/// <summary>Appelle l'endpoint de lecture des rôles de l'Api GénieSchool.</summary>
 public sealed class ServiceRoles : ServiceApiBase, IRoleRepository
 {
     /// <summary>Liste les rôles attribuables dans l'établissement du poste courant.</summary>

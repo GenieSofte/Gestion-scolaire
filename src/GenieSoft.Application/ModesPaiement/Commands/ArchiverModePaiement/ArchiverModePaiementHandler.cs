@@ -29,7 +29,7 @@ public sealed class ArchiverModePaiementHandler : IRequestHandler<ArchiverModePa
             throw new RessourceReferenceeIntrouvableException("mode de paiement");
 
         if (modePaiement.Systeme)
-            throw new ErreurValidationException([$"« {modePaiement.Libelle} » est un mode de paiement fourni par GénieSoft et ne peut pas être archivé."]);
+            throw new ErreurValidationException([$"« {modePaiement.Libelle} » est un mode de paiement fourni par GénieSchool et ne peut pas être archivé."]);
 
         modePaiement.MarquerSupprime(request.UtilisateurId, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);

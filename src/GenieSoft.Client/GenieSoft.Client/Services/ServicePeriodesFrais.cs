@@ -14,7 +14,7 @@ public sealed record PeriodeFraisApiDto(Guid Id, string Code, string Libelle, bo
 /// <summary>Corps de la requête POST /api/periodes-frais.</summary>
 public sealed record CreerPeriodeFraisApiRequest(string Code, string Libelle);
 
-/// <summary>Appelle les endpoints de gestion des périodes de frais de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des périodes de frais de l'Api GénieSchool.</summary>
 public sealed class ServicePeriodesFrais : ServiceApiBase, IPeriodeFraisRepository
 {
     /// <summary>Liste les périodes de frais disponibles (système + propres à l'établissement du poste courant).</summary>

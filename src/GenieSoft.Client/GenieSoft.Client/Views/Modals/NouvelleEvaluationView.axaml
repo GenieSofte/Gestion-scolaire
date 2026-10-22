@@ -19,7 +19,7 @@
                ConverterParameter="Space6,Space6" />
     </Border.Padding>
     <StackPanel>
-      <TextBlock Text="Ajouter une évaluation" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -27,7 +27,7 @@
         </TextBlock.Margin>
       </TextBlock>
       <TextBlock Classes="xs muted" TextWrapping="Wrap"
-                 Text="L'évaluation rejoint la liste des évaluations de la classe. Sa note maximale (le barème) borne les notes saisies ; son coefficient pèse dans la moyenne.">
+                 Text="{Binding Explication}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -57,6 +57,7 @@
 
         <controls:Field Grid.Column="0" Grid.Row="0" Label="Type d'évaluation" Error="{Binding TypeErreur}" IsRequired="True">
           <ComboBox ItemsSource="{Binding TypesDisponibles}"
+                    IsEnabled="{Binding TypeModifiable}"
                     SelectedItem="{Binding TypeSelectionne}"
                     PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
             <ComboBox.ItemTemplate>
@@ -100,7 +101,7 @@
                 Classes="secondary"
                 Command="{Binding AnnulerCommand}"
                 IsCancel="True" />
-        <Button Content="Ajouter l'évaluation"
+        <Button Content="{Binding LibelleValider}"
                 Classes="primary"
                 Classes.loading="{Binding EstEnCours}"
                 Command="{Binding CreerCommand}"

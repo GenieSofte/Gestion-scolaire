@@ -34,7 +34,7 @@
                        Foreground="{DynamicResource AuthBrandBgBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+          <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
         </StackPanel>
 
         <TextBlock Grid.Row="1"
@@ -61,11 +61,11 @@
                 <TextBlock Text="Complexe Scolaire Le Sahel" FontSize="{DynamicResource TextSm}"
                            FontWeight="{DynamicResource WeightMedium}" />
                 <TextBlock Text="Niamey, Niger · Année scolaire 2026–2027"
-                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" />
+                           FontSize="{DynamicResource TextXs}" Foreground="#EBFBFAF7" />
               </StackPanel>
             </StackPanel>
           </Border>
-          <TextBlock Classes="xs" Foreground="#99FBFAF7"
+          <TextBlock Classes="xs" Foreground="#CCFBFAF7"
                      Text="Poste enregistré · dernière synchronisation aujourd'hui 07:42" />
         </StackPanel>
       </Grid>

@@ -15,7 +15,7 @@ public sealed record TuteurApiDto(
 public sealed record CreerTuteurApiRequest(
     string Prenom, string Nom, string TelephonePrincipal, string? LienParente, string? TelephoneSecondaire, bool EstPayeur);
 
-/// <summary>Appelle les endpoints de gestion des tuteurs de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des tuteurs de l'Api GénieSchool.</summary>
 public sealed class ServiceTuteurs : ServiceApiBase, ITuteurRepository
 {
     /// <summary>Liste les tuteurs de l'établissement du poste courant.</summary>

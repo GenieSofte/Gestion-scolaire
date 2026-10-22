@@ -28,7 +28,7 @@ public sealed record PaiementLigneApiRequest(
 public sealed record CreerPaiementsApiRequest(
     Guid EleveId, Guid ModePaiementId, DateTime DatePaiement, IReadOnlyList<PaiementLigneApiRequest> Lignes);
 
-/// <summary>Appelle les endpoints de gestion des paiements de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des paiements de l'Api GénieSchool.</summary>
 public sealed class ServicePaiements : ServiceApiBase, IPaiementRepository
 {
     /// <summary>Liste les paiements de l'établissement du poste courant.</summary>

@@ -56,7 +56,7 @@ public sealed class ServiceCategoriesDepenseLocal : ICategorieDepenseRepository
         if (categorie is null || (!categorie.Systeme && categorie.EtablissementId != etablissementId))
             throw new DomainException("Catégorie de dépense introuvable.");
         if (categorie.Systeme)
-            throw new DomainException($"« {categorie.Nom} » est une catégorie fournie par GénieSoft et ne peut pas être archivée.");
+            throw new DomainException($"« {categorie.Nom} » est une catégorie fournie par GénieSchool et ne peut pas être archivée.");
 
         categorie.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);

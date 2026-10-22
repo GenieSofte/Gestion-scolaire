@@ -10,7 +10,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un motif d'absence tel que renvoyé par GET /api/motifs-absence.</summary>
 public sealed record MotifAbsenceApiDto(Guid Id, string Code, string Libelle, bool Systeme, Guid? EtablissementId);
 
-/// <summary>Appelle les endpoints de lecture des motifs d'absence de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de lecture des motifs d'absence de l'Api GénieSchool.</summary>
 public sealed class ServiceMotifsAbsence : ServiceApiBase, IMotifAbsenceRepository
 {
     /// <summary>Liste les motifs d'absence disponibles (système + propres à l'établissement du poste courant).</summary>

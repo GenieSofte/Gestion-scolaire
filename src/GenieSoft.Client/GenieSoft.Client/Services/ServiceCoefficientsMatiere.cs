@@ -15,7 +15,7 @@ public sealed record CoefficientMatiereApiDto(Guid Id, Guid MatiereId, Guid Nive
 /// <summary>Corps de la requête POST /api/coefficients-matiere.</summary>
 public sealed record CreerCoefficientMatiereApiRequest(Guid MatiereId, Guid NiveauClasseId, Guid AnneeScolaireId, decimal Coefficient);
 
-/// <summary>Appelle les endpoints de gestion des coefficients de matière de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des coefficients de matière de l'Api GénieSchool.</summary>
 public sealed class ServiceCoefficientsMatiere : ServiceApiBase, ICoefficientMatiereRepository
 {
     /// <summary>Liste les coefficients de matière de l'établissement du poste courant.</summary>

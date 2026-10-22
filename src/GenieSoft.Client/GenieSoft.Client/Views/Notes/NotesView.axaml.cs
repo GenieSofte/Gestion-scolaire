@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -7,22 +8,28 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Notes;
+using GenieSoft.Client.Views.Documents;
 
 namespace GenieSoft.Client.Views.Notes;
 
-/// <summary>Code-behind limité à la mesure et au clavier (RAPPORT.md §110) : sous 760 px les sélecteurs s'empilent, les lignes de saisie passent en cartes et la barre d'actions se range sur deux lignes
-/// (même seuil que les fiches Élève et Enseignant) ; « Entrée » dans un champ de note passe à l'élève suivant ; l'état de la synchronisation est relu pour dire AVANT le clic que la génération des bulletins
+/// <summary>Code-behind limité à la mesure et au clavier (RAPPORT.md §110, §114) : sous 760 px les sélecteurs s'empilent, les lignes de saisie passent en cartes et la barre d'actions se range sur deux lignes
+/// (même seuil que les fiches Élève et Enseignant), à partir de 1 200 px les évaluations passent en panneau à gauche ; Entrée / ↓ / ↑ et « a » / « n » dans un champ de note ; l'état de la synchronisation est relu pour dire AVANT le clic que la génération des bulletins
 /// demande une connexion.</summary>
 public partial class NotesView : UserControl
 {
     internal const double LargeurCompacteMax = 760;
+
+    /// <summary>À partir de cette largeur, les évaluations forment un panneau vertical à gauche du tableau (RAPPORT.md §114.6.7).</summary>
+    internal const double LargeurDeuxPanneauxMin = 1200;
 
     public NotesView()
     {
         InitializeComponent();
         SizeChanged += (_, e) => MettreAJourModes(e.NewSize.Width);
         AddHandler(KeyDownEvent, SurToucheEnfoncee, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, SurTexteSaisi, RoutingStrategies.Tunnel);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -43,20 +50,75 @@ public partial class NotesView : UserControl
     private void SurEtatSynchronisationChange(object? expediteur, EventArgs e) =>
         Dispatcher.UIThread.Post(() => (DataContext as NotesViewModel)?.ActualiserConnexion());
 
+    // « Exporter » d'une ligne du tableau « Génération par classe » (RAPPORT.md §117) : le ViewModel prépare les pages de la
+    // classe, ce code-behind choisit le fichier et l'écrit (sélecteur de fichiers du système, même séparation que les autres exports).
+
+    private async void SurClicExporterClassePdf(object? expediteur, RoutedEventArgs e) => await ExporterClasseAsync(expediteur, FormatExportBulletin.Pdf);
+
+    private async void SurClicExporterClasseWord(object? expediteur, RoutedEventArgs e) => await ExporterClasseAsync(expediteur, FormatExportBulletin.Word);
+
+    private async Task ExporterClasseAsync(object? element, FormatExportBulletin format)
+    {
+        EnregistrementExportBulletins.FermerMenu(element);
+        if (DataContext is not NotesViewModel viewModel || (element as Control)?.DataContext is not ClasseBulletinLigne ligne) return;
+
+        var export = await viewModel.PreparerExportClasseAsync(ligne, format);
+        if (export is null) return; // La raison est déjà à l'écran.
+
+        await EnregistrementExportBulletins.EnregistrerAsync(this, this.FindControl<Panel>("HoteExport")!, export, viewModel);
+    }
+
     private void MettreAJourModes(double largeur)
     {
         if (DataContext is NotesViewModel viewModel && largeur > 0)
         {
             viewModel.EstCompact = largeur < LargeurCompacteMax;
+            viewModel.EstLarge = largeur >= LargeurDeuxPanneauxMin;
         }
     }
 
-    /// <summary>« Entrée » dans un champ de note : le focus descend à l'élève suivant (saisie d'une classe entière au clavier).</summary>
+    /// <summary>Saisie d'une classe entière au clavier (RAPPORT.md §114, S10) : « Entrée » ou ↓ dans un champ de note passe à l'élève suivant, ↑ au précédent.</summary>
     private void SurToucheEnfoncee(object? expediteur, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.Source is TextBox champ && champ.Classes.Contains("champ-note"))
+        if (e.Source is not TextBox champ || !champ.Classes.Contains("champ-note"))
         {
-            e.Handled = TopLevel.GetTopLevel(this)?.FocusManager?.TryMoveFocus(NavigationDirection.Down) == true;
+            return;
         }
+
+        var direction = e.Key switch
+        {
+            Key.Enter or Key.Down => NavigationDirection.Down,
+            Key.Up => NavigationDirection.Up,
+            _ => (NavigationDirection?)null,
+        };
+        if (direction is { } sens)
+        {
+            e.Handled = TopLevel.GetTopLevel(this)?.FocusManager?.TryMoveFocus(sens) == true;
+        }
+    }
+
+    /// <summary>« a » = Absent (compte 0), « n » = Non noté, puis élève suivant : plus besoin d'ouvrir le menu de la ligne (trois clics) pour chaque absent (S10).
+    /// Le caractère n'est jamais écrit dans le champ (une note ne contient pas de lettre).</summary>
+    private void SurTexteSaisi(object? expediteur, TextInputEventArgs e)
+    {
+        if (e.Source is not TextBox champ || !champ.Classes.Contains("champ-note") || champ.DataContext is not NoteSaisieLigne ligne || ligne.EstLectureSeule)
+        {
+            return;
+        }
+
+        switch (e.Text?.Trim().ToLowerInvariant())
+        {
+            case "a":
+                ligne.MarquerAbsentCommand.Execute(null);
+                break;
+            case "n":
+                ligne.MarquerNonNoteCommand.Execute(null);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+        TopLevel.GetTopLevel(this)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
     }
 }

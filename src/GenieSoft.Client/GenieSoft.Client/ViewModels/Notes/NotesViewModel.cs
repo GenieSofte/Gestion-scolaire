@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Regles;
@@ -45,7 +46,7 @@ public sealed record ClasseChoix(ClasseApiDto Classe, string Libelle)
 ///
 /// La Période sélectionnée est PARTAGÉE entre les deux onglets (un seul état), comme l'eyebrow de la maquette d'origine.
 /// </summary>
-public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChangementsNonEnregistres
+public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChangementsNonEnregistres, ISuiviExportBulletins
 {
     private readonly IClasseRepository _serviceClasses;
     private readonly IMatiereRepository _serviceMatieres;
@@ -62,6 +63,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private readonly IHistoriqueNotesRepository? _serviceHistorique;
     private readonly IChangementsSortantsRepository? _serviceChangements;
     private readonly IAnneeScolaireRepository? _serviceAnnees;
+    private readonly IServiceDocumentsBulletin? _serviceDocumentsBulletin;
     private readonly Func<DateTime> _maintenant;
     private readonly Func<bool?> _derniereSynchroReussie;
 
@@ -137,11 +139,20 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     [ObservableProperty]
     public partial bool EstCompact { get; set; }
 
+    /// <summary>Grand écran (au moins 1 200 px) : la liste des évaluations passe en panneau vertical à gauche du tableau (RAPPORT.md §114.6.7, S4) ;
+    /// en dessous, elle reste une rangée de puces au-dessus.</summary>
+    [ObservableProperty]
+    public partial bool EstLarge { get; set; }
+
     /// <summary>Onglet affiché : 0 = « Saisie des notes », 1 = « Bulletins ». La barre d'actions épinglée n'est visible que sur la saisie.</summary>
     [ObservableProperty]
     public partial int OngletActif { get; set; }
 
-    partial void OnOngletActifChanged(int value) => OnPropertyChanged(nameof(BarreActionsVisible));
+    partial void OnOngletActifChanged(int value)
+    {
+        OnPropertyChanged(nameof(BarreActionsVisible));
+        OnPropertyChanged(nameof(BarreVisible));
+    }
 
     [ObservableProperty]
     public partial bool EstChargementGrille { get; set; }
@@ -165,6 +176,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
     /// <summary>Les trois sélecteurs sont verrouillés tant que des notes saisies ne sont pas enregistrées (voir <see cref="ADesModifications"/>).</summary>
     public bool ContexteModifiable => !ADesModifications;
+
+    /// <summary>Pourquoi les sélecteurs sont grisés, dit dans une info-bulle sur le cadenas : plus de phrase insérée qui décale tout l'écran (S1).</summary>
+    public string RaisonContexteVerrouille =>
+        "Des notes saisies ne sont pas enregistrées : enregistrez-les ou abandonnez-les (barre du bas) pour changer de classe, de matière ou de période.";
 
     // ---------- Évaluations ----------
 
@@ -237,7 +252,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
     public bool AUneAction => ModeAction is not null;
 
-    /// <summary>La barre du bas (état, Enregistrer, Verrouiller) : sur l'onglet Saisie, en mode saisie, quand elle a quelque chose à montrer.</summary>
+    /// <summary>La barre du bas elle-même : dès qu'une évaluation est affichée en saisie, pour que son résumé reste toujours visible (S12).</summary>
+    public bool BarreVisible => OngletActif == 0 && ModeSaisieAffiche;
+
+    /// <summary>Les actions de la barre du bas (état, Enregistrer, Verrouiller) : sur l'onglet Saisie, en mode saisie, quand elles ont quelque chose à montrer.</summary>
     public bool BarreActionsVisible => OngletActif == 0 && ModeSaisieAffiche && (!EstEnLectureSeule || AUneAction || EnAttenteDeValidation);
 
     public string LibelleAction => ModeAction switch
@@ -247,6 +265,39 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         ModeVerrouillage.Valider => "Valider…",
         _ => string.Empty,
     };
+
+    /// <summary>Pourquoi « Verrouiller » (ou Soumettre, Valider) n'est pas cliquable, ou null s'il l'est : le bouton est désactivé et dit sa raison,
+    /// au lieu d'aboutir à un message d'échec après le clic (RAPPORT.md §114, S13).</summary>
+    public string? RaisonActionImpossible
+    {
+        get
+        {
+            if (ModeAction is not { } mode)
+            {
+                return null;
+            }
+
+            var verbe = mode switch { ModeVerrouillage.Valider => "valider", ModeVerrouillage.Soumettre => "soumettre", _ => "verrouiller" };
+            if (ADesErreurs)
+            {
+                return $"Pour {verbe}, corrigez d'abord les notes signalées en rouge.";
+            }
+
+            if (ADesModifications)
+            {
+                return $"Pour {verbe}, enregistrez d'abord vos modifications.";
+            }
+
+            return Lignes.Any(l => l.Etat != EtatNote.NonNote) ? null : $"Rien à {verbe} : aucune note n'est saisie pour cette évaluation.";
+        }
+    }
+
+    public bool PeutLancerAction => ModeAction is not null && RaisonActionImpossible is null && !EstEnCoursEnregistrement;
+
+    public bool ARaisonActionImpossible => RaisonActionImpossible is not null;
+
+    /// <summary>« Modifier l'évaluation » (intitulé, date, barème, coefficient) : avec le droit, tant que l'évaluation n'est pas verrouillée (S8).</summary>
+    public bool PeutModifierEvaluation => EvaluationSelectionnee is { EstVerrouillee: false } && GardeDroits.Autorise(CodesPermission.EvaluationModifier);
 
     /// <summary>L'évaluation attend la validation de la direction et la personne ne peut pas la valider.</summary>
     public bool EnAttenteDeValidation => EvaluationSelectionnee is { EstAValider: true } && !PeutValider;
@@ -303,6 +354,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(ModeSaisieAffiche));
         OnPropertyChanged(nameof(VueEnsembleAffichee));
         OnPropertyChanged(nameof(BarreActionsVisible));
+        OnPropertyChanged(nameof(BarreVisible));
         if (value)
         {
             ConstruireVueEnsemble();
@@ -361,6 +413,14 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     [ObservableProperty]
     public partial bool EstChargementBulletins { get; set; }
 
+    /// <summary>Un export des bulletins d'une classe est en cours (RAPPORT.md §117) : les boutons « Exporter » attendent.</summary>
+    [ObservableProperty]
+    public partial bool EstExportEnCours { get; set; }
+
+    /// <summary>« Préparation des bulletins de 6ème A… », « Création du PDF : 12 pages sur 28… ».</summary>
+    [ObservableProperty]
+    public partial string? AvancementExport { get; set; }
+
     [ObservableProperty]
     public partial string? ErreurBulletins { get; set; }
 
@@ -384,7 +444,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), new ServiceSynthesesPeriode(),
             ConteneurApplication.Fournisseur.GetService<IHistoriqueNotesRepository>(), ConteneurApplication.Fournisseur.GetService<IChangementsSortantsRepository>(),
-            ConteneurApplication.Fournisseur.GetService<IAnneeScolaireRepository>())
+            ConteneurApplication.Fournisseur.GetService<IAnneeScolaireRepository>(),
+            serviceDocumentsBulletin: ConteneurApplication.Fournisseur.GetService<IServiceDocumentsBulletin>())
     {
     }
 
@@ -394,8 +455,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         IEvaluationRepository serviceEvaluations, INoteRepository serviceNotes, ITypeEvaluationRepository serviceTypesEvaluation,
         IEnseignantRepository serviceEnseignants, IBulletinRepository serviceBulletins, ISynthesePeriodeRepository serviceSynthesesPeriode,
         IHistoriqueNotesRepository? serviceHistorique = null, IChangementsSortantsRepository? serviceChangements = null,
-        IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null)
+        IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null,
+        IServiceDocumentsBulletin? serviceDocumentsBulletin = null)
     {
+        _serviceDocumentsBulletin = serviceDocumentsBulletin;
         _serviceClasses = serviceClasses;
         _serviceMatieres = serviceMatieres;
         _servicePeriodes = servicePeriodes;
@@ -719,7 +782,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         foreach (var evaluation in duContexte)
         {
-            Evaluations.Add(new EvaluationPuce(evaluation));
+            var puce = new EvaluationPuce(evaluation);
+            var saisies = _roster.Count(eleve => _notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note) && (note.Absent || note.Valeur.HasValue));
+            puce.DefinirProgression(saisies, _roster.Count);
+            Evaluations.Add(puce);
         }
 
         EstChargementGrille = false;
@@ -779,6 +845,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(LibelleAction));
         OnPropertyChanged(nameof(EnAttenteDeValidation));
         OnPropertyChanged(nameof(BarreActionsVisible));
+        OnPropertyChanged(nameof(BarreVisible));
+        OnPropertyChanged(nameof(PeutModifierEvaluation));
+        OnPropertyChanged(nameof(RaisonActionImpossible));
+        OnPropertyChanged(nameof(ARaisonActionImpossible));
+        OnPropertyChanged(nameof(PeutLancerAction));
     }
 
     // =====================================================================================================
@@ -861,12 +932,14 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         if (EvaluationSelectionnee is { } evaluation)
         {
             var lectureSeule = evaluation.EstVerrouillee || !PeutSaisir;
+            var numero = 0;
             foreach (var eleve in _roster)
             {
                 var existe = _notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note);
                 var ligne = new NoteSaisieLigne(
                     eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
                     evaluation.Bareme, lectureSeule, note?.Valeur, note?.Absent ?? false, existe);
+                ligne.Numero = ++numero;
                 ligne.PropertyChanged += SurLigneChangee;
                 ligne.SurDemandeHistorique = l => _ = OuvrirHistoriqueAsync(l.EleveId, l.Nom);
                 Lignes.Add(ligne);
@@ -948,8 +1021,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         {
             ProgressionTexte = string.Empty;
             ResumeMoyenne = ResumeMeilleure = ResumePlusFaible = ResumeReussite = "—";
+            OnPropertyChanged(nameof(ResumeLigne));
             return;
         }
+
+        EvaluationSelectionnee.DefinirProgression(notes.Count + absents, total);
 
         var parties = new List<string> { $"{notes.Count + absents}/{total} saisies" };
         if (absents > 0)
@@ -972,7 +1048,13 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         ResumeReussite = notes.Count > 0
             ? $"{(int)Math.Round(100m * notes.Count(l => l.Valeur!.Value >= bareme / 2m) / notes.Count, MidpointRounding.AwayFromZero)} %"
             : "—";
+        OnPropertyChanged(nameof(ResumeLigne));
     }
+
+    /// <summary>Le résumé de l'évaluation en une ligne, dans la barre épinglée en bas : toujours visible, même dans une classe de 70 élèves (RAPPORT.md §114, S12).</summary>
+    public string ResumeLigne => ResumeMoyenne == "—"
+        ? string.Empty
+        : $"Moyenne {ResumeMoyenne} · Meilleure {ResumeMeilleure} · Plus faible {ResumePlusFaible} · Réussite {ResumeReussite}";
 
     private void NotifierBarre()
     {
@@ -983,6 +1065,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(StatutBarre));
         OnPropertyChanged(nameof(ContexteModifiable));
         OnPropertyChanged(nameof(PeutAjouterEvaluation));
+        OnPropertyChanged(nameof(RaisonActionImpossible));
+        OnPropertyChanged(nameof(ARaisonActionImpossible));
+        OnPropertyChanged(nameof(PeutLancerAction));
     }
 
     // =====================================================================================================
@@ -1202,6 +1287,54 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             ChargementContexte = ChargerContexteAsync();
             await ChargementContexte;
             MessageConfirmation = $"L'évaluation « {TexteNormalise.Nettoyer(modale.Nom)} » a été ajoutée à {classe.Libelle} · {matiere.Nom}.";
+        }
+    }
+
+    // =====================================================================================================
+    // Modifier l'évaluation (RAPPORT.md §114, S8)
+    // =====================================================================================================
+
+    [RelayCommand]
+    private async Task ModifierEvaluationAsync()
+    {
+        if (EvaluationSelectionnee is not { } evaluation || PeriodeSelectionnee is not { } periode)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!PeutModifierEvaluation)
+        {
+            MessageEchec = evaluation.EstVerrouillee
+                ? $"« {evaluation.Nom} » est verrouillée : elle ne peut plus être modifiée."
+                : GardeDroits.MessageRefus("modifier une évaluation");
+            return;
+        }
+
+        // Le barème borne les notes affichées : des notes non enregistrées sont d'abord enregistrées ou abandonnées.
+        if (!await PeutQuitterLEvaluationAsync())
+        {
+            return;
+        }
+
+        var modale = new NouvelleEvaluationViewModel(evaluation, _typesEvaluation, _serviceEvaluations, periode.DateDebut, periode.DateFin);
+        Guid? modifiee;
+        try
+        {
+            modifiee = await ServiceModal.Instance.OuvrirAsync(modale);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        if (modifiee is { } id)
+        {
+            _evaluationAChoisir = id;
+            ChargementContexte = ChargerContexteAsync();
+            await ChargementContexte;
+            MessageConfirmation = $"L'évaluation « {TexteNormalise.Nettoyer(modale.Nom)} » a été modifiée.";
         }
     }
 
@@ -1686,8 +1819,68 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         if (resultat is { } cible)
         {
-            ContexteBulletin.Prochain = cible;
+            // Retour et fil d'Ariane ramènent ici, et « précédent / suivant » parcourt la classe dans l'ordre de la liste (§114, E15-E16).
+            ContexteBulletin.Ouvrir(cible, new OrigineBulletin("notes", "Notes & bulletins"),
+                vm.Lignes.Select(l => (l.BulletinId, l.EleveId)).ToList());
             NavigationDemandee?.Invoke(this, "bulletin");
         }
+    }
+
+    /// <summary>« Exporter » (menu de chaque ligne du tableau « Génération par classe », RAPPORT.md §117) : les bulletins de la
+    /// classe pour la période choisie, un élève par page, en PDF ou en Word. Le ViewModel prépare les pages (calcul sur le poste,
+    /// hors ligne compris) ; le code-behind choisit le fichier et l'écrit. Null, avec la raison affichée, si c'est impossible.</summary>
+    public async Task<ExportBulletins?> PreparerExportClasseAsync(ClasseBulletinLigne? ligne, FormatExportBulletin format)
+    {
+        if (ligne is null || PeriodeSelectionnee is not { } periode || EstExportEnCours)
+        {
+            return null;
+        }
+
+        FermerMessages();
+        if (_serviceDocumentsBulletin is null)
+        {
+            MessageEchec = "L'export des bulletins n'est pas disponible sur ce poste.";
+            return null;
+        }
+
+        SignalerAvancement($"Préparation des bulletins de {ligne.Classe}…");
+        try
+        {
+            var pages = await _serviceDocumentsBulletin.ConstruireClasseAsync(ligne.ClasseId, periode.Id, CancellationToken.None);
+            return ExportBulletins.PourClasse(format, pages);
+        }
+        catch (Exception ex)
+        {
+            // Toute panne a son message, jamais technique.
+            MessageEchec = ex is ApercuBulletinImpossibleException or AppelApiEchoueException
+                ? ex.Message
+                : $"Les bulletins de {ligne.Classe} n'ont pas pu être préparés. {TraducteurErreurs.VersMessageHumain(ex)}";
+            return null;
+        }
+        finally
+        {
+            SignalerAvancement(null);
+        }
+    }
+
+    /// <inheritdoc />
+    public void SignalerAvancement(string? avancement)
+    {
+        AvancementExport = avancement;
+        EstExportEnCours = avancement is not null;
+    }
+
+    /// <inheritdoc />
+    public void ConfirmerExport(string message)
+    {
+        MessageEchec = null;
+        MessageConfirmation = message;
+    }
+
+    /// <inheritdoc />
+    public void SignalerEchecExport(string message)
+    {
+        MessageConfirmation = null;
+        MessageEchec = message;
     }
 }

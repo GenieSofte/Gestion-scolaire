@@ -13,10 +13,10 @@ using GenieSoft.Domain.Regles;
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
-/// Section « Types d'évaluation » de Paramètres &gt; Académique : les types fournis par GénieSoft (verrouillés) et ceux propres à
+/// Section « Types d'évaluation » de Paramètres &gt; Académique : les types fournis par GénieSchool (verrouillés) et ceux propres à
 /// l'établissement. Refonte du 2026-10-15 (RAPPORT.md §96, Phase 1) :
 /// <list type="bullet">
-/// <item>Un tableau (libellé, code, origine) remplace les puces : les types système portent un repère « Fourni par GénieSoft » au lieu
+/// <item>Un tableau (libellé, code, origine) remplace les puces : les types système portent un repère « Fourni par GénieSchool » au lieu
 /// d'être simplement non cliquables sans explication.</item>
 /// <item>Le code se PROPOSE à partir du libellé (« Travaux pratiques » → TRAVAUX_PRATIQUES) tant que l'utilisateur n'en a pas saisi un,
 /// comme pour les statuts ; il est en majuscules, sans espace, unique y compris face aux types système, et IMMUABLE une fois créé.</item>

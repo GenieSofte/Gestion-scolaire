@@ -29,7 +29,7 @@ public sealed record CreerEvaluationApiRequest(
 /// <summary>Corps de la requête PUT /api/evaluations/{id}.</summary>
 public sealed record ModifierEvaluationApiRequest(string Nom, DateTime DateEvaluation, decimal? NoteMaximale, decimal? Coefficient);
 
-/// <summary>Appelle les endpoints de gestion des évaluations de l'Api GénieSoft.</summary>
+/// <summary>Appelle les endpoints de gestion des évaluations de l'Api GénieSchool.</summary>
 public sealed class ServiceEvaluations : ServiceApiBase, IEvaluationRepository
 {
     /// <summary>Liste les évaluations de l'établissement du poste courant.</summary>
