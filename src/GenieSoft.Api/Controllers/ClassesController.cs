@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Classes.Commands.ArchiverClasse;
 using GenieSoft.Application.Classes.Commands.CreerClasse;
+using GenieSoft.Application.Classes.Commands.DupliquerStructureAnneeScolaire;
 using GenieSoft.Application.Classes.Commands.ModifierClasse;
 using GenieSoft.Application.Classes.Commands.ReactiverClasse;
 using GenieSoft.Application.Classes.Queries.ObtenirClasses;
@@ -95,6 +96,23 @@ public sealed class ClassesController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Duplique la structure de classes (et leurs affectations titulaires) d'une
+    /// année scolaire source vers une année scolaire cible, déjà existante — Point 7.4 de
+    /// l'audit. Réutilise la permission "classe.creer" : une duplication N'EST, structurellement,
+    /// qu'une création de classes groupée.</summary>
+    /// <param name="requete">Les identifiants des années scolaires source et cible.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Les identifiants des classes effectivement créées.</returns>
+    [HttpPost("dupliquer-annee")]
+    [RequierPermission("classe.creer")]
+    public async Task<ActionResult<IReadOnlyList<Guid>>> DupliquerAnnee(DupliquerAnneeRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new DupliquerStructureAnneeScolaireCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.AnneeSourceId, requete.AnneeCibleId);
+        var ids = await _mediateur.Send(commande, ct);
+        return Ok(ids);
+    }
 }
 
 /// <summary>Corps de la requête pour créer une classe.</summary>
@@ -116,3 +134,8 @@ public sealed record CreerClasseRequeteApi(
 /// <param name="Capacite">Capacité maximale d'élèves de la classe (optionnelle).</param>
 /// <param name="Salle">Salle habituelle de la classe (optionnelle).</param>
 public sealed record ModifierClasseRequeteApi(string Nom, Cycle Cycle, int? Capacite, string? Salle);
+
+/// <summary>Corps de la requête pour dupliquer la structure de classes d'une année scolaire.</summary>
+/// <param name="AnneeSourceId">Identifiant de l'année scolaire à dupliquer.</param>
+/// <param name="AnneeCibleId">Identifiant de l'année scolaire cible, déjà existante.</param>
+public sealed record DupliquerAnneeRequeteApi(Guid AnneeSourceId, Guid AnneeCibleId);

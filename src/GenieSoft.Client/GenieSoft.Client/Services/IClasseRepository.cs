@@ -21,4 +21,9 @@ public interface IClasseRepository
 
     /// <summary>Annule l'archivage d'une classe.</summary>
     Task ReactiverClasseAsync(Guid classeId, CancellationToken ct);
+
+    /// <summary>Duplique la structure de classes (et leurs affectations titulaires) d'une
+    /// année scolaire source vers une année scolaire cible, déjà existante (Point 7.4 de
+    /// l'audit) — renvoie les identifiants des classes effectivement créées.</summary>
+    Task<IReadOnlyList<Guid>> DupliquerAnneeAsync(Guid anneeSourceId, Guid anneeCibleId, CancellationToken ct);
 }

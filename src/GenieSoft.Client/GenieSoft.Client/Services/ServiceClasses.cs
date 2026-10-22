@@ -45,7 +45,10 @@ public sealed record CreerClasseApiRequest(
 /// structurels, pas descriptifs (voir Classe.Modifier côté domaine).</summary>
 public sealed record ModifierClasseApiRequest(string Nom, CycleApi Cycle, int? Capacite, string? Salle);
 
-/// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSchool.</summary>
+/// <summary>Corps de la requête POST /api/classes/dupliquer-annee (Point 7.4 de l'audit).</summary>
+public sealed record DupliquerAnneeApiRequest(Guid AnneeSourceId, Guid AnneeCibleId);
+
+/// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSoft.</summary>
 public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
 {
     /// <summary>Liste les classes de l'établissement du poste courant.</summary>
@@ -119,4 +122,9 @@ public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
+
+        // TODO Point 7.4 — à implémenter par l'équipe
+    public Task<IReadOnlyList<Guid>> DupliquerAnneeAsync(
+        Guid sourceAnneeId, Guid cibleAnneeId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 }

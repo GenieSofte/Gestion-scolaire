@@ -84,4 +84,9 @@ public sealed class ServiceClassesLocal : IClasseRepository
         classe.Restaurer(DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+       // TODO Point 7.4 — à implémenter par l'équipe
+    public Task<IReadOnlyList<Guid>> DupliquerAnneeAsync(
+        Guid sourceAnneeId, Guid cibleAnneeId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 }
