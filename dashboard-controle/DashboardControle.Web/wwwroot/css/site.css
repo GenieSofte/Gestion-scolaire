@@ -65,6 +65,16 @@ body {
     height: 24px;
 }
 
+/* Nom de la marque au-dessus du titre : #4338ca sur la carte blanche, 7,90:1 (AAA). */
+.marque-connexion {
+    margin: 0 0 4px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--couleur-accent-survol);
+}
+
 .entete-connexion h1 {
     margin: 0;
     font-size: 1.375rem;
@@ -159,12 +169,46 @@ body {
     flex-wrap: wrap;
 }
 
+/* Marque (RAPPORT.md §112). Contrastes sur le fond de la barre (#0f172a) :
+   nom #ffffff 17,85:1 ; étiquette #cbd5e1 12,02:1 ; pastille #0f172a sur #ffffff 17,85:1. */
 .marque {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-weight: 600;
     font-size: 1rem;
     color: #ffffff;
     text-decoration: none;
     margin-right: auto;
+}
+
+.marque-pastille {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--couleur-fond);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.marque-nom {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.marque-etiquette {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    border: 1px solid #475569;
+    border-radius: 999px;
+    padding: 2px 8px;
 }
 
 .liens-navigation {
