@@ -47,7 +47,7 @@ public sealed class ModifierCreneauHandler : IRequestHandler<ModifierCreneauComm
         var creneauxExistants = await _creneaux.ObtenirTousAsync(request.EtablissementId, ct);
         CreneauEdtValidateur.VerifierAbsenceDeConflit(
             creneauxExistants, creneau.ClasseId, request.EnseignantId, request.JourSemaine, creneau.AnneeScolaireId,
-            request.HeureDebut, request.HeureFin, creneauIdAExclure: creneau.Id);
+            request.HeureDebut, request.HeureFin, creneauIdAExclure: creneau.Id, request.Salle);
 
         var anciennesValeurs = JsonSerializer.Serialize(new
         {

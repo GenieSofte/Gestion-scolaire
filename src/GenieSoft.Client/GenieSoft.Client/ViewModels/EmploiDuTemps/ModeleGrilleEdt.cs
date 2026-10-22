@@ -18,7 +18,13 @@ public sealed record RepereHeureEdt(double Top, string Libelle);
 /// vue "Par classe", ou la classe en vue "Par enseignant" : jamais les deux,
 /// l'axe du tableau dit déjà l'un des deux.</summary>
 public sealed record BlocCreneauEdt(
-    Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, int Teinte, string PlageAffichee);
+    Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, int Teinte, string PlageAffichee,
+    bool AConflit = false, string? InfoConflit = null);
+
+/// <summary>Une destination possible de « Dupliquer ce jour vers… » (Point 8.4 de l'audit) : le jour
+/// de la colonne (<see cref="Source"/>, 1 = lundi) et le jour choisi (<see cref="Cible"/>), tous deux
+/// portés par l'élément du menu pour que la commande n'ait besoin d'aucun autre contexte.</summary>
+public sealed record CibleDuplicationJour(int Source, int Cible, string Libelle);
 
 /// <summary>Une colonne de jour (Lundi à Dimanche, 7 jours — voir
 /// EmploiDuTempsViewModel.ReprojeterGrille) avec ses créneaux positionnés.
@@ -33,7 +39,8 @@ public sealed record BlocCreneauEdt(
 /// est donc désormais dupliquée ici (une copie par colonne, toutes
 /// identiques) pour que le Canvas de chaque colonne continue à lier sa
 /// hauteur sans remonter jusqu'à la racine.</summary>
-public sealed record JourColonneEdt(string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs, double HauteurGrille);
+public sealed record JourColonneEdt(
+    string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs, double HauteurGrille, IReadOnlyList<CibleDuplicationJour> Cibles);
 
 /// <summary>Une heure de début/fin sélectionnable dans la modale de créneau
 /// (pas de TimePicker : aucun écran de ce projet n'en utilise encore un, un

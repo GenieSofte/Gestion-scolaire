@@ -95,7 +95,7 @@ public class ClassesListeViewModelOperationsTests
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         return new ClassesListeViewModel(
             classes ?? new FakeClasseRepository(), new FakeAffectationRepository(), new FakeInscriptionRepository(),
-            new FakeMatiereRepository(), new FakeEnseignantRepository());
+            new FakeMatiereRepository(), new FakeEnseignantRepository(), new DepotAnneesScolairesVide());
     }
 
     [Fact]

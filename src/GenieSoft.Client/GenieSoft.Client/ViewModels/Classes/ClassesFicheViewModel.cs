@@ -61,10 +61,12 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     private readonly INiveauClasseRepository _serviceNiveauxClasses;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IPresenceRepository _servicePresences;
+    private readonly ICreneauEdtRepository _serviceCreneaux;
     private readonly ClasseCarte? _classe;
 
     private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
     private IReadOnlyList<MatiereApiDto> _matieresDisponibles = [];
+    private IReadOnlyList<AffectationEnseignantApiDto> _affectationsDeLaClasse = [];
 
     [ObservableProperty]
     public partial string NomAffiche { get; set; }
@@ -149,6 +151,12 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string DetailPresenceAffiche { get; set; } = string.Empty;
 
+    /// <summary>Carte « Emploi du temps » (Point 7.1 de l'audit) : volume horaire de la semaine et jours
+    /// occupés, calculés depuis les vrais créneaux de la classe — « 20 h de cours par semaine, du lundi
+    /// au vendredi. » était un texte figé, identique pour toutes les classes. « — » tant que rien n'est chargé.</summary>
+    [ObservableProperty]
+    public partial string ResumeEmploiDuTemps { get; set; } = "—";
+
     public ClassesFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -158,7 +166,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>())
     {
     }
 
@@ -171,7 +180,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         IClasseRepository serviceClasses,
         INiveauClasseRepository serviceNiveauxClasses,
         IAnneeScolaireRepository serviceAnneesScolaires,
-        IPresenceRepository servicePresences)
+        IPresenceRepository servicePresences,
+        ICreneauEdtRepository serviceCreneaux)
     {
         _serviceAffectations = serviceAffectations;
         _serviceInscriptions = serviceInscriptions;
@@ -182,6 +192,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         _serviceNiveauxClasses = serviceNiveauxClasses;
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _servicePresences = servicePresences;
+        _serviceCreneaux = serviceCreneaux;
 
         _classe = ContexteFicheClasse.Prochain;
         ContexteFicheClasse.Prochain = null;
@@ -226,7 +237,10 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             var tacheNiveaux = _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tachePresences = _servicePresences.ObtenirPresencesAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves, tacheNiveaux, tacheAnnees, tachePresences);
+            var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(_classe.Id, null, ct);
+            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves, tacheNiveaux, tacheAnnees, tachePresences, tacheCreneaux);
+
+            ResumeEmploiDuTemps = ResumeEmploiDuTempsClasse.Rediger(tacheCreneaux.Result);
 
             NiveauAffiche = tacheNiveaux.Result.FirstOrDefault(n => n.Id == _classe.NiveauClasseId)?.Nom ?? "—";
             AnneeScolaireAffichee = tacheAnnees.Result.FirstOrDefault(a => a.Id == _classe.AnneeScolaireId)?.Libelle ?? "—";
@@ -236,8 +250,17 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
             var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
 
+            _affectationsDeLaClasse = tacheAffectations.Result.Where(a => a.ClasseId == _classe.Id).ToList();
+
+            // Le titulaire affiché suit les affectations réelles, y compris après « Modifier » (la carte
+            // transmise à l'ouverture ne bouge pas) : le professeur principal de la classe, sinon aucun.
+            var titulaire = _affectationsDeLaClasse.FirstOrDefault(a => a.ProfesseurPrincipal);
+            TitulaireAffiche = titulaire is null
+                ? "Aucun titulaire assigné"
+                : $"{nomsEnseignants.GetValueOrDefault(titulaire.EnseignantId, "—")} · {nomsMatieres.GetValueOrDefault(titulaire.MatiereId, "—")}";
+
             Matieres.Clear();
-            foreach (var affectation in tacheAffectations.Result.Where(a => a.ClasseId == _classe.Id))
+            foreach (var affectation in _affectationsDeLaClasse)
             {
                 var matiere = nomsMatieres.GetValueOrDefault(affectation.MatiereId, "—");
                 var enseignant = nomsEnseignants.GetValueOrDefault(affectation.EnseignantId, "—");
@@ -373,7 +396,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     {
         if (_classe is null) return;
         MessageConfirmation = null;
-        var vm = new ModifierClasseViewModel(_classe, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
+        var vm = new ModifierClasseViewModel(_classe, _enseignantsDisponibles, _matieresDisponibles, _affectationsDeLaClasse, _serviceClasses, _serviceAffectations);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
 
         if (enregistre == true)
@@ -394,10 +417,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
                 ? $"{_classe.EffectifActuel} / {(int)capacite} élèves"
                 : $"{_classe.EffectifActuel} élève(s) inscrit(s)";
 
-            if (vm.ProfPrincipalSelectionne is { } enseignant && vm.MatiereSelectionnee is { } matiere)
-            {
-                TitulaireAffiche = $"{enseignant.Prenom} {enseignant.Nom} · {matiere.Nom}";
-            }
+            // Matières, enseignants et titulaire ont pu changer : relecture des affectations de la classe.
+            await ChargerAsync();
 
             MessageConfirmation = $"{NomAffiche} a été modifiée avec succès.";
         }

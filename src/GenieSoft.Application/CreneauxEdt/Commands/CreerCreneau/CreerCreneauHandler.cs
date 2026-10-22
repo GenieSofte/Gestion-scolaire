@@ -58,7 +58,7 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
         var creneauxExistants = await _creneaux.ObtenirTousAsync(request.EtablissementId, ct);
         CreneauEdtValidateur.VerifierAbsenceDeConflit(
             creneauxExistants, request.ClasseId, request.EnseignantId, request.JourSemaine, request.AnneeScolaireId,
-            request.HeureDebut, request.HeureFin, creneauIdAExclure: null);
+            request.HeureDebut, request.HeureFin, creneauIdAExclure: null, request.Salle);
 
         var creneau = new CreneauEdt(
             request.EtablissementId, request.ClasseId, request.MatiereId, request.EnseignantId, request.AnneeScolaireId,

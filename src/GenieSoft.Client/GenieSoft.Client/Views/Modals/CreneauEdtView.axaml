@@ -131,7 +131,7 @@
           <TextBox Text="{Binding Salle}" PlaceholderText="Ex. Salle 12" />
         </controls:Field>
 
-        <controls:Banner Classes="warn"
+        <controls:Banner Classes="danger"
                           IsVisible="{Binding MessageConflit, Converter={x:Static ObjectConverters.IsNotNull}}"
                           Icon="{DynamicResource IconAlertCircle}"
                           Title="Conflit d'horaire"
@@ -176,7 +176,7 @@
           <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
             <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
             <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
-                    Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+                    Command="{Binding EnregistrerCommand}" IsEnabled="{Binding PeutEnregistrer}" IsDefault="True" />
           </StackPanel>
         </Grid>
 

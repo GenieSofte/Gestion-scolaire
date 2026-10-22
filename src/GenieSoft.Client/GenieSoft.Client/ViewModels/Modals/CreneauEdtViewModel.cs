@@ -24,12 +24,15 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// paramètre — attribut structurel, pas descriptif, même convention que
 /// Classe.Cycle/TypeFiliereId ailleurs dans ce projet).
 ///
-/// Détection de conflit : purement informative, jamais bloquante — rien côté
-/// serveur n'empêche aujourd'hui deux créneaux de partager un enseignant ou
-/// une salle au même moment, donc bloquer seulement ici donnerait une
-/// fausse garantie. Recalculée en continu (OnXChanged) à partir de
-/// l'instantané de créneaux transmis par l'écran appelant à l'ouverture —
-/// pas d'appel réseau supplémentaire pour une simple vérification locale.
+/// Détection de conflit (Point 8.1 de l'audit, 2026-10-22) : BLOQUANTE. La
+/// classe, l'enseignant et la salle ne peuvent pas être pris deux fois au même
+/// moment (DisponibiliteCreneaux) ; le message dit quelle ressource, quel jour
+/// et quelle plage, et « Enregistrer » est grisé tant qu'il est affiché. Elle
+/// était auparavant purement informative et ne comparait jamais la classe. Le
+/// service local refait le même contrôle sur la base au moment d'écrire (c'est
+/// lui qui garantit la règle) ; ici elle est recalculée en continu (OnXChanged)
+/// à partir de l'instantané de créneaux transmis par l'écran appelant à
+/// l'ouverture — pas d'appel supplémentaire pour la réponse en direct.
 ///
 /// Revue d'équipe du 2026-10-05 (module Emploi du temps, structuration
 /// "adaptable à toute école") :
@@ -114,16 +117,24 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     public partial string? Salle { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutEnregistrer))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutEnregistrer))]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
 
+    /// <summary>Ce qui empêche d'enregistrer : la classe, l'enseignant ou la salle déjà pris à ce
+    /// moment-là (jour et plage compris). Null quand tout est libre.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutEnregistrer))]
     public partial string? MessageConflit { get; set; }
+
+    /// <summary>Le bouton « Enregistrer » est grisé tant qu'un conflit est affiché (Point 8.1).</summary>
+    public bool PeutEnregistrer => !EstChargement && !EstEnCours && MessageConflit is null;
 
     /// <summary>true seulement en modification (voir le commentaire de
     /// tête) : archiver un créneau qui n'existe pas encore n'a pas de sens.</summary>
@@ -296,39 +307,36 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     partial void OnJourIndexChanged(int value) => RecalculerConflit();
     partial void OnHeureDebutSelectionneeChanged(CreneauHoraireOption? value) => RecalculerConflit();
     partial void OnHeureFinSelectionneeChanged(CreneauHoraireOption? value) => RecalculerConflit();
+    partial void OnClasseSelectionneeChanged(SujetEdtOption? value) => RecalculerConflit();
     partial void OnEnseignantSelectionneChanged(SujetEdtOption? value) => RecalculerConflit();
     partial void OnSalleChanged(string? value) => RecalculerConflit();
 
+    /// <summary>Point 8.1 de l'audit : la classe, l'enseignant et la salle sont tous vérifiés (la
+    /// classe ne l'était jamais) et le résultat bloque l'enregistrement. Le service local refait le
+    /// même contrôle sur la base au moment d'écrire ; celui-ci donne la réponse en direct, sans
+    /// attendre le clic. Une année différente ou un horaire incohérent (fin avant début, déjà
+    /// signalé à l'enregistrement) ne produisent pas de conflit.</summary>
     private void RecalculerConflit()
     {
-        if (EnseignantSelectionne is null || HeureDebutSelectionnee is null || HeureFinSelectionnee is null)
+        if (HeureDebutSelectionnee is null || HeureFinSelectionnee is null ||
+            HeureFinSelectionnee.Valeur <= HeureDebutSelectionnee.Valeur)
         {
             MessageConflit = null;
             return;
         }
 
-        var jour = JourIndex + 1;
-        var debut = HeureDebutSelectionnee.Valeur;
-        var fin = HeureFinSelectionnee.Valeur;
-        var salle = Salle;
+        var conflits = DisponibiliteCreneaux.Rechercher(
+            _creneauxExistants,
+            ClasseSelectionnee?.Id ?? Guid.Empty,
+            EnseignantSelectionne?.Id ?? Guid.Empty,
+            Salle,
+            _creneauAModifier?.AnneeScolaireId ?? _anneeScolaireActiveId,
+            JourIndex + 1,
+            HeureDebutSelectionnee.Valeur,
+            HeureFinSelectionnee.Valeur,
+            _creneauAModifier?.Id);
 
-        var conflit = _creneauxExistants.FirstOrDefault(c =>
-            c.Id != _creneauAModifier?.Id &&
-            c.JourSemaine == jour &&
-            c.HeureDebut < fin && debut < c.HeureFin &&
-            (c.EnseignantId == EnseignantSelectionne.Id ||
-             (!string.IsNullOrWhiteSpace(salle) && string.Equals(c.Salle, salle, StringComparison.OrdinalIgnoreCase))));
-
-        if (conflit is null)
-        {
-            MessageConflit = null;
-            return;
-        }
-
-        var plage = $"{conflit.HeureDebut:hh\\hmm} – {conflit.HeureFin:hh\\hmm}";
-        MessageConflit = conflit.EnseignantId == EnseignantSelectionne.Id
-            ? $"Cet enseignant a déjà un cours {LibellesJours[jour - 1]} de {plage}."
-            : $"La salle « {salle} » est déjà occupée {LibellesJours[jour - 1]} de {plage}.";
+        MessageConflit = conflits.Count == 0 ? null : string.Join(" ", conflits.Select(c => c.Message));
     }
 
     [RelayCommand]
@@ -346,6 +354,15 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         if (HeureFinSelectionnee.Valeur <= HeureDebutSelectionnee.Valeur)
         {
             MessageErreur = "L'heure de fin doit être postérieure à l'heure de début.";
+            return;
+        }
+
+        // Le bouton est grisé pendant un conflit, mais « Entrée » ou une commande appelée directement
+        // ne passent pas par lui : le refus est aussi posé ici.
+        RecalculerConflit();
+        if (MessageConflit is not null)
+        {
+            MessageErreur = "Le créneau n'a pas été enregistré. Changez le jour, l'horaire, l'enseignant ou la salle.";
             return;
         }
 

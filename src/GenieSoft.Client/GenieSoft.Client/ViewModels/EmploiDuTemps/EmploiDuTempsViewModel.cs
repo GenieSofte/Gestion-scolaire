@@ -126,6 +126,16 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
+    /// <summary>Ce qu'une action n'a pas pu faire (Point 8.4) : les cours que « Dupliquer ce jour vers… »
+    /// n'a pas copiés, chacun avec sa raison. Posé et effacé comme <see cref="MessageConfirmation"/>.</summary>
+    [ObservableProperty]
+    public partial string? MessageProbleme { get; set; }
+
+    /// <summary>Points 8.3 / 8.5 : null tant que les cours affichés ne se gênent pas ; sinon une phrase qui
+    /// dit combien sont en conflit (les blocs concernés ont une bordure rouge et une info-bulle).</summary>
+    [ObservableProperty]
+    public partial string? AvertissementConflits { get; set; }
+
     public EmploiDuTempsViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
@@ -159,9 +169,15 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
     private async Task ChargerAsync()
     {
+        // Le sujet affiché avant le rechargement : après « Nouveau créneau », « Modifier », « Archiver » ou
+        // « Dupliquer », la grille doit rester sur la même classe (ou le même enseignant) au lieu de
+        // revenir au premier de la liste.
+        var sujetPrecedent = SujetSelectionne?.Id;
+
         EstChargement = true;
         ErreurChargement = null;
         MessageConfirmation = null;
+        MessageProbleme = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -190,6 +206,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
             Sujets = ModeClasse ? _classesOptions : _enseignantsOptions;
             SujetSelectionne =
+                sujetPrecedent is { } precedent && Sujets.FirstOrDefault(s => s.Id == precedent) is { } conserve ? conserve :
                 _classeInitiale is { } classe && ModeClasse ? Sujets.FirstOrDefault(s => s.Id == classe.ClasseId) :
                 _enseignantInitial is { } enseignant && !ModeClasse ? Sujets.FirstOrDefault(s => s.Id == enseignant.EnseignantId) :
                 Sujets.FirstOrDefault();
@@ -218,6 +235,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         Sujets = _classesOptions;
         SujetSelectionne = Sujets.FirstOrDefault();
         MessageConfirmation = null;
+        MessageProbleme = null;
     }
 
     [RelayCommand]
@@ -228,11 +246,13 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         Sujets = _enseignantsOptions;
         SujetSelectionne = Sujets.FirstOrDefault();
         MessageConfirmation = null;
+        MessageProbleme = null;
     }
 
     partial void OnSujetSelectionneChanged(SujetEdtOption? value)
     {
         MessageConfirmation = null;
+        MessageProbleme = null;
         ReprojeterGrille();
     }
 
@@ -278,6 +298,11 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             Reperes.Add(new RepereHeureEdt((heure - heureMin).TotalMinutes * PixelsParMinute, $"{heure.Hours}h"));
         }
 
+        // Points 8.3 / 8.5 : un cours qui en gêne un autre (même classe, même enseignant ou même salle au
+        // même moment) est marqué sur la grille. Calculé sur TOUS les créneaux, pas seulement ceux du sujet
+        // affiché : un enseignant pris dans une autre classe se voit aussi depuis celle-ci.
+        var conflits = DisponibiliteCreneaux.ConflitsParCreneau(_tousLesCreneaux);
+
         for (var jour = 1; jour <= 7; jour++)
         {
             var blocs = creneauxPertinents
@@ -289,6 +314,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                     var sousTitre = ModeClasse
                         ? _nomsEnseignants.GetValueOrDefault(c.EnseignantId, "—")
                         : _nomsClasses.GetValueOrDefault(c.ClasseId, "—");
+                    var infoConflit = conflits.GetValueOrDefault(c.Id);
                     return new BlocCreneauEdt(
                         c.Id,
                         (c.HeureDebut - heureMin).TotalMinutes * PixelsParMinute,
@@ -297,10 +323,108 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                         sousTitre,
                         c.Salle,
                         TeinteAvatar.IndexPourNom(matiere),
-                        $"{c.HeureDebut:hh\\hmm} – {c.HeureFin:hh\\hmm}");
+                        $"{c.HeureDebut:hh\\hmm} – {c.HeureFin:hh\\hmm}",
+                        infoConflit is not null,
+                        infoConflit);
                 })
                 .ToList();
-            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille));
+
+            var cibles = Enumerable.Range(1, 7).Where(autre => autre != jour)
+                .Select(autre => new CibleDuplicationJour(jour, autre, LibellesJours[autre - 1]))
+                .ToList();
+            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille, cibles));
+        }
+
+        var enConflit = Colonnes.Sum(c => c.Blocs.Count(b => b.AConflit));
+        AvertissementConflits = enConflit switch
+        {
+            0 => null,
+            1 => "1 cours de cet emploi du temps est en conflit avec un autre (bordure rouge). Ouvrez-le pour le corriger.",
+            _ => $"{enConflit} cours de cet emploi du temps sont en conflit avec d'autres (bordure rouge). Ouvrez-les pour les corriger.",
+        };
+    }
+
+    /// <summary>Les cours du sujet affiché (la classe ou l'enseignant sélectionné), tels que l'écran les montre.</summary>
+    private IEnumerable<CreneauEdtApiDto> CreneauxDuSujet() =>
+        SujetSelectionne is null
+            ? []
+            : ModeClasse
+                ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
+                : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id);
+
+    /// <summary>« Dupliquer ce jour vers… » (Point 8.4 de l'audit) : recrée sur le jour choisi chaque cours
+    /// affiché dans la colonne (même matière, enseignant, horaire et salle). Chaque copie passe par la même
+    /// vérification de disponibilité que la modale (Point 8.1) : un cours qui se heurterait à un autre n'est
+    /// pas copié, et la raison est donnée. Relancer la duplication ne crée donc jamais de doublon. Un refus du
+    /// service sur un cours n'empêche pas les suivants.</summary>
+    [RelayCommand]
+    private async Task DupliquerJourAsync(CibleDuplicationJour? demande)
+    {
+        if (demande is null || SujetSelectionne is null || demande.Source == demande.Cible) return;
+
+        MessageConfirmation = null;
+        MessageProbleme = null;
+
+        var jourSource = LibellesJours[demande.Source - 1].ToLowerInvariant();
+        var jourCible = LibellesJours[demande.Cible - 1].ToLowerInvariant();
+
+        var aCopier = CreneauxDuSujet()
+            .Where(c => c.JourSemaine == demande.Source)
+            .OrderBy(c => c.HeureDebut)
+            .ThenBy(c => c.HeureFin)
+            .ToList();
+        if (aCopier.Count == 0)
+        {
+            MessageProbleme = $"Il n'y a aucun cours le {jourSource} à copier.";
+            return;
+        }
+
+        var instantane = _tousLesCreneaux.ToList();
+        var copies = 0;
+        var refus = new List<string>();
+
+        foreach (var cours in aCopier)
+        {
+            var etiquette = $"{_nomsMatieres.GetValueOrDefault(cours.MatiereId, "Cours")} ({DisponibiliteCreneaux.FormaterHeure(cours.HeureDebut)} à {DisponibiliteCreneaux.FormaterHeure(cours.HeureFin)})";
+
+            var conflits = DisponibiliteCreneaux.Rechercher(
+                instantane, cours.ClasseId, cours.EnseignantId, cours.Salle, cours.AnneeScolaireId,
+                demande.Cible, cours.HeureDebut, cours.HeureFin);
+            if (conflits.Count > 0)
+            {
+                refus.Add($"{etiquette} — {string.Join(" ", conflits.Select(c => c.Message))}");
+                continue;
+            }
+
+            try
+            {
+                var id = await _serviceCreneaux.CreerCreneauAsync(
+                    new CreerCreneauApiRequest(
+                        cours.ClasseId, cours.MatiereId, cours.EnseignantId, cours.AnneeScolaireId,
+                        demande.Cible, cours.HeureDebut, cours.HeureFin, cours.Salle),
+                    CancellationToken.None);
+                instantane.Add(cours with { Id = id, JourSemaine = demande.Cible });
+                copies++;
+            }
+            catch (Exception ex) when (ErreursOperation.EstAttendue(ex, CancellationToken.None))
+            {
+                refus.Add($"{etiquette} — {ErreursOperation.MessagePourUtilisateur(ex)}");
+            }
+        }
+
+        await ChargerAsync();
+
+        if (copies > 0)
+        {
+            MessageConfirmation = $"{copies} cours copié{(copies > 1 ? "s" : "")} de {jourSource} vers {jourCible}.";
+        }
+
+        if (refus.Count > 0)
+        {
+            var details = string.Join(" ", refus.Take(3).Select(r => r.EndsWith('.') ? r : r + "."));
+            var suite = refus.Count > 3 ? $" Et {refus.Count - 3} autre{(refus.Count - 3 > 1 ? "s" : "")}." : "";
+            var entete = copies == 0 ? $"Aucun cours copié de {jourSource} vers {jourCible}. " : "";
+            MessageProbleme = $"{entete}{refus.Count} cours non copié{(refus.Count > 1 ? "s" : "")} : {details}{suite}";
         }
     }
 
@@ -351,12 +475,17 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         if (SujetSelectionne is null)
             return ("emploi-du-temps.csv", Encoding.UTF8.GetPreamble());
 
+        // Triés comme à l'écran (ReprojeterGrille) : un résultat identique d'un export à l'autre,
+        // quel que soit l'ordre dans lequel la base a rendu les créneaux (Point 8.6 de l'audit).
         var creneauxPertinents = (ModeClasse
                 ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
                 : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id))
+            .OrderBy(c => c.HeureDebut)
+            .ThenBy(c => c.HeureFin)
             .ToList();
 
-        var heureMin = TimeSpan.FromHours(7);
+        // Même plage de départ que l'écran (8h–18h) : plus de ligne « 7h-8h » vide en tête.
+        var heureMin = TimeSpan.FromHours(8);
         var heureMax = TimeSpan.FromHours(18);
         foreach (var creneau in creneauxPertinents)
         {
@@ -376,19 +505,23 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
             for (var jour = 1; jour <= 7; jour++)
             {
-                var creneau = creneauxPertinents.FirstOrDefault(c => c.JourSemaine == jour && c.HeureDebut < heureSuivante && heure < c.HeureFin);
-                if (creneau is null)
+                // Tous les cours qui touchent cette heure, pas seulement le premier : les créneaux
+                // se placent au quart d'heure, deux cours peuvent donc tenir dans la même heure.
+                var dansLaCellule = creneauxPertinents
+                    .Where(c => c.JourSemaine == jour && c.HeureDebut < heureSuivante && heure < c.HeureFin)
+                    .ToList();
+                if (dansLaCellule.Count == 0)
                 {
                     cellules.Add(string.Empty);
                     continue;
                 }
 
-                var matiere = _nomsMatieres.GetValueOrDefault(creneau.MatiereId, "—");
-                var sousTitre = ModeClasse
-                    ? _nomsEnseignants.GetValueOrDefault(creneau.EnseignantId, "—")
-                    : _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—");
-                var texte = string.IsNullOrWhiteSpace(creneau.Salle) ? $"{matiere} ({sousTitre})" : $"{matiere} ({sousTitre}, {creneau.Salle})";
-                cellules.Add(ChamperCsv(texte));
+                // Plage horaire en préfixe seulement quand il faut départager plusieurs cours.
+                var textes = dansLaCellule.Select(c =>
+                    dansLaCellule.Count > 1
+                        ? $"{DisponibiliteCreneaux.FormaterHeure(c.HeureDebut)}-{DisponibiliteCreneaux.FormaterHeure(c.HeureFin)} {DecrireCreneau(c)}"
+                        : DecrireCreneau(c));
+                cellules.Add(ChamperCsv(string.Join(" / ", textes)));
             }
 
             builder.AppendLine(string.Join(';', cellules));
@@ -396,6 +529,16 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         var nomFichier = $"emploi-du-temps-{Slugifier(SujetSelectionne.Nom)}-{DateTime.Today:yyyy-MM-dd}.csv";
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    /// <summary>« Maths (M. Diallo, Salle 7) » en mode classe, « Maths (6ème A, Salle 7) » en mode enseignant.</summary>
+    private string DecrireCreneau(CreneauEdtApiDto creneau)
+    {
+        var matiere = _nomsMatieres.GetValueOrDefault(creneau.MatiereId, "—");
+        var sousTitre = ModeClasse
+            ? _nomsEnseignants.GetValueOrDefault(creneau.EnseignantId, "—")
+            : _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—");
+        return string.IsNullOrWhiteSpace(creneau.Salle) ? $"{matiere} ({sousTitre})" : $"{matiere} ({sousTitre}, {creneau.Salle})";
     }
 
     private static string ChamperCsv(string valeur) =>

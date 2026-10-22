@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             xmlns:views="using:GenieSoft.Client.Views.Classes"
              x:Class="GenieSoft.Client.Views.Classes.ClassesNouveauView"
              x:DataType="vm:ClassesNouveauViewModel">
   <!-- Transcrit classes-nouveau.html (248 lignes, main.main-content) : fil
@@ -188,48 +189,6 @@
                   <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" Maximum="500" FormatString="0" HorizontalAlignment="Stretch" />
                 </controls:Field>
 
-                <!-- Professeur principal (:114-135). Facultatif, mais
-                     réellement assigné depuis le 2026-10-04 (RAPPORT.md
-                     §44) si une matière est aussi choisie (voir le champ
-                     "Matière" ci-dessous) : POST /api/affectations-enseignants
-                     est appelé juste après la création de la classe. Avant
-                     cette revue, la sélection était chargée depuis l'Api
-                     réelle mais toujours jetée, signalée seulement par un
-                     texte d'aide — risque réel de confusion. -->
-                <controls:Field Grid.Column="0" Grid.Row="3" Label="Professeur principal"
-                                 Help="Sélectionnez aussi une matière pour assigner ce professeur comme titulaire">
-                  <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
-                            SelectedItem="{Binding ProfPrincipalSelectionne}"
-                            PlaceholderText="Aucun"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                          <TextBlock Text="{Binding Prenom}" />
-                          <TextBlock Text="{Binding Nom}" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </controls:Field>
-
-                <!-- Matière (2026-10-04, RAPPORT.md §44) : obligatoire
-                     seulement si "Professeur principal" est renseigné —
-                     AffectationEnseignant exige les deux ensemble, même
-                     règle que ModifierClasseViewModel. -->
-                <controls:Field Grid.Column="1" Grid.Row="3" Label="Matière" Error="{Binding MatiereErreur}">
-                  <ComboBox ItemsSource="{Binding MatieresDisponibles}"
-                            SelectedItem="{Binding MatiereSelectionnee}"
-                            PlaceholderText="Sélectionner…"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Nom}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </controls:Field>
-
                 <!-- Salle habituelle (:146-148). Facultative, DEVENUE réelle
                      le 2026-09-20 : Classe porte désormais un champ Salle
                      (voir le commentaire de tête de ClasseCarte), donc
@@ -238,6 +197,16 @@
                   <TextBox Text="{Binding SalleHabituelle}" MaxLength="100" PlaceholderText="ex. Salle 4" />
                 </controls:Field>
               </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- « Matières enseignées » (Point 7.2 de l'audit, 2026-10-22) : remplace le couple
+               « Professeur principal + Matière » (une seule matière) — une classe a plusieurs
+               matières, chacune avec son enseignant, et le titulaire est choisi parmi elles. -->
+          <Border Classes="card card-pad" IsEnabled="{Binding !EstEnvoiEnCours}">
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <TextBlock Classes="card-title" Text="Matières enseignées" />
+              <views:SelectionMatieresEnseignantsView DataContext="{Binding Matieres}" />
             </StackPanel>
           </Border>
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -12,9 +13,10 @@ namespace GenieSoft.Client.Tests;
 /// Couvre ClassesNouveauViewModel après la revue "équipe pluridisciplinaire"
 /// du 2026-10-04 (RAPPORT.md §44) : "Annuler"/fil d'Ariane réellement
 /// navigables, validation vivante, bornes alignées sur CreerClasseValidator,
-/// "Effectif maximum" arrondi et borné à [1, 500], "Professeur principal"
-/// réellement assigné si une matière est aussi choisie, messages d'échec/
-/// succès personnalisés. Aucun test n'existait pour ce ViewModel avant cette
+/// "Effectif maximum" arrondi et borné à [1, 500], messages d'échec/succès
+/// personnalisés ; puis, au Point 7.2 de l'audit (2026-10-22), « Matières
+/// enseignées » : plusieurs matières avec leur enseignant à la création, dont
+/// un titulaire (drapeau sur l'une des affectations). Aucun test n'existait pour ce ViewModel avant cette
 /// revue.
 /// </summary>
 [Collection("État applicatif statique séquentiel")]
@@ -44,6 +46,7 @@ public class ClassesNouveauViewModelTests
     private static readonly Guid IdAnnee = Guid.NewGuid();
     private static readonly Guid IdEnseignant = Guid.NewGuid();
     private static readonly Guid IdMatiere = Guid.NewGuid();
+    private static readonly Guid IdMatiereFrancais = Guid.NewGuid();
 
     private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
     {
@@ -77,7 +80,8 @@ public class ClassesNouveauViewModelTests
     private sealed class FakeMatiereRepository : IMatiereRepository
     {
         public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<MatiereApiDto>>([new MatiereApiDto(IdMatiere, "Mathématiques", null)]);
+            => Task.FromResult<IReadOnlyList<MatiereApiDto>>(
+                [new MatiereApiDto(IdMatiere, "Mathématiques", null), new MatiereApiDto(IdMatiereFrancais, "Français", null)]);
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
@@ -87,11 +91,13 @@ public class ClassesNouveauViewModelTests
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
     {
         public List<CreerAffectationEnseignantApiRequest> Creations { get; } = [];
+        public Guid? MatiereEnEchec { get; set; }
 
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
         {
+            if (requete.MatiereId == MatiereEnEchec) throw new AppelApiEchoueException("Matière indisponible.");
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
         }
@@ -121,8 +127,8 @@ public class ClassesNouveauViewModelTests
 
             Assert.Single(vm.NiveauxDisponibles);
             Assert.Single(vm.AnneesDisponibles);
-            Assert.Single(vm.EnseignantsDisponibles);
-            Assert.Single(vm.MatieresDisponibles);
+            Assert.Equal(["Français", "Mathématiques"], vm.Matieres.Lignes.Select(l => l.Matiere.Nom));
+            Assert.All(vm.Matieres.Lignes, l => Assert.Single(l.Enseignants));
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -184,75 +190,113 @@ public class ClassesNouveauViewModelTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
+    private static async Task<ClassesNouveauViewModel> CreerFormulaireValideAsync(
+        FakeClasseRepository? classes = null, FakeAffectationRepository? affectations = null)
+    {
+        var vm = await CreerEtAttendreChargementAsync(classes, affectations);
+        vm.Nom = "4ème C";
+        vm.CycleIndex = 1;
+        vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
+        vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
+        vm.EffectifMaximum = 30;
+        return vm;
+    }
+
+    private static void Cocher(ClassesNouveauViewModel vm, Guid matiereId, bool avecEnseignant = true)
+    {
+        var ligne = vm.Matieres.Lignes.Single(l => l.Matiere.Id == matiereId);
+        ligne.EstCochee = true;
+        if (avecEnseignant) ligne.Enseignant = ligne.Enseignants[0];
+    }
+
     [Fact]
-    public async Task MatiereDevientObligatoireSeulementSiUnProfesseurEstSelectionne()
+    public async Task UneMatiereCocheeSansEnseignantBloqueLaCreationEtSeSignaleSurSaLigne()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try
         {
-            var vm = await CreerEtAttendreChargementAsync();
-            Assert.Null(vm.MatiereErreur);
+            var classes = new FakeClasseRepository();
+            var vm = await CreerFormulaireValideAsync(classes);
+            Cocher(vm, IdMatiere, avecEnseignant: false);
 
-            vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
+            await vm.CreerCommand.ExecuteAsync(null);
 
-            Assert.Equal("La matière est obligatoire pour assigner un titulaire.", vm.MatiereErreur);
-
-            vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
-
-            Assert.Null(vm.MatiereErreur);
+            Assert.Empty(classes.Creations);
+            Assert.Equal("Corrigez les champs en rouge avant d’enregistrer", vm.StatutFormulaire);
+            Assert.Equal("Choisissez l'enseignant de cette matière.", vm.Matieres.Lignes.Single(l => l.Matiere.Id == IdMatiere).Erreur);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
 
     [Fact]
-    public async Task CreerEnvoieLaClasseEtAssigneLeTitulaireSiMatiereChoisie()
+    public async Task CreerEnvoieLaClasseEtUneAffectationParMatiereCocheeDontLeTitulaire()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try
         {
             var classes = new FakeClasseRepository();
             var affectations = new FakeAffectationRepository();
-            var vm = await CreerEtAttendreChargementAsync(classes, affectations);
-            vm.Nom = "4ème C";
-            vm.CycleIndex = 1;
-            vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
-            vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
-            vm.EffectifMaximum = 30;
-            vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
-            vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+            var vm = await CreerFormulaireValideAsync(classes, affectations);
+            Cocher(vm, IdMatiere);
+            Cocher(vm, IdMatiereFrancais);
+            vm.Matieres.Titulaire = vm.Matieres.Lignes.Single(l => l.Matiere.Id == IdMatiere);
 
             await vm.CreerCommand.ExecuteAsync(null);
 
             var requeteClasse = Assert.Single(classes.Creations);
             Assert.Equal("4ème C", requeteClasse.Nom);
-            var requeteAffectation = Assert.Single(affectations.Creations);
-            Assert.Equal(IdEnseignant, requeteAffectation.EnseignantId);
-            Assert.Equal(IdMatiere, requeteAffectation.MatiereId);
-            Assert.True(requeteAffectation.ProfesseurPrincipal);
+            Assert.Equal(2, affectations.Creations.Count);
+            Assert.All(affectations.Creations, a => Assert.Equal(classes.IdARenvoyer, a.ClasseId));
+            Assert.All(affectations.Creations, a => Assert.Equal(IdAnnee, a.AnneeScolaireId));
+            Assert.All(affectations.Creations, a => Assert.Equal(IdEnseignant, a.EnseignantId));
+            Assert.True(affectations.Creations.Single(a => a.MatiereId == IdMatiere).ProfesseurPrincipal);
+            Assert.False(affectations.Creations.Single(a => a.MatiereId == IdMatiereFrancais).ProfesseurPrincipal);
+            Assert.Equal("4ème C créée avec succès, avec 2 matières.", vm.StatutFormulaire);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task CreerNAffecteAucuneMatiereSiRienNEstCoche()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var classes = new FakeClasseRepository();
+            var affectations = new FakeAffectationRepository();
+            var vm = await CreerFormulaireValideAsync(classes, affectations);
+
+            await vm.CreerCommand.ExecuteAsync(null);
+
+            Assert.Single(classes.Creations);
+            Assert.Empty(affectations.Creations);
             Assert.Equal("4ème C créée avec succès.", vm.StatutFormulaire);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
 
     [Fact]
-    public async Task CreerNAssigneAucunTitulaireSiAucunProfesseurNestSelectionne()
+    public async Task UneMatiereEnEchecApresLaCreationDeLaClasseEstAnnonceeSansDireQueLaClasseEstEnEchec()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         try
         {
             var classes = new FakeClasseRepository();
-            var affectations = new FakeAffectationRepository();
-            var vm = await CreerEtAttendreChargementAsync(classes, affectations);
-            vm.Nom = "4ème D";
-            vm.CycleIndex = 1;
-            vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
-            vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
-            vm.EffectifMaximum = 30;
+            var affectations = new FakeAffectationRepository { MatiereEnEchec = IdMatiereFrancais };
+            var vm = await CreerFormulaireValideAsync(classes, affectations);
+            Cocher(vm, IdMatiere);
+            Cocher(vm, IdMatiereFrancais);
 
             await vm.CreerCommand.ExecuteAsync(null);
 
             Assert.Single(classes.Creations);
-            Assert.Empty(affectations.Creations);
+            Assert.Equal(IdMatiere, Assert.Single(affectations.Creations).MatiereId);
+            Assert.Equal(
+                "4ème C a été créée, mais certaines matières n'ont pas pu être affectées : Français : Matière indisponible. Ouvrez « Modifier » pour les compléter.",
+                vm.StatutFormulaire);
+            // La classe existe : le formulaire repart vide pour ne pas la créer une seconde fois.
+            Assert.Equal(string.Empty, vm.Nom);
+            Assert.All(vm.Matieres.Lignes, l => Assert.False(l.EstCochee));
         }
         finally { SessionUtilisateur.Fermer(); }
     }

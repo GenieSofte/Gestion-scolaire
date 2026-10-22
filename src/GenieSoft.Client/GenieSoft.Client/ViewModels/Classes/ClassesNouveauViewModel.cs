@@ -40,14 +40,17 @@ namespace GenieSoft.Client.ViewModels.Classes;
 ///   dès la saisie (évite une troncature silencieuse au submit), borné à
 ///   [1, 500] — le serveur n'impose qu'un minimum, 500 est une borne haute
 ///   raisonnable décidée par l'équipe (aucune classe physique ne la dépasse).
-/// - "Professeur principal" devient réellement assignable à la création :
-///   un champ "Matière" est ajouté à côté (nécessaire pour créer
-///   l'affectation, AffectationEnseignant l'exige), et l'affectation de
-///   titulaire est créée pour de vrai (POST /api/affectations-enseignants)
-///   juste après la classe si les deux sont renseignés — supprime le
-///   détour obligatoire par "Modifier" juste après la création. Avant cette
-///   revue, la sélection était chargée et affichée mais toujours jetée,
-///   signalée seulement par un texte d'aide.
+/// - "Professeur principal" devenait réellement assignable à la création
+///   (un seul couple titulaire + matière).
+///
+/// Point 7.2 de l'audit (2026-10-22) : une classe a PLUSIEURS matières. Le
+/// couple unique « Professeur principal + Matière » est remplacé par la
+/// section « Matières enseignées » (<see cref="Matieres"/>) : on coche les
+/// matières de la classe, on choisit l'enseignant de chacune, et le titulaire
+/// est l'une d'elles (drapeau sur son affectation). Les affectations sont
+/// créées juste après la classe ; si l'une échoue, la classe n'est pas
+/// annoncée en échec (elle existe) mais le message nomme les matières à
+/// compléter depuis « Modifier ».
 /// - Message d'échec contextualisé : "Impossible de créer la classe :
 ///   {raison}" au lieu du texte brut de l'exception seul.
 /// - Message de succès personnalisé, nommant la classe créée.
@@ -73,15 +76,9 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     public ObservableCollection<NiveauClasseApiDto> NiveauxDisponibles { get; } = [];
     public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
 
-    /// <summary>Enseignants actifs, pour le ComboBox "Professeur principal"
-    /// (chargé et, depuis le 2026-10-04, réellement envoyé si une matière
-    /// est aussi sélectionnée — voir le commentaire de tête).</summary>
-    public ObservableCollection<EnseignantApiDto> EnseignantsDisponibles { get; } = [];
-
-    /// <summary>Matières de l'établissement, pour le ComboBox "Matière"
-    /// (2026-10-04) — obligatoire seulement si un professeur principal est
-    /// choisi, jamais sinon (même règle que ModifierClasseViewModel).</summary>
-    public ObservableCollection<MatiereApiDto> MatieresDisponibles { get; } = [];
+    /// <summary>« Matières enseignées » (Point 7.2) : une ligne par matière avec son enseignant, et le
+    /// titulaire choisi parmi elles. Alimentée au chargement des références.</summary>
+    public SelectionMatieresEnseignees Matieres { get; } = new();
 
     [ObservableProperty]
     public partial bool EstChargementReferences { get; set; } = true;
@@ -124,24 +121,6 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial int TypeEnseignementIndex { get; set; }
 
-    /// <summary>Professeur principal (classes-nouveau.html:114-135).
-    /// Facultatif : aucune erreur n'est jamais calculée directement sur ce
-    /// champ, mais il rend <see cref="MatiereSelectionnee"/> obligatoire
-    /// (voir <see cref="ValiderMatiere"/>). Réellement envoyé depuis le
-    /// 2026-10-04 (création d'affectation), si une matière est aussi
-    /// choisie — voir le commentaire de tête.</summary>
-    [ObservableProperty]
-    public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
-
-    /// <summary>Matière enseignée par le titulaire (2026-10-04), obligatoire
-    /// seulement si <see cref="ProfPrincipalSelectionne"/> est renseigné —
-    /// AffectationEnseignant exige les deux ensemble.</summary>
-    [ObservableProperty]
-    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
-
-    [ObservableProperty]
-    public partial string? MatiereErreur { get; set; }
-
     /// <summary>Salle habituelle (classes-nouveau.html:146-148). Facultative,
     /// envoyée pour de vrai depuis le 2026-09-20 — voir le commentaire de tête.</summary>
     [ObservableProperty]
@@ -171,8 +150,6 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     partial void OnNiveauSelectionneChanged(NiveauClasseApiDto? value) { ValiderNiveau(); MarquerModifie(); }
     partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) { ValiderAnnee(); MarquerModifie(); }
     partial void OnTypeEnseignementIndexChanged(int value) => MarquerModifie();
-    partial void OnProfPrincipalSelectionneChanged(EnseignantApiDto? value) { ValiderMatiere(); MarquerModifie(); }
-    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) { ValiderMatiere(); MarquerModifie(); }
     partial void OnSalleHabituelleChanged(string value) { ValiderSalleHabituelle(); MarquerModifie(); }
 
     /// <summary>Arrondit systématiquement à l'entier le plus proche avant de
@@ -209,11 +186,6 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private void ValiderAnnee() =>
         AnneeErreur = AnneeSelectionnee is null ? "L'année scolaire est obligatoire." : null;
 
-    private void ValiderMatiere() =>
-        MatiereErreur = ProfPrincipalSelectionne is not null && MatiereSelectionnee is null
-            ? "La matière est obligatoire pour assigner un titulaire."
-            : null;
-
     private void ValiderSalleHabituelle() =>
         SalleHabituelleErreur = SalleHabituelle.Trim().Length > 100 ? "La salle habituelle ne doit pas dépasser 100 caractères." : null;
 
@@ -247,6 +219,7 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
         _serviceEnseignants = serviceEnseignants;
         _serviceMatieres = serviceMatieres;
         _serviceAffectations = serviceAffectations;
+        Matieres.SelectionModifiee += (_, _) => MarquerModifie();
         _ = ChargerReferencesAsync();
     }
 
@@ -276,15 +249,9 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             AnneesDisponibles.Clear();
             foreach (var annee in tacheAnnees.Result) AnneesDisponibles.Add(annee);
 
-            // Seuls les enseignants actifs ont vocation à être proposés
-            // comme professeur principal d'une nouvelle classe.
-            EnseignantsDisponibles.Clear();
-            foreach (var enseignant in tacheEnseignants.Result.Where(e => e.Actif)) EnseignantsDisponibles.Add(enseignant);
-
-            // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : une matière archivée ne doit
-            // plus être proposable comme titulaire d'une NOUVELLE classe.
-            MatieresDisponibles.Clear();
-            foreach (var matiere in tacheMatieres.Result.Where(m => !m.EstSupprime)) MatieresDisponibles.Add(matiere);
+            // Seuls les enseignants actifs et les matières non archivées (Point 10.1) sont proposables
+            // pour une NOUVELLE classe : SelectionMatieresEnseignees fait ce tri.
+            Matieres.Charger(tacheMatieres.Result, tacheEnseignants.Result, []);
         }
         catch (AppelApiEchoueException ex)
         {
@@ -303,9 +270,8 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>
     /// classes-nouveau.html:226-244 (submit du formulaire) : vide toutes les
     /// erreurs, les recalcule champ par champ, puis appelle réellement
-    /// POST /api/classes si tout est valide. Si un professeur principal ET
-    /// une matière sont renseignés, crée aussi réellement l'affectation de
-    /// titulaire juste après (2026-10-04) — voir le commentaire de tête.
+    /// POST /api/classes si tout est valide, puis crée une affectation par
+    /// matière cochée (dont le titulaire) — voir le commentaire de tête.
     /// </summary>
     [RelayCommand]
     private async Task Creer()
@@ -314,12 +280,12 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ValiderCycle();
         ValiderNiveau();
         ValiderAnnee();
-        ValiderMatiere();
+        var matieresValides = Matieres.Valider();
         ValiderSalleHabituelle();
         ValiderEffectifMaximum();
 
         if (NomErreur is not null || CycleErreur is not null || NiveauErreur is not null
-            || AnneeErreur is not null || MatiereErreur is not null || SalleHabituelleErreur is not null
+            || AnneeErreur is not null || !matieresValides || SalleHabituelleErreur is not null
             || EffectifMaximumErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
@@ -342,25 +308,27 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 Salle: string.IsNullOrWhiteSpace(SalleHabituelle) ? null : SalleHabituelle);
             var classeId = await _serviceClasses.CreerClasseAsync(requete, CancellationToken.None);
 
-            if (ProfPrincipalSelectionne is not null && MatiereSelectionnee is not null)
-            {
-                await _serviceAffectations.CreerAffectationEnseignantAsync(
-                    new CreerAffectationEnseignantApiRequest(
-                        ProfPrincipalSelectionne.Id, classeId, MatiereSelectionnee.Id, AnneeSelectionnee!.Id,
-                        Coefficient: null, HeuresParSemaine: null, ProfesseurPrincipal: true),
-                    CancellationToken.None);
-            }
+            var nombreMatieres = Matieres.Lignes.Count(l => l.EstComplete);
+            IReadOnlyList<string> echecs = nombreMatieres == 0
+                ? []
+                : await Matieres.AppliquerAsync(_serviceAffectations, classeId, AnneeSelectionnee!.Id, [], CancellationToken.None);
 
             Nom = string.Empty;
             CycleIndex = -1;
             NiveauSelectionne = null;
             AnneeSelectionnee = null;
             TypeEnseignementIndex = 0;
-            ProfPrincipalSelectionne = null;
-            MatiereSelectionnee = null;
+            Matieres.Reinitialiser();
             SalleHabituelle = string.Empty;
             EffectifMaximum = null;
-            StatutFormulaire = $"{nom} créée avec succès.";
+
+            // La classe existe dans tous les cas : le formulaire repart vide pour qu'un second clic ne
+            // la recrée pas, et le message dit exactement ce qui reste à faire.
+            StatutFormulaire = echecs.Count > 0
+                ? $"{nom} a été créée, mais certaines matières n'ont pas pu être affectées : {SelectionMatieresEnseignees.ResumerEchecs(echecs)} Ouvrez « Modifier » pour les compléter."
+                : nombreMatieres == 0
+                    ? $"{nom} créée avec succès."
+                    : $"{nom} créée avec succès, avec {nombreMatieres} {(nombreMatieres == 1 ? "matière" : "matières")}.";
         }
         catch (AppelApiEchoueException ex)
         {

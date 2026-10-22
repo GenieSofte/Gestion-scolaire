@@ -213,6 +213,107 @@ public class EmploiDuTempsViewModelTests
         }
     }
 
+    /// <summary>Exporte l'emploi du temps de la classe du premier créneau pour les créneaux donnés
+    /// et renvoie les lignes du CSV (en-tête comprise).</summary>
+    private static async Task<string[]> ExporterAsync(params CreneauEdtApiDto[] creneaux)
+    {
+        var classeId = creneaux[0].ClasseId;
+        var classes = new List<ClasseApiDto>
+        {
+            new(classeId, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.College, TypeEnseignementApi.General, null),
+        };
+        var repositoryCreneaux = new FakeCreneauEdtRepository(creneaux);
+
+        var vm = new EmploiDuTempsViewModel(
+            repositoryCreneaux, new FakeMatiereRepository(), new FakeEnseignantRepository(),
+            new FakeClasseRepository(classes), new FakeAnneeScolaireRepository());
+
+        for (var i = 0; i < 100 && !repositoryCreneaux.ObtenirCreneauxAppele; i++) await Task.Delay(10);
+        for (var i = 0; i < 100 && vm.Colonnes.Count == 0; i++) await Task.Delay(10);
+
+        var (_, contenu) = vm.ConstruireExportCsv();
+        return Encoding.UTF8.GetString(contenu).TrimStart('﻿')
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>Point 8.6 de l'audit (« les données sont mélangées ») : l'export n'avait qu'une
+    /// cellule par heure pleine et gardait un seul créneau par cellule (premier de la liste, non
+    /// triée). Deux cours de 30 minutes dans la même heure : l'un disparaissait, et lequel
+    /// dépendait de l'ordre de lecture en base.</summary>
+    [Fact]
+    public async Task ConstruireExportCsvGardeLesDeuxCoursQuiTombentDansLaMemeHeureEtLesRangeParHeure()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Utilisateur", []);
+        try
+        {
+            var classeId = Guid.NewGuid();
+            // Donnés dans le désordre : le second cours de l'heure arrive en premier.
+            var lignes = await ExporterAsync(
+                new CreneauEdtApiDto(Guid.NewGuid(), classeId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                    3, TimeSpan.FromHours(10.5), TimeSpan.FromHours(11), "Salle B"),
+                new CreneauEdtApiDto(Guid.NewGuid(), classeId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                    3, TimeSpan.FromHours(10), TimeSpan.FromHours(10.5), "Salle A"));
+
+            var ligne10h = Assert.Single(lignes, l => l.StartsWith("10h-11h;"));
+            var mercredi = ligne10h.Split(';')[3];
+
+            Assert.Contains("Salle A", mercredi);
+            Assert.Contains("Salle B", mercredi);
+            Assert.True(mercredi.IndexOf("Salle A", StringComparison.Ordinal) < mercredi.IndexOf("Salle B", StringComparison.Ordinal),
+                $"Les cours doivent être rangés par heure de début : {mercredi}");
+            Assert.Contains("10h00-10h30", mercredi);
+            Assert.Contains("10h30-11h00", mercredi);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Un cours seul dans sa cellule garde l'affichage d'avant : pas de plage horaire à
+    /// répéter quand rien n'est à départager.</summary>
+    [Fact]
+    public async Task ConstruireExportCsvNePrefixePasLHoraireQuandUnSeulCoursOccupeLaCellule()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Utilisateur", []);
+        try
+        {
+            var lignes = await ExporterAsync(
+                new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                    3, TimeSpan.FromHours(10), TimeSpan.FromHours(11), "Salle 7"));
+
+            var mercredi = Assert.Single(lignes, l => l.StartsWith("10h-11h;")).Split(';')[3];
+
+            Assert.DoesNotContain("10h00", mercredi);
+            Assert.Contains("Salle 7", mercredi);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Même plage que l'écran : la grille de l'écran commence à 8h, l'export ajoutait
+    /// une ligne vide « 7h-8h » en tête alors qu'aucun cours n'y est placé.</summary>
+    [Fact]
+    public async Task ConstruireExportCsvCommenceA8hCommeLEcran()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Utilisateur", []);
+        try
+        {
+            var lignes = await ExporterAsync(
+                new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                    1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null));
+
+            Assert.DoesNotContain(lignes, l => l.StartsWith("7h-8h;"));
+            Assert.StartsWith("8h-9h;", lignes[1]);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public void ConstruireExportCsvSansSujetSelectionneNePlanteJamais()
     {

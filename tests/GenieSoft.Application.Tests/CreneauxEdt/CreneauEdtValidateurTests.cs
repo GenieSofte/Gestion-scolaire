@@ -7,8 +7,55 @@ namespace GenieSoft.Application.Tests.CreneauxEdt;
 public class CreneauEdtValidateurTests
 {
     private static CreneauEdt NouveauCreneau(Guid etablissementId, Guid classeId, Guid enseignantId, Guid anneeScolaireId,
-        int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin) =>
-        new(etablissementId, classeId, Guid.NewGuid(), enseignantId, anneeScolaireId, jourSemaine, heureDebut, heureFin);
+        int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin, string? salle = null) =>
+        new(etablissementId, classeId, Guid.NewGuid(), enseignantId, anneeScolaireId, jourSemaine, heureDebut, heureFin, salle);
+
+    /// <summary>Point 8.1 de l'audit : le validateur ne regardait ni la salle, et son refus ne disait
+    /// ni quel jour ni quelle plage. Même règle et mêmes phrases que le contrôle du Client.</summary>
+    [Fact]
+    public void Leve_une_exception_si_la_salle_est_deja_occupee_et_nomme_le_jour_et_la_plage()
+    {
+        var anneeScolaireId = Guid.NewGuid();
+        var existant = NouveauCreneau(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), anneeScolaireId, 2, TimeSpan.FromHours(10), TimeSpan.FromHours(11), "Salle B12");
+
+        var ex = Assert.Throws<DomainException>(() => Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { existant }, Guid.NewGuid(), Guid.NewGuid(), 2, anneeScolaireId,
+            TimeSpan.FromHours(10), TimeSpan.FromHours(12), null, " salle b12 "));
+
+        Assert.Equal("La salle « salle b12 » est déjà occupée mardi de 10h00 à 11h00.", ex.Message);
+    }
+
+    [Fact]
+    public void Naccepte_aucun_conflit_de_salle_quand_la_salle_est_vide_ou_differente()
+    {
+        var anneeScolaireId = Guid.NewGuid();
+        var existant = NouveauCreneau(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle B12");
+
+        Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { existant }, Guid.NewGuid(), Guid.NewGuid(), 1, anneeScolaireId, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null, null);
+        Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { existant }, Guid.NewGuid(), Guid.NewGuid(), 1, anneeScolaireId, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null, "   ");
+        Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { existant }, Guid.NewGuid(), Guid.NewGuid(), 1, anneeScolaireId, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null, "Salle C1");
+    }
+
+    [Fact]
+    public void Les_messages_de_classe_et_d_enseignant_nomment_le_jour_et_la_plage()
+    {
+        var classeId = Guid.NewGuid();
+        var enseignantId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var parClasse = NouveauCreneau(Guid.NewGuid(), classeId, Guid.NewGuid(), anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9));
+        var parEnseignant = NouveauCreneau(Guid.NewGuid(), Guid.NewGuid(), enseignantId, anneeScolaireId, 5, new TimeSpan(14, 15, 0), TimeSpan.FromHours(15));
+
+        var exClasse = Assert.Throws<DomainException>(() => Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { parClasse }, classeId, Guid.NewGuid(), 1, anneeScolaireId, new TimeSpan(8, 30, 0), TimeSpan.FromHours(9.5), null));
+        var exEnseignant = Assert.Throws<DomainException>(() => Application.CreneauxEdt.CreneauEdtValidateur.VerifierAbsenceDeConflit(
+            new[] { parEnseignant }, Guid.NewGuid(), enseignantId, 5, anneeScolaireId, TimeSpan.FromHours(14), new TimeSpan(14, 30, 0), null));
+
+        Assert.Equal("Cette classe a déjà un cours lundi de 8h00 à 9h00.", exClasse.Message);
+        Assert.Equal("Cet enseignant a déjà un cours vendredi de 14h15 à 15h00.", exEnseignant.Message);
+    }
 
     [Fact]
     public void Naccepte_aucun_conflit_quand_aucun_creneau_existant()

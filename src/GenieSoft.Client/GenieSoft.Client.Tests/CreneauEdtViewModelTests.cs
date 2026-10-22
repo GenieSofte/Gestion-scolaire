@@ -82,10 +82,12 @@ public class CreneauEdtViewModelTests
         public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
-    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    private sealed class FakeAnneeScolaireRepository(Guid anneeId) : IAnneeScolaireRepository
     {
+        public FakeAnneeScolaireRepository() : this(Guid.NewGuid()) { }
+
         public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([new AnneeScolaireApiDto(Guid.NewGuid(), "2026-2027", DateTime.UtcNow, DateTime.UtcNow.AddMonths(9))]);
+            Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([new AnneeScolaireApiDto(anneeId, "2026-2027", DateTime.UtcNow, DateTime.UtcNow.AddMonths(9))]);
         public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
@@ -97,20 +99,21 @@ public class CreneauEdtViewModelTests
     /// ClasseSelectionnee/MatiereSelectionnee/EnseignantSelectionne restent
     /// null, et EnregistrerAsync refuse dès son premier garde-fou.</summary>
     private static (Guid classeId, Guid matiereId, Guid enseignantId) CreerCreneauViewModel(
-        out CreneauEdtViewModel vm, out FakeCreneauEdtRepository creneaux, bool creation = true, CreneauEdtApiDto? creneauAModifier = null)
+        out CreneauEdtViewModel vm, out FakeCreneauEdtRepository creneaux, bool creation = true, CreneauEdtApiDto? creneauAModifier = null,
+        IReadOnlyList<CreneauEdtApiDto>? existants = null, Guid? anneeId = null, Guid? classeImposee = null, Guid? enseignantImpose = null)
     {
-        var classeId = creneauAModifier?.ClasseId ?? Guid.NewGuid();
+        var classeId = creneauAModifier?.ClasseId ?? classeImposee ?? Guid.NewGuid();
         var matiereId = creneauAModifier?.MatiereId ?? Guid.NewGuid();
-        var enseignantId = creneauAModifier?.EnseignantId ?? Guid.NewGuid();
+        var enseignantId = creneauAModifier?.EnseignantId ?? enseignantImpose ?? Guid.NewGuid();
         creneaux = new FakeCreneauEdtRepository();
         var matieres = new FakeMatiereRepository(matiereId);
         var enseignants = new FakeEnseignantRepository(enseignantId);
         var classes = new FakeClasseRepository(classeId);
-        var annees = new FakeAnneeScolaireRepository();
+        var annees = anneeId is { } id ? new FakeAnneeScolaireRepository(id) : new FakeAnneeScolaireRepository();
 
         vm = creation
-            ? new CreneauEdtViewModel([], new SujetEdtOption(classeId, "6ème A"), null, creneaux, matieres, enseignants, classes, annees)
-            : new CreneauEdtViewModel([creneauAModifier!], creneauAModifier!, "6ème A", creneaux, matieres, enseignants, classes, annees);
+            ? new CreneauEdtViewModel(existants ?? [], new SujetEdtOption(classeId, "6ème A"), null, creneaux, matieres, enseignants, classes, annees)
+            : new CreneauEdtViewModel(existants ?? [creneauAModifier!], creneauAModifier!, "6ème A", creneaux, matieres, enseignants, classes, annees);
 
         return (classeId, matiereId, enseignantId);
     }
@@ -155,6 +158,94 @@ public class CreneauEdtViewModelTests
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.Equal(7, creneaux.DerniereCreation?.JourSemaine);
+    }
+
+    private static CreneauEdtApiDto CoursExistant(
+        Guid classe, Guid enseignant, Guid annee, string? salle = null, int jour = 1, double debut = 8, double fin = 9) =>
+        new(Guid.NewGuid(), classe, Guid.NewGuid(), enseignant, annee, jour, TimeSpan.FromHours(debut), TimeSpan.FromHours(fin), salle);
+
+    private static void Remplir(CreneauEdtViewModel vm, Guid classeId, Guid matiereId, Guid enseignantId)
+    {
+        vm.ClasseSelectionnee = new SujetEdtOption(classeId, "6ème A");
+        vm.MatiereSelectionnee = new SujetEdtOption(matiereId, "Mathématiques");
+        vm.EnseignantSelectionne = new SujetEdtOption(enseignantId, "Fatouma Oumarou");
+    }
+
+    /// <summary>Point 8.1 de l'audit : le conflit n'était qu'un avertissement, l'enregistrement
+    /// passait quand même, et la classe n'était jamais comparée. Désormais le message est précis
+    /// et l'enregistrement est refusé tant que la classe, l'enseignant ou la salle sont pris.</summary>
+    [Fact]
+    public async Task UneClasseDejaPriseBloqueLEnregistrementAvecUnMessagePrecis()
+    {
+        var annee = Guid.NewGuid();
+        var classe = Guid.NewGuid();
+        var (_, matiereId, enseignantId) = CreerCreneauViewModel(out var vm, out var creneaux,
+            existants: [CoursExistant(classe, Guid.NewGuid(), annee, jour: 1, debut: 8, fin: 9)], anneeId: annee, classeImposee: classe);
+        await AttendreChargementAsync(vm);
+        Remplir(vm, classe, matiereId, enseignantId);
+
+        Assert.Equal("Cette classe a déjà un cours lundi de 8h00 à 9h00.", vm.MessageConflit);
+        Assert.False(vm.PeutEnregistrer);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Null(creneaux.DerniereCreation);
+        Assert.NotNull(vm.MessageErreur);
+    }
+
+    [Fact]
+    public async Task UneSalleDejaOccupeeBloqueEtLibererLaSalleDebloque()
+    {
+        var annee = Guid.NewGuid();
+        var (classeId, matiereId, enseignantId) = CreerCreneauViewModel(out var vm, out var creneaux,
+            existants: [CoursExistant(Guid.NewGuid(), Guid.NewGuid(), annee, salle: "B12", jour: 1, debut: 8, fin: 9)], anneeId: annee);
+        await AttendreChargementAsync(vm);
+        Remplir(vm, classeId, matiereId, enseignantId);
+
+        vm.Salle = "b12";
+        Assert.Equal("La salle « b12 » est déjà occupée lundi de 8h00 à 9h00.", vm.MessageConflit);
+        Assert.False(vm.PeutEnregistrer);
+
+        vm.Salle = "C3";
+        Assert.Null(vm.MessageConflit);
+        Assert.True(vm.PeutEnregistrer);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+        Assert.Equal("C3", creneaux.DerniereCreation?.Salle);
+    }
+
+    [Fact]
+    public async Task UnCoursDUneAutreAnneeOuUnCoursQuiSeTermineAvantNeBloquePas()
+    {
+        var annee = Guid.NewGuid();
+        var classe = Guid.NewGuid();
+        var enseignant = Guid.NewGuid();
+        var (_, matiereId, _) = CreerCreneauViewModel(out var vm, out var creneaux,
+            existants:
+            [
+                CoursExistant(classe, enseignant, Guid.NewGuid(), jour: 1, debut: 8, fin: 9),   // autre année
+                CoursExistant(classe, enseignant, annee, jour: 1, debut: 7, fin: 8),            // finit quand le nôtre commence
+            ],
+            anneeId: annee, classeImposee: classe, enseignantImpose: enseignant);
+        await AttendreChargementAsync(vm);
+        Remplir(vm, classe, matiereId, enseignant);
+
+        Assert.Null(vm.MessageConflit);
+        Assert.True(vm.PeutEnregistrer);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+        Assert.NotNull(creneaux.DerniereCreation);
+    }
+
+    [Fact]
+    public async Task ModifierUnCreneauNeLeMetPasEnConflitAvecLuiMeme()
+    {
+        var creneau = CoursExistant(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), salle: "B12");
+        CreerCreneauViewModel(out var vm, out _, creation: false, creneauAModifier: creneau);
+        await AttendreChargementAsync(vm);
+
+        Assert.Null(vm.MessageConflit);
+        Assert.True(vm.PeutEnregistrer);
     }
 
     [Fact]

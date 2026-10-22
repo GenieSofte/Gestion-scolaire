@@ -232,14 +232,19 @@
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <!-- "Dupliquer 2025-2026" (:84) : dupliquer la structure d'une
-                   année scolaire suppose un système d'années scolaires qui
-                   n'existe pas encore côté Avalonia — inerte, hors périmètre
-                   comme documenté dans le brief D2. -->
-              <Button Classes="secondary">
+              <!-- "Dupliquer {année en cours}" (:84, Point 7.4 de l'audit,
+                   2026-10-22) : copie la structure de l'année en cours vers la
+                   suivante après confirmation. Le libellé vient de l'année
+                   réelle (plus de "2025-2026" en dur) ; grisé quand il ne peut
+                   pas servir, l'info-bulle (affichée même grisé) en donne la
+                   raison. -->
+              <Button Classes="secondary"
+                      Command="{Binding DupliquerAnneeCommand}"
+                      ToolTip.Tip="{Binding RaisonDupliquerIndisponible}"
+                      ToolTip.ShowOnDisabled="True">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Dupliquer 2025-2026" />
+                  <TextBlock Text="{Binding TexteBoutonDupliquer}" />
                 </StackPanel>
               </Button>
               <!-- "Nouvelle classe" (:85) : navigation réelle vers

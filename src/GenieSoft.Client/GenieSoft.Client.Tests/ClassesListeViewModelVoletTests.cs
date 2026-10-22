@@ -154,7 +154,7 @@ public class ClassesListeViewModelVoletTests
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         return new ClassesListeViewModel(
             new FakeClasseRepository(), new FakeAffectationRepository(), new FakeInscriptionRepository(),
-            new FakeMatiereRepository(), new FakeEnseignantRepository());
+            new FakeMatiereRepository(), new FakeEnseignantRepository(), new DepotAnneesScolairesVide());
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class ClassesListeViewModelVoletTests
             var ficheVm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
             Assert.Equal(carte.Nom, ficheVm.NomAffiche);
             Assert.Equal(carte.TypeEnseignementLibelle, ficheVm.TypeAffiche);
             Assert.Equal(carte.TexteEffectif, ficheVm.EffectifAffiche);

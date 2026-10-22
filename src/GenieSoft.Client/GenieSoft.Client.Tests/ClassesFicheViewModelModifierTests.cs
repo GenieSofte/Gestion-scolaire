@@ -138,7 +138,7 @@ public class ClassesFicheViewModelModifierTests
             var vm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
 
             Assert.Equal("3ème A", vm.NomAffiche);
 

@@ -48,6 +48,9 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
             ConfigurationClient.Actuelle.EtablissementId, requete.ClasseId, requete.MatiereId, requete.EnseignantId,
             requete.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle);
 
+        await VerifierDisponibiliteAsync(repository, creneau.ClasseId, creneau.EnseignantId, creneau.Salle,
+            creneau.AnneeScolaireId, creneau.JourSemaine, creneau.HeureDebut, creneau.HeureFin, creneauAExclure: null, ct);
+
         repository.Ajouter(creneau);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(CreneauEdt), creneau.Id,
             Valeurs(creneau), module: ModulesAudit.EmploiDuTemps);
@@ -64,11 +67,31 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Créneau introuvable.");
 
+        await VerifierDisponibiliteAsync(repository, creneau.ClasseId, requete.EnseignantId, requete.Salle,
+            creneau.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, creneau.Id, ct);
+
         var anciennes = Valeurs(creneau);
         creneau.Modifier(requete.MatiereId, requete.EnseignantId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(CreneauEdt), creneau.Id,
             Valeurs(creneau), anciennes, ModulesAudit.EmploiDuTemps);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Refuse le créneau si la classe, l'enseignant ou la salle sont déjà pris au même moment
+    /// (Point 8.1 de l'audit) : le message nomme la ressource, le jour et la plage.</summary>
+    private static async Task VerifierDisponibiliteAsync(
+        LocalCreneauEdtRepository repository, Guid classeId, Guid enseignantId, string? salle, Guid anneeScolaireId,
+        int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin, Guid? creneauAExclure, CancellationToken ct)
+    {
+        var existants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        var conflits = DisponibiliteCreneaux.Rechercher(
+            existants.Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle)),
+            classeId, enseignantId, salle, anneeScolaireId, jourSemaine, heureDebut, heureFin, creneauAExclure);
+
+        if (conflits.Count > 0)
+        {
+            throw new DomainException(string.Join(" ", conflits.Select(c => c.Message)));
+        }
     }
 
     public async Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct)

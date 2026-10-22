@@ -75,6 +75,18 @@ public class ServiceClassesLocalDroitsTests : IDisposable
     }
 
     [Fact]
+    public async Task CreerClasseAsync_conserve_la_salle_habituelle_saisie()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", [CodesPermission.ClasseCreer]);
+
+        var requete = new CreerClasseApiRequest("6ème A", Guid.NewGuid(), Guid.NewGuid(), CycleApi.College, TypeEnseignementApi.General, null, 40, "Salle 4");
+        var classeId = await Service.CreerClasseAsync(requete, Ct);
+
+        Assert.Equal("Salle 4", (await LireAsync(classeId)).Salle);
+    }
+
+    [Fact]
     public async Task Archiver_puis_reactiver_avec_le_droit_fait_lallerretour_correct()
     {
         ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());

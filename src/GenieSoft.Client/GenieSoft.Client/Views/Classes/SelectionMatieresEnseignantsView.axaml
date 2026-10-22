@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:svc="using:GenieSoft.Client.Services"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             xmlns:views="using:GenieSoft.Client.Views.Classes"
+             x:Class="GenieSoft.Client.Views.Classes.SelectionMatieresEnseignantsView"
+             x:DataType="vm:SelectionMatieresEnseignees">
+  <UserControl.Styles>
+    <!-- Écran étroit : la liste des enseignants passe sous la matière, pleine largeur, au lieu
+         d'être écrasée à côté d'un nom de matière coupé (la classe "etroit" est posée par le
+         code-behind selon la largeur réellement disponible). -->
+    <Style Selector="ComboBox.enseignant">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="views|SelectionMatieresEnseignantsView.etroit CheckBox.matiere">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="views|SelectionMatieresEnseignantsView.etroit ComboBox.enseignant">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- « Matières enseignées » (Points 7.2 et 7.3 de l'audit, 2026-10-22) : une classe a
+       plusieurs matières, chacune avec son enseignant, et un titulaire choisi parmi elles.
+       Partagé par « Nouvelle classe » et « Modifier la classe » (DataContext =
+       SelectionMatieresEnseignees) : une seule saisie, un seul comportement.
+       Une ligne = une case à cocher (la matière) + la liste des enseignants, grisée tant que
+       la matière n'est pas cochée ; le message « Choisissez l'enseignant… » s'affiche sous la
+       ligne concernée. -->
+  <StackPanel Spacing="{DynamicResource Space3}">
+    <TextBlock Classes="small" TextWrapping="Wrap"
+               Text="Cochez les matières enseignées dans cette classe et choisissez l'enseignant de chacune." />
+
+    <TextBlock Classes="small" TextWrapping="Wrap"
+               IsVisible="{Binding !ALignes}"
+               Text="Aucune matière n'est disponible. Créez d'abord les matières depuis le menu Matières." />
+
+    <Border IsVisible="{Binding ALignes}"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource RadiusCard}"
+            ClipToBounds="True">
+      <ScrollViewer MaxHeight="{Binding $parent[views:SelectionMatieresEnseignantsView].HauteurMaxListe}"
+                    VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding Lignes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LigneMatiereEnseignee">
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                         ConverterParameter="Space4,Space2" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <Grid ColumnDefinitions="3*,4*" RowDefinitions="Auto,Auto"
+                      ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space1}">
+                  <CheckBox Grid.Column="0" Classes="matiere" VerticalAlignment="Center"
+                            IsChecked="{Binding EstCochee}">
+                    <TextBlock Text="{Binding Matiere.Nom}" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <ComboBox Classes="enseignant"
+                            ItemsSource="{Binding Enseignants}"
+                            SelectedItem="{Binding Enseignant}"
+                            IsEnabled="{Binding EstCochee}"
+                            PlaceholderText="Choisir l'enseignant…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="svc:EnseignantApiDto">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="{Binding Prenom}" />
+                          <TextBlock Text="{Binding Nom}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+
+                <!-- Même présentation que l'erreur d'un controls:Field (icône + texte qui passe à
+                     la ligne), ici sous la ligne de la matière concernée. -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{Binding AErreur}">
+                  <controls:Icon Grid.Column="0" Size="{DynamicResource IconXs}"
+                                 Data="{DynamicResource IconAlertCircle}"
+                                 Foreground="{DynamicResource DangerBrush}"
+                                 VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <TextBlock Grid.Column="1" Text="{Binding Erreur}"
+                             FontSize="{DynamicResource TextXs}"
+                             Foreground="{DynamicResource DangerBrush}"
+                             TextWrapping="Wrap" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <controls:Field Label="Professeur principal"
+                    Help="Choisi parmi les matières cochées ci-dessus. Il n'y en a qu'un par classe."
+                    IsVisible="{Binding ASelection}">
+      <ComboBox ItemsSource="{Binding TitulairesPossibles}"
+                SelectedItem="{Binding Titulaire}"
+                PlaceholderText="Aucun"
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:LigneMatiereEnseignee">
+            <TextBlock Text="{Binding LibelleTitulaire}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </controls:Field>
+
+    <TextBlock Classes="small" Text="{Binding ResumeSelection}" />
+  </StackPanel>
+</UserControl>

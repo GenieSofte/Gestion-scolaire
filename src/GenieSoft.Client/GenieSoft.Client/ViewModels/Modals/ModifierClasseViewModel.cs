@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Classes;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -14,22 +15,21 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// Modale "Modifier une classe" (2026-09-20, première modale à formulaire de
 /// ce projet — jusqu'ici seule ConfirmationViewModel existait). Édite les
 /// champs réellement mutables d'une classe (Nom, Cycle, Effectif maximum,
-/// Salle habituelle, via PUT /api/classes/{id}) et, séparément, permet
-/// d'assigner un titulaire (professeur principal + matière, via
-/// POST /api/affectations-enseignants) — deux opérations Api distinctes,
-/// envoyées l'une après l'autre à l'enregistrement si un professeur ET une
-/// matière sont sélectionnés.
+/// Salle habituelle, via PUT /api/classes/{id}) et, séparément, les « Matières
+/// enseignées » : une ligne par matière avec son enseignant, dont un titulaire
+/// (<see cref="Matieres"/>, Points 7.2 et 7.3 de l'audit, 2026-10-22).
 ///
-/// N'assigne un nouveau titulaire QUE si la sélection diffère de l'actuelle
-/// (ClasseCarte.TitulaireEnseignantId/TitulaireMatiereId) : resoumettre la
-/// même affectation créerait un doublon. Correctif du Point 7.3 de l'audit
-/// (2026-10-19, bug « changer l'enseignant/la matière d'une classe n'est pas
-/// pris en compte ») : changer de titulaire archive désormais explicitement
-/// l'ANCIENNE affectation (ClasseCarte.TitulaireAffectationId, via
-/// ArchiverAffectationEnseignantAsync) avant de créer la nouvelle — avant ce
-/// correctif, l'ancienne n'était jamais désactivée et ClassesListeViewModel
-/// retenait arbitrairement l'une ou l'autre des deux affectations
-/// ProfesseurPrincipal=true désormais vraies pour la même classe.
+/// Correctif de fond du Point 7.3 (bug « changer l'enseignant/la matière
+/// d'une classe n'est pas pris en compte ») : la cause racine était qu'une
+/// affectation ne se modifie pas et que l'ancienne n'était jamais archivée
+/// (deux titulaires vrais pour la même classe, rechargement non
+/// déterministe). <see cref="SelectionMatieresEnseignees.AppliquerAsync"/>
+/// compare chaque ligne à l'affectation d'origine : inchangée, elle n'est pas
+/// touchée ; décochée ou modifiée, elle est archivée puis remplacée ; il ne
+/// reste jamais qu'un titulaire. Les deux opérations (classe, puis matières)
+/// restent des appels distincts : si une matière échoue, la modale reste
+/// ouverte avec la liste des matières à reprendre, et un nouvel essai ne
+/// refait que ce qui a échoué.
 ///
 /// Niveau de classe, année scolaire, type d'enseignement et filière ne sont
 /// PAS éditables ici : attributs structurels, pas descriptifs — même
@@ -55,8 +55,12 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
     private readonly IClasseRepository _serviceClasses;
     private readonly IAffectationEnseignantRepository _serviceAffectations;
 
-    public IReadOnlyList<EnseignantApiDto> EnseignantsDisponibles { get; }
-    public IReadOnlyList<MatiereApiDto> MatieresDisponibles { get; }
+    private readonly IReadOnlyList<AffectationEnseignantApiDto> _affectationsDeLaClasse;
+    private bool _classeModifiee;
+
+    /// <summary>« Matières enseignées » : une ligne par matière avec son enseignant, et le titulaire
+    /// choisi parmi elles.</summary>
+    public SelectionMatieresEnseignees Matieres { get; } = new();
 
     [ObservableProperty]
     public partial string Nom { get; set; }
@@ -85,18 +89,6 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
     public partial string? SalleHabituelleErreur { get; set; }
 
     [ObservableProperty]
-    public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
-
-    [ObservableProperty]
-    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
-
-    /// <summary>Obligatoire seulement si un professeur principal est
-    /// sélectionné, jamais sinon — recalculée à chaque changement de l'un ou
-    /// l'autre champ (2026-10-04), plus seulement au submit.</summary>
-    [ObservableProperty]
-    public partial string? MatiereErreur { get; set; }
-
-    [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -104,8 +96,6 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
 
     partial void OnNomChanged(string value) => ValiderNom();
     partial void OnSalleHabituelleChanged(string value) => ValiderSalleHabituelle();
-    partial void OnProfPrincipalSelectionneChanged(EnseignantApiDto? value) => ValiderMatiere();
-    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) => ValiderMatiere();
 
     /// <summary>Arrondit systématiquement à l'entier le plus proche avant de
     /// valider — une troncature silencieuse au submit (ancien comportement,
@@ -137,39 +127,29 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
             : EffectifMaximum.Value is < 1 or > 500 ? "L'effectif maximum doit être compris entre 1 et 500."
             : null;
 
-    private void ValiderMatiere() =>
-        MatiereErreur = ProfPrincipalSelectionne is not null && MatiereSelectionnee is null
-            ? "La matière est obligatoire pour assigner un titulaire."
-            : null;
-
     public ModifierClasseViewModel(
         ClasseCarte classe,
         IReadOnlyList<EnseignantApiDto> enseignantsDisponibles,
         IReadOnlyList<MatiereApiDto> matieresDisponibles,
+        IReadOnlyList<AffectationEnseignantApiDto> affectationsDeLaClasse,
         IClasseRepository serviceClasses,
         IAffectationEnseignantRepository serviceAffectations)
     {
         _classe = classe;
         _serviceClasses = serviceClasses;
         _serviceAffectations = serviceAffectations;
+        _affectationsDeLaClasse = affectationsDeLaClasse.Where(a => a.ClasseId == classe.Id).ToList();
 
-        EnseignantsDisponibles = enseignantsDisponibles.Where(e => e.Actif).ToList();
-        // .Where(!EstSupprime) : depuis le Point 10.1 de l'audit (2026-10-19), une matière
-        // archivée reste dans la liste transmise par ClassesListeViewModel/ClassesFicheViewModel
-        // (nécessaire pour résoudre les noms des titulaires déjà affectés) — mais ne doit pas
-        // être proposable comme NOUVEAU choix de titulaire ici, même patron que EnseignantsDisponibles.
-        MatieresDisponibles = matieresDisponibles.Where(m => !m.EstSupprime).ToList();
+        // SelectionMatieresEnseignees écarte les matières archivées (Point 10.1 : elles restent dans la
+        // liste transmise pour résoudre les noms des titulaires déjà affectés, mais ne se proposent pas
+        // comme nouveau choix) et ne propose que les enseignants actifs — plus l'enseignant déjà affecté
+        // à la classe même s'il est devenu inactif, pour ne pas perdre son affectation.
+        Matieres.Charger(matieresDisponibles, enseignantsDisponibles, _affectationsDeLaClasse);
 
         Nom = classe.Nom;
         CycleIndex = (int)classe.Cycle;
         EffectifMaximum = classe.Capacite;
         SalleHabituelle = classe.Salle ?? string.Empty;
-        ProfPrincipalSelectionne = classe.TitulaireEnseignantId is { } idEnseignant
-            ? EnseignantsDisponibles.FirstOrDefault(e => e.Id == idEnseignant)
-            : null;
-        MatiereSelectionnee = classe.TitulaireMatiereId is { } idMatiere
-            ? MatieresDisponibles.FirstOrDefault(m => m.Id == idMatiere)
-            : null;
     }
 
     [RelayCommand]
@@ -178,9 +158,9 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
         ValiderNom();
         ValiderEffectifMaximum();
         ValiderSalleHabituelle();
-        ValiderMatiere();
+        var matieresValides = Matieres.Valider();
 
-        if (NomErreur is not null || EffectifMaximumErreur is not null || SalleHabituelleErreur is not null || MatiereErreur is not null)
+        if (NomErreur is not null || EffectifMaximumErreur is not null || SalleHabituelleErreur is not null || !matieresValides)
         {
             return;
         }
@@ -195,29 +175,23 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
                 new ModifierClasseApiRequest(Nom, (CycleApi)CycleIndex, (int)EffectifMaximum!.Value,
                     string.IsNullOrWhiteSpace(SalleHabituelle) ? null : SalleHabituelle),
                 CancellationToken.None);
+            _classeModifiee = true;
 
-            if (ProfPrincipalSelectionne is not null && MatiereSelectionnee is not null
-                && (ProfPrincipalSelectionne.Id != _classe.TitulaireEnseignantId || MatiereSelectionnee.Id != _classe.TitulaireMatiereId))
+            var echecs = await Matieres.AppliquerAsync(
+                _serviceAffectations, _classe.Id, _classe.AnneeScolaireId, _affectationsDeLaClasse, CancellationToken.None);
+            if (echecs.Count > 0)
             {
-                // Archiver l'ANCIENNE affectation avant d'en créer une nouvelle (Point 7.3 de
-                // l'audit, 2026-10-19) : sans ce correctif, deux affectations ProfesseurPrincipal=true
-                // coexistaient pour la même classe, et le rechargement de la liste retenait
-                // arbitrairement l'une ou l'autre (voir le commentaire de tête, désormais corrigé).
-                if (_classe.TitulaireAffectationId is { } ancienneAffectationId)
-                {
-                    await _serviceAffectations.ArchiverAffectationEnseignantAsync(ancienneAffectationId, CancellationToken.None);
-                }
-
-                await _serviceAffectations.CreerAffectationEnseignantAsync(
-                    new CreerAffectationEnseignantApiRequest(
-                        ProfPrincipalSelectionne.Id, _classe.Id, MatiereSelectionnee.Id, _classe.AnneeScolaireId,
-                        Coefficient: null, HeuresParSemaine: null, ProfesseurPrincipal: true),
-                    CancellationToken.None);
+                MessageErreur = $"{nom} a été modifiée, mais certaines matières n'ont pas pu être enregistrées : {SelectionMatieresEnseignees.ResumerEchecs(echecs)}";
+                return;
             }
 
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)
+        {
+            MessageErreur = $"Impossible de modifier {nom} : {ex.Message}";
+        }
+        catch (DomainException ex)
         {
             MessageErreur = $"Impossible de modifier {nom} : {ex.Message}";
         }
@@ -231,9 +205,11 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
         }
     }
 
+    /// <summary>Ferme sans enregistrer — sauf si la classe a déjà été modifiée par un enregistrement
+    /// partiel (une matière en échec) : l'appelant doit alors recharger ses données.</summary>
     [RelayCommand]
     private void Annuler()
     {
-        if (!EstEnCours) Fermer(false);
+        if (!EstEnCours) Fermer(_classeModifiee);
     }
 }

@@ -131,7 +131,7 @@ public class ClassesFicheViewModelTests
         var vm = new ClassesFicheViewModel(
             new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
             new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
 
         Assert.NotNull(vm);
     }
@@ -165,7 +165,7 @@ public class ClassesFicheViewModelTests
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
                 new FakeNiveauClasseRepository([new NiveauClasseApiDto(idNiveau4eme, "4ème", CycleApi.College)]),
-                new FakeAnneeScolaireRepository([]), new FakePresenceRepository());
+                new FakeAnneeScolaireRepository([]), new FakePresenceRepository(), new DepotCreneauxFixe());
 
             Assert.Equal("4ème", vm.NiveauAffiche);
             Assert.NotEqual("3ème", vm.NiveauAffiche);
@@ -221,7 +221,7 @@ public class ClassesFicheViewModelTests
                 new FakePresenceRepository([
                     new PresenceApiDto(Guid.NewGuid(), eleve1, idClasse, DateTime.Today, StatutPresenceApi.Present, null, null, null),
                     new PresenceApiDto(Guid.NewGuid(), eleve2, idClasse, DateTime.Today, StatutPresenceApi.Absent, null, null, null),
-                ]));
+                ]), new DepotCreneauxFixe());
             for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
 
             Assert.True(vm.AAppelAujourdhui);
@@ -254,12 +254,77 @@ public class ClassesFicheViewModelTests
             var vm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
             for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
 
             Assert.False(vm.AAppelAujourdhui);
             Assert.Equal("—", vm.NombrePresentsAffiche);
             Assert.Equal("Appel non fait", vm.TauxPresenceAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    /// <summary>Point 7.1 de l'audit — remplace « 20 h de cours par semaine, du lundi au vendredi »
+    /// (texte figé, identique pour toutes les classes) par le résumé réel des créneaux de cette
+    /// classe ; les créneaux d'une autre classe ne comptent pas.</summary>
+    [Fact]
+    public async Task ResumeEmploiDuTemps_est_calcule_depuis_les_creneaux_de_cette_classe_seulement()
+    {
+        var idClasse = Guid.NewGuid();
+        var carte = new ClasseCarte(idClasse, "3ème A", CycleApi.College, TypeEnseignementApi.General, null, null, Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, 0);
+        var annee = Guid.NewGuid();
+        CreneauEdtApiDto Cours(Guid classe, int jour, int debut, int fin) =>
+            new(Guid.NewGuid(), classe, Guid.NewGuid(), Guid.NewGuid(), annee, jour, TimeSpan.FromHours(debut), TimeSpan.FromHours(fin), null);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(),
+                new DepotCreneauxFixe([
+                    Cours(idClasse, 1, 8, 10),
+                    Cours(idClasse, 3, 14, 15),
+                    Cours(Guid.NewGuid(), 5, 8, 12),   // une autre classe : ne compte pas
+                ]));
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("3 h de cours par semaine, le lundi et le mercredi.", vm.ResumeEmploiDuTemps);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task ResumeEmploiDuTemps_dit_qu_aucun_cours_n_est_programme_pour_une_classe_sans_creneau()
+    {
+        var carte = new ClasseCarte(Guid.NewGuid(), "3ème A", CycleApi.College, TypeEnseignementApi.General, null, null, Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, 0);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(),
+                new DepotCreneauxFixe());
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("Aucun cours programmé pour le moment.", vm.ResumeEmploiDuTemps);
         }
         finally
         {
@@ -284,7 +349,7 @@ public class ClassesFicheViewModelTests
             var vm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
                 new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
-                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
 
             string? cleDemandee = null;
             vm.NavigationDemandee += (_, cle) => cleDemandee = cle;

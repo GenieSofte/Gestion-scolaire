@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:classes="using:GenieSoft.Client.Views.Classes"
              x:Class="GenieSoft.Client.Views.Modals.ModifierClasseView"
              x:DataType="vm:ModifierClasseViewModel">
   <!-- Première modale à formulaire de ce projet (jusqu'ici seule
@@ -47,8 +48,8 @@
            headless avant correctif). Un Grid classique avec
            RowDefinitions explicite, comme ClassesNouveauView, restitue la
            disposition 2 colonnes voulue : Nom/Cycle, Effectif maximum/Salle
-           habituelle, Professeur principal/Matière. -->
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto"
+           habituelle. -->
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto"
             ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -75,41 +76,26 @@
         <controls:Field Grid.Column="1" Grid.Row="1" Label="Salle habituelle" Error="{Binding SalleHabituelleErreur}">
           <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" MaxLength="100" />
         </controls:Field>
-
-        <!-- Professeur principal + Matière : les deux ensemble forment une
-             affectation de titulaire réelle (POST /api/affectations-
-             enseignants, voir le commentaire de tête du ViewModel) — la
-             matière n'est obligatoire QUE si un professeur est choisi
-             (MatiereErreur, calculée au submit). -->
-        <controls:Field Grid.Column="0" Grid.Row="2" Label="Professeur principal">
-          <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
-                    SelectedItem="{Binding ProfPrincipalSelectionne}"
-                    PlaceholderText="Aucun"
-                    HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                  <TextBlock Text="{Binding Prenom}" />
-                  <TextBlock Text="{Binding Nom}" />
-                </StackPanel>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </controls:Field>
-
-        <controls:Field Grid.Column="1" Grid.Row="2" Label="Matière" Error="{Binding MatiereErreur}">
-          <ComboBox ItemsSource="{Binding MatieresDisponibles}"
-                    SelectedItem="{Binding MatiereSelectionnee}"
-                    PlaceholderText="Sélectionner…"
-                    HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding Nom}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </controls:Field>
       </Grid>
+
+      <!-- « Matières enseignées » (Points 7.2 et 7.3 de l'audit, 2026-10-22) : une ligne par
+           matière avec son enseignant, et le titulaire choisi parmi elles. La liste, qui peut être
+           longue, défile à l'intérieur de la modale (HauteurMaxListe) : le titulaire, le résumé et
+           les boutons restent toujours visibles — même précédent qu'ImporterElevesView. -->
+      <TextBlock Text="Matières enseignées" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space3" />
+        </TextBlock.Margin>
+      </TextBlock>
+      <classes:SelectionMatieresEnseignantsView DataContext="{Binding Matieres}" HauteurMaxListe="240">
+        <classes:SelectionMatieresEnseignantsView.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </classes:SelectionMatieresEnseignantsView.Margin>
+      </classes:SelectionMatieresEnseignantsView>
 
       <!-- Erreur inline : la modale reste ouverte, l'utilisateur peut
            réessayer — même patron que ConfirmationView. -->

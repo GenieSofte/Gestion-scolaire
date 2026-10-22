@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Bilan d'une duplication de structure d'une année scolaire vers la suivante.</summary>
+/// <param name="ClassesCopiees">Classes créées dans l'année cible.</param>
+/// <param name="ClassesDejaPresentes">Classes ignorées parce qu'une classe du même nom existe déjà dans l'année cible.</param>
+/// <param name="AffectationsCopiees">Couples matière / enseignant recréés sur les classes copiées.</param>
+/// <param name="AffectationsNonReprises">Affectations laissées de côté : matière archivée ou enseignant inactif.</param>
+/// <param name="Echecs">Une phrase par classe ou affectation qui n'a pas pu être créée, sans détail technique.</param>
+public sealed record ResultatDuplicationAnnee(
+    int ClassesCopiees, int ClassesDejaPresentes, int AffectationsCopiees, int AffectationsNonReprises, IReadOnlyList<string> Echecs);
+
+/// <summary>
+/// Choisit les deux années de « Dupliquer {année} » (Point 7.4 de l'audit,
+/// PLAN/RECOMMANDATIONS.md) : la <b>source</b> est l'année en cours, la <b>cible</b> la
+/// première année qui commence après elle. Le libellé du bouton vient de la source : il ne
+/// peut plus rester figé sur « 2025-2026 ».
+/// </summary>
+public static class AnneesDeDuplication
+{
+    /// <summary>Entre deux années (vacances), la dernière année commencée sert de source :
+    /// c'est la structure qu'on s'apprête à reconduire. Sans année commencée, ni source ni cible.</summary>
+    public static (AnneeScolaireApiDto? Source, AnneeScolaireApiDto? Cible) Determiner(
+        IReadOnlyList<AnneeScolaireApiDto> annees, DateTime aujourdHui)
+    {
+        var jour = aujourdHui.Date;
+        var source = annees
+                .Where(a => a.DateDebut.Date <= jour && jour <= a.DateFin.Date)
+                .OrderByDescending(a => a.DateDebut)
+                .FirstOrDefault()
+            ?? annees
+                .Where(a => a.DateDebut.Date <= jour)
+                .OrderByDescending(a => a.DateDebut)
+                .FirstOrDefault();
+        if (source is null)
+        {
+            return (null, null);
+        }
+
+        var cible = annees.Where(a => a.DateDebut > source.DateDebut).OrderBy(a => a.DateDebut).FirstOrDefault();
+        return (source, cible);
+    }
+}
+
+/// <summary>
+/// Copie la structure d'une année scolaire vers la suivante (Point 7.4) : les classes
+/// <b>actives</b> (mêmes niveau, cycle, type d'enseignement, filière, capacité, salle) avec leurs
+/// matières et leurs enseignants, y compris le titulaire. Les élèves ne sont jamais copiés : les
+/// inscriptions de l'année suivante restent à faire.
+///
+/// Passe par les mêmes dépôts que « Nouvelle classe » et « Modifier » : droits, audit et
+/// synchronisation sont donc ceux de la création d'une classe, sans chemin parallèle. Une
+/// classe qui existe déjà dans l'année cible (même nom, sans tenir compte de la casse ni des
+/// espaces, archivée ou non) est ignorée plutôt que doublée : relancer la duplication ne crée
+/// donc jamais de doublon. Une erreur sur une classe ou une affectation est consignée et
+/// n'empêche pas les suivantes.
+/// </summary>
+public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffectationEnseignantRepository affectations)
+{
+    public async Task<ResultatDuplicationAnnee> DupliquerAsync(
+        AnneeScolaireApiDto source,
+        AnneeScolaireApiDto cible,
+        IReadOnlyList<ClasseApiDto> toutesLesClasses,
+        IReadOnlyList<AffectationEnseignantApiDto> toutesLesAffectations,
+        IReadOnlyList<EnseignantApiDto> enseignants,
+        IReadOnlyList<MatiereApiDto> matieres,
+        CancellationToken ct)
+    {
+        var nomsDejaPresents = toutesLesClasses
+            .Where(c => c.AnneeScolaireId == cible.Id)
+            .Select(c => Normaliser(c.Nom))
+            .ToHashSet();
+        var enseignantsActifs = enseignants.Where(e => e.Actif).Select(e => e.Id).ToHashSet();
+        var nomsMatieres = matieres.ToDictionary(m => m.Id, m => m.Nom);
+        var matieresUtilisables = matieres.Where(m => !m.EstSupprime).Select(m => m.Id).ToHashSet();
+
+        var copiees = 0;
+        var dejaPresentes = 0;
+        var affectationsCopiees = 0;
+        var affectationsNonReprises = 0;
+        var echecs = new List<string>();
+
+        var aDupliquer = toutesLesClasses
+            .Where(c => c.AnneeScolaireId == source.Id && !c.EstSupprime)
+            .OrderBy(c => c.Nom, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var classe in aDupliquer)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (!nomsDejaPresents.Add(Normaliser(classe.Nom)))
+            {
+                dejaPresentes++;
+                continue;
+            }
+
+            Guid nouvelleClasseId;
+            try
+            {
+                nouvelleClasseId = await classes.CreerClasseAsync(
+                    new CreerClasseApiRequest(
+                        classe.Nom, classe.NiveauClasseId, cible.Id, classe.Cycle, classe.TypeEnseignement,
+                        classe.FiliereId, classe.Capacite, classe.Salle),
+                    ct);
+            }
+            catch (Exception ex) when (ErreursOperation.EstAttendue(ex, ct))
+            {
+                echecs.Add($"{classe.Nom} : {ErreursOperation.MessagePourUtilisateur(ex)}");
+                continue;
+            }
+
+            copiees++;
+
+            foreach (var affectation in toutesLesAffectations.Where(a => a.ClasseId == classe.Id))
+            {
+                if (!enseignantsActifs.Contains(affectation.EnseignantId) || !matieresUtilisables.Contains(affectation.MatiereId))
+                {
+                    affectationsNonReprises++;
+                    continue;
+                }
+
+                try
+                {
+                    await affectations.CreerAffectationEnseignantAsync(
+                        new CreerAffectationEnseignantApiRequest(
+                            affectation.EnseignantId, nouvelleClasseId, affectation.MatiereId, cible.Id,
+                            affectation.Coefficient, affectation.HeuresParSemaine, affectation.ProfesseurPrincipal),
+                        ct);
+                    affectationsCopiees++;
+                }
+                catch (Exception ex) when (ErreursOperation.EstAttendue(ex, ct))
+                {
+                    var matiere = nomsMatieres.GetValueOrDefault(affectation.MatiereId, "matière");
+                    echecs.Add($"{classe.Nom} ({matiere}) : {ErreursOperation.MessagePourUtilisateur(ex)}");
+                }
+            }
+        }
+
+        return new ResultatDuplicationAnnee(copiees, dejaPresentes, affectationsCopiees, affectationsNonReprises, echecs);
+    }
+
+    private static string Normaliser(string nom) => nom.Trim().ToUpperInvariant();
+}

@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 
 using GenieSoft.Client.Composition;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,9 +60,10 @@ public enum FiltreStatutClasse { Tous, Actives, Archivees }
 /// - Message de succès après "Modifier" (<see cref="MessageConfirmation"/>) :
 ///   la liste se rechargeait jusqu'alors silencieusement.
 ///
-/// "Dupliquer 2025-2026" reste délibérément inerte (voir ClassesListeView.axaml) :
-/// suppose un système d'années scolaires de premier plan qui n'existe pas
-/// encore — chantier futur dédié, hors périmètre de cette revue.
+/// "Dupliquer {année en cours}" (Point 7.4 de l'audit, 2026-10-22) : était inerte, son
+/// libellé « 2025-2026 » écrit en dur. Il copie désormais la structure de l'année en cours
+/// (classes actives, matières, enseignants) vers l'année suivante — voir
+/// <see cref="DuplicationStructureAnnee"/> et <see cref="DupliquerAnneeAsync"/>.
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -70,6 +72,15 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IMatiereRepository _serviceMatieres;
     private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly DuplicationStructureAnnee _duplication;
+
+    /// <summary>Classes, affectations et années telles que chargées (non filtrées) : la
+    /// duplication d'une année en a besoin telles quelles, indépendamment du filtre affiché.</summary>
+    private IReadOnlyList<ClasseApiDto> _classesApi = [];
+    private IReadOnlyList<AffectationEnseignantApiDto> _affectationsApi = [];
+    private AnneeScolaireApiDto? _anneeSource;
+    private AnneeScolaireApiDto? _anneeCible;
 
     /// <summary>Enseignants/matières chargés par ChargerClassesAsync, réutilisés
     /// tels quels par ModifierClasseAsync pour peupler les ComboBox de la
@@ -224,7 +235,8 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task ModifierClasseAsync(ClasseCarte carte)
     {
-        var vm = new ModifierClasseViewModel(carte, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
+        var affectationsDeLaClasse = _affectationsApi.Where(a => a.ClasseId == carte.Id).ToList();
+        var vm = new ModifierClasseViewModel(carte, _enseignantsDisponibles, _matieresDisponibles, affectationsDeLaClasse, _serviceClasses, _serviceAffectations);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
@@ -273,6 +285,119 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             MessageConfirmation = $"La classe {nom} est de nouveau active.";
         }
     }
+
+    // ---------- Dupliquer l'année (Point 7.4) ----------
+
+    /// <summary>Libellé du bouton : « Dupliquer 2025-2026 », calculé à partir de l'année en cours
+    /// — jamais écrit en dur.</summary>
+    [ObservableProperty]
+    public partial string TexteBoutonDupliquer { get; set; } = "Dupliquer l'année";
+
+    /// <summary>Vrai quand une année en cours, une année suivante, le droit de créer une classe
+    /// et au moins une classe active à copier sont réunis.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DupliquerAnneeCommand))]
+    public partial bool PeutDupliquer { get; set; }
+
+    /// <summary>Pourquoi le bouton est grisé (info-bulle) ; null quand il est disponible.</summary>
+    [ObservableProperty]
+    public partial string? RaisonDupliquerIndisponible { get; set; }
+
+    private void PreparerDuplication(IReadOnlyList<AnneeScolaireApiDto> annees)
+    {
+        (_anneeSource, _anneeCible) = AnneesDeDuplication.Determiner(annees, DateTime.Today);
+        TexteBoutonDupliquer = _anneeSource is null ? "Dupliquer l'année" : $"Dupliquer {_anneeSource.Libelle}";
+
+        var classesActives = _anneeSource is null
+            ? 0
+            : _classesApi.Count(c => c.AnneeScolaireId == _anneeSource.Id && !c.EstSupprime);
+
+        RaisonDupliquerIndisponible =
+            !GardeDroits.Autorise(CodesPermission.ClasseCreer) ? GardeDroits.MessageRefus("créer une classe")
+            : _anneeSource is null ? "Aucune année scolaire n'est en cours."
+            : _anneeCible is null ? $"Aucune année scolaire ne suit {_anneeSource.Libelle}. Créez-la dans Paramètres › Académique."
+            : classesActives == 0 ? $"{_anneeSource.Libelle} n'a aucune classe active à dupliquer."
+            : null;
+        PeutDupliquer = RaisonDupliquerIndisponible is null;
+    }
+
+    /// <summary>« Dupliquer {année} » : copie les classes actives de l'année en cours vers
+    /// l'année suivante avec leurs matières et leurs enseignants, après confirmation. Les
+    /// élèves ne sont pas copiés ; une classe déjà présente est ignorée. Si aucune classe n'a
+    /// pu être copiée, la modale reste ouverte et explique pourquoi (pas de message de succès).</summary>
+    [RelayCommand(CanExecute = nameof(PeutDupliquer))]
+    private async Task DupliquerAnneeAsync()
+    {
+        var source = _anneeSource;
+        var cible = _anneeCible;
+        if (source is null || cible is null) return;
+
+        var nombreClasses = _classesApi.Count(c => c.AnneeScolaireId == source.Id && !c.EstSupprime);
+        ResultatDuplicationAnnee? resultat = null;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            $"Dupliquer {source.Libelle} vers {cible.Libelle} ?",
+            $"{Nombre(nombreClasses, "classe active", "classes actives")} de {source.Libelle} " +
+            $"{(nombreClasses == 1 ? "sera copiée" : "seront copiées")} dans {cible.Libelle}, avec leurs matières et leurs enseignants. " +
+            $"Les élèves ne sont pas copiés. Une classe qui existe déjà en {cible.Libelle} est ignorée.",
+            async ct =>
+            {
+                resultat = await _duplication.DupliquerAsync(
+                    source, cible, _classesApi, _affectationsApi, _enseignantsDisponibles, _matieresDisponibles, ct);
+                if (resultat.ClassesCopiees == 0 && resultat.Echecs.Count > 0)
+                {
+                    throw new DomainException($"Aucune classe n'a pu être dupliquée. {ResumerEchecs(resultat.Echecs)}");
+                }
+            },
+            texteConfirmer: "Dupliquer");
+
+        if (confirme && resultat is not null)
+        {
+            await ChargerClassesAsync();
+            MessageConfirmation = RedigerBilanDuplication(resultat, source, cible);
+        }
+    }
+
+    private static string RedigerBilanDuplication(ResultatDuplicationAnnee r, AnneeScolaireApiDto source, AnneeScolaireApiDto cible)
+    {
+        var phrases = new List<string>();
+        if (r.ClassesCopiees > 0)
+        {
+            phrases.Add($"{Nombre(r.ClassesCopiees, "classe a été dupliquée", "classes ont été dupliquées")} de {source.Libelle} vers {cible.Libelle}, " +
+                        $"avec {Nombre(r.AffectationsCopiees, "affectation d'enseignant", "affectations d'enseignants")}.");
+        }
+        else
+        {
+            phrases.Add($"Aucune classe n'a été copiée vers {cible.Libelle}.");
+        }
+
+        if (r.ClassesDejaPresentes > 0)
+        {
+            phrases.Add($"{Nombre(r.ClassesDejaPresentes, "classe ignorée", "classes ignorées")} : " +
+                        $"{(r.ClassesDejaPresentes == 1 ? "elle existe déjà" : "elles existent déjà")} en {cible.Libelle}.");
+        }
+
+        if (r.AffectationsNonReprises > 0)
+        {
+            phrases.Add($"{Nombre(r.AffectationsNonReprises, "affectation non reprise", "affectations non reprises")} (matière archivée ou enseignant inactif).");
+        }
+
+        if (r.Echecs.Count > 0)
+        {
+            phrases.Add($"Non créé : {ResumerEchecs(r.Echecs)}");
+        }
+
+        return string.Join(" ", phrases);
+    }
+
+    private static string ResumerEchecs(IReadOnlyList<string> echecs)
+    {
+        const int maximum = 3;
+        var visibles = string.Join(" ; ", echecs.Take(maximum));
+        return echecs.Count > maximum ? $"{visibles} (et {echecs.Count - maximum} autre(s))" : visibles;
+    }
+
+    private static string Nombre(int n, string singulier, string pluriel) => $"{n} {(n == 1 ? singulier : pluriel)}";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -329,7 +454,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// d'équivalent SQLite local pour ce domaine — écart connu (voir la même
     /// remarque sur FinancesViewModel).</summary>
     public ClassesListeViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
@@ -338,13 +463,16 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         IAffectationEnseignantRepository serviceAffectations,
         IInscriptionRepository serviceInscriptions,
         IMatiereRepository serviceMatieres,
-        IEnseignantRepository serviceEnseignants)
+        IEnseignantRepository serviceEnseignants,
+        IAnneeScolaireRepository serviceAnneesScolaires)
     {
         _serviceClasses = serviceClasses;
         _serviceAffectations = serviceAffectations;
         _serviceInscriptions = serviceInscriptions;
         _serviceMatieres = serviceMatieres;
         _serviceEnseignants = serviceEnseignants;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _duplication = new DuplicationStructureAnnee(serviceClasses, serviceAffectations);
         _ = ChargerClassesAsync();
     }
 
@@ -370,9 +498,13 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
             var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
             var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
-            await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants, tacheAnnees);
 
             var classes = tacheClasses.Result;
+            _classesApi = classes;
+            _affectationsApi = tacheAffectations.Result;
+            PreparerDuplication(tacheAnnees.Result);
             _enseignantsDisponibles = tacheEnseignants.Result;
             _matieresDisponibles = tacheMatieres.Result;
             var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
@@ -433,6 +565,12 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         finally
         {
             EstChargement = false;
+            if (ErreurChargement is not null)
+            {
+                RaisonDupliquerIndisponible = "Les classes n'ont pas pu être chargées.";
+                PeutDupliquer = false;
+            }
+
             RecalculerSelection();
             AppliquerFiltre();
         }

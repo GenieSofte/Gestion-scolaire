@@ -53,7 +53,19 @@
       <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
       <Setter Property="TextElement.Foreground" Value="{DynamicResource InkMutedBrush}" />
     </Style>
+    <!-- Points 8.3 / 8.5 : un cours qui en gêne un autre (classe, enseignant ou salle déjà pris
+         au même moment) porte une bordure rouge et une icône d'alerte ; la raison est dans
+         l'info-bulle. La teinte de la matière reste lisible : seul le contour change. -->
+    <Style Selector="Border.bloc-creneau.conflit">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
     <Style Selector="Button.bloc-creneau-bouton">
+      <!-- Le thème de Button impose une hauteur de contrôle (36 px) : sans ceci, chaque cours était
+           coupé à cette hauteur quelle que soit sa durée (une heure et deux heures se ressemblaient, la
+           3e ligne était tronquée). Le bloc prend la hauteur que lui donne son horaire (ReprojeterGrille). -->
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="2" />
@@ -130,6 +142,28 @@
           </controls:Banner.Margin>
         </controls:Banner>
 
+        <!-- Cours que « Dupliquer ce jour vers… » n'a pas pu copier, avec la raison de chacun
+             (Point 8.4). -->
+        <controls:Banner Classes="warn"
+                          IsVisible="{Binding MessageProbleme, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageProbleme}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- Points 8.3 / 8.5 : des cours affichés se gênent (bordure rouge sur chacun). -->
+        <controls:Banner Classes="warn"
+                          IsVisible="{Binding AvertissementConflits, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Title="Conflit dans l'emploi du temps"
+                          Text="{Binding AvertissementConflits}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -186,11 +220,45 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:JourColonneEdt">
                       <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                        <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                          <TextBlock.Margin>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                          </TextBlock.Margin>
-                        </TextBlock>
+                        <Grid>
+                          <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
+                            <TextBlock.Margin>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
+                            </TextBlock.Margin>
+                          </TextBlock>
+
+                          <!-- « Dupliquer ce jour vers… » (Point 8.4) : visible seulement si la
+                               colonne a des cours. Le menu liste les six autres jours ; le
+                               ElementName vise la racine de la vue car le Popup du Flyout vit
+                               dans un arbre visuel séparé (même raison que MatieresListeView). -->
+                          <Button Classes="ghost icon sm" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  IsVisible="{Binding !!Blocs.Count}"
+                                  ToolTip.Tip="Dupliquer ce jour vers…">
+                            <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <TextBlock Classes="xs muted" Text="Dupliquer ce jour vers…">
+                                    <TextBlock.Margin>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
+                                    </TextBlock.Margin>
+                                  </TextBlock>
+                                  <ItemsControl ItemsSource="{Binding Cibles}">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate DataType="vm:CibleDuplicationJour">
+                                        <Button Classes="dropdown-item" Click="SurClicCibleDuplication"
+                                                Command="{Binding ((vm:EmploiDuTempsViewModel)DataContext).DupliquerJourCommand, ElementName=RacineEmploiDuTemps}"
+                                                CommandParameter="{Binding}">
+                                          <TextBlock Text="{Binding Libelle}" />
+                                        </Button>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
+                        </Grid>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -273,6 +341,8 @@
                                       Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
                                       CommandParameter="{Binding Id}">
                                 <Border Classes="bloc-creneau"
+                                        Classes.conflit="{Binding AConflit}"
+                                        ToolTip.Tip="{Binding InfoConflit}"
                                         Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
                                         Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
                                         Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
@@ -280,11 +350,17 @@
                                   <Border.Padding>
                                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
                                   </Border.Padding>
-                                  <StackPanel Spacing="0">
-                                    <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                                    <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                                  </StackPanel>
+                                  <Grid>
+                                    <StackPanel Spacing="0">
+                                      <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
+                                      <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
+                                      <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                                    </StackPanel>
+                                    <controls:Icon Data="{DynamicResource IconAlertCircle}" Size="{DynamicResource IconXs}"
+                                                   Foreground="{DynamicResource DangerBrush}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                   IsVisible="{Binding AConflit}" />
+                                  </Grid>
                                 </Border>
                               </Button>
                             </DataTemplate>

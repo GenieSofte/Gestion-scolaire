@@ -34,7 +34,7 @@ public sealed class ServiceClassesLocal : IClasseRepository
         var classe = new Classe(
             ConfigurationClient.Actuelle.EtablissementId,
             requete.Nom, requete.NiveauClasseId, requete.AnneeScolaireId,
-            (Cycle)requete.Cycle, (TypeEnseignement)requete.TypeEnseignement, requete.FiliereId, requete.Capacite);
+            (Cycle)requete.Cycle, (TypeEnseignement)requete.TypeEnseignement, requete.FiliereId, requete.Capacite, requete.Salle);
 
         repository.Ajouter(classe);
         await contexte.SaveChangesAsync(ct);

@@ -426,14 +426,15 @@
               </StackPanel>
             </Border>
 
-            <!-- "Emploi du temps" (:191-195). Texte de résumé démonstratif
-                 (aucune donnée de volume horaire agrégée n'est calculée par
-                 cette tâche) ; le bouton, lui, navigue réellement
-                 (2026-09-20) vers l'emploi du temps de cette classe. -->
+            <!-- "Emploi du temps" (:191-195). Résumé calculé depuis les vrais
+                 créneaux de la classe (Point 7.1 de l'audit, 2026-10-22) : il
+                 s'agissait d'un texte figé, identique pour toutes les classes ;
+                 le bouton navigue vers l'emploi du temps de cette classe
+                 (2026-09-20). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Emploi du temps" />
-                <TextBlock Classes="small" Text="20 h de cours par semaine, du lundi au vendredi.">
+                <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ResumeEmploiDuTemps}">
                   <TextBlock.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"

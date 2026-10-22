@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -43,11 +44,13 @@ public class ModifierClasseViewModelTests
     {
         public List<CreerAffectationEnseignantApiRequest> Creations { get; } = [];
         public List<Guid> Archivages { get; } = [];
+        public Guid? MatiereEnEchec { get; set; }
 
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
         {
+            if (requete.MatiereId == MatiereEnEchec) throw new AppelApiEchoueException("Matière indisponible.");
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
         }
@@ -64,18 +67,31 @@ public class ModifierClasseViewModelTests
     private static readonly Guid IdAnnee = Guid.NewGuid();
     private static readonly Guid IdEnseignant = Guid.NewGuid();
     private static readonly Guid IdMatiere = Guid.NewGuid();
+    private static readonly Guid IdMatiereFrancais = Guid.NewGuid();
+    private static readonly Guid IdAutreEnseignant = Guid.NewGuid();
 
     private static ClasseCarte CreerCarte() => new(
         IdClasse, "4ème C", CycleApi.College, TypeEnseignementApi.General, 30, "Salle 4",
         IdNiveau, IdAnnee, null, null, null, null, 25);
 
+    private static AffectationEnseignantApiDto Existante(Guid matiereId, Guid enseignantId, bool titulaire = false) =>
+        new(Guid.NewGuid(), enseignantId, IdClasse, matiereId, IdAnnee, null, null, titulaire);
+
     private static ModifierClasseViewModel CreerViewModel(
-        FakeClasseRepository? classes = null, FakeAffectationRepository? affectations = null, ClasseCarte? carte = null) => new(
+        FakeClasseRepository? classes = null, FakeAffectationRepository? affectations = null, ClasseCarte? carte = null,
+        IReadOnlyList<AffectationEnseignantApiDto>? existantes = null) => new(
         carte ?? CreerCarte(),
-        [new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null)],
-        [new MatiereApiDto(IdMatiere, "Mathématiques", null)],
+        [
+            new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null),
+            new EnseignantApiDto(IdAutreEnseignant, "Moussa", "Abdou", Guid.NewGuid(), true, null, null, null, null, null),
+        ],
+        [new MatiereApiDto(IdMatiere, "Mathématiques", null), new MatiereApiDto(IdMatiereFrancais, "Français", null)],
+        existantes ?? [],
         classes ?? new FakeClasseRepository(),
         affectations ?? new FakeAffectationRepository());
+
+    private static LigneMatiereEnseignee Ligne(ModifierClasseViewModel vm, Guid matiereId) =>
+        vm.Matieres.Lignes.Single(l => l.Matiere.Id == matiereId);
 
     [Fact]
     public void LaValidationEstVivanteDesLaFrappe()
@@ -122,16 +138,27 @@ public class ModifierClasseViewModelTests
     }
 
     [Fact]
-    public void MatiereDevientObligatoireSeulementSiUnProfesseurEstSelectionne()
+    public void LesMatieresEnseigneesPartentDesAffectationsExistantes()
     {
-        var vm = CreerViewModel();
-        Assert.Null(vm.MatiereErreur);
+        var vm = CreerViewModel(existantes: [Existante(IdMatiere, IdEnseignant, titulaire: true), Existante(IdMatiereFrancais, IdAutreEnseignant)]);
 
-        vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
-        Assert.Equal("La matière est obligatoire pour assigner un titulaire.", vm.MatiereErreur);
+        Assert.True(Ligne(vm, IdMatiere).EstCochee);
+        Assert.Equal(IdEnseignant, Ligne(vm, IdMatiere).Enseignant!.Id);
+        Assert.True(Ligne(vm, IdMatiereFrancais).EstCochee);
+        Assert.Same(Ligne(vm, IdMatiere), vm.Matieres.Titulaire);
+    }
 
-        vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
-        Assert.Null(vm.MatiereErreur);
+    [Fact]
+    public async Task UneMatiereCocheeSansEnseignantBloqueLEnregistrement()
+    {
+        var classes = new FakeClasseRepository();
+        var vm = CreerViewModel(classes);
+        Ligne(vm, IdMatiere).EstCochee = true;
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Empty(classes.Modifications);
+        Assert.Equal("Choisissez l'enseignant de cette matière.", Ligne(vm, IdMatiere).Erreur);
     }
 
     [Fact]
@@ -169,63 +196,105 @@ public class ModifierClasseViewModelTests
     }
 
     [Fact]
-    public async Task EnregistrerAssigneUnNouveauTitulaireSiLaSelectionDiffereDeLActuelle()
+    public async Task EnregistrerCreeLAffectationDesMatieresCocheesEtDuTitulaire()
     {
         var affectations = new FakeAffectationRepository();
         var vm = CreerViewModel(affectations: affectations);
-        vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
-        vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+        Ligne(vm, IdMatiere).EstCochee = true;
+        Ligne(vm, IdMatiere).Enseignant = Ligne(vm, IdMatiere).Enseignants.Single(e => e.Id == IdEnseignant);
+        Ligne(vm, IdMatiereFrancais).EstCochee = true;
+        Ligne(vm, IdMatiereFrancais).Enseignant = Ligne(vm, IdMatiereFrancais).Enseignants.Single(e => e.Id == IdAutreEnseignant);
+        vm.Matieres.Titulaire = Ligne(vm, IdMatiere);
 
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
-        var requete = Assert.Single(affectations.Creations);
-        Assert.Equal(IdEnseignant, requete.EnseignantId);
-        Assert.Equal(IdMatiere, requete.MatiereId);
-        Assert.True(requete.ProfesseurPrincipal);
-        // Pas de titulaire préexistant (CreerCarte() n'en a pas) : rien à archiver.
+        Assert.Equal(2, affectations.Creations.Count);
+        var titulaire = affectations.Creations.Single(a => a.MatiereId == IdMatiere);
+        Assert.Equal(IdEnseignant, titulaire.EnseignantId);
+        Assert.True(titulaire.ProfesseurPrincipal);
+        Assert.Equal(IdClasse, titulaire.ClasseId);
+        Assert.Equal(IdAnnee, titulaire.AnneeScolaireId);
+        Assert.False(affectations.Creations.Single(a => a.MatiereId == IdMatiereFrancais).ProfesseurPrincipal);
         Assert.Empty(affectations.Archivages);
     }
 
     /// <summary>Correctif du Point 7.3 de l'audit (2026-10-19, bug « changer l'enseignant/
-    /// la matière d'une classe n'est pas pris en compte ») : reproduit exactement la cause
-    /// racine documentée — avant ce correctif, changer de titulaire créait une nouvelle
-    /// affectation SANS jamais désactiver l'ancienne, laissant deux affectations
-    /// ProfesseurPrincipal=true vraies pour la même classe (rechargement non déterministe).
-    /// Vérifie que l'ancienne affectation (TitulaireAffectationId) est désormais archivée
-    /// AVANT la création de la nouvelle.</summary>
+    /// la matière d'une classe n'est pas pris en compte ») : avant ce correctif, changer de
+    /// titulaire créait une nouvelle affectation SANS jamais désactiver l'ancienne, laissant deux
+    /// affectations ProfesseurPrincipal=true vraies pour la même classe (rechargement non
+    /// déterministe). L'ancienne affectation est archivée et la nouvelle prend sa place.</summary>
     [Fact]
-    public async Task EnregistrerArchiveLAncienneAffectationAvantDeCreerLaNouvelle()
+    public async Task ChangerLEnseignantArchiveLAncienneAffectationEtCreeLaNouvelle()
     {
-        var idAncienneAffectation = Guid.NewGuid();
-        var idAutreEnseignant = Guid.NewGuid();
-        var carte = new ClasseCarte(
-            IdClasse, "4ème C", CycleApi.College, TypeEnseignementApi.General, 30, "Salle 4",
-            IdNiveau, IdAnnee, idAutreEnseignant, "Ancien Titulaire", IdMatiere, "Mathématiques", 25,
-            estSupprime: false, titulaireAffectationId: idAncienneAffectation);
+        var ancienne = Existante(IdMatiere, IdAutreEnseignant, titulaire: true);
         var affectations = new FakeAffectationRepository();
-        var vm = CreerViewModel(affectations: affectations, carte: carte);
-        vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
-        vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+        var vm = CreerViewModel(affectations: affectations, existantes: [ancienne]);
+        Ligne(vm, IdMatiere).Enseignant = Ligne(vm, IdMatiere).Enseignants.Single(e => e.Id == IdEnseignant);
 
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
-        Assert.Equal(idAncienneAffectation, Assert.Single(affectations.Archivages));
+        Assert.Equal(ancienne.Id, Assert.Single(affectations.Archivages));
         var requete = Assert.Single(affectations.Creations);
         Assert.Equal(IdEnseignant, requete.EnseignantId);
+        Assert.True(requete.ProfesseurPrincipal);
     }
 
     [Fact]
-    public async Task EnregistrerNAssigneRienSiLeTitulaireNAPasChange()
+    public async Task EnregistrerNeToucheAucuneAffectationSiRienNAChange()
     {
-        var carte = new ClasseCarte(
-            IdClasse, "4ème C", CycleApi.College, TypeEnseignementApi.General, 30, "Salle 4",
-            IdNiveau, IdAnnee, IdEnseignant, "Halima Issoufou", IdMatiere, "Mathématiques", 25);
         var affectations = new FakeAffectationRepository();
-        var vm = CreerViewModel(affectations: affectations, carte: carte);
+        var vm = CreerViewModel(affectations: affectations, existantes: [Existante(IdMatiere, IdEnseignant, titulaire: true)]);
 
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.Empty(affectations.Creations);
+        Assert.Empty(affectations.Archivages);
+    }
+
+    [Fact]
+    public async Task UneMatiereEnEchecLaisseLaModaleOuverteEtUnNouvelEssaiNeDupliqueRien()
+    {
+        var classes = new FakeClasseRepository();
+        var affectations = new FakeAffectationRepository { MatiereEnEchec = IdMatiereFrancais };
+        var vm = CreerViewModel(classes, affectations);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+        Ligne(vm, IdMatiere).EstCochee = true;
+        Ligne(vm, IdMatiere).Enseignant = Ligne(vm, IdMatiere).Enseignants.Single(e => e.Id == IdEnseignant);
+        Ligne(vm, IdMatiereFrancais).EstCochee = true;
+        Ligne(vm, IdMatiereFrancais).Enseignant = Ligne(vm, IdMatiereFrancais).Enseignants.Single(e => e.Id == IdEnseignant);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Null(resultat);
+        Assert.Equal(
+            "4ème C a été modifiée, mais certaines matières n'ont pas pu être enregistrées : Français : Matière indisponible.",
+            vm.MessageErreur);
+        Assert.Equal(IdMatiere, Assert.Single(affectations.Creations).MatiereId);
+
+        affectations.MatiereEnEchec = null;
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.True(resultat);
+        Assert.Equal(2, affectations.Creations.Count);
+        Assert.Single(affectations.Creations, a => a.MatiereId == IdMatiere);
+    }
+
+    [Fact]
+    public async Task AnnulerApresUnEnregistrementPartielSignaleQueLaClasseAChange()
+    {
+        var affectations = new FakeAffectationRepository { MatiereEnEchec = IdMatiereFrancais };
+        var vm = CreerViewModel(affectations: affectations);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+        Ligne(vm, IdMatiereFrancais).EstCochee = true;
+        Ligne(vm, IdMatiereFrancais).Enseignant = Ligne(vm, IdMatiereFrancais).Enseignants[0];
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+        vm.AnnulerCommand.Execute(null);
+
+        // La classe a déjà été modifiée : l'appelant doit recharger ses données.
+        Assert.True(resultat);
     }
 
     [Fact]

@@ -96,7 +96,7 @@ public class ClassesListeViewModelArchivageTests
         var repo = new FakeClasseRepository();
         var vm = new ClassesListeViewModel(
             repo, new FakeAffectationRepository(), new FakeInscriptionRepository(),
-            new FakeMatiereRepository(), new FakeEnseignantRepository());
+            new FakeMatiereRepository(), new FakeEnseignantRepository(), new DepotAnneesScolairesVide());
         return (vm, repo);
     }
 

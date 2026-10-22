@@ -137,7 +137,7 @@ public class ClassesFicheViewModelArchivageTests
         return new ClassesFicheViewModel(
             new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
             new FakeEnseignantRepository(), new FakeEleveRepository(), classes,
-            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository());
+            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
     }
 
     [Fact]
