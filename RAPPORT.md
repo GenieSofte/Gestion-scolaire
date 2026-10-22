@@ -10501,4 +10501,70 @@ Les colonnes du lot 2 (catégorie des types, ordre, groupe et nature des matièr
   - PDF : 6 pages A4 (595 × 842 pt), 238 Ko, titre « Bulletins de Terminale D — Semestre 1 2025-2026 » dans les propriétés ;
   - Word : 69 Ko, 6 pages A4 une fois converti par LibreOffice ;
   - la première page de chacun a été comparée à l'écran ; fichiers et captures des deux menus envoyés à l'utilisateur.
-- **Rien n'est commité.**
+- **Commité et poussé** (2026-10-22, à la demande de l'utilisateur) sur `integration/fusion-2026-09-22`, en quatre commits : `b857f14` (code et tests des §111 à §117), `98dbd24` (dashboard de contrôle), `8e362f8` (script de peuplement complet, `.gitignore`), `0e34de3` (RAPPORT, maquettes, prototypes, recommandations). Les tests n'ont pas été relancés juste avant le commit : les résultats restent ceux de ce paragraphe.
+
+## 118. Classes stables, puis emploi du temps : matières multiples, « Dupliquer l'année », disponibilités, duplication de jour, carte de la fiche classe (2026-10-22)
+
+**Demande** : « laisse les point bloquer 1 et 2 apres. fait les points : 3. Points 7.2 et 7.4 (créer une classe avec plusieurs matières, « Dupliquer 2025-2026 »). […] 4. Point 8 (disponibilités, aération, duplication de colonne, tableau moderne). Vérifier aussi le 8.6 (export mélangé), absent du journal. 5. Point 7.1, carte « Emploi du temps » de la fiche classe. Elle dépend du Point 8. »
+
+Les décisions suivent `PLAN/RECOMMANDATIONS.md` (Points 7.2 à 7.4, Point 8). Les Points 4, 3.1 (B) et 5.1 restent bloqués sur les questions Q3 à Q6 : non touchés.
+
+### 118.1 Point 7.4 — « Dupliquer {année} »
+- Le bouton n'est plus figé sur « 2025-2026 » : son libellé vient de l'année source. **Source** = l'année en cours (celle qui contient la date du jour ; entre deux années, la dernière commencée). **Cible** = la première année qui commence après elle. Sans cible, le bouton est grisé et dit pourquoi.
+- Sont copiées les classes **actives** (niveau, cycle, type d'enseignement, filière, capacité, salle) avec leurs matières et enseignants, **titulaire compris**. Les élèves ne sont jamais copiés.
+- Une affectation dont la matière est archivée ou l'enseignant inactif n'est pas reprise (comptée dans le bilan).
+- Une classe qui existe déjà dans l'année cible (même nom, sans casse ni espaces, archivée ou non) est ignorée : **relancer la duplication ne crée jamais de doublon**.
+- Tout passe par les dépôts de « Nouvelle classe » et « Modifier » : droits, audit et synchronisation sont ceux de la création normale. Une erreur sur une classe ou une affectation est consignée sans arrêter les suivantes. Le bilan est en français, sans texte technique.
+- Code : `Services/DuplicationStructureAnnee.cs`, `Services/ErreursOperation.cs` (tri commun des erreurs d'une opération groupée), `ClassesListeViewModel` (`DupliquerAnneeAsync`, `PeutDupliquer`, `RaisonDupliquerIndisponible`).
+
+### 118.2 Points 7.2 / 7.3 — une classe a plusieurs matières
+- **« Matières enseignées »** (`SelectionMatieresEnseignantsView`, partagée par « Nouvelle classe » et « Modifier la classe ») : une ligne par matière, une case à cocher et la liste des enseignants, grisée tant que la matière n'est pas cochée. Un message « Choisissez l'enseignant de cette matière. » s'affiche sous la ligne concernée.
+- **Le titulaire est un drapeau sur l'une des affectations**, choisi dans « Professeur principal » parmi les matières cochées. Il n'y en a **jamais deux** pour une classe, y compris quand les données en contenaient déjà deux (bug du Point 7.3).
+- **Enregistrement sûr à rejouer** (`SelectionMatieresEnseignees.AppliquerAsync`) : une affectation inchangée n'est pas touchée ; décochée ou dont l'enseignant ou le drapeau change, elle est archivée puis recréée (coefficient et heures reportés). Une erreur sur une matière n'arrête pas les autres ; un nouvel essai ne refait que le reste, sans doublon.
+- Mise en page vérifiée à trois largeurs : sous 520 px la liste des enseignants passe sous la matière ; dans la modale la liste est bornée (240 px) et défile.
+
+### 118.3 Point 8 — Emploi du temps
+- **8.6 Export CSV « mélangé »** : l'export gardait **un seul créneau par heure pleine** (le premier d'une liste non triée) et commençait à 7 h quand l'écran commence à 8 h. Maintenant : créneaux triés par heure de début, **tous** les cours d'une cellule listés (séparés par « / », préfixés de leur plage, `10h00-10h30 …`, seulement quand il y en a plusieurs), plancher à 8 h comme l'écran.
+- **8.1 Disponibilités** : la classe, l'enseignant et la salle ne peuvent plus être pris deux fois au même moment. Une seule règle (`Services/DisponibiliteCreneaux`), des messages précis (« Cette classe a déjà un cours mardi de 8h00 à 9h00. », « La salle « B12 » est déjà occupée… »).
+  - **Modale** : le conflit s'affiche en direct (bannière rouge) et « Enregistrer » est grisé ; une salle vide ne crée jamais de conflit ; la classe, jamais comparée avant, l'est.
+  - **Service local** (`ServiceCreneauxEdtLocal`, le seul chemin réellement exécuté) : refuse la création ou la modification avec ce message. C'est lui qui garantit la règle, y compris pour la duplication.
+  - **Application** (`CreneauEdtValidateur`, utilisé par l'Api) : la **salle** est maintenant vérifiée, et les messages nomment le jour et la plage. La règle existe donc à deux endroits (Client sur des DTO, Application sur des entités), avec les mêmes phrases.
+  - Pas de « forcer malgré le conflit avec justification » : la recommandation le disait optionnel, non fait.
+- **8.4 « Dupliquer ce jour vers… »** : bouton à droite du nom de chaque jour qui a des cours, avec un menu des six autres jours. Chaque cours de la colonne affichée (classe ou enseignant selon le mode) est recréé sur le jour choisi, avec la même vérification que la modale. Messages : « 3 cours copiés de lundi vers mardi. » ; les cours non copiés sont expliqués un par un (trois au plus, puis « Et N autres ») ; relancer ne crée aucun doublon.
+- **8.3 / 8.5 Conflit visible sur la grille** : un cours qui en gêne un autre a une bordure rouge, une icône d'alerte et la raison en info-bulle ; une bannière « Conflit dans l'emploi du temps » compte les cours concernés. Le calcul porte sur tous les créneaux (un enseignant pris dans une autre classe se voit aussi depuis celle-ci), donc les conflits déjà présents dans les données apparaissent.
+- **Aération / tableau** : la recommandation jugeait la mise en page correcte. La capture a montré le contraire (§118.5, hauteur des cours) : corrigé.
+
+### 118.4 Point 7.1 — carte « Emploi du temps » de la fiche classe
+Le texte « 20 h de cours par semaine, du lundi au vendredi. » était figé, identique pour toutes les classes. `ResumeEmploiDuTempsClasse` le calcule depuis les créneaux de la classe : volume (« 20 h », « 1 h 30 », « 45 min »), jours (« du lundi au vendredi » pour trois jours de suite ou plus, sinon « le lundi, le mercredi et le vendredi »). Deux cours qui se recouvrent ne comptent leur recouvrement qu'une fois. Sans créneau : « Aucun cours programmé pour le moment. » `ClassesFicheViewModel` reçoit pour cela `ICreneauEdtRepository` (nouveau paramètre de constructeur).
+**Reste du Point 7.1 inchangé** : carte « Alertes » (aucune source d'alertes dans le projet) et flèche de retour inerte.
+
+### 118.5 Bugs trouvés en route
+- **La salle d'une classe était perdue à la création** (`ServiceClassesLocal` ne passait pas `Salle` au constructeur de `Classe`). Confirmé par un test rouge, corrigé.
+- **Les cours de la grille étaient tronqués à 36 px** : le thème impose `Height = ControlH` à tout `Button`, et le style du bloc ne le neutralisait pas. Un cours d'une heure et un de deux heures avaient la même hauteur, la 3ᵉ ligne (la plage) était coupée. Vu sur une capture, corrigé dans le style du bloc ; un test mesure la hauteur rendue (≈ 80 px pour une heure, ≈ 164 px pour deux) et échoue sans le correctif (34 px mesurés).
+- **La grille revenait à la première classe après chaque action** (« Nouveau créneau », « Modifier », « Archiver ») : `ChargerAsync` réinitialisait la sélection. Elle est conservée, ce qui était indispensable pour afficher le résultat d'une duplication.
+- Erreurs de mise en route des lots 7.2/7.4, toutes corrigées : XAML cassé après le retrait de propriétés du ViewModel (AVLN2000), type de données erroné dans la liste des enseignants, inférence `[]` / `IReadOnlyList`, sélecteur de style qui ne s'appliquait pas à l'écran étroit, défilement imbriqué dans la modale, double point dans les messages d'échec concaténés.
+
+### 118.6 Limites et points à savoir
+- **Postes hors ligne** : chaque poste vérifie la disponibilité sur **sa** base. Deux postes peuvent créer chacun un cours en conflit ; il apparaîtra en rouge après synchronisation. Non vérifié par un test de synchronisation.
+- Un cours **déjà en conflit** dans les données n'est pas bloqué en lecture : il est signalé en rouge. Pour le modifier, il faut résoudre le conflit (changer la salle seule d'un cours dont l'enseignant est pris ailleurs est refusé tant qu'il n'est pas résolu).
+- « Dupliquer ce jour » n'est pas masqué pour qui n'a pas la permission de créer un créneau : chaque copie est alors refusée avec le message de droits, comme « Nouveau créneau ».
+- À 700 px de large, les actions de l'en-tête de l'emploi du temps (« Nouveau créneau ») sortent de l'écran : constaté sur capture, **antérieur à ce chantier, non corrigé**.
+- Le correctif d'export de l'§118.3 (8.6) n'est vérifié que par tests : aucun fichier CSV n'a été ouvert dans un tableur.
+
+### 118.7 Fichiers
+- **Nouveaux** (Client) : `Services/DuplicationStructureAnnee.cs`, `Services/ErreursOperation.cs`, `Services/DisponibiliteCreneaux.cs`, `ViewModels/Classes/LigneMatiereEnseignee.cs`, `SelectionMatieresEnseignees.cs`, `ResumeEmploiDuTempsClasse.cs`, `Views/Classes/SelectionMatieresEnseignantsView.axaml(.cs)`.
+- **Modifiés** : `ServiceClassesLocal`, `ServiceCreneauxEdtLocal`, `ClassesListeViewModel`, `ClassesNouveauViewModel`, `ModifierClasseViewModel`, `ClassesFicheViewModel`, `CreneauEdtViewModel`, `EmploiDuTempsViewModel`, `ModeleGrilleEdt`, les vues `ClassesListeView`, `ClassesNouveauView`, `ModifierClasseView`, `ClassesFicheView`, `CreneauEdtView`, `EmploiDuTempsView(.cs)` ; **Application** : `CreneauEdtValidateur`, `CreerCreneauHandler`, `ModifierCreneauHandler`.
+- **Aucune migration**, aucun changement d'Api ni de permission.
+
+### 118.8 Tests (méthodes de test ; les `Theory` comptent pour une)
+- Lots 7.2 / 7.4 : `DuplicationStructureAnneeTests` (10), `ClassesListeViewModelDuplicationTests` (8), `SelectionMatieresEnseigneesTests` (17), `ClassesNouveauViewModelTests` (11) et `ModifierClasseViewModelTests` (16) réécrits, +1 sur `ServiceClassesLocalDroitsTests` (la salle).
+- Point 8 : `DisponibiliteCreneauxTests` (11), `ServiceCreneauxEdtLocalConflitsTests` (5, base SQLite réelle), `EmploiDuTempsDuplicationEtConflitsTests` (11, dont le rendu de hauteur), `EmploiDuTempsViewModelTests` (+3, export), `CreneauEdtViewModelTests` (+4, conflit bloquant), `CreneauEdtValidateurTests` (+3, Application).
+- Point 7.1 : `ResumeEmploiDuTempsClasseTests` (9), `ClassesFicheViewModelTests` (+2) ; 8 appels du constructeur de `ClassesFicheViewModel` mis à jour (`DepotCreneauxFixe`).
+- Les tests de conflit, de duplication et d'export ont été écrits avant le code ; les nouveaux tests de la modale ne se compilaient pas avant l'ajout de `PeutEnregistrer` (rouge par compilation, pas par exécution).
+
+### 118.9 Résultats de vérification
+- **Passes ciblées** : export `EmploiDuTempsViewModelTests` 8/8 (2 rouges avant le correctif) ; `ServiceCreneauxEdtLocal*` 11/11 (4 rouges avant) ; modale + emploi du temps + disponibilités + pilote DI 36/36 ; `EmploiDuTempsDuplicationEtConflitsTests` 11/11 ; **Application, créneaux 34/34**.
+- **Suite complète du client** (13 min 58 s) : 2 309 tests, **2 307 réussis**, 1 ignoré (`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`, le même qu'avant), **1 échec** : `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, l'échec déjà documenté aux §112.5 et §117.5 (démarrage à froid du moteur de rendu), sans lien avec ce chantier. Avant : 2 216 réussis, même échec ; soit +91 tests réussis.
+- **Suite Application complète** : 568 / 568 réussis.
+- **Non lancés** : `GenieSoft.Api.Tests` (le validateur Application est appelé par l'Api ; seuls ses tests unitaires et ceux des handlers ont tourné) et l'application de bureau (non recompilée après ces changements ; le projet `GenieSoft.Client` compile sans erreur).
+- **Non commité** : tout ce chantier est dans l'arbre de travail, rien n'a été commité ni poussé (pas de demande).

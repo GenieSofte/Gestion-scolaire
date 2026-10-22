@@ -185,6 +185,8 @@ L'audit proposait deux correctifs, dans l'ordre : (1) un correctif minimal du bu
 
 **Commits** : `953ebdc` (Application/Api), `5a1575a` (Client).
 
+**Mise à jour 2026-10-22** : le correctif de fond du 7.3, le Point 7.2 et le Point 7.4 sont faits (section « Points 7.2, 7.3 (fond), 7.4 » plus bas, `RAPPORT.md` §118) ; les doublons de titulaire déjà en base sont désormais ramenés à un seul à l'enregistrement d'une classe. Le détail ci-dessous date du 2026-10-19.
+
 **Reste à faire (hors périmètre de ce correctif)** :
 - **Correctif de fond du Point 7.3** + **Point 7.2** (sélection multiple de matières à la création/modification d'une classe) : non traités, chantier UI plus large (nouvelles commandes Modifier/Retirer sur `AffectationEnseignant`, refonte du formulaire).
 - **Données déjà en doublon** : si deux affectations `ProfesseurPrincipal=true` non archivées existaient déjà pour une même classe avant ce correctif, elles ne sont pas nettoyées automatiquement (l'audit ne demandait pas de migration de données pour cette revue).
@@ -354,9 +356,30 @@ L'hôte de modale (`MainView.axaml`) n'imposait aucune contrainte de hauteur —
 
 **Commit** : `f3080e4`.
 
-## Autres points de l'audit (Points 4, 5.1, 7.1 reste/7.2/7.4, 8.1/8.3-8.5, 9.2, 14)
+## Points 7.2, 7.3 (fond), 7.4 — Classes : plusieurs matières, « Dupliquer l'année » — ✅ Terminé (2026-10-22, non commité)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité, 7.1 présence/appel traités ; reste 7.1 Emploi du temps (bloqué sur Point 8), 7.2, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 (traité intégralement — 13.1 assignation multi-périodes/paiement groupé backend, UI de "Enregistrer un paiement" différée ; 13.2 traçabilité, périmètre simplifié) → Point 2 (lot 1 traité — rendu piloté par gabarit ; reste lots 2-3 et le mode de moyenne finale) → Point 14.
+- **7.2 / 7.3 (fond)** : « Matières enseignées » partagé par « Nouvelle classe » et « Modifier la classe » (`SelectionMatieresEnseignees`, `SelectionMatieresEnseignantsView`) ; le titulaire est un drapeau sur une affectation, jamais deux par classe ; enregistrement rejouable sans doublon. Corrige aussi la **salle perdue** à la création d'une classe (`ServiceClassesLocal`).
+- **7.4** : bouton « Dupliquer {année source} » (source = année en cours, cible = la suivante), classes actives + matières + enseignants + titulaire, jamais les élèves, jamais de doublon en relançant (`DuplicationStructureAnnee`).
+- Détail, décisions, bugs et tests : `RAPPORT.md` §118.1, §118.2, §118.5, §118.8.
+
+## Point 8 — Emploi du temps : export, disponibilités, duplication de jour, conflits visibles — ✅ Terminé (2026-10-22, non commité)
+
+- **8.6** export CSV : tous les cours d'une cellule, triés, plancher 8 h comme l'écran.
+- **8.1** classe + enseignant + salle bloquants avec message précis : modale (bouton grisé), `ServiceCreneauxEdtLocal` (garde-fou réel), `CreneauEdtValidateur` côté Application (salle ajoutée). Règle Client : `DisponibiliteCreneaux`.
+- **8.4** « Dupliquer ce jour vers… » (menu par colonne), même contrôle de disponibilité, rejouable sans doublon.
+- **8.3 / 8.5** cours en conflit : bordure rouge, icône, info-bulle, bannière de synthèse.
+- **Corrigés en route** : cours tronqués à 36 px dans la grille (thème de `Button`), sélection perdue après chaque action.
+- **Limites** : contrôle par poste hors ligne (conflit possible entre postes, visible en rouge après synchronisation) ; en-tête de la page débordant à 700 px (antérieur). Voir `RAPPORT.md` §118.3, §118.5, §118.6.
+
+## Point 7.1 (reste) — carte « Emploi du temps » de la fiche classe — ✅ Terminé (2026-10-22, non commité)
+
+Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse`) : volume horaire de la semaine et jours occupés. Restent du Point 7.1 : carte « Alertes » (aucune source d'alertes dans le projet) et flèche de retour inerte. Voir `RAPPORT.md` §118.4.
+
+## Autres points de l'audit (Points 4, 5.1, 9.2, 14)
+
+⏳ **Reste** : Point 4 (bloqué sur Q4), Point 3.1 B (bloqué sur Q3), Point 5.1 (bloqué sur Q5), Q6, Point 2 lots 2-3 et mode de moyenne finale, Point 14, Point 9.2 (aucun correctif requis). Les Points 7.1 (EDT), 7.2, 7.4, 8.1 et 8.3 à 8.6 sont traités ci-dessus.
+
+*(Texte d'origine de ce paragraphe, daté du 2026-10-20, conservé pour l'historique :)* ⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité, 7.1 présence/appel traités ; reste 7.1 Emploi du temps (bloqué sur Point 8), 7.2, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 (traité intégralement — 13.1 assignation multi-périodes/paiement groupé backend, UI de "Enregistrer un paiement" différée ; 13.2 traçabilité, périmètre simplifié) → Point 2 (lot 1 traité — rendu piloté par gabarit ; reste lots 2-3 et le mode de moyenne finale) → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
