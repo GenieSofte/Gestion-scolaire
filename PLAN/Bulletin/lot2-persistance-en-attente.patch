@@ -1,0 +1,406 @@
+diff --git a/src/GenieSoft.Domain/Entities/GabaritBulletin.cs b/src/GenieSoft.Domain/Entities/GabaritBulletin.cs
+index caf064d..6fec924 100644
+--- a/src/GenieSoft.Domain/Entities/GabaritBulletin.cs
++++ b/src/GenieSoft.Domain/Entities/GabaritBulletin.cs
+@@ -1,8 +1,13 @@
++using GenieSoft.Domain.Bulletins;
+ using GenieSoft.Domain.Common;
+ using GenieSoft.Domain.Exceptions;
+ 
+ namespace GenieSoft.Domain.Entities;
+ 
++/// <summary>Modèle de bulletin (RAPPORT.md §114.6.1). Chaque ligne est UNE version : un bulletin garde la version qui l'a
++/// produit (<see cref="Bulletin.GabaritBulletinId"/>), et les versions d'un même modèle partagent <see cref="FamilleId"/>.
++/// La définition typée (<see cref="Definition"/>, JSON) remplace <see cref="EnteteHtml"/>, <see cref="PiedPageHtml"/> et
++/// <see cref="ConfigurationMisePage"/>, qui ne sont plus lus.</summary>
+ public sealed class GabaritBulletin : EntiteBase, IEntiteHybrideEtablissement
+ {
+     public string Nom { get; private set; } = null!;
+@@ -14,6 +19,25 @@ public sealed class GabaritBulletin : EntiteBase, IEntiteHybrideEtablissement
+     public Guid? EtablissementId { get; private set; }
+     public bool ValidationAvantPublication { get; private set; }
+ 
++    /// <summary>Définition typée, JSON versionné (<see cref="DefinitionModeleBulletin"/>). Null sur une ligne d'avant le
++    /// lot 2 jamais réenregistrée.</summary>
++    public string? Definition { get; private set; }
++
++    /// <summary>Numéro de version dans la famille (1, 2…).</summary>
++    public int Version { get; private set; } = 1;
++
++    /// <summary>Identifiant commun à toutes les versions d'un modèle ; null sur une ligne d'avant le lot 2 (sa famille est
++    /// alors son propre identifiant, voir <see cref="Famille"/>).</summary>
++    public Guid? FamilleId { get; private set; }
++
++    /// <summary>Version remplacée par une plus récente, ou modèle retiré : plus proposé, toujours lisible.</summary>
++    public bool Archive { get; private set; }
++
++    public Guid Famille => FamilleId ?? Id;
++
++    /// <summary>La définition lue, ou null si elle est absente ou illisible.</summary>
++    public DefinitionModeleBulletin? DefinitionTypee => DefinitionModeleBulletin.Lire(Definition);
++
+     private GabaritBulletin()
+     {
+     }
+@@ -41,4 +65,90 @@ public sealed class GabaritBulletin : EntiteBase, IEntiteHybrideEtablissement
+         ValidationAvantPublication = validationAvantPublication;
+         DateCreation = DateTime.UtcNow;
+     }
++
++    /// <summary>Nouveau modèle propre à un établissement (création ou duplication), version 1.</summary>
++    public static GabaritBulletin CreerModele(string nom, DefinitionModeleBulletin definition, Guid etablissementId)
++    {
++        var modele = new GabaritBulletin(nom, null, null, null, false, false, etablissementId, true)
++        {
++            Definition = definition.Serialiser(),
++        };
++        modele.FamilleId = modele.Id;
++        return modele;
++    }
++
++    /// <summary>Modifie cette version sur place : seulement si aucun bulletin validé ne l'utilise (sinon,
++    /// <see cref="NouvelleVersion"/>). Les modèles fournis par GénieSchool ne se modifient pas : on les duplique.</summary>
++    public void Modifier(string nom, DefinitionModeleBulletin definition, DateTime maintenant)
++    {
++        GarderModifiable();
++        ValiderNom(nom);
++
++        Nom = nom.Trim();
++        Definition = definition.Serialiser();
++        MarquerModifie(maintenant);
++    }
++
++    /// <summary>Version suivante du même modèle, quand celle-ci est déjà utilisée par des bulletins validés : la version
++    /// actuelle est archivée (les anciens bulletins la gardent), la nouvelle prend sa place. Le statut « par défaut » se
++    /// transfère dans un second temps (<see cref="RetirerParDefaut"/> puis <see cref="DefinirParDefaut"/>), pour ne jamais
++    /// avoir deux modèles par défaut en même temps.</summary>
++    public GabaritBulletin NouvelleVersion(string nom, DefinitionModeleBulletin definition, DateTime maintenant)
++    {
++        GarderModifiable();
++        ValiderNom(nom);
++
++        var suivante = new GabaritBulletin(nom.Trim(), null, null, null, false, false, EtablissementId, ValidationAvantPublication)
++        {
++            Definition = definition.Serialiser(),
++            Version = Version + 1,
++            FamilleId = Famille,
++        };
++        Archive = true;
++        MarquerModifie(maintenant);
++        return suivante;
++    }
++
++    /// <summary>Retire le modèle des choix proposés. Il reste lisible pour les bulletins qui l'ont utilisé.</summary>
++    public void Archiver(DateTime maintenant)
++    {
++        if (Systeme)
++            throw new DomainException("Un modèle fourni par GénieSchool ne peut pas être archivé.");
++
++        Archive = true;
++        ParDefaut = false;
++        MarquerModifie(maintenant);
++    }
++
++    public void RetirerParDefaut(DateTime maintenant)
++    {
++        ParDefaut = false;
++        MarquerModifie(maintenant);
++    }
++
++    public void DefinirParDefaut(DateTime maintenant)
++    {
++        if (Systeme)
++            throw new DomainException("Un modèle fourni par GénieSchool ne peut pas devenir le modèle par défaut d'un établissement : dupliquez-le.");
++        if (Archive)
++            throw new DomainException("Un modèle archivé ne peut pas devenir le modèle par défaut.");
++
++        ParDefaut = true;
++        MarquerModifie(maintenant);
++    }
++
++    private void GarderModifiable()
++    {
++        if (Systeme)
++            throw new DomainException("Un modèle fourni par GénieSchool ne se modifie pas : dupliquez-le, puis modifiez la copie.");
++        if (Archive)
++            throw new DomainException("Une version archivée d'un modèle ne se modifie plus.");
++    }
++
++    private static void ValiderNom(string nom)
++    {
++        if (string.IsNullOrWhiteSpace(nom))
++            throw new DomainException("Le nom du modèle est obligatoire.");
++        Garde.Longueur(nom.Trim(), ReglesModeleBulletin.LongueurNomMax, "Le nom du modèle");
++    }
+ }
+diff --git a/src/GenieSoft.Domain/Entities/Matiere.cs b/src/GenieSoft.Domain/Entities/Matiere.cs
+index 6a14c57..20fa5f8 100644
+--- a/src/GenieSoft.Domain/Entities/Matiere.cs
++++ b/src/GenieSoft.Domain/Entities/Matiere.cs
+@@ -1,4 +1,5 @@
+ using GenieSoft.Domain.Common;
++using GenieSoft.Domain.Enums;
+ using GenieSoft.Domain.Exceptions;
+ 
+ namespace GenieSoft.Domain.Entities;
+@@ -8,6 +9,17 @@ public sealed class Matiere : EntiteEtablissement
+     public string Nom { get; private set; } = null!;
+     public string? Code { get; private set; }
+ 
++    /// <summary>Place de la matière sur le bulletin (croissante ; RAPPORT.md §114.6.10).</summary>
++    public int OrdreBulletin { get; private set; }
++
++    /// <summary>Groupe facultatif (« Lettres », « Sciences ») pour des sous-totaux sur le bulletin.</summary>
++    public string? GroupeBulletin { get; private set; }
++
++    /// <summary>Rôle dans le calcul : normale, conduite, EPS ou facultative.</summary>
++    public NatureMatiere Nature { get; private set; }
++
++    public const int LongueurGroupeBulletinMax = 60;
++
+     private Matiere()
+     {
+     }
+@@ -37,4 +49,19 @@ public sealed class Matiere : EntiteEtablissement
+         Code = code;
+         MarquerModifie(maintenant);
+     }
++
++    /// <summary>Place, groupe et nature de la matière sur le bulletin.</summary>
++    public void DefinirPresentationBulletin(int ordre, string? groupe, NatureMatiere nature, DateTime maintenant)
++    {
++        if (ordre < 0)
++            throw new DomainException("L'ordre de la matière sur le bulletin ne peut pas être négatif.");
++        var groupePropre = string.IsNullOrWhiteSpace(groupe) ? null : groupe.Trim();
++        if (groupePropre is { Length: > LongueurGroupeBulletinMax })
++            throw new DomainException($"Le groupe de la matière ne doit pas dépasser {LongueurGroupeBulletinMax} caractères.");
++
++        OrdreBulletin = ordre;
++        GroupeBulletin = groupePropre;
++        Nature = nature;
++        MarquerModifie(maintenant);
++    }
+ }
+diff --git a/src/GenieSoft.Domain/Entities/NiveauClasse.cs b/src/GenieSoft.Domain/Entities/NiveauClasse.cs
+index 9c4650e..4ebfb2f 100644
+--- a/src/GenieSoft.Domain/Entities/NiveauClasse.cs
++++ b/src/GenieSoft.Domain/Entities/NiveauClasse.cs
+@@ -21,6 +21,11 @@ public sealed class NiveauClasse : EntiteEtablissement
+     /// nomme ses niveaux autrement.</summary>
+     public TypeExamen? TypeExamenAssocie { get; private set; }
+ 
++    /// <summary>Modèle de bulletin de ce niveau (RAPPORT.md §114.6.1) : identifiant de la FAMILLE du modèle
++    /// (<see cref="GabaritBulletin.FamilleId"/>), pour que l'affectation suive ses nouvelles versions. Null = modèle par
++    /// défaut de l'établissement.</summary>
++    public Guid? ModeleBulletinId { get; private set; }
++
+     private NiveauClasse()
+     {
+     }
+@@ -53,4 +58,11 @@ public sealed class NiveauClasse : EntiteEtablissement
+         TypeExamenAssocie = typeExamenAssocie;
+         MarquerModifie(maintenant);
+     }
++
++    /// <summary>Affecte un modèle de bulletin à ce niveau (null = revenir au modèle par défaut).</summary>
++    public void AffecterModeleBulletin(Guid? familleModeleId, DateTime maintenant)
++    {
++        ModeleBulletinId = familleModeleId;
++        MarquerModifie(maintenant);
++    }
+ }
+diff --git a/src/GenieSoft.Domain/Entities/TypeEvaluation.cs b/src/GenieSoft.Domain/Entities/TypeEvaluation.cs
+index 311e729..2aa51a5 100644
+--- a/src/GenieSoft.Domain/Entities/TypeEvaluation.cs
++++ b/src/GenieSoft.Domain/Entities/TypeEvaluation.cs
+@@ -1,4 +1,5 @@
+ using GenieSoft.Domain.Common;
++using GenieSoft.Domain.Enums;
+ using GenieSoft.Domain.Exceptions;
+ 
+ namespace GenieSoft.Domain.Entities;
+@@ -10,11 +11,16 @@ public sealed class TypeEvaluation : EntiteBase, IEntiteHybrideEtablissement
+     public bool Systeme { get; private set; }
+     public Guid? EtablissementId { get; private set; }
+ 
++    /// <summary>Famille du type (RAPPORT.md §114.6.2) : c'est elle qui rattache ses évaluations à une composante du modèle
++    /// de bulletin. « Autre » = à préciser (une évaluation « Autre » ne compte dans aucune composante, et le bulletin le signale).</summary>
++    public CategorieEvaluation Categorie { get; private set; }
++
+     private TypeEvaluation()
+     {
+     }
+ 
+-    public TypeEvaluation(string code, string libelle, bool systeme, Guid? etablissementId)
++    public TypeEvaluation(
++        string code, string libelle, bool systeme, Guid? etablissementId, CategorieEvaluation categorie = CategorieEvaluation.Autre)
+     {
+         if (string.IsNullOrWhiteSpace(code))
+             throw new DomainException("Le code du type d'évaluation est obligatoire.");
+@@ -32,11 +38,12 @@ public sealed class TypeEvaluation : EntiteBase, IEntiteHybrideEtablissement
+         Libelle = libelle;
+         Systeme = systeme;
+         EtablissementId = etablissementId;
++        Categorie = categorie;
+         DateCreation = DateTime.UtcNow;
+     }
+ 
+     /// <summary>Modifie le code/libellé. Réservé aux types propres à un établissement :
+-    /// les types système (fournis par GénieSoft) ne sont jamais modifiables.</summary>
++    /// les types système (fournis par GénieSchool) ne sont jamais modifiables.</summary>
+     public void Modifier(string code, string libelle, DateTime maintenant)
+     {
+         if (Systeme)
+@@ -50,4 +57,14 @@ public sealed class TypeEvaluation : EntiteBase, IEntiteHybrideEtablissement
+         Libelle = libelle;
+         MarquerModifie(maintenant);
+     }
++
++    /// <summary>Change la catégorie. Comme le libellé, réservé aux types propres à un établissement.</summary>
++    public void DefinirCategorie(CategorieEvaluation categorie, DateTime maintenant)
++    {
++        if (Systeme)
++            throw new DomainException("Un type d'évaluation système ne peut pas être modifié.");
++
++        Categorie = categorie;
++        MarquerModifie(maintenant);
++    }
+ }
+diff --git a/src/GenieSoft.Persistence.Commun/Configurations/GabaritBulletinConfiguration.cs b/src/GenieSoft.Persistence.Commun/Configurations/GabaritBulletinConfiguration.cs
+index 305670a..0afeb32 100644
+--- a/src/GenieSoft.Persistence.Commun/Configurations/GabaritBulletinConfiguration.cs
++++ b/src/GenieSoft.Persistence.Commun/Configurations/GabaritBulletinConfiguration.cs
+@@ -1,3 +1,4 @@
++using GenieSoft.Domain.Bulletins;
+ using GenieSoft.Domain.Entities;
+ using Microsoft.EntityFrameworkCore;
+ using Microsoft.EntityFrameworkCore.Metadata.Builders;
+@@ -26,6 +27,12 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
+     private const string ConfigurationSansRang =
+         """{"AfficherMoyenneClasseParMatiere":false,"AfficherRangParMatiere":false,"AfficherRangGlobal":false}""";
+ 
++    /// <summary>Définitions typées des modèles fournis (lot 2 du §114) : les anciens gabarits système deviennent la version 1
++    /// des deux modèles prêts à l'emploi ; « Gabarit standard », modèle par défaut, prend celle du collège / lycée.</summary>
++    private static readonly string DefinitionCollegeLycee = ModelesBulletinPrets.CollegeLycee.Serialiser();
++
++    private static readonly string DefinitionFormationProfessionnelle = ModelesBulletinPrets.FormationProfessionnelle.Serialiser();
++
+     public void Configure(EntityTypeBuilder<GabaritBulletin> builder)
+     {
+         builder.ToTable("gabarit_bulletin");
+@@ -39,6 +46,12 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
+         builder.Property(g => g.Systeme).HasColumnName("systeme").IsRequired();
+         builder.Property(g => g.EtablissementId).HasColumnName("etablissement_id");
+         builder.Property(g => g.ValidationAvantPublication).HasColumnName("validation_avant_publication").IsRequired();
++        builder.Property(g => g.Definition).HasColumnName("definition").HasColumnType("jsonb");
++        builder.Property(g => g.Version).HasColumnName("version").IsRequired().HasDefaultValue(1);
++        builder.Property(g => g.FamilleId).HasColumnName("famille_id");
++        builder.Property(g => g.Archive).HasColumnName("archive").IsRequired().HasDefaultValue(false);
++        builder.Ignore(g => g.Famille);
++        builder.Ignore(g => g.DefinitionTypee);
+         builder.Property(g => g.DateCreation).HasColumnName("date_creation").IsRequired();
+         builder.Property(g => g.DateModification).HasColumnName("date_modification");
+         builder.ConfigurerColonnesSynchronisation();
+@@ -63,13 +76,17 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
+             EstSupprime = false,
+             SupprimeLe = (DateTime?)null,
+             SupprimeParId = (Guid?)null,
+-            HorodatagesChamps = "{}"
++            HorodatagesChamps = "{}",
++            Definition = (string?)DefinitionCollegeLycee,
++            Version = 1,
++            FamilleId = (Guid?)IdGabaritSystemeParDefaut,
++            Archive = false
+         });
+ 
+         builder.HasData(new
+         {
+             Id = IdGabaritSystemeGeneralAvecRang,
+-            Nom = "Général (avec rang)",
++            Nom = ModelesBulletinPrets.NomCollegeLycee,
+             EnteteHtml = (string?)null,
+             PiedPageHtml = (string?)null,
+             ConfigurationMisePage = (string?)ConfigurationAvecRang,
+@@ -82,13 +99,17 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
+             EstSupprime = false,
+             SupprimeLe = (DateTime?)null,
+             SupprimeParId = (Guid?)null,
+-            HorodatagesChamps = "{}"
++            HorodatagesChamps = "{}",
++            Definition = (string?)DefinitionCollegeLycee,
++            Version = 1,
++            FamilleId = (Guid?)IdGabaritSystemeGeneralAvecRang,
++            Archive = false
+         });
+ 
+         builder.HasData(new
+         {
+             Id = IdGabaritSystemeProfessionnelSansRang,
+-            Nom = "Professionnel (sans rang)",
++            Nom = ModelesBulletinPrets.NomFormationProfessionnelle,
+             EnteteHtml = (string?)null,
+             PiedPageHtml = (string?)null,
+             ConfigurationMisePage = (string?)ConfigurationSansRang,
+@@ -101,7 +122,11 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
+             EstSupprime = false,
+             SupprimeLe = (DateTime?)null,
+             SupprimeParId = (Guid?)null,
+-            HorodatagesChamps = "{}"
++            HorodatagesChamps = "{}",
++            Definition = (string?)DefinitionFormationProfessionnelle,
++            Version = 1,
++            FamilleId = (Guid?)IdGabaritSystemeProfessionnelSansRang,
++            Archive = false
+         });
+     }
+ }
+diff --git a/src/GenieSoft.Persistence.Commun/Configurations/MatiereConfiguration.cs b/src/GenieSoft.Persistence.Commun/Configurations/MatiereConfiguration.cs
+index d296401..82d27fa 100644
+--- a/src/GenieSoft.Persistence.Commun/Configurations/MatiereConfiguration.cs
++++ b/src/GenieSoft.Persistence.Commun/Configurations/MatiereConfiguration.cs
+@@ -1,4 +1,5 @@
+ using GenieSoft.Domain.Entities;
++using GenieSoft.Domain.Enums;
+ using Microsoft.EntityFrameworkCore;
+ using Microsoft.EntityFrameworkCore.Metadata.Builders;
+ 
+@@ -14,6 +15,9 @@ public sealed class MatiereConfiguration : IEntityTypeConfiguration<Matiere>
+         builder.Property(m => m.EtablissementId).HasColumnName("etablissement_id").IsRequired();
+         builder.Property(m => m.Nom).HasColumnName("nom").IsRequired().HasMaxLength(100);
+         builder.Property(m => m.Code).HasColumnName("code").HasMaxLength(30);
++        builder.Property(m => m.OrdreBulletin).HasColumnName("ordre_bulletin").IsRequired().HasDefaultValue(0);
++        builder.Property(m => m.GroupeBulletin).HasColumnName("groupe_bulletin").HasMaxLength(Matiere.LongueurGroupeBulletinMax);
++        builder.Property(m => m.Nature).HasColumnName("nature").HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(NatureMatiere.Normale);
+         builder.Property(m => m.DateCreation).HasColumnName("date_creation").IsRequired();
+         builder.Property(m => m.DateModification).HasColumnName("date_modification");
+         builder.ConfigurerColonnesSynchronisation();
+diff --git a/src/GenieSoft.Persistence.Commun/Configurations/NiveauClasseConfiguration.cs b/src/GenieSoft.Persistence.Commun/Configurations/NiveauClasseConfiguration.cs
+index 9934cdc..1b38482 100644
+--- a/src/GenieSoft.Persistence.Commun/Configurations/NiveauClasseConfiguration.cs
++++ b/src/GenieSoft.Persistence.Commun/Configurations/NiveauClasseConfiguration.cs
+@@ -15,6 +15,7 @@ public sealed class NiveauClasseConfiguration : IEntityTypeConfiguration<NiveauC
+         builder.Property(n => n.Nom).HasColumnName("nom").IsRequired().HasMaxLength(50);
+         builder.Property(n => n.Cycle).HasColumnName("cycle").HasConversion<string>().HasMaxLength(20).IsRequired();
+         builder.Property(n => n.TypeExamenAssocie).HasColumnName("type_examen_associe").HasConversion<string>().HasMaxLength(20);
++        builder.Property(n => n.ModeleBulletinId).HasColumnName("modele_bulletin_id");
+         builder.Property(n => n.DateCreation).HasColumnName("date_creation").IsRequired();
+         builder.Property(n => n.DateModification).HasColumnName("date_modification");
+         builder.ConfigurerColonnesSynchronisation();
+diff --git a/src/GenieSoft.Persistence.Commun/Configurations/TypeEvaluationConfiguration.cs b/src/GenieSoft.Persistence.Commun/Configurations/TypeEvaluationConfiguration.cs
+index e7fd9ec..39bb754 100644
+--- a/src/GenieSoft.Persistence.Commun/Configurations/TypeEvaluationConfiguration.cs
++++ b/src/GenieSoft.Persistence.Commun/Configurations/TypeEvaluationConfiguration.cs
+@@ -1,4 +1,5 @@
+ using GenieSoft.Domain.Entities;
++using GenieSoft.Domain.Enums;
+ using Microsoft.EntityFrameworkCore;
+ using Microsoft.EntityFrameworkCore.Metadata.Builders;
+ 
+@@ -15,6 +16,7 @@ public sealed class TypeEvaluationConfiguration : IEntityTypeConfiguration<TypeE
+         builder.Property(t => t.Libelle).HasColumnName("libelle").IsRequired().HasMaxLength(100);
+         builder.Property(t => t.Systeme).HasColumnName("systeme").IsRequired();
+         builder.Property(t => t.EtablissementId).HasColumnName("etablissement_id");
++        builder.Property(t => t.Categorie).HasColumnName("categorie").HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(CategorieEvaluation.Autre);
+         builder.Property(t => t.DateCreation).HasColumnName("date_creation").IsRequired();
+         builder.Property(t => t.DateModification).HasColumnName("date_modification");
+         builder.ConfigurerColonnesSynchronisation();

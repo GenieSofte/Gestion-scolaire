@@ -1,0 +1,305 @@
+/* Maquettes A4 des bulletins proposés (RAPPORT.md §114.6.5).
+   Rendu : Chrome sans interface (impression PDF), puis pdftoppm (PNG).
+   Règles : quadrillage complet 0,5 pt + cadre 1 pt, chiffres à chasse fixe alignés à droite,
+   noms jamais coupés, noir et blanc d'abord, couleur seulement en accent. */
+
+@font-face { font-family: "Public Sans"; font-weight: 400; src: url("../../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-Regular.otf") format("opentype"); }
+@font-face { font-family: "Public Sans"; font-weight: 500; src: url("../../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-Medium.otf") format("opentype"); }
+@font-face { font-family: "Public Sans"; font-weight: 600; src: url("../../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-SemiBold.otf") format("opentype"); }
+@font-face { font-family: "Public Sans"; font-weight: 700; src: url("../../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-Bold.otf") format("opentype"); }
+
+:root {
+  --encre: #12211B;
+  --encre-douce: #33423B;
+  --encre-pale: #5A6B62;
+  --trait: #4A5751;
+  --trait-leger: #C9CFC9;
+  --pointille: #A9B2AC;
+  --sauge: #2D6A4F;
+  --sauge-fonce: #1E4636;
+  --sauge-teinte: #EAF2ED;
+  --creux: #F4F2EC;
+}
+
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body {
+  font-family: "Public Sans", sans-serif;
+  color: var(--encre);
+  font-size: 9.5pt;
+  line-height: 1.22;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.page {
+  width: 210mm;
+  height: 297mm;
+  padding: 9mm 12mm 7mm;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2mm;
+  overflow: hidden;
+}
+
+sup { font-size: 0.66em; line-height: 0; vertical-align: 0.45em; }
+
+/* ── En-tête ─────────────────────────────────────────────────────────── */
+.entete {
+  display: grid;
+  grid-template-columns: 18mm 1fr auto;
+  column-gap: 5mm;
+  align-items: center;
+  padding-bottom: 2.6mm;
+  border-bottom: 1.4pt solid var(--sauge);
+}
+.entete.centre { grid-template-columns: 18mm 1fr 18mm; text-align: center; }
+
+.logo {
+  width: 18mm;
+  height: 18mm;
+  border-radius: 50%;
+  border: 0.8pt dashed var(--pointille);
+  background: var(--creux);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--encre-pale);
+  line-height: 1.15;
+}
+.logo b { font-size: 7.5pt; letter-spacing: 0.14em; }
+.logo small { font-size: 5.8pt; }
+
+.admin { font-size: 8.5pt; line-height: 1.45; color: var(--encre-douce); letter-spacing: 0.02em; }
+.admin .pays { font-weight: 700; color: var(--encre); letter-spacing: 0.1em; font-size: 9pt; }
+.admin .ecole { font-weight: 700; color: var(--encre); font-size: 13.5pt; letter-spacing: 0.08em; margin-top: 0.8mm; }
+
+.annee { text-align: right; line-height: 1.25; }
+.annee .lbl { display: block; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.12em; color: var(--encre-pale); }
+.annee strong { font-size: 12.5pt; letter-spacing: 0.02em; }
+
+.etab { line-height: 1.35; }
+.etab .nom-long { font-weight: 700; font-size: 10.5pt; letter-spacing: 0.05em; text-transform: uppercase; }
+.etab .sigle { font-weight: 700; font-size: 14pt; letter-spacing: 0.14em; color: var(--sauge-fonce); margin: 0.6mm 0 0.4mm; }
+.etab .type { font-style: italic; font-size: 9pt; color: var(--encre-douce); }
+.etab .coord, .etab .arrete { font-size: 7.6pt; color: var(--encre-pale); }
+.etab .coord { margin-top: 1mm; }
+
+/* ── Titre ───────────────────────────────────────────────────────────── */
+.titre { text-align: center; }
+.titre h1 {
+  margin: 0;
+  font-size: 14pt;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--sauge-fonce);
+}
+.titre .sous-titre { font-size: 9pt; color: var(--encre-pale); letter-spacing: 0.05em; margin-top: 0.6mm; }
+
+/* ── Identité de l'élève et résultat ─────────────────────────────────── */
+.identite {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 48mm;
+  border: 1pt solid var(--encre);
+}
+.identite .bloc {
+  padding: 2.4mm 3mm;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 3mm;
+  row-gap: 1.3mm;
+  align-content: center;
+  align-items: baseline;
+}
+.identite .bloc + .bloc { border-left: 0.5pt solid var(--trait); }
+.lbl { color: var(--encre-pale); font-size: 8pt; }
+.val { font-weight: 600; }
+.val.nom { font-weight: 700; font-size: 10.5pt; letter-spacing: 0.02em; }
+
+.resultat {
+  border-left: 1pt solid var(--encre);
+  background: var(--sauge-teinte);
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+.resultat .res { display: flex; align-items: baseline; justify-content: space-between; padding: 1.6mm 3mm; }
+.resultat .res + .res { border-top: 0.5pt solid var(--trait); }
+.res .lbl { text-transform: uppercase; letter-spacing: 0.1em; font-size: 6.8pt; font-weight: 700; color: var(--sauge-fonce); }
+.res .chiffre { font-size: 15pt; font-weight: 700; }
+.res .unite { font-size: 8.5pt; font-weight: 500; color: var(--encre-pale); margin-left: 0.8mm; }
+
+/* ── Tableaux quadrillés ─────────────────────────────────────────────── */
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.grille { border: 1pt solid var(--encre); }
+.grille th, .grille td { border: 0.5pt solid var(--trait); padding: 0.95mm 2.2mm; vertical-align: middle; }
+.grille thead th {
+  background: var(--sauge-teinte);
+  font-size: 6.9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-align: center;
+  padding: 1.4mm 1.2mm;
+  border-bottom: 1pt solid var(--encre);
+}
+.grille thead th small {
+  display: block;
+  font-size: 6.4pt;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--encre-pale);
+  margin-top: 0.4mm;
+}
+.grille .g { text-align: left; }
+.grille thead th.g { padding-left: 2.2mm; }
+.grille td.n { text-align: right; padding-right: 3mm; }
+.grille td.c { text-align: center; }
+.grille td.vide { text-align: center; color: var(--encre-pale); }
+.grille td.nc { text-align: right; padding-right: 3mm; font-weight: 700; letter-spacing: 0.06em; color: var(--encre-douce); }
+.grille td.f { font-weight: 700; }
+.grille td.app { font-size: 8.8pt; }
+.grille tbody td.g { font-weight: 500; }
+
+.grille tfoot th, .grille tfoot td { background: var(--creux); }
+.grille tfoot tr:first-child th, .grille tfoot tr:first-child td { border-top: 1pt solid var(--encre); }
+.grille tfoot th { font-size: 7.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; text-align: left; }
+.grille tfoot td { font-weight: 700; }
+.grille tfoot td.info { font-weight: 500; font-size: 8.4pt; color: var(--encre-douce); }
+.grille tfoot td.info b { color: var(--encre); }
+.grille tfoot td.pale { font-weight: 500; font-size: 8.2pt; color: var(--encre-pale); }
+.sur20 { font-weight: 500; font-size: 8pt; color: var(--encre-pale); margin-left: 0.6mm; }
+.detail { font-weight: 500; font-size: 8pt; color: var(--encre-pale); margin-right: 2mm; }
+
+.exaequo { display: block; font-size: 6.2pt; font-weight: 500; color: var(--encre-pale); line-height: 1.1; margin-top: 0.3mm; }
+
+.legende { font-size: 6.9pt; color: var(--encre-pale); line-height: 1.4; margin-top: -1.8mm; }
+.legende b { color: var(--encre-douce); font-weight: 600; }
+
+/* ── Blocs à cocher ──────────────────────────────────────────────────── */
+.blocs thead th { text-align: left; padding-left: 2.4mm; }
+.blocs td { vertical-align: top; padding: 1.5mm 2.4mm; }
+.choix { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 1.1mm 4mm; font-size: 8.4pt; }
+.choix.une { grid-template-columns: auto; }
+.choix.ligne { display: flex; flex-wrap: wrap; gap: 1.3mm 5mm; }
+.assiduite { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 1.1mm 3mm; font-size: 8.4pt; align-items: baseline; }
+.assiduite .lbl { font-size: 8pt; }
+.assiduite .val small { font-weight: 500; color: var(--encre-pale); font-size: 7.6pt; }
+
+.cb {
+  display: inline-block;
+  width: 3.1mm;
+  height: 3.1mm;
+  border: 0.75pt solid var(--encre);
+  background: #fff;
+  vertical-align: -0.55mm;
+  margin-right: 1.4mm;
+  position: relative;
+}
+.cb.x::before, .cb.x::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3.4mm;
+  height: 0.8pt;
+  background: var(--encre);
+}
+.cb.x::before { transform: translate(-50%, -50%) rotate(45deg); }
+.cb.x::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.coche { font-weight: 700; }
+
+.obs { display: flex; align-items: center; gap: 6mm; }
+.titre-bloc {
+  font-size: 7.2pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--encre);
+}
+.titre-bloc small { text-transform: none; letter-spacing: 0.01em; font-weight: 500; color: var(--encre-pale); font-size: 6.6pt; }
+
+/* ── Signatures et cachet ────────────────────────────────────────────── */
+.signatures {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  border: 1pt solid var(--encre);
+  flex: 1;
+  min-height: 52mm;
+}
+.signatures > div { display: flex; flex-direction: column; }
+.signatures > div + div { border-left: 0.5pt solid var(--trait); }
+.signatures .entete-bloc { background: var(--sauge-teinte); padding: 1.2mm 3mm; border-bottom: 0.5pt solid var(--trait); }
+
+.corps-sig { flex: 1; display: grid; grid-template-columns: 1fr 46mm; column-gap: 2mm; padding: 1.6mm 3mm 1.8mm; }
+.texte-sig { display: flex; flex-direction: column; justify-content: space-between; }
+.appreciation { margin: 0; font-size: 9.5pt; line-height: 1.45; }
+.appreciation.vide-a-ecrire { flex: 1; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 6.6mm, var(--trait-leger) 6.6mm, var(--trait-leger) calc(6.6mm + 0.5pt)); }
+
+.signataire { width: 62mm; }
+.signataire .role { display: block; font-weight: 700; font-size: 9pt; }
+.signataire .trait-sig { display: block; border-top: 0.6pt solid var(--encre); margin-top: 13mm; }
+.signataire .nom { display: block; font-size: 9pt; color: var(--encre-douce); margin-top: 0.8mm; }
+
+.zone-cachet { display: flex; align-items: center; justify-content: center; min-height: 45mm; }
+.cachet {
+  width: 42mm;
+  height: 42mm;
+  border-radius: 50%;
+  border: 0.9pt dashed var(--pointille);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--pointille);
+  font-size: 6.6pt;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
+  text-align: center;
+}
+.cachet small { font-size: 5.8pt; letter-spacing: 0.04em; text-transform: none; font-weight: 500; }
+
+.visa-parents .corps-sig { display: flex; flex-direction: column; justify-content: flex-end; }
+.visa-parents .trait-sig { border-top: 0.6pt solid var(--encre); }
+.visa-parents .sous-trait { font-size: 6.8pt; color: var(--encre-pale); margin-top: 0.8mm; text-align: center; }
+
+/* ── Pied de page ────────────────────────────────────────────────────── */
+.pied {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 7.5pt;
+  color: var(--encre-pale);
+  border-top: 0.5pt solid var(--trait-leger);
+  padding-top: 1.8mm;
+}
+.pied b { color: var(--encre); font-weight: 700; letter-spacing: 0.08em; }
+
+/* ── Variante « Formation professionnelle » ──────────────────────────── */
+.etab .nom-long { text-wrap: balance; }
+.grille.aere td, .grille.aere th { padding-top: 1.3mm; padding-bottom: 1.3mm; }
+.identite.equilibre { grid-template-columns: 1fr 1.3fr 48mm; }
+.resultat.empile .res { align-items: center; }
+.resultat.empile .res .lbl { line-height: 1.25; }
+
+.signatures.bas-pro { grid-template-columns: 1.9fr 1fr; }
+.criteres { flex: 1; display: grid; grid-template-columns: 25mm 1fr; grid-template-rows: auto auto auto 1fr; }
+.criteres > * { padding: 2.2mm 3mm; border-top: 0.5pt solid var(--trait); display: flex; align-items: center; }
+.criteres > :nth-child(-n+2) { border-top: none; }
+.criteres > .lbl-crit { border-right: 0.5pt solid var(--trait); font-size: 7.2pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.criteres > .texte-obs { align-items: flex-start; font-size: 9.5pt; line-height: 1.45; }
+.criteres > .lbl-obs { align-items: flex-start; }
+.options { display: flex; flex-wrap: wrap; gap: 1.2mm 4.5mm; font-size: 8.6pt; }
+
+.dg .corps-sig { display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.dg .signataire { width: 100%; text-align: center; }
+.dg .signataire .trait-sig { margin-top: 1.5mm; }
+.dg .signataire .role { font-weight: 500; font-size: 8pt; color: var(--encre-pale); margin-top: 0.3mm; }
+.dg .signataire .nom { font-weight: 700; color: var(--encre); }

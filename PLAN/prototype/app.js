@@ -1,5 +1,5 @@
 /* ============================================================
-   GénieSoft — comportements partagés à tous les écrans.
+   GénieSchool — comportements partagés à tous les écrans.
    JS vanilla, aucune dépendance externe.
    ============================================================ */
 (function () {

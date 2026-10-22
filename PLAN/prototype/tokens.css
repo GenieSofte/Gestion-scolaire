@@ -1,5 +1,5 @@
 /* ============================================================
-   GénieSoft — Design tokens ("Sage & Honey")
+   GénieSchool — Design tokens ("Sage & Honey")
    Source : brief-maquette-ui.md section 4. tokens.json et
    build_tokens.py n'étaient pas fournis dans Ma-maquette/ — ce
    fichier tient lieu de source unique en attendant ce pipeline.
@@ -150,7 +150,7 @@
   --avatar-md: 32px;
   --avatar-lg: 56px;
   --avatar-2xl: 96px;
-  --sidebar-w: 200px;
+  --sidebar-w: 248px;
   --sidebar-w-collapsed: 72px;
   --brand-mark: 32px;
   --switch-w: 40px;

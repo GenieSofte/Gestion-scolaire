@@ -1,4 +1,4 @@
-# Mission : transcrire la maquette GénieSoft en Avalonia (.NET/C#)
+# Mission : transcrire la maquette GénieSchool en Avalonia (.NET/C#)
 
 ## Rôle
 
@@ -30,7 +30,7 @@ Dans cet ordre, à la racine du dépôt :
 
 ## 2. Le projet
 
-GénieSoft est un logiciel de gestion scolaire (SIS/ERP) pour le Niger — primaire, collège, lycée, enseignement général et professionnel. Contexte central pour toute décision technique : connectivité faible et irrégulière, usage mobile dominant, personnel administratif peu formé au numérique — d'où un impératif **hors-ligne d'abord** et une **simplicité d'usage** non négociable, en particulier sur les écrans du portail parent/élève.
+GénieSchool est un logiciel de gestion scolaire (SIS/ERP) pour le Niger — primaire, collège, lycée, enseignement général et professionnel. Contexte central pour toute décision technique : connectivité faible et irrégulière, usage mobile dominant, personnel administratif peu formé au numérique — d'où un impératif **hors-ligne d'abord** et une **simplicité d'usage** non négociable, en particulier sur les écrans du portail parent/élève.
 
 **Stack déjà décidée (non négociable) :**
 - **Avalonia UI** (rendu Skia), C#/.NET — un seul code pour Android (terrain, enseignants) et Windows, Linux (secrétariat, direction).

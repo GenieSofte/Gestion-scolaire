@@ -1,6 +1,6 @@
-# Architecture globale — GénieSoft
+# Architecture globale — GénieSchool
 
-**GénieSoft** est un logiciel de gestion scolaire (SIS/ERP) pour le Niger — primaire, collège, lycée, enseignement général et professionnel. Contexte central pour toute décision technique : connectivité faible et irrégulière (~23 % de pénétration Internet fin 2025), usage mobile et mobile money déjà ancré, personnel administratif peu formé au numérique — d'où un impératif **hors-ligne d'abord** et une **simplicité d'usage** non négociable, en particulier côté parents/élèves.
+**GénieSchool** est un logiciel de gestion scolaire (SIS/ERP) pour le Niger — primaire, collège, lycée, enseignement général et professionnel. Contexte central pour toute décision technique : connectivité faible et irrégulière (~23 % de pénétration Internet fin 2025), usage mobile et mobile money déjà ancré, personnel administratif peu formé au numérique — d'où un impératif **hors-ligne d'abord** et une **simplicité d'usage** non négociable, en particulier côté parents/élèves.
 
 **But de ce fichier :** structure complète et à jour de l'architecture — besoin, données, sécurité, technique, prototype. Il ne redécide rien : tout ce qui est tranché vit dans les sources ci-dessous, ce fichier les rend cherchables et reliées entre elles en un seul endroit.
 
@@ -42,7 +42,7 @@
 
 ## 2. Périmètre fonctionnel — 28 domaines (Partie C.3)
 
-Organisés par domaine fonctionnel, dans l'ordre proposé initialement par GénieSoft (Partie 17 de l'étude) :
+Organisés par domaine fonctionnel, dans l'ordre proposé initialement par GénieSchool (Partie 17 de l'étude) :
 
 | # | Domaine | Portée |
 |---|---|---|
@@ -98,7 +98,7 @@ Base directe pour la spécification technique et les tests fonctionnels — chaq
 | UC-009 | Se connecter | Tout utilisateur | 2 — Utilisateurs |
 | UC-010 | Réinitialiser un mot de passe oublié | Tout utilisateur | 2 — Utilisateurs |
 | UC-011 | Créer un compte et attribuer des rôles | Directeur / Responsable informatique | 2 — Utilisateurs |
-| UC-012 | Provisionner un nouvel établissement | Support technique GénieSoft | 1 — Établissements |
+| UC-012 | Provisionner un nouvel établissement | Support technique GénieSchool | 1 — Établissements |
 | UC-013 | Configurer la fiche établissement et l'année scolaire | Directeur | 1 — Établissements |
 | UC-014 | Consulter et modifier les paramètres de l'établissement | Directeur | 25 — Paramètres |
 | UC-015 | Révoquer l'accès d'un appareil | Responsable informatique | 26 — Sécurité |
@@ -194,7 +194,7 @@ Schéma v3.0, régénéré à partir de la conception d'origine (« l'ami », 53
 | 9 | Responsable des stages | Oui |
 | 10 | Responsable informatique de l'établissement | Oui |
 | 11 | Autorité de tutelle (inspection, ministère) | **Non — exclu de `RolePermission`** jusqu'à la phase FUTURE (interopérabilité EMIS) |
-| 12 | Support technique GénieSoft | Oui, mais **zéro accès aux données métier**, même en urgence |
+| 12 | Support technique GénieSchool | Oui, mais **zéro accès aux données métier**, même en urgence |
 
 → **10 rôles réellement attribuables** en V1.
 
@@ -215,7 +215,7 @@ Légende : C = Consulter · Cr = Créer · M = Modifier · S = Supprimer · V = 
 | Responsable des stages | Stages (C,Cr,M,V), Élèves filière pro (C) | Notes générales, finances, discipline |
 | Responsable informatique | Utilisateurs/rôles (C,Cr,M,S,Ad), Audit/synchro (C,Ex), Appareils (C,Ad) | **Aucun accès métier** (notes, finances, discipline) — séparation stricte technique/métier |
 | Autorité de tutelle *(exclu, voir F.5)* | Statistiques agrégées multi-établissements (C,Ex), Examens (C résultats agrégés) | Jamais de donnée individuelle d'élève |
-| Support technique GénieSoft | Établissement (C tous), Utilisateurs (C, M déblocage uniquement), Audit (C tous établissements), Appareils (C,Ad) | **Zéro accès aux données métier**, même en urgence |
+| Support technique GénieSchool | Établissement (C tous), Utilisateurs (C, M déblocage uniquement), Audit (C tous établissements), Appareils (C,Ad) | **Zéro accès aux données métier**, même en urgence |
 
 ### 5.3 — Cumul de rôles (F.3)
 
@@ -249,7 +249,7 @@ Légende : C = Consulter · Cr = Créer · M = Modifier · S = Supprimer · V = 
 1. Secrétariat/finances : peut créer un encaissement, ne peut ni valider/annuler un reçu ni exporter (réservé au comptable).
 2. Compte élève direct à partir du collège ; primaire → portail parent uniquement.
 3. Autorité de tutelle exclue de `RolePermission` jusqu'à la phase FUTURE (interopérabilité EMIS) — pas même une ligne `Role` créée à l'avance.
-4. Support technique GénieSoft : zéro accès aux données métier, même en urgence.
+4. Support technique GénieSchool : zéro accès aux données métier, même en urgence.
 5. Cumul de rôles = union des permissions, pas de bascule de rôle actif.
 6. `Sanction.motif_annulation` ajouté au schéma — cohérence avec `Recu`.
 7. Publication du bulletin automatique par défaut ; `validation_avant_publication` en option sur `GabaritBulletin`.
