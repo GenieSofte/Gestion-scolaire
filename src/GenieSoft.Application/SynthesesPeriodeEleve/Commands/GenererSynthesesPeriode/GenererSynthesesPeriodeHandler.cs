@@ -21,6 +21,8 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
     private readonly IEleveRepository _eleves;
     private readonly IMatiereRepository _matieres;
     private readonly ITypeEvaluationRepository _typesEvaluation;
+    private readonly INiveauClasseRepository _niveaux;
+    private readonly IGabaritBulletinRepository _gabarits;
     private readonly IUnitOfWork _uow;
 
     public GenererSynthesesPeriodeHandler(
@@ -34,8 +36,12 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         IEleveRepository eleves,
         IMatiereRepository matieres,
         ITypeEvaluationRepository typesEvaluation,
-        IUnitOfWork uow)
+        IUnitOfWork uow,
+        INiveauClasseRepository niveaux,
+        IGabaritBulletinRepository gabarits)
     {
+        _niveaux = niveaux;
+        _gabarits = gabarits;
         _classes = classes;
         _periodes = periodes;
         _inscriptions = inscriptions;
@@ -66,13 +72,14 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             .Distinct()
             .ToList();
 
-        // Seules les évaluations Validée entrent dans le calcul (règle validée par l'utilisateur)
+        // Seules les évaluations Validée entrent dans le calcul (règle validée par l'utilisateur) ; une évaluation annulée et une note
+        // neutralisée restent visibles mais ne comptent pas (RAPPORT.md §120).
         var evaluationsValidees = (await _evaluations.ObtenirToutesAsync(request.EtablissementId, ct))
-            .Where(e => e.ClasseId == request.ClasseId && e.PeriodeId == request.PeriodeId && e.Statut == StatutEvaluation.Validee)
+            .Where(e => e.ClasseId == request.ClasseId && e.PeriodeId == request.PeriodeId && e.Statut == StatutEvaluation.Validee && !e.Annulee)
             .ToList();
         var idsEvaluations = evaluationsValidees.Select(e => e.Id).ToHashSet();
         var notesPertinentes = (await _notes.ObtenirToutesAsync(request.EtablissementId, ct))
-            .Where(n => idsEvaluations.Contains(n.EvaluationId))
+            .Where(n => idsEvaluations.Contains(n.EvaluationId) && !n.Neutralisee)
             .ToList();
 
         // Coefficient par (Matiere, NiveauClasse, AnneeScolaire) de cette classe : une matière figure au calcul dès qu'elle
@@ -80,7 +87,7 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         var coefficientsParMatiere = (await _coefficients.ObtenirTousAsync(request.EtablissementId, ct))
             .Where(c => c.NiveauClasseId == classe.NiveauClasseId && c.AnneeScolaireId == classe.AnneeScolaireId)
             .ToDictionary(c => c.MatiereId, c => c.Coefficient);
-        var nomsMatieres = (await _matieres.ObtenirToutesAsync(request.EtablissementId, ct)).ToDictionary(m => m.Id, m => m.Nom);
+        var matieresParId = (await _matieres.ObtenirToutesAsync(request.EtablissementId, ct)).ToDictionary(m => m.Id);
         var typesParId = (await _typesEvaluation.ObtenirTousAsync(request.EtablissementId, ct)).ToDictionary(t => t.Id);
 
         // Élèves encore inscrits (fiche active) : seuls eux sont classés et comptés dans l'effectif (RAPPORT.md §114, F6).
@@ -91,16 +98,24 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             .ToHashSet();
 
         // Moteur unique du Domaine (RAPPORT.md §116) : le même calcul que l'aperçu du bulletin sur le poste — moyenne de
-        // matière = moyenne des composantes du modèle « Collège / lycée » (notes de classe, composition), calcul exact,
-        // arrondi seulement à l'enregistrement, rangs ex aequo. Catégories et natures déduites (ClassementProvisoire)
-        // jusqu'à leur enregistrement au lot 2.
+        // matière = moyenne des composantes du modèle du niveau (par défaut « Collège / lycée » : notes de classe,
+        // composition), calcul exact, arrondi seulement à l'enregistrement, rangs ex aequo. Catégories et natures
+        // enregistrées (ClassementProvisoire ne déduit que ce qui reste « à préciser »).
+        var niveau = await _niveaux.ObtenirParIdAsync(classe.NiveauClasseId, request.EtablissementId, ct);
+        var modeles = await _gabarits.ObtenirTousAsync(request.EtablissementId, ct);
+        var modele = ChoixModeleBulletin.Resoudre(
+            niveau?.ModeleBulletinId, request.EtablissementId,
+            modeles.Select(g => new ModeleCandidat(g.Id, g.Famille, g.Version, g.Systeme, g.EtablissementId, g.ParDefaut, g.Archive, g.DefinitionTypee)));
         var matieresCalcul = coefficientsParMatiere.Keys
             .Concat(evaluationsValidees.Select(e => e.MatiereId))
             .Distinct()
             .Select(id =>
             {
-                var nom = nomsMatieres.TryGetValue(id, out var n) ? n : "Matière supprimée";
-                return new MatiereCalcul(id, nom, ClassementProvisoire.Nature(nom), coefficientsParMatiere.TryGetValue(id, out var c) ? c : null);
+                matieresParId.TryGetValue(id, out var matiere);
+                var nom = matiere?.Nom ?? "Matière supprimée";
+                return new MatiereCalcul(
+                    id, nom, ClassementProvisoire.Nature(matiere?.Nature ?? NatureMatiere.Normale, nom),
+                    coefficientsParMatiere.TryGetValue(id, out var c) ? c : null, matiere?.OrdreBulletin ?? 0, matiere?.GroupeBulletin);
             })
             .ToList();
         var evaluationsCalcul = evaluationsValidees
@@ -108,11 +123,12 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             {
                 typesParId.TryGetValue(e.TypeEvaluationId, out var type);
                 return new EvaluationCalcul(
-                    e.Id, e.MatiereId, e.Nom, ClassementProvisoire.Categorie(type?.Code, type?.Libelle), e.NoteMaximale, e.Coefficient);
+                    e.Id, e.MatiereId, e.Nom, ClassementProvisoire.Categorie(type?.Categorie ?? CategorieEvaluation.Autre, type?.Code, type?.Libelle),
+                    e.NoteMaximale, e.Coefficient);
             })
             .ToList();
         var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(
-            ModelesBulletinPrets.CollegeLycee.Calcul,
+            modele.Definition.Calcul,
             roster.Select(id => new EleveCalcul(id, elevesActifs.Contains(id))).ToList(),
             matieresCalcul,
             evaluationsCalcul,

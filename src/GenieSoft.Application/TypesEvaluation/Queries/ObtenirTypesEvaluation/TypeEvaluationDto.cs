@@ -1,3 +1,5 @@
 namespace GenieSoft.Application.TypesEvaluation.Queries.ObtenirTypesEvaluation;
 
-public sealed record TypeEvaluationDto(Guid Id, string Code, string Libelle, bool Systeme);
+using GenieSoft.Domain.Enums;
+
+public sealed record TypeEvaluationDto(Guid Id, string Code, string Libelle, bool Systeme, CategorieEvaluation Categorie = CategorieEvaluation.Autre);

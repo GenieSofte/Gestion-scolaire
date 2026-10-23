@@ -327,7 +327,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
                     CalculsMatiere.CalculerCoefficientAffiche(coefficientsMatiere),
                     affectationsMatiere.Select(a => a.EnseignantId).Distinct().Count(),
                     affectationsMatiere.Select(a => a.ClasseId).Distinct().Count(),
-                    matiere.EstSupprime);
+                    matiere.EstSupprime, matiere.OrdreBulletin, matiere.GroupeBulletin, matiere.Nature);
 
                 ligne.PropertyChanged += (_, e) =>
                 {

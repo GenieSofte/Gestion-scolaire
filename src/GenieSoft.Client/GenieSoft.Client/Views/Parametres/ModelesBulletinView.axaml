@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.ModelesBulletinView"
+             x:DataType="vm:ModelesBulletinViewModel"
+             x:Name="RacineModeles">
+  <!-- Section « Bulletins » de Paramètres > Académique (RAPPORT.md §119) : les modèles de bulletin de l'école et le modèle de chaque
+       niveau. Les modèles fournis par GénieSchool portent un cadenas : on les duplique, puis on modifie la copie. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="LigneModele" x:DataType="vm:LigneModeleBulletin">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
+                           ToolTip.Tip="Fourni par GénieSchool : ce modèle ne peut pas être modifié, dupliquez-le." />
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" Text="· modèle par défaut" Foreground="{DynamicResource Sage700Brush}" VerticalAlignment="Center"
+                         IsVisible="{Binding EstParDefaut}" />
+            </StackPanel>
+            <TextBlock Classes="xs" TextWrapping="Wrap">
+              <Run Text="{Binding OrigineTexte, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding VersionTexte, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DispositionTexte, Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ResumeCalcul}" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding Nom, StringFormat='Actions sur le modèle {0}'}">
+            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:ModelesBulletinViewModel)DataContext).ActionsPossibles, ElementName=RacineModeles}"
+                          Command="{Binding ((vm:ModelesBulletinViewModel)DataContext).DupliquerCommand, ElementName=RacineModeles}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconCopy}" />
+                      <TextBlock Text="Dupliquer" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="dropdown-item" IsVisible="{Binding EstPersonnalise}"
+                          Command="{Binding ((vm:ModelesBulletinViewModel)DataContext).ModifierCommand, ElementName=RacineModeles}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                      <TextBlock Text="Modifier" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="dropdown-item" IsVisible="{Binding EstPersonnalise}"
+                          Command="{Binding ((vm:ModelesBulletinViewModel)DataContext).DefinirParDefautCommand, ElementName=RacineModeles}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconCheckCircle}" />
+                      <TextBlock Text="Utiliser par défaut" />
+                    </StackPanel>
+                  </Button>
+                  <Border Classes="dropdown-sep" IsVisible="{Binding EstPersonnalise}" />
+                  <Button Classes="dropdown-item danger" IsVisible="{Binding EstPersonnalise}"
+                          Command="{Binding ((vm:ModelesBulletinViewModel)DataContext).ArchiverCommand, ElementName=RacineModeles}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                      <TextBlock Text="Retirer" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="LigneNiveau" x:DataType="vm:LigneNiveauModele">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+        <Grid ColumnDefinitions="*,280" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" Text="{Binding Nom}" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}"
+                     Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding Choix}" SelectedItem="{Binding Selection}" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding ((vm:ModelesBulletinViewModel)DataContext).ActionsPossibles, ElementName=RacineModeles}"
+                    AutomationProperties.Name="{Binding Nom, StringFormat='Modèle de bulletin du niveau {0}'}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space1}">
+      <TextBlock Classes="card-title" Text="Bulletins" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Les modèles de bulletin de votre établissement : l'en-tête, les rangs, les colonnes et les cases de conduite et de travail. Les modèles fournis par GénieSchool ne se modifient pas : dupliquez-en un, puis adaptez la copie." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut gérer les modèles de bulletin. Vous pouvez les consulter, mais pas les changer." />
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space3}">
+        <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Modèles de bulletin" />
+        <ItemsControl ItemsSource="{Binding Modeles}" ItemTemplate="{StaticResource LigneModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space3}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Modèle de chaque niveau" />
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Un niveau sans choix utilise le modèle par défaut de l'école. Le bulletin d'une classe prend le modèle de son niveau." />
+        </StackPanel>
+        <TextBlock Classes="small" Text="Aucun niveau n'est encore créé : ajoutez-les dans Niveaux et filières." IsVisible="{Binding AucunNiveau}" />
+        <ItemsControl ItemsSource="{Binding Niveaux}" ItemTemplate="{StaticResource LigneNiveau}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

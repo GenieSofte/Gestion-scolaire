@@ -8,7 +8,7 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
-/// <summary>Option de type de document générable (ComboBox) — les trois seuls
+/// <summary>Option de type de document générable (ComboBox) — les deux seuls
 /// types que l'écran Documents sait produire ; Bulletin/Reçu viennent de
 /// leurs modules respectifs (Notes/Finances), jamais de cette modale.
 /// <see cref="CodeServeur"/> est la valeur exacte attendue par
@@ -18,7 +18,7 @@ public sealed record OptionTypeDocumentGenere(string Libelle, string CodeServeur
 
 /// <summary>
 /// Modale "Générer un document" (2026-09-20) — enregistre réellement la
-/// génération d'une attestation/d'un certificat de scolarité/d'une carte
+/// génération d'un certificat de scolarité/d'une carte
 /// scolaire (POST /api/documents-generes). Cet endpoint ne produit aucun
 /// fichier (CheminFichier n'est jamais renseigné côté serveur) : le contenu
 /// réellement téléchargeable est reconstruit à la demande côté client par
@@ -38,13 +38,12 @@ public sealed partial class GenererDocumentViewModel : ModalViewModelBase<bool>
 
     public IReadOnlyList<OptionTypeDocumentGenere> TypesDisponibles { get; } =
     [
-        new("Attestation de scolarité", "attestation_scolarite"),
         new("Certificat de scolarité", "certificat_scolarite"),
         new("Carte scolaire", "carte_scolaire"),
     ];
 
     [ObservableProperty]
-    public partial OptionTypeDocumentGenere TypeSelectionne { get; set; } = new("Attestation de scolarité", "attestation_scolarite");
+    public partial OptionTypeDocumentGenere TypeSelectionne { get; set; } = new("Certificat de scolarité", "certificat_scolarite");
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }

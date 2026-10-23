@@ -97,10 +97,11 @@ public class GenieSoftLocalDbContextMigrationTests
             // 3 = "Gabarit standard" (seedé depuis l'origine) + "Général (avec rang)" + "Professionnel (sans
             // rang)" (Point 2 de l'audit, lot 1).
             Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom = 'Général (avec rang)'"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom = 'Professionnel (sans rang)'"));
+            // Le lot 2 du §114 renomme les deux gabarits du lot 1 d'après les modèles prêts à l'emploi.
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom LIKE 'Collège / lycée%' AND systeme = 1"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE nom LIKE 'Formation professionnelle%'"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            // 20 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // 22 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
             // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
             // + AjoutDepensesEtCategoriesDepense (§66) + AjoutReductionEcheancier (§67)
             // + AjoutPermissionSupprimerDocumentGenere + AjoutRolesSystemeRbac (§69)
@@ -114,8 +115,25 @@ public class GenieSoftLocalDbContextMigrationTests
             // piloté par gabarit — colonne Bulletin.GabaritBulletinId + 2 gabarits système seedés)
             // + AjoutGabaritBulletinIdFk (FK + index sur cette colonne, dans une migration séparée —
             // voir BulletinConfiguration.cs et le commentaire de tête d'Etape16 pour la raison du découpage)
+            // + AjoutModelesBulletinEtCategories (lot 2 du §114 : catégorie des types d'évaluation, nature/ordre des
+            // matières, modèle par niveau, définition et version des modèles de bulletin)
+            // + AjoutNeutralisationEtAnnulation (lot 5 du §114, RAPPORT.md §120 : note neutralisée, évaluation annulée)
+            // + AjoutConseilDeClasse (lot 4 du §114, RAPPORT.md §121 : appréciations de matière, décisions du conseil)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(23, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(1, CompterColonne(chemin, "note", "neutralisee"));
+            Assert.Equal(1, CompterColonne(chemin, "note", "motif_neutralisation"));
+            Assert.Equal(1, CompterColonne(chemin, "evaluation", "annulee"));
+            Assert.Equal(1, CompterTable(chemin, "appreciation_matiere"));
+            Assert.Equal(1, CompterTable(chemin, "decision_conseil_classe"));
+            Assert.Equal(1, CompterColonne(chemin, "evaluation", "motif_annulation"));
+            Assert.Equal(1, CompterColonne(chemin, "type_evaluation", "categorie"));
+            Assert.Equal(1, CompterColonne(chemin, "matiere", "ordre_bulletin"));
+            Assert.Equal(1, CompterColonne(chemin, "matiere", "groupe_bulletin"));
+            Assert.Equal(1, CompterColonne(chemin, "matiere", "nature"));
+            Assert.Equal(1, CompterColonne(chemin, "niveau_classe", "modele_bulletin_id"));
+            Assert.Equal(1, CompterColonne(chemin, "gabarit_bulletin", "definition"));
+            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE definition IS NOT NULL AND version = 1"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -143,7 +161,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(23, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -238,12 +256,25 @@ public class GenieSoftLocalDbContextMigrationTests
                     "supprime_par_id" TEXT NULL,
                     "horodatages_champs" TEXT NOT NULL
                 );
+                CREATE TABLE "note" (
+                    "note_id" TEXT NOT NULL PRIMARY KEY
+                );
+                CREATE TABLE "evaluation" (
+                    "evaluation_id" TEXT NOT NULL PRIMARY KEY
+                );
                 """);
 
             using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte));
 
             Assert.Null(ex);
+            // §120 (lot 5) : "note" et "evaluation" existent sur tout fichier réel (InitialCreate) ; la migration y ajoute
+            // la neutralisation et l'annulation. Elles figurent donc dans ce schéma d'ancien fichier (sinon "no such table: note").
+            Assert.Equal(1, CompterColonne(chemin, "note", "neutralisee"));
+            Assert.Equal(1, CompterColonne(chemin, "evaluation", "annulee"));
+            // §121 (lot 4) : le conseil de classe crée ses deux tables, même sur un ancien fichier.
+            Assert.Equal(1, CompterTable(chemin, "appreciation_matiere"));
+            Assert.Equal(1, CompterTable(chemin, "decision_conseil_classe"));
             Assert.Equal(1, CompterColonne(chemin, "changement_sortant", "NbTentatives"));
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
@@ -338,7 +369,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(23, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -384,7 +415,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(20, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(23, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

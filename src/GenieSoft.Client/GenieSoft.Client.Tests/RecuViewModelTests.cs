@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.ViewModels.Documents;
 using Xunit;
 
@@ -84,9 +85,19 @@ public class RecuViewModelTests
         public Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private static RecuViewModel CreerViewModel()
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([new AnneeScolaireApiDto(IdAnnee, "2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 1))]);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static RecuViewModel CreerViewModel(FauxEtablissement? etablissement = null)
         => new(new FakeRecuRepository(), new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(),
-               new FakePaiementRepository(), new FakeModePaiementRepository(), new FakeEcheancierRepository());
+               new FakePaiementRepository(), new FakeModePaiementRepository(), new FakeEcheancierRepository(),
+               etablissement ?? new FauxEtablissement(), new FakeAnneeScolaireRepository());
 
     [Fact]
     public async Task ChargeLidentiteReelleDepuisLeContexte()
@@ -126,6 +137,148 @@ public class RecuViewModelTests
             for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
 
             Assert.NotNull(vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteRecu.Prochain = null;
+        }
+    }
+
+    // =====================================================================================================
+    // Point 14.5 (RAPPORT.md §124) : le reçu est une page dynamique, exportable en PDF et en Word, imprimable
+    // =====================================================================================================
+
+    private static async Task<RecuViewModel> ChargerAsync(FauxEtablissement? etablissement = null)
+    {
+        ContexteRecu.Prochain = IdRecu;
+        var vm = CreerViewModel(etablissement);
+        for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+        return vm;
+    }
+
+    [Fact]
+    public async Task La_page_du_recu_vient_de_l_identite_de_l_etablissement_et_des_donnees_du_paiement()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = await ChargerAsync();
+
+            var document = vm.Document!;
+            Assert.True(vm.AfficherDocument);
+            Assert.Equal("COMPLEXE SCOLAIRE LE SAHEL", document.Entete.NomEcole);
+            Assert.Equal("2026-2027", document.Entete.AnneeScolaire);
+            Assert.Equal("Aminata Souleymane", document.Identite.NomEleve);
+            Assert.Equal("3ème A", document.Identite.Classe);
+            Assert.Equal("Airtel Money", document.Identite.ModePaiement);
+            Assert.Equal("60 000 FCFA", document.Montant);
+            Assert.Equal("0 FCFA", document.SoldeRestant);
+            Assert.Equal(new SignaturesDocumentRecu("Directeur", "Amadou Sahel"), document.Signatures);
+            Assert.Equal("Fait à Niamey, le 02/09/2026", document.Pied.FaitA);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteRecu.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Exporter_et_imprimer_preparent_le_recu_affiche()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = await ChargerAsync();
+
+            var pdf = vm.PreparerExport(FormatExportBulletin.Pdf);
+            var word = vm.PreparerExport(FormatExportBulletin.Word);
+
+            Assert.True(vm.PeutExporter);
+            Assert.Equal("recu-rec-2026-000042-aminata-souleymane.pdf", pdf!.NomFichier);
+            Assert.Equal("recu-rec-2026-000042-aminata-souleymane.docx", word!.NomFichier);
+            Assert.Same(vm.Document, pdf.Document);
+            Assert.Equal("Le reçu n° REC-2026-000042", pdf.Sujet);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteRecu.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Sans_recu_charge_rien_ne_s_exporte()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteRecu.Prochain = null;
+        try
+        {
+            var vm = CreerViewModel();
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.False(vm.AfficherDocument);
+            Assert.False(vm.PeutExporter);
+            Assert.Null(vm.PreparerExport(FormatExportBulletin.Pdf));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteRecu.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Pendant_un_export_les_boutons_attendent_et_les_messages_se_suivent()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = await ChargerAsync();
+
+            vm.SignalerAvancement("Création du PDF…");
+            Assert.True(vm.EstExportEnCours);
+            Assert.False(vm.PeutExporter);
+            Assert.Null(vm.PreparerExport(FormatExportBulletin.Pdf));
+            Assert.Equal("Création du PDF…", vm.AvancementExport);
+
+            vm.SignalerAvancement(null);
+            Assert.True(vm.PeutExporter);
+
+            vm.SignalerEchecExport("Le fichier n'a pas pu être enregistré.");
+            Assert.Equal("Le fichier n'a pas pu être enregistré.", vm.MessageErreurExport);
+            Assert.Null(vm.MessageConfirmation);
+
+            vm.ConfirmerExport("Le reçu est enregistré.");
+            Assert.Equal("Le reçu est enregistré.", vm.MessageConfirmation);
+            Assert.Null(vm.MessageErreurExport);
+
+            vm.FermerMessageCommand.Execute(null);
+            Assert.Null(vm.MessageConfirmation);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteRecu.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Une_panne_de_l_identite_de_l_etablissement_est_dite_sans_afficher_de_page()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = await ChargerAsync(new FauxEtablissement { EchecLecture = new AppelApiEchoueException("Identité de l'établissement illisible.") });
+
+            Assert.Equal("Identité de l'établissement illisible.", vm.ErreurChargement);
+            Assert.False(vm.AfficherDocument);
+            Assert.Null(vm.Document);
         }
         finally
         {

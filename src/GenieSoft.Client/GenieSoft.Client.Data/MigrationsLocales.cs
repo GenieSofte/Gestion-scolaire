@@ -36,6 +36,7 @@ public static class MigrationsLocales
         (14, Etape14),
         (15, Etape15),
         (16, Etape16),
+        (17, Etape17),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -452,11 +453,30 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "utilisateur");
         CreerTableSiAbsente(cx, scriptCreation, "inscription");
         CreerTableSiAbsente(cx, scriptCreation, "periode_notation");
-        CreerTableSiAbsente(cx, scriptCreation, "gabarit_bulletin");
+        CreerTableSiAbsente(cx, scriptCreation, "gabarit_bulletin", RetirerColonnes("definition", "version", "famille_id", "archive"));
         CreerTableSiAbsente(cx, scriptCreation, "bulletin", RetirerColonneGabaritBulletinId, indexesAIgnorer: ["IX_bulletin_gabarit_bulletin_id"]);
         CreerTableSiAbsente(cx, scriptCreation, "ligne_bulletin");
         CreerTableSiAbsente(cx, scriptCreation, "synthese_bulletin");
     }
+
+    /// <summary>Lot 2 du §114 (modèles de bulletin, catégories d'évaluation, ordre des matières, RAPPORT.md §119) : la migration
+    /// AjoutModelesBulletinEtCategories ajoute des colonnes à "matiere" et "type_evaluation". Comme pour "bulletin" (Etape16), une base
+    /// très ancienne peut ne pas avoir ces tables du tout : elles sont créées ici SANS ces colonnes, que la migration pose ensuite
+    /// une seule fois (les créer avec, depuis le modèle courant, ferait échouer son AddColumn : « duplicate column name »).
+    /// "niveau_classe" n'est pas traitée ici : elle n'a jamais manqué entièrement (voir
+    /// Fichier_ancien_en_retard_est_rattrape_puis_adopte), seulement certaines colonnes récentes.</summary>
+    private static void Etape17(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "matiere", RetirerColonnes("ordre_bulletin", "groupe_bulletin", "nature"));
+        CreerTableSiAbsente(cx, scriptCreation, "type_evaluation", RetirerColonnes("categorie"));
+    }
+
+    /// <summary>Retire du CREATE TABLE généré depuis le modèle courant les colonnes qu'une migration postérieure à InitialCreate
+    /// posera elle-même (même principe que <see cref="RetirerColonnesDeReduction"/>, pour un nombre quelconque de colonnes sans
+    /// contrainte dédiée : chaque colonne occupe sa propre ligne, terminée par sa virgule).</summary>
+    private static Func<string, string> RetirerColonnes(params string[] colonnes) => createTable =>
+        string.Join('\n', createTable.Split('\n').Where(ligne =>
+            !colonnes.Any(colonne => ligne.TrimStart().StartsWith("\"" + colonne + "\"", StringComparison.Ordinal))));
 
     /// <summary>Retire la colonne gabarit_bulletin_id — à la fois sa définition et la contrainte
     /// FOREIGN KEY qui la référence — du CREATE TABLE "bulletin" généré depuis le modèle courant.

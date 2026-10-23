@@ -2,19 +2,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.RecuView"
              x:DataType="vm:RecuViewModel">
   <!-- Réécriture complète du 2026-09-20 (recommandation UX/UI validée) :
        toutes les données du reçu (élève, matricule, classe, mode de
-       paiement, motif, montant, solde restant) viennent désormais de
+       paiement, motif, montant, solde restant) viennent de
        ContexteRecu.Prochain + GET /api/recus, croisés avec Élèves/Classes/
        Inscriptions/Paiements/Modes de paiement/Échéanciers (voir le
-       commentaire de tête de RecuViewModel) — la maquette d'origine
-       affichait "Aminata Souleymane" figée quel que soit le contexte.
-       "Imprimer" est retiré (aucune capacité PDF dans ce projet). La
-       sidebar est hors périmètre : cette vue est faite pour être enveloppée
-       dans un AppShell NavActif="eleves" (voir MainViewModel.Ecrans),
-       jamais affichée seule. -->
+       commentaire de tête de RecuViewModel).
+
+       Point 14.5 (2026-10-23, RAPPORT.md §124) : le reçu est maintenant la page
+       DocumentRecuView (une feuille A4), la même à l'écran, dans le PDF et dans le
+       Word. Le logo, le nom, l'adresse et le signataire de l'établissement
+       viennent de Paramètres › Identité (plus aucun littéral écrit en dur).
+       « Exporter » (PDF, Word) et « Imprimer » passent par le moteur du bulletin
+       (EnregistrementExportBulletins). La sidebar est hors périmètre : cette vue
+       est faite pour être enveloppée dans un AppShell NavActif="eleves" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
   <UserControl.DataContext>
     <vm:RecuViewModel />
   </UserControl.DataContext>
@@ -30,8 +35,6 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .breadcrumb (:78—83) : "Élèves" cible eleves.html, "Aminata
-             Souleymane" cible eleves-fiche.html, tous deux inertes. -->
         <controls:Breadcrumb Items="{Binding FilAriane}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -40,12 +43,9 @@
           </controls:Breadcrumb.Margin>
         </controls:Breadcrumb>
 
-        <!-- .page-header (:86—94), réécrit le 2026-09-20 : eyebrow réel
-             ("Reçu émis le …"), "Imprimer" retiré (aucune capacité PDF dans
-             ce projet), "Retour à la fiche" devient "Retour" vers la liste
-             des élèves (même limite assumée que BulletinViewModel.Retour :
-             ContexteFicheEleve attend un EleveLigne complet que cet écran
-             n'a aucune raison de reconstruire). -->
+        <!-- .page-header : eyebrow réel ("Reçu émis le …"), « Retour » vers la liste des élèves (même limite assumée que
+             BulletinViewModel.Retour : ContexteFicheEleve attend un EleveLigne complet que cet écran n'a aucune raison de
+             reconstruire), « Exporter » (PDF ou Word) et « Imprimer » (le PDF s'ouvre dans le lecteur du système). -->
         <controls:PageHeader Title="Reçu de paiement">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -54,191 +54,98 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" />
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" ToolTip.Tip="Enregistrer ce reçu en PDF ou en Word">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="220">
+                      <Button Classes="dropdown-item" Click="SurClicExporterPdf">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="Ce reçu en PDF" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporterWord">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconEdit}" />
+                          <TextBlock Text="Ce reçu en Word (.docx)" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" Click="SurClicImprimer"
+                      ToolTip.Tip="Ouvrir ce reçu dans votre lecteur PDF pour l'imprimer">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+            </WrapPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
-                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
-          </StackPanel.Margin>
-          <controls:Spinner />
-          <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageErreurExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreurExport}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible de charger le reçu"
+                                Text="{Binding ErreurChargement}" />
         </StackPanel>
 
-        <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
-                              Icon="{DynamicResource IconAlertCircle}"
-                              Title="Impossible de charger le reçu"
-                              Text="{Binding ErreurChargement}" />
-
-        <!-- article.doc-sheet (:97—145). -->
-        <Border Classes="doc-sheet" IsVisible="{Binding !EstChargement}">
-          <StackPanel>
-
-            <!-- header.doc-letterhead (:98—106) : patron F1 réutilisé tel
-                 quel. "REÇU DE PAIEMENT" en majuscules écrites en dur. -->
-            <Border Classes="doc-letterhead">
-              <StackPanel HorizontalAlignment="Center">
-                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
-                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
-                <StackPanel Classes="doc-title-row">
-                  <!-- Majuscules écrites en dur, même raison qu'EmploiDuTempsView. -->
-                  <TextBlock Classes="doc-title" Text="REÇU DE PAIEMENT" TextAlignment="Center" />
-                  <TextBlock Classes="doc-period" TextAlignment="Center">
-                    <Run Text="N° " />
-                    <Run Text="{Binding NumeroRecuAffiche}" />
-                    <Run Text=" · " />
-                    <Run Text="{Binding DateEmissionAffichee}" />
-                  </TextBlock>
-                </StackPanel>
-              </StackPanel>
+        <!-- La feuille : largeur d'une page A4 au plus (100 %), réduite d'un bloc sur un écran plus étroit. -->
+        <Border Background="{DynamicResource SurfaceSunkenBrush}" IsVisible="{Binding AfficherDocument}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                     ConverterParameter="Space4,Space6,Space6" />
+          </Border.Padding>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="796" HorizontalAlignment="Center">
+            <Border BoxShadow="0 2 10 0 #33000000" BorderBrush="#C9CFC9" BorderThickness="1">
+              <docs:DocumentRecuView DataContext="{Binding Document}" />
             </Border>
-
-            <!-- dl.info-grid.doc-info-grid (:108—112) : 4 paires -> 2
-                 colonnes x 2 lignes pleines. Margin bas Space6. -->
-            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
-                  ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-              <Grid.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeBasse}"
-                         ConverterParameter="Space6" />
-              </Grid.Margin>
-              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="0">
-                <TextBlock Classes="xs" Text="Élève" />
-                <TextBlock Classes="body" Text="{Binding NomEleveAffiche}" />
-              </StackPanel>
-              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="0">
-                <TextBlock Classes="xs" Text="Matricule" />
-                <TextBlock Classes="body" Text="{Binding MatriculeAffiche}" />
-              </StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="0" Spacing="0">
-                <TextBlock Classes="xs" Text="Classe" />
-                <TextBlock Classes="body" Text="{Binding ClasseAffichee}" />
-              </StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="0">
-                <TextBlock Classes="xs" Text="Mode de paiement" />
-                <TextBlock Classes="body" Text="{Binding ModePaiementAffiche}" />
-              </StackPanel>
-            </Grid>
-
-            <!-- table.simple-table (:115—135, design-system.css:512—522) :
-                 UNE seule ligne de données fixe — écrite directement en
-                 XAML, pas d'ItemsControl pour une donnée unique, même idiome
-                 qu'EmploiDuTempsView pour son contenu entièrement statique. -->
-            <Border Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource LineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource RadiusCard}"
-                    ClipToBounds="True">
-              <StackPanel>
-
-                <!-- thead (:118—121). is-numeric = HorizontalAlignment=Right. -->
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                  <Grid ColumnDefinitions="*,1*">
-                    <TextBlock Grid.Column="0" Text="Motif" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" Text="Montant" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                    </TextBlock>
-                  </Grid>
-                </Border>
-
-                <!-- tbody (:124—127). UNE seule ligne fixe. -->
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                  <Grid ColumnDefinitions="*,1*">
-                    <TextBlock Grid.Column="0" Text="{Binding MotifAffiche}" VerticalAlignment="Center">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" Text="{Binding MontantAffiche}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                    </TextBlock>
-                  </Grid>
-                </Border>
-
-                <!-- tfoot, ligne "Total réglé" (:130—133) : filet HAUT 2px
-                     LineBrush (au lieu du filet bas 1px habituel), pas de
-                     filet bas, texte WeightSemibold. -->
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,2,0,0">
-                  <Grid ColumnDefinitions="*,1*">
-                    <TextBlock Grid.Column="0" Text="Total réglé" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
-                      <TextBlock.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                      </TextBlock.Padding>
-                      <Run Text="{Binding MontantAffiche}" />
-                    </TextBlock>
-                  </Grid>
-                </Border>
-
-              </StackPanel>
-            </Border>
-
-            <!-- .receipt-balance (html:138, recu.css:4—5) : "Solde restant sur
-                 l'année scolaire : " (InkMutedBrush) + "60 000 FCFA"
-                 (InkBrush ET WeightBold — recu.css:5 pose `.receipt-balance
-                 strong { color: var(ink) }`, qui ne fait qu'AJOUTER une
-                 couleur : le <strong> HTML reste gras par défaut du
-                 navigateur (UA stylesheet, font-weight:bold), même sans
-                 règle "strong {}" dans design-system.css — même précédent
-                 déjà établi et documenté dans TableauDeBordView.axaml pour
-                 un <strong> nu comparable ("47 élèves"), reproduit ici par
-                 FontWeight=WeightBold en plus du Foreground) +
-                 " — versement 3 sur 3, échéance 15 décembre 2026."
-                 (InkMutedBrush).
-                 TextBlock.Classes="body" reproduit .text-body
-                 (design-system.css:65 — TextBase, héritée). Margin top Space4
-                 (recu.css:4 — margin-top: var(space-4)). Foreground par
-                 défaut sur le TextBlock = InkMutedBrush (voir doc-info-grid
-                 hérité de BulletinView, qui pose Classes="xs" sur le label
-                 et Classes="body" sur la valeur, et en Avalonia les Classes
-                 "xs" posent Foreground=InkMutedBrush via Text.axaml:43).
-                 Ici, le TextBlock entier est en InkMutedBrush (aucune classe,
-                 juste l'héritage du StackPanel doc-sheet qui n'impose rien),
-                 donc il faut le poser explicitement sur le TextBlock. -->
-            <TextBlock Classes="body" Foreground="{DynamicResource InkMutedBrush}">
-              <TextBlock.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeHaute}"
-                         ConverterParameter="Space4" />
-              </TextBlock.Margin>
-              <Run Text="Solde restant sur l'année scolaire : " />
-              <Run Text="{Binding SoldeRestantAffiche}" Foreground="{DynamicResource InkBrush}" FontWeight="{DynamicResource WeightBold}" />
-            </TextBlock>
-
-            <!-- .doc-signatures (:140—144, patron construit en G2, réutilisé
-                 TEL QUEL) : 3 .doc-signature — "Halima Garba, Secrétariat",
-                 "Amadou Souley, Directeur", "Parent ou tuteur". -->
-            <Grid Classes="doc-signatures" ColumnDefinitions="*,*,*">
-              <StackPanel Grid.Column="0" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Halima Garba, Secrétariat" TextAlignment="Center" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Amadou Souley, Directeur" TextAlignment="Center" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Classes="doc-signature">
-                <Border Classes="doc-signature-line" />
-                <TextBlock Classes="xs" Text="Parent ou tuteur" TextAlignment="Center" />
-              </StackPanel>
-            </Grid>
-
-          </StackPanel>
+          </Viewbox>
         </Border>
+
+        <!-- Hôte des exports (RAPPORT.md §117) : la page à exporter y est mise en page le temps de son dessin. 0 × 0 et rogné : rien
+             n'apparaît à l'écran. -->
+        <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
 
       </StackPanel>
     </Border>

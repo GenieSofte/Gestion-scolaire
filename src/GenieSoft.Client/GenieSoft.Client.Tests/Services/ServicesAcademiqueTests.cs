@@ -369,8 +369,8 @@ public class ServicesAcademiqueTests : IDisposable
         Assert.Equal("TP", type.Code);
         Assert.Equal("Travaux pratiques notés", type.Libelle);
         var audit = (await LireAuditAsync(etablissementId)).Single(a => a.Action == ActionsAudit.Modification);
-        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques" }), audit.AnciennesValeurs);
-        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques notés" }), audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques", ["Categorie"] = "Pratique" }), audit.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques notés", ["Categorie"] = "Pratique" }), audit.NouvellesValeurs);
     }
 
     [Fact]

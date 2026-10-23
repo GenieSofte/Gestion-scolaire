@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Domain.Regles;
@@ -18,14 +19,18 @@ public sealed partial class NoteSaisieLigne : ObservableObject
 
     public NoteSaisieLigne(
         Guid eleveId, string nom, string initiales, string matricule, decimal bareme, bool estLectureSeule,
-        decimal? valeur, bool absent, bool existeEnBase)
+        decimal? valeur, bool absent, bool existeEnBase, Guid? noteId = null, bool neutralisee = false, string? motifNeutralisation = null)
     {
         EleveId = eleveId;
         Nom = nom;
         Initiales = initiales;
         Matricule = matricule;
         Bareme = bareme;
-        EstLectureSeule = estLectureSeule;
+        NoteId = noteId;
+        EstNeutralisee = neutralisee;
+        MotifNeutralisation = motifNeutralisation;
+        // Une note neutralisée ne se modifie pas : il faut d'abord la rétablir (RAPPORT.md §120).
+        EstLectureSeule = estLectureSeule || neutralisee;
 
         // Une note enregistrée « absente » AVEC une valeur (ancienne donnée) est lue comme absente : c'est ce que le calcul des moyennes retient.
         ValeurInitiale = absent ? null : valeur;
@@ -63,6 +68,37 @@ public sealed partial class NoteSaisieLigne : ObservableObject
     [RelayCommand]
     private void VoirHistorique() => SurDemandeHistorique?.Invoke(this);
 
+    // ---------- Neutralisation (RAPPORT.md §120) ----------
+
+    /// <summary>Identifiant de la note enregistrée, ou null si l'élève n'a pas encore de note (rien à neutraliser).</summary>
+    public Guid? NoteId { get; }
+
+    /// <summary>La note est neutralisée : elle reste visible, barrée, et ne compte plus dans aucune moyenne.</summary>
+    public bool EstNeutralisee { get; }
+
+    public string? MotifNeutralisation { get; }
+
+    /// <summary>« Neutralisée : Fraude », lu en info-bulle sur l'étiquette.</summary>
+    public string InfoNeutralisation => string.IsNullOrWhiteSpace(MotifNeutralisation) ? "Neutralisée" : $"Neutralisée : {MotifNeutralisation}";
+
+    /// <summary>Posé par l'écran : l'élève a une note enregistrée, l'évaluation n'est pas annulée et l'utilisateur en a le droit.</summary>
+    public bool PeutNeutraliser { get; set; }
+
+    /// <summary>Posé par l'écran : la note est neutralisée et l'utilisateur a le droit de la rétablir.</summary>
+    public bool PeutRetablirNeutralisation { get; set; }
+
+    /// <summary>Posé par l'écran : ouvre la modale du motif (le menu de la ligne ne connaît pas l'écran).</summary>
+    public Func<NoteSaisieLigne, Task>? SurDemandeNeutralisation { get; set; }
+
+    /// <summary>Posé par l'écran : rétablit la note.</summary>
+    public Func<NoteSaisieLigne, Task>? SurDemandeRetablissementNeutralisation { get; set; }
+
+    [RelayCommand]
+    private Task Neutraliser() => SurDemandeNeutralisation?.Invoke(this) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RetablirNeutralisation() => SurDemandeRetablissementNeutralisation?.Invoke(this) ?? Task.CompletedTask;
+
     /// <summary>Vrai si l'évaluation est verrouillée ou si l'utilisateur n'a pas le droit de saisir : le champ et le menu sont alors désactivés.</summary>
     public bool EstLectureSeule { get; }
 
@@ -96,18 +132,26 @@ public sealed partial class NoteSaisieLigne : ObservableObject
     public bool EstAbsentAffiche => Etat == EtatNote.Absent;
     public bool EstNonNote => Etat == EtatNote.NonNote;
 
-    public string EtatLibelle => Etat switch
-    {
-        EtatNote.Absent => "Absent · compte 0",
-        EtatNote.Note => "Noté",
-        _ => "Non noté",
-    };
+    public string EtatLibelle => EstNeutralisee
+        ? "Neutralisée"
+        : Etat switch
+        {
+            EtatNote.Absent => "Absent · compte 0",
+            EtatNote.Note => "Noté",
+            _ => "Non noté",
+        };
 
     /// <summary>Texte gris du champ vide : « abs » pour un absent, « — » sinon (le champ dit l'état sans colonne de plus, S10).</summary>
     public string Indication => Etat == EtatNote.Absent ? "abs" : "—";
 
     /// <summary>L'état n'est écrit à côté du champ que s'il ne s'y lit pas déjà : « Noté » est évident (S11).</summary>
-    public bool EtatAAfficher => Etat != EtatNote.Note;
+    public bool EtatAAfficher => Etat != EtatNote.Note || EstNeutralisee;
+
+    /// <summary>L'étiquette d'état est jaune pour une absence et pour une note neutralisée.</summary>
+    public bool EtiquetteAttention => EstAbsentAffiche || EstNeutralisee;
+
+    /// <summary>L'étiquette est grise pour « Non noté » (sauf si la note est neutralisée).</summary>
+    public bool EtiquetteNeutre => EstNonNote && !EstNeutralisee;
 
     /// <summary>Vrai si la ligne diffère de ce qui est enregistré (valeur, absence), ou si le texte saisi est illisible (la ligne doit alors être corrigée, pas ignorée).</summary>
     public bool EstModifiee =>
@@ -262,6 +306,8 @@ public sealed partial class NoteSaisieLigne : ObservableObject
         OnPropertyChanged(nameof(EtatLibelle));
         OnPropertyChanged(nameof(Indication));
         OnPropertyChanged(nameof(EtatAAfficher));
+        OnPropertyChanged(nameof(EtiquetteAttention));
+        OnPropertyChanged(nameof(EtiquetteNeutre));
         OnPropertyChanged(nameof(EstModifiee));
         OnPropertyChanged(nameof(TexteInitial));
         OnPropertyChanged(nameof(TexteActuel));

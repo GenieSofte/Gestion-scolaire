@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.NeutraliserNoteView"
+             x:DataType="vm:NeutraliserNoteViewModel">
+  <!-- Modale « Neutraliser la note » (RAPPORT.md §120) : motif de la liste + précision, même gabarit que NomModeleBulletinView. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="Neutraliser la note" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+      <TextBlock Text="{Binding Description}" Classes="small" TextWrapping="Wrap" />
+
+      <controls:Field Label="Motif" Error="{Binding MotifErreur}" IsRequired="True">
+        <ComboBox ItemsSource="{Binding Motifs}" SelectedIndex="{Binding MotifIndex}" HorizontalAlignment="Stretch" PlaceholderText="Choisir un motif"
+                  AutomationProperties.Name="Motif de la neutralisation" />
+      </controls:Field>
+
+      <controls:Field Label="Précision" Error="{Binding PrecisionErreur}" Help="{Binding AidePrecision}">
+        <TextBox Text="{Binding Precision}" MaxLength="200" AutomationProperties.Name="Précision du motif de neutralisation" />
+      </controls:Field>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Neutraliser" Classes="primary" Command="{Binding ConfirmerCommand}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

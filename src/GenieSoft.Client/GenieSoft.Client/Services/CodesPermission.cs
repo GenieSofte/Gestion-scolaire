@@ -89,6 +89,11 @@ public static class CodesPermission
     public const string EvaluationValider = "evaluation.valider";
     public const string SynthesePeriodeGenerer = "synthese_periode.generer";
     public const string BulletinGenerer = "bulletin.generer";
+
+    // Modèles de bulletin (RAPPORT.md §119) : mêmes codes que les [RequierPermission] de GabaritsBulletinController ; « creer » couvre toute la gestion
+    // des modèles de l'école (dupliquer, modifier, modèle par défaut, retirer, affecter à un niveau).
+    public const string GabaritBulletinConsulter = "gabarit_bulletin.consulter";
+    public const string GabaritBulletinCreer = "gabarit_bulletin.creer";
     public const string BulletinPublier = "bulletin.publier";
 
     // Échéanciers (Finances) : même code que [RequierPermission("echeancier.modifier")] sur EcheanciersController.

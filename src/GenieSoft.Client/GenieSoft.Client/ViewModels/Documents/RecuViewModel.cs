@@ -24,13 +24,17 @@ namespace GenieSoft.Client.ViewModels.Documents;
 /// Classes/Inscriptions/Paiements/Modes de paiement/Échéanciers déjà
 /// établis comme patron dans ce chantier (voir BulletinViewModel).
 ///
-/// "Imprimer" est retiré : aucune capacité PDF/impression réelle n'existe
-/// dans ce projet (même raisonnement qu'ailleurs). Le "versement X sur Y,
-/// échéance …" de la maquette d'origine est retiré : aucun concept de
-/// numéro de versement n'existe côté serveur (Echeancier ne suit qu'un
-/// MontantPaye/Solde cumulés) — l'inventer serait mentir à l'écran.
+/// Point 14.5 (2026-10-23, RAPPORT.md §124) : la page du reçu est maintenant
+/// un <see cref="DocumentRecu"/> construit par <see cref="ConstructeurDocumentRecu"/>
+/// — le logo, le nom, l'adresse et le signataire de l'établissement viennent de
+/// son identité (Paramètres › Identité), plus aucun littéral écrit en dur — et
+/// le même document s'exporte en PDF ou en Word et s'imprime, par le moteur du
+/// bulletin. Le "versement X sur Y, échéance …" de la maquette d'origine reste
+/// retiré : aucun concept de numéro de versement n'existe côté serveur
+/// (Echeancier ne suit qu'un MontantPaye/Solde cumulés) — l'inventer serait
+/// mentir à l'écran.
 /// </summary>
-public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
+public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, ISuiviExportBulletins
 {
     private readonly IRecuRepository _serviceRecus;
     private readonly IEleveRepository _serviceEleves;
@@ -39,12 +43,16 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
     private readonly IPaiementRepository _servicePaiements;
     private readonly IModePaiementRepository _serviceModesPaiement;
     private readonly IEcheancierRepository _serviceEcheanciers;
+    private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly Guid? _recuId;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
     public partial string? ErreurChargement { get; set; }
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
@@ -75,13 +83,75 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
     public partial string DateEmissionAffichee { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string MotifAffiche { get; set; } = "Frais de scolarité";
+    public partial string MotifAffiche { get; set; } = ConstructeurDocumentRecu.MotifParDefaut;
 
     [ObservableProperty]
     public partial string MontantAffiche { get; set; } = "—";
 
     [ObservableProperty]
     public partial string SoldeRestantAffiche { get; set; } = "—";
+
+    /// <summary>La page du reçu, telle qu'elle s'affiche, s'exporte et s'imprime ; null tant que le reçu n'est pas chargé.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
+    public partial DocumentRecu? Document { get; set; }
+
+    public bool AfficherDocument => !EstChargement && ErreurChargement is null && Document is not null;
+
+    // =====================================================================================================
+    // Exporter et imprimer (RAPPORT.md §124) : même mécanisme que l'écran Bulletin (§117, §122)
+    // =====================================================================================================
+
+    /// <summary>Un export (PDF, Word ou impression) est en cours : les boutons attendent et l'avancement s'affiche.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutExporter))]
+    public partial bool EstExportEnCours { get; set; }
+
+    [ObservableProperty]
+    public partial string? AvancementExport { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageErreurExport { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
+    public bool PeutExporter => AfficherDocument && !EstExportEnCours;
+
+    /// <summary>« Exporter » et « Imprimer » : le reçu affiché, tel quel ; null s'il n'est pas (encore) affiché.</summary>
+    public ExportRecu? PreparerExport(FormatExportBulletin format)
+    {
+        if (!PeutExporter || Document is not { } document) return null;
+
+        MessageConfirmation = null;
+        MessageErreurExport = null;
+        return ExportDocuments.PourRecu(format, document);
+    }
+
+    public void SignalerAvancement(string? avancement)
+    {
+        AvancementExport = avancement;
+        EstExportEnCours = avancement is not null;
+    }
+
+    public void ConfirmerExport(string message)
+    {
+        MessageErreurExport = null;
+        MessageConfirmation = message;
+    }
+
+    public void SignalerEchecExport(string message)
+    {
+        MessageConfirmation = null;
+        MessageErreurExport = message;
+    }
+
+    [RelayCommand]
+    private void FermerMessage()
+    {
+        MessageConfirmation = null;
+        MessageErreurExport = null;
+    }
 
     public RecuViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
@@ -90,14 +160,17 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
     public RecuViewModel(
         IRecuRepository serviceRecus, IEleveRepository serviceEleves, IClasseRepository serviceClasses,
         IInscriptionRepository serviceInscriptions, IPaiementRepository servicePaiements,
-        IModePaiementRepository serviceModesPaiement, IEcheancierRepository serviceEcheanciers)
+        IModePaiementRepository serviceModesPaiement, IEcheancierRepository serviceEcheanciers,
+        IEtablissementRepository serviceEtablissement, IAnneeScolaireRepository serviceAnneesScolaires)
     {
         _serviceRecus = serviceRecus;
         _serviceEleves = serviceEleves;
@@ -106,6 +179,8 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
         _servicePaiements = servicePaiements;
         _serviceModesPaiement = serviceModesPaiement;
         _serviceEcheanciers = serviceEcheanciers;
+        _serviceEtablissement = serviceEtablissement;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
 
         _recuId = ContexteRecu.Prochain;
         ContexteRecu.Prochain = null;
@@ -135,7 +210,11 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
             var tachePaiements = _servicePaiements.ObtenirPaiementsAsync(ct);
             var tacheModesPaiement = _serviceModesPaiement.ObtenirModesPaiementAsync(ct);
             var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
-            await Task.WhenAll(tacheRecus, tacheEleves, tacheClasses, tacheInscriptions, tachePaiements, tacheModesPaiement, tacheEcheanciers);
+            var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(ct);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            await Task.WhenAll(
+                tacheRecus, tacheEleves, tacheClasses, tacheInscriptions, tachePaiements, tacheModesPaiement, tacheEcheanciers,
+                tacheEtablissement, tacheAnnees);
 
             var recu = tacheRecus.Result.FirstOrDefault(r => r.Id == _recuId.Value);
             if (recu is null)
@@ -145,22 +224,33 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
             }
 
             var eleve = tacheEleves.Result.FirstOrDefault(e => e.Id == recu.EleveId);
-            var inscription = tacheInscriptions.Result.FirstOrDefault(i => i.EleveId == recu.EleveId);
+            var annees = tacheAnnees.Result;
+
+            // L'année du reçu : celle qui contient sa date d'émission ; à défaut, celle de l'inscription de l'élève.
+            var inscriptionsEleve = tacheInscriptions.Result.Where(i => i.EleveId == recu.EleveId).ToList();
+            var annee = annees.FirstOrDefault(a => a.DateDebut.Date <= recu.DateEmission.Date && recu.DateEmission.Date <= a.DateFin.Date);
+            var inscription = (annee is not null ? inscriptionsEleve.FirstOrDefault(i => i.AnneeScolaireId == annee.Id) : null)
+                              ?? inscriptionsEleve.FirstOrDefault();
+            annee ??= inscription is not null ? annees.FirstOrDefault(a => a.Id == inscription.AnneeScolaireId) : null;
             var classe = inscription is not null ? tacheClasses.Result.FirstOrDefault(c => c.Id == inscription.ClasseId) : null;
             var paiement = recu.PaiementId is { } paiementId ? tachePaiements.Result.FirstOrDefault(p => p.Id == paiementId) : null;
             var modePaiement = paiement is not null ? tacheModesPaiement.Result.FirstOrDefault(m => m.Id == paiement.ModePaiementId) : null;
             var soldeRestant = tacheEcheanciers.Result.Where(e => e.EleveId == recu.EleveId).Sum(e => e.Solde);
 
-            NomEleveAffiche = eleve is not null ? $"{eleve.Prenom} {eleve.Nom}" : "—";
-            MatriculeAffiche = eleve?.NumeroMatricule ?? "—";
-            ClasseAffichee = classe?.Nom ?? "—";
-            ModePaiementAffiche = modePaiement?.Libelle ?? "—";
+            var document = ConstructeurDocumentRecu.Construire(
+                new EntreeDocumentRecu(recu, eleve, classe, modePaiement, soldeRestant, annee, tacheEtablissement.Result));
+
+            NomEleveAffiche = document.Identite.NomEleve;
+            MatriculeAffiche = document.Identite.Matricule;
+            ClasseAffichee = document.Identite.Classe;
+            ModePaiementAffiche = document.Identite.ModePaiement;
             NumeroRecuAffiche = recu.NumeroRecu;
             DateEmissionAffichee = recu.DateEmission.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
-            MotifAffiche = string.IsNullOrWhiteSpace(recu.Motif) ? "Frais de scolarité" : recu.Motif;
-            MontantAffiche = $"{FormaterFcfa(recu.Montant)} FCFA";
-            SoldeRestantAffiche = $"{FormaterFcfa(soldeRestant)} FCFA";
+            MotifAffiche = document.Motif;
+            MontantAffiche = document.Montant;
+            SoldeRestantAffiche = document.SoldeRestant;
             EyebrowAffiche = recu.Annule ? "Reçu annulé" : $"Reçu émis le {DateEmissionAffichee}";
+            Document = document;
         }
         catch (AppelApiEchoueException ex)
         {
@@ -175,8 +265,6 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
             EstChargement = false;
         }
     }
-
-    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;

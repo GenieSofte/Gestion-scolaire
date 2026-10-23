@@ -18,6 +18,24 @@ public static class ActionsJournalNotes
     public const string Modification = "modification";
     public const string Absence = "absence";
     public const string Retrait = "retrait";
+
+    /// <summary>La note ne compte plus (RAPPORT.md §120). Le motif est dans <c>Motif</c> ; la valeur ne change pas.</summary>
+    public const string Neutralisation = "neutralisation";
+
+    /// <summary>La note compte de nouveau.</summary>
+    public const string Retablissement = "retablissement";
+}
+
+/// <summary>Les motifs proposés pour neutraliser une note (RAPPORT.md §114.6.3). « Autre » demande une précision.</summary>
+public static class MotifsNeutralisation
+{
+    public const string Dispense = "Dispense";
+    public const string AbsenceJustifiee = "Absence justifiée";
+    public const string Fraude = "Fraude";
+    public const string ErreurDeSaisie = "Erreur de saisie";
+    public const string Autre = "Autre";
+
+    public static IReadOnlyList<string> Tous { get; } = [Dispense, AbsenceJustifiee, Fraude, ErreurDeSaisie, Autre];
 }
 
 /// <summary>Règles d'une note (RAPPORT.md §109, Phase 1, lot 1D) : fonctions pures, UNE seule source pour l'interface (message sous la cellule), le service local hors ligne et les handlers serveur.
@@ -26,8 +44,46 @@ public static class ReglesNote
 {
     public const string ChampValeur = "Valeur";
 
+    public const string ChampMotif = "Motif";
+    public const string ChampPrecision = "Precision";
+
+    /// <summary>Longueur maximale du motif enregistré (celle de la colonne et du journal des notes).</summary>
+    public const int LongueurMotifMax = 250;
+
     /// <summary>Barème quand l'évaluation n'en porte pas (même défaut que le calcul des moyennes).</summary>
     public const decimal BaremeParDefaut = 20m;
+
+    /// <summary>Valide le motif choisi dans <see cref="MotifsNeutralisation.Tous"/> et sa précision : « Autre » exige une précision, les autres
+    /// motifs l'acceptent. Le motif enregistré est <see cref="ComposerMotif"/>.</summary>
+    public static ResultatValidation ValiderMotifNeutralisation(string? motif, string? precision)
+    {
+        var resultat = new ResultatValidation();
+        var motifPropre = TexteNormalise.Nettoyer(motif);
+        var precisionPropre = TexteNormalise.Nettoyer(precision);
+
+        if (motifPropre.Length == 0 || !MotifsNeutralisation.Tous.Any(m => TexteNormalise.Cle(m) == TexteNormalise.Cle(motifPropre)))
+        {
+            resultat.AjouterErreur(ChampMotif, "Choisissez le motif de la neutralisation.");
+        }
+        else if (TexteNormalise.Cle(motifPropre) == TexteNormalise.Cle(MotifsNeutralisation.Autre) && precisionPropre.Length == 0)
+        {
+            resultat.AjouterErreur(ChampPrecision, "Précisez le motif (ex. « note reportée sur une autre évaluation »).");
+        }
+        else if (ComposerMotif(motifPropre, precisionPropre).Length > LongueurMotifMax)
+        {
+            resultat.AjouterErreur(ChampPrecision, $"Le motif ne peut pas dépasser {LongueurMotifMax} caractères.");
+        }
+
+        return resultat;
+    }
+
+    /// <summary>Le motif tel qu'il est enregistré et affiché : « Fraude », ou « Autre : note reportée… » avec sa précision.</summary>
+    public static string ComposerMotif(string? motif, string? precision)
+    {
+        var motifPropre = TexteNormalise.Nettoyer(motif);
+        var precisionPropre = TexteNormalise.Nettoyer(precision);
+        return precisionPropre.Length == 0 ? motifPropre : $"{motifPropre} : {precisionPropre}";
+    }
 
     public static EtatNote Etat(decimal? valeur, bool absent) =>
         absent ? EtatNote.Absent : valeur.HasValue ? EtatNote.Note : EtatNote.NonNote;
@@ -60,6 +116,12 @@ public static class ReglesNote
     /// <summary>Message de refus si l'évaluation est validée (ses notes sont figées), sinon null.</summary>
     public static string? ErreurEvaluationModifiable(StatutEvaluation statut, string nomEvaluation) =>
         statut == StatutEvaluation.Validee ? MessageEvaluationVerrouillee(nomEvaluation) : null;
+
+    /// <summary>Comme <see cref="ErreurEvaluationModifiable(StatutEvaluation, string)"/>, et une évaluation annulée refuse aussi toute saisie (ses notes ne comptent plus).</summary>
+    public static string? ErreurEvaluationModifiable(StatutEvaluation statut, string nomEvaluation, bool annulee) =>
+        annulee
+            ? $"L'évaluation « {nomEvaluation} » est annulée : ses notes ne peuvent plus être modifiées. Rétablissez-la d'abord."
+            : ErreurEvaluationModifiable(statut, nomEvaluation);
 
     public static string MessageEvaluationVerrouillee(string nomEvaluation) =>
         $"L'évaluation « {nomEvaluation} » est verrouillée : ses notes ne peuvent plus être modifiées.";

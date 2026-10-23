@@ -8,7 +8,7 @@
   <!-- Modale "Générer un document" (2026-09-20), gabarit léger (ModalW, 480) —
        contrairement à AssignerFraisView/EnregistrerPaiementView, aucun ajout
        inline n'est nécessaire ici : les trois types générables sont fixes
-       (Attestation/Certificat/CarteScolaire), pas une référence libre. -->
+       (Certificat/CarteScolaire), pas une référence libre. -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"

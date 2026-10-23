@@ -26,7 +26,7 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -40,6 +40,12 @@
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Libellé" Error="{Binding LibelleErreur}" IsRequired="True">
           <TextBox Text="{Binding Libelle}" MaxLength="100" AutomationProperties.Name="Libellé du type d'évaluation" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Label="Catégorie sur le bulletin"
+                        Help="Elle range les notes de ce type : « Devoir » et « Interrogation » comptent dans les notes de classe, « Composition » et « Examen » dans la composition.">
+          <ComboBox ItemsSource="{Binding LibellesCategories}" SelectedIndex="{Binding CategorieIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Catégorie du type d'évaluation sur le bulletin" />
         </controls:Field>
       </Grid>
 

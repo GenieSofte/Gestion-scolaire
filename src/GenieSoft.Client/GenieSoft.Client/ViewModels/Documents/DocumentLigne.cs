@@ -5,15 +5,16 @@ namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>Type de document agrégé dans l'écran Documents — réécriture du
 /// 2026-09-20 (recommandation UX/UI validée). Bulletin/Reçu viennent de leurs
-/// modules respectifs (Notes/Finances) ; Attestation/Certificat/CarteScolaire
+/// modules respectifs (Notes/Finances) ; Certificat/CarteScolaire
 /// viennent de GET /api/documents-generes (aucun autre enum serveur
 /// n'existe : TypeDocument y est une simple string libre, voir
-/// DocumentsViewModel).</summary>
+/// DocumentsViewModel). « Attestation » a été supprimé le 2026-10-23 (Point
+/// 14.3, RAPPORT.md §124) : les anciens documents « attestation_scolarite »
+/// restent lisibles, affichés comme des certificats.</summary>
 public enum TypeDocument
 {
     Bulletin,
     Recu,
-    Attestation,
     Certificat,
     CarteScolaire,
 }
@@ -24,7 +25,7 @@ public enum TypeDocument
 /// première transcription. Porte désormais assez de données réelles
 /// (élève/matricule/classe) pour que <see cref="DocumentsViewModel"/> puisse
 /// reconstruire un contenu téléchargeable honnête pour les types non
-/// consultables (Attestation/Certificat/CarteScolaire).
+/// consultables (Certificat/CarteScolaire).
 /// </summary>
 public partial class DocumentLigne : ObservableObject
 {
@@ -45,10 +46,10 @@ public partial class DocumentLigne : ObservableObject
     public Guid? RecuId { get; }
 
     /// <summary>Nom affiché dans cell-primary (ex. "Bulletin Trimestre 1
-    /// 2026–2027", "Reçu N° REC-2026-000118", "Attestation de scolarité").</summary>
+    /// 2026–2027", "Reçu N° REC-2026-000118", "Certificat de scolarité").</summary>
     public string Nom { get; }
 
-    /// <summary>Initiales affichées dans l'avatar (ex. "BU", "RE", "AT", "CE", "CA").</summary>
+    /// <summary>Initiales affichées dans l'avatar (ex. "BU", "RE", "CE", "CA").</summary>
     public string Initiales { get; }
 
     public TypeDocument Type { get; }
@@ -57,7 +58,6 @@ public partial class DocumentLigne : ObservableObject
     {
         TypeDocument.Bulletin => "Bulletin",
         TypeDocument.Recu => "Reçu",
-        TypeDocument.Attestation => "Attestation",
         TypeDocument.Certificat => "Certificat",
         TypeDocument.CarteScolaire => "Carte scolaire",
         _ => string.Empty,
@@ -67,7 +67,7 @@ public partial class DocumentLigne : ObservableObject
 
     public bool EstBadgeSuccess => Type == TypeDocument.Recu;
 
-    public bool EstBadgeNeutral => Type is TypeDocument.Attestation or TypeDocument.Certificat or TypeDocument.CarteScolaire;
+    public bool EstBadgeNeutral => Type is TypeDocument.Certificat or TypeDocument.CarteScolaire;
 
     /// <summary>Nom complet de l'élève concerné (ex. "Aminata Souleymane") —
     /// séparé de <see cref="Eleve"/> (qui ajoute la classe) pour servir tel
@@ -89,12 +89,18 @@ public partial class DocumentLigne : ObservableObject
     public string Date { get; }
 
     /// <summary>Bulletin/Reçu ont un écran de consultation réel dans ce
-    /// projet -> "Voir" navigue vers lui. Attestation/Certificat/CarteScolaire
+    /// projet -> "Voir" navigue vers lui. Certificat/CarteScolaire
     /// n'en ont pas (aucune capacité PDF/impression n'existe dans ce projet) ->
     /// "Télécharger" reconstruit un document texte réel à la place.</summary>
     public bool EstConsultable => Type is TypeDocument.Bulletin or TypeDocument.Recu;
 
     public bool EstTelechargeable => !EstConsultable;
+
+    /// <summary>Certificat de scolarité : « Télécharger » propose le PDF, le Word et l'impression (Point 14.4, RAPPORT.md §124).</summary>
+    public bool EstCertificat => Type == TypeDocument.Certificat;
+
+    /// <summary>Carte scolaire : « Télécharger » reste le fichier texte.</summary>
+    public bool EstCarteScolaire => Type == TypeDocument.CarteScolaire;
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }

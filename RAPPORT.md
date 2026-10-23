@@ -10568,3 +10568,280 @@ Le texte « 20 h de cours par semaine, du lundi au vendredi. » était figé, id
 - **Suite Application complète** : 568 / 568 réussis.
 - **Non lancés** : `GenieSoft.Api.Tests` (le validateur Application est appelé par l'Api ; seuls ses tests unitaires et ceux des handlers ont tourné) et l'application de bureau (non recompilée après ces changements ; le projet `GenieSoft.Client` compile sans erreur).
 - **Non commité** : tout ce chantier est dans l'arbre de travail, rien n'a été commité ni poussé (pas de demande).
+
+## 119. Bulletins : modèles gérables dans Paramètres, modèle « Formation professionnelle », choix du modèle par niveau (2026-10-22, non commité)
+
+**Demande** : « fait les reste là : 6. Point 2, ce qui reste des lots 2 à 5 du §114.9. Cela comprend la migration du lot 2 (patch en attente), l'impression, la sélection et l'annulation de notes tracées (2.5), le conseil de classe et le modèle « Formation professionnelle ». »
+
+Ce paragraphe couvre le **lot 2** (modèles et catégories). L'annulation et la neutralisation sont au §120. **Restent** : le conseil de classe (lot 4) et l'impression.
+
+### 119.1 Le modèle d'un bulletin
+- Un modèle est une ligne de `gabarit_bulletin` avec une **définition typée** (JSON versionné, `DefinitionModeleBulletin`) : comment la moyenne se calcule, quelles colonnes et quels rangs s'affichent, quelles appréciations. Il a une **famille** (ses versions successives), une **version** et peut être **archivé**.
+- Trois modèles sont fournis par GénieSchool (lignes système, définitions dans `ModelesBulletinPrets`) : le gabarit standard d'origine et « Collège / lycée — composition et rang » (définition `CollegeLycee`), et « Formation professionnelle — moyenne des devoirs, sans rang » (définition `FormationProfessionnelle`). Un modèle GénieSchool ne se modifie pas : on le **duplique**.
+- **Choix du modèle** (`ChoixModeleBulletin.Resoudre`, Domaine), le même pour l'aperçu du poste (`ServiceApercuBulletin`) et pour le serveur (`GenererSynthesesPeriodeHandler`, `GenererBulletinsHandler`) : 1) le modèle choisi pour le **niveau** de la classe (sa dernière version non archivée) ; 2) sinon le modèle par défaut de l'établissement ; 3) sinon celui de GénieSchool ; 4) sinon le modèle intégré « Collège / lycée ». Un gabarit sans définition typée (ligne d'avant ce lot) est ignoré.
+- **Changement de comportement** : `GenererBulletinsHandler` ne refuse plus avec « Aucun gabarit de bulletin par défaut n'est disponible. » Sans modèle, il applique le modèle intégré et le bulletin n'a pas de gabarit tracé (`GabaritBulletinId` nul). Les tests Application ont été adaptés (§119.5).
+
+### 119.2 L'écran « Bulletins » (Paramètres académiques)
+- Liste des modèles : nom, mention « modèle par défaut », origine (« Fourni par GénieSchool » ou « Propre à votre établissement »), version, disposition et résumé du calcul. Seul le droit de créer un modèle (`gabarit_bulletin.creer`) permet de les gérer ; les autres peuvent les consulter.
+- Actions : **Dupliquer** (demande un nom), **Modifier**, **Utiliser par défaut**, **Retirer** (archiver). Sous la liste, **« Modèle de chaque niveau »** : un choix par niveau (un niveau sans choix prend le modèle par défaut de l'école). Code : `IModelesBulletinRepository`, implémentation locale `ServiceModelesBulletinLocal`.
+- **Modifier** (`ModifierModeleBulletinViewModel`) : titre du bulletin, texte d'en-tête, choix conduite et travail, rang général et par matière, colonnes points et visa, appréciations par matière et générale, notes multipliées ; la validation est celle du Domaine (`ReglesModeleBulletin.Valider`), donc les mêmes phrases partout. Modifier sur place n'est possible que si aucun bulletin validé n'utilise ce modèle ; sinon une **nouvelle version** est créée et l'ancienne est archivée (les anciens bulletins la gardent).
+- Un modèle archivé ne peut pas devenir le défaut ; un modèle GénieSchool ne peut ni être archivé ni devenir le défaut d'un établissement.
+
+### 119.3 Le modèle « Formation professionnelle »
+- Page A4 `DocumentBulletinProView` (`ConstructeurDocumentBulletin`) et export Word `GenerateurWordBulletinsProfessionnel`, d'après la maquette validée (`PLAN/Bulletin/maquettes/`) : une moyenne par matière, les points, les deux moyennes avec leur calcul, les appréciations en cases à cocher. L'EPS et la conduite sont des lignes à part (nature de la matière, ordre d'affichage).
+- Vérifié par 8 tests (`ConstructeurDocumentBulletinProfessionnelTests`), dont la lecture du bulletin réel n° 2 de la maquette et la validité du fichier Word.
+
+### 119.4 Données
+- **Migration `AjoutModelesBulletinEtCategories`** (serveur Postgres et poste SQLite) : `type_evaluation.categorie` ; `niveau_classe.modele_bulletin_id` ; `matiere.nature`, `matiere.ordre_bulletin`, `matiere.groupe_bulletin` ; `gabarit_bulletin.definition`, `famille_id`, `version`, `archive`. Elle pose aussi la définition des trois modèles GénieSchool, et la nature et l'ordre d'affichage des matières nommées « Conduite » et « EPS » (reconnues par leur nom). C'est la « migration du lot 2 » que le journal disait en attente : elle est générée et rejouée sur d'anciens fichiers par les tests de migration.
+- Pas de nouvelle permission.
+
+### 119.5 Tests
+- `ChoixModeleBulletinTests` (10, Domaine), `ModelesBulletinViewModelTests` (20), `ModifierModeleBulletinViewModelTests` (13, dont le nom d'un modèle dupliqué), `ServiceModelesBulletinLocalTests` (15, base SQLite réelle), `ConstructeurDocumentBulletinProfessionnelTests` (8), `ParametresAcademiqueVuesTests` (modifié : l'onglet « Bulletins » n'est compté que s'il est visible), `GenieSoftLocalDbContextMigrationTests` (compteurs de migrations).
+- **Tests Application remis d'aplomb** : `GenererSynthesesPeriodeHandlerTests` et `GenererBulletinsHandlerTests` ne compilaient plus depuis l'ajout de `INiveauClasseRepository` et `IGabaritBulletinRepository` aux constructeurs (le projet de tests n'avait pas été relancé). Mis à jour ; le refus « aucun gabarit » est remplacé par « sans modèle, modèle intégré », et un test vérifie que le modèle choisi pour le niveau est celui du bulletin.
+
+## 120. Notes : neutraliser une note, annuler une évaluation — sans jamais supprimer (2026-10-22, non commité)
+
+**Demande** : « la sélection et l'annulation de notes tracées (2.5) » (lot 5 du §114.9, règles du §114.6.3).
+
+### 120.1 Les règles
+- **Neutraliser une note** : elle reste visible, avec sa valeur, mais **ne compte plus** (ni dans la moyenne, ni dans le rang). Motif **obligatoire**, de 250 caractères au plus : Dispense, Absence justifiée, Fraude, Erreur de saisie, ou Autre avec une précision (« Autre : … »). **Réversible** (« Rétablir »). Une cellule « non notée » n'a rien à neutraliser. Une note neutralisée **ne se modifie pas** tant qu'elle n'est pas rétablie.
+- **Annuler une évaluation** : toute la colonne cesse de compter, mais reste visible. Possible **à tout statut** (le statut ne change pas), motif **obligatoire** (250 caractères), réversible. Une évaluation annulée ne se modifie, ne se soumet et ne se valide plus, et **aucune note ne peut y être saisie** ou modifiée : « L'évaluation « Devoir 1 » est annulée : ses notes ne peuvent plus être modifiées. Rétablissez-la d'abord. »
+- **Jamais de suppression** : la note ou l'évaluation reste en base avec son motif, son auteur et sa date.
+- Code : `Note.Neutraliser/Retablir`, `Evaluation.Annuler/Retablir`, `ReglesNote` (motifs, `ErreurEvaluationModifiable`) et `ReglesEvaluation.ValiderMotifAnnulation` : les mêmes phrases sous le champ de la modale, dans le service local et dans les handlers serveur.
+
+### 120.2 Droits
+- **Neutraliser / rétablir une note** : le droit de modifier une note tant que l'évaluation n'est pas verrouillée ; **une fois validée, seule la direction** (droit de valider une évaluation) : « Une fois l'évaluation verrouillée, seule la direction peut neutraliser ou rétablir une note. »
+- **Annuler / rétablir une évaluation** : brouillon → le droit de modifier une évaluation (ou de valider) ; soumise ou verrouillée → la direction : « Seule la direction peut annuler ou rétablir une évaluation soumise ou verrouillée. »
+- Contrôlés dans `ServiceChoixNotesLocal` (le chemin réel) et dans l'écran (bouton absent si le droit manque).
+
+### 120.3 Traçabilité
+- Neutraliser ou rétablir une note écrit une entrée du **journal des notes** (`JournalAuditNotes`, actions `neutralisation` et `retablissement`, avec le motif ; le rétablissement garde « Neutralisation levée (motif initial : … ) ») dans **la même sauvegarde** que le changement.
+- Annuler ou rétablir une évaluation écrit le **Journal d'audit** (actions Annulation et Restauration, module Notes) avec le motif.
+
+### 120.4 L'écran « Notes & bulletins »
+- Menu de la ligne d'une note : « Neutraliser cette note… » (modale `NeutraliserNoteView` : motif en liste, précision pour « Autre ») ou « Rétablir cette note ». La note neutralisée est barrée, porte l'étiquette « Neutralisée » (motif en info-bulle) et est en lecture seule.
+- Menu de l'évaluation : « Annuler l'évaluation… » (modale `AnnulerEvaluationView`, motif libre) ou « Rétablir l'évaluation ». Une évaluation annulée reste dans la liste, marquée.
+- Le résumé de la ligne (moyenne, meilleure, plus faible) et la progression (« 1 neutralisée ») ne comptent pas ce qui est neutralisé ou annulé. Des saisies non enregistrées sont d'abord à régler (enregistrer ou abandonner) avant de neutraliser.
+- Messages en français, assertés mot pour mot dans `NotesChoixTests` ; une panne laisse la note comptée et le dit : « La neutralisation n'a pas abouti ; la note compte toujours. Réessayez. »
+
+### 120.5 Calculs concernés
+- **Serveur** : `GenererSynthesesPeriodeHandler` (une évaluation annulée et une note neutralisée sont exclues), `ModifierNoteHandler`, `CreerNoteHandler`, `EnregistrerNotesLotHandler` (refus de saisie).
+- **Poste** : `ServiceApercuBulletin` (aperçu du bulletin et moyennes annuelles), `ServiceNotesLocal`, `ServiceEvaluationsLocal`, et le calcul de l'écran de saisie.
+- Les DTO `NoteDto` et `EvaluationDto` portent désormais l'état et le motif.
+
+### 120.6 Données
+- **Migration `AjoutNeutralisationEtAnnulation`** (serveur et poste) : `note.neutralisee`, `motif_neutralisation`, `neutralisee_par`, `date_neutralisation` ; `evaluation.annulee`, `motif_annulation`, `annulee_par`, `date_annulation`. Les lignes existantes valent « non neutralisée / non annulée ».
+- Le test de migration d'un **ancien fichier** (`Fichier_ancien_en_retard_est_rattrape_puis_adopte`) échouait avec « no such table: note » : son schéma d'ancien fichier ne contenait ni `note` ni `evaluation`, qui existent pourtant sur tout fichier réel. Elles sont ajoutées à ce schéma factice, avec une assertion sur les nouvelles colonnes.
+
+### 120.7 Limites et points à savoir
+- **Pas d'endpoint HTTP** pour neutraliser ou annuler : seul le service local l'expose. Les colonnes se propagent par la synchronisation générique ; le serveur lit l'état et l'applique dans ses calculs, mais ne le crée pas.
+- **Consommateurs secondaires non adaptés** : les portails (`CalculsPortail.ConstruireNotes`) et la fiche élève (`ServiceFicheEleveLocal`) lisent toujours les notes sans tenir compte de la neutralisation ni de l'annulation : une note neutralisée peut encore s'y afficher comme les autres.
+- **Non faits** (prévus au §114.6.3 mais hors de ce lot) : rattrapage, « N meilleures notes », sélection figée, validation avec empreinte et code de vérification, blocage en cas d'impayé.
+- `ServiceApercuBulletin` n'a pas de test dédié (treize dépendances à simuler) : le filtre est vérifié par lecture du code et par les tests du Domaine et du serveur, pas par un test de l'aperçu du poste.
+
+### 120.8 Tests
+- Domaine : `NoteNeutralisationTests` (10), `EvaluationAnnulationTests` (8), `ReglesNeutralisationEtAnnulationTests` (7).
+- Poste : `ServiceChoixNotesLocalTests` (14, base SQLite réelle : motif, journaux, droits avant et après verrouillage, refus de saisie, soumission refusée) et `NotesChoixTests` (16, écran).
+- Application : +2 sur `GenererSynthesesPeriodeHandlerTests` (évaluation annulée, note neutralisée).
+- **Corrigé en route** : les commandes de ligne (`NeutraliserCommand`, `RetablirNeutralisationCommand`) lançaient leur traitement sans l'attendre (`_ = …`) ; elles sont asynchrones (`Func<NoteSaisieLigne, Task>`), ce qui permet aussi de les attendre dans les tests.
+
+### 120.9 Résultats de vérification
+- **Domaine** : 1 020 / 1 020. **Application** : 571 / 571.
+- **Poste, passes ciblées** : `NotesChoixTests` + `ServiceChoixNotesLocalTests` 30 / 30 ; avec les tests de notes, de modèles de bulletin, de paramètres académiques et d'enregistrement des services : 168 / 170 au premier passage, les 2 échecs (un nom attendu faux, un « é » échappé en JSON) étant des erreurs de test, corrigées.
+- **Migrations du poste** : `GenieSoftLocalDbContextMigrationTests` 8 / 8 (22 migrations).
+- **Non relancés** : la suite complète du client, `GenieSoft.Api.Tests`, `GenieSoft.Infrastructure.Tests`, et l'application de bureau (non lancée à l'écran : aucune capture du menu de ligne ni de la ligne barrée).
+- **Non commité** : tout est dans l'arbre de travail ; le dernier push (§118) est refusé par une divergence avec les commits de Sidikou.
+
+## 121. Conseil de classe : décisions par élève et appréciations par matière (2026-10-23, non commité)
+
+**Demande** : « le conseil de classe » (lot 4 du §114.9). Le bulletin affichait jusqu'ici les propositions du moteur (distinction, décision) et une phrase de commentaire ; il montre maintenant ce que le conseil a **décidé** et ce que chaque enseignant a **écrit**.
+
+### 121.1 Ce qui est enregistré
+- **Décision du conseil** (une par élève, classe et période) : conduite, travail, distinction, décision de fin de période, appréciation générale (300 caractères au plus) et, si le choix diffère de la proposition du moteur, le **motif de l'écart** (10 à 300 caractères). Entité `DecisionConseilClasse`, table `decision_conseil_classe`.
+- **Appréciation de matière** (une par élève, matière et période, 200 caractères au plus) : entité `AppreciationMatiere`, table `appreciation_matiere`.
+- Règles dans `ReglesConseilClasse` (Domaine) : longueurs, pas de chevrons ni de caractères de contrôle, `EstEcart(proposé, retenu)` sans tenir compte de la casse ni des accents, `ValiderMotifEcart` : « Indiquez pourquoi ce choix diffère de la proposition (10 caractères au moins). » Un champ laissé blanc devient « non renseigné » (null).
+- Les deux tables sont **synchronisées** (ajoutées au registre `EntitesSynchronisables`, après `SyntheseBulletin`) : aucun endpoint HTTP spécifique.
+
+### 121.2 Droits
+Aucune nouvelle permission (donc rien à semer) : le conseil se règle avec `bulletin.generer`, les appréciations de matière avec `note.creer`. L'utilisateur doit être connecté. Le service vérifie que la classe, la période et la matière existent et que chaque élève est inscrit dans la classe.
+
+### 121.3 Traçabilité
+Une entrée du Journal d'audit (module Notes) par ligne **créée ou modifiée**, avec les seuls champs qui ont changé. Une ligne inchangée n'est ni réécrite ni tracée. Une seule sauvegarde par enregistrement.
+
+### 121.4 L'écran
+- Bouton **« Conseil de classe »** sur chaque classe de l'onglet Bulletins de « Notes & bulletins » (tableau large et cartes compactes).
+- Modale `ConseilClasseView` à **deux onglets** : *Décisions* (une ligne par élève, classés par rang puis par nom : moyenne, rang, conduite, travail, distinction, décision, proposition du moteur affichée en cas d'écart, appréciation générale, motif de l'écart visible **seulement** s'il y a écart) et *Appréciations* (choix d'une matière, une ligne par élève).
+- Sans enregistrement existant, la **distinction** et la **décision** sont préremplies avec les propositions du moteur ; conduite et travail restent vides. Une ligne déjà enregistrée garde ses choix, même vides. Le contrôle du motif d'écart se fait à l'écran : « Indiquez pourquoi la décision de Fati diffère de la proposition. » Les champs fautifs sont signalés en rouge : « Corrigez les champs signalés en rouge, puis réessayez. » (« Corrigez les appréciations signalées en rouge, puis réessayez. » pour l'onglet des appréciations).
+- Messages : « Conseil de classe de 6e A enregistré (6 élèves, 2 propositions modifiées). » ; « 5 appréciations enregistrées pour 6e A · Français. » ; une panne laisse les saisies à l'écran : « Le conseil de classe n'a pas été enregistré ; vos saisies restent à l'écran. Réessayez. »
+- Les onglets et boutons s'adaptent aux droits (`PeutDecider`, `PeutApprecier`).
+
+### 121.5 Le bulletin
+`ConstructeurDocumentBulletin` lit le conseil et les appréciations (chargés dans `ServiceApercuBulletin`, qui reçoit `IConseilClasseRepository`) :
+- **Conduite** et **travail** : cochés d'après le conseil (aucune case sans conseil).
+- **Distinction** : si le conseil a vu l'élève, son choix **remplace** la proposition (un choix vide donne « Non inscrit ») ; sinon la proposition reste.
+- **Décision** : celle du conseil, sinon celle du bulletin publié.
+- **Appréciation générale** : celle du conseil dans le cadre du chef d'établissement, sinon le commentaire de la direction.
+- **Appréciation d'une matière** : le texte de l'enseignant remplace la suggestion de l'échelle du modèle ; blanc, la suggestion reste.
+
+### 121.6 Données
+**Migration `AjoutConseilDeClasse`** (serveur et poste) : deux tables, index non uniques (période, classe ou matière, élève), clés étrangères en `Restrict`. Compteur de migrations du poste : 23.
+
+### 121.7 Limites et points à savoir
+- **Pas de droits fins** (vie scolaire, direction, professeur principal) et **pas de restriction d'un enseignant à ses matières** : tout détenteur de `note.creer` peut apprécier toute matière de la classe (lot 5 du §114 non fait).
+- **Non faits** : banque de phrases, validation et figement d'une version, empreinte et code de vérification, rectification après validation, blocage en cas d'impayé.
+- **Index non uniques** : deux postes hors ligne peuvent créer deux lignes pour le même élève ; la lecture garde la **plus récente**.
+- Le motif d'écart n'est contrôlé que par l'écran, pas par le service.
+- **Portails et fiche élève** ne montrent pas encore le conseil. Pas d'endpoint HTTP.
+- `ServiceApercuBulletin` n'a toujours pas de test dédié (14 dépendances) : le branchement est vérifié par les tests du constructeur de document.
+- **Écran non lancé réellement** : un test de rendu vérifie la grille (listes, noms, proposition en cas d'écart), mais aucune capture n'a été faite.
+
+### 121.8 Tests
+- Domaine : `ReglesConseilClasseTests` (11, dont 22 cas en `InlineData`), `AppreciationMatiereTests` (7), `DecisionConseilClasseTests` (7).
+- Poste : `ServiceConseilClasseLocalTests` (17, base SQLite réelle : droits, élèves hors classe, lignes inchangées, audit, lecture de la plus récente), `ConseilClasseViewModelTests` (30 dont 1 rendu), `ConstructeurDocumentBulletinConseilTests` (12 : cases, distinction, décision, appréciations, autre élève).
+
+### 121.9 Résultats de vérification
+- **Domaine** : 1 062 / 1 062.
+- **Poste, passe ciblée** (conseil, document de bulletin, export, bulletin, notes, enregistrement des services) : 190 / 190. **Migrations et contexte du poste** : 19 / 19.
+- **Suites serveur** (les deux nouvelles entités synchronisables ne cassent rien) : Application 571 / 571, Infrastructure 55 / 55, Persistence.Commun 6 / 6, Api 89 / 89.
+- **Incident de build** : un binaire du Client compilé sans le XAML précompilé (6,0 Mo au lieu de 7,9 Mo, reste d'un premier échec transitoire à 31 erreurs AVLN2000) faisait échouer 7 tests de rendu en nettoyage (« No precompiled XAML found for GenieSoft.Client.App »), y compris d'anciens tests de bulletin. Une recompilation forcée (`touch App.axaml`) l'a réglé ; ce n'est pas une régression du lot 4.
+- **Non commité** : tout est dans l'arbre de travail ; le dernier push (§118) est refusé par une divergence avec les commits de Sidikou.
+
+## 122. Imprimer un bulletin ou ceux d'une classe (2026-10-23, non commité)
+
+**Demande** : « l'impression » (lot 4 du §114.9, étape finale « Préparer → Conseil de classe → Valider → Imprimer »).
+
+### 122.1 Principe
+L'application n'a aucune bibliothèque d'impression et n'en ajoute pas. **Imprimer** produit **le même PDF que l'export** (la page A4 de l'écran, une par élève, par le moteur du §117), le dépose dans un **dossier temporaire** et **l'ouvre dans le lecteur PDF du système** (Avalonia `Launcher`), qui imprime (Ctrl+P). Rien n'est demandé à l'utilisateur : pas de sélecteur de fichier.
+
+### 122.2 Où
+- Écran **Bulletin** : bouton **« Imprimer »** à côté d'« Exporter », avec « Ce bulletin » et « Toute la classe ».
+- Écran **Notes & bulletins › Bulletins** : « Imprimer tous les bulletins » dans le menu « Exporter » de chaque classe (tableau large et cartes compactes).
+- Même état que l'export : désactivé tant qu'aucun bulletin n'est affiché ou qu'un export est en cours.
+
+### 122.3 Fichiers temporaires
+`FichiersImpressionBulletins` : chaque impression a son **sous-dossier** (`<temp>/GenieSoft/impressions/<identifiant>/`), pour que le lecteur affiche le vrai nom (« bulletin-souley-ibrahim-semestre-1-2025-2026.pdf ») sans qu'une impression écrase l'autre. Le nom est réduit à un nom simple (jamais de chemin, `..` ou `/`) ; vide, il devient « bulletins.pdf ». À chaque dépôt, les impressions de **plus d'un jour** sont supprimées ; un dossier que le système refuse de supprimer (PDF encore ouvert) reste jusqu'à la prochaine fois.
+
+### 122.4 Messages
+- Succès : « Le bulletin de SOULEY Ibrahim est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P). » / « Les 28 bulletins de 6ème A sont ouverts… » ; les élèves désinscrits sont nommés comme à l'export.
+- Aucun lecteur PDF : « Le PDF est prêt, mais aucun lecteur PDF n'a pu l'ouvrir. Installez-en un (ou utilisez « Exporter »), puis ouvrez le fichier : <chemin> ».
+- Disque plein ou dossier protégé : « Le PDF n'a pas pu être préparé. Vérifiez qu'il reste de la place sur le disque, puis réessayez. » ; autre panne : « L'impression n'a pas abouti. Réessayez… ».
+
+### 122.5 Limites et points à savoir
+- **Dépend d'un lecteur PDF installé** et de l'imprimante configurée dans le système : l'application ne choisit ni l'imprimante ni le nombre d'exemplaires.
+- **Seul le PDF** s'imprime ainsi ; le Word (modifiable) s'exporte puis s'imprime depuis Word.
+- **Pas de validation ni de figement** avant l'impression : on peut imprimer un bulletin non publié (étapes « Valider » et blocage pour impayé non faites, §121.7).
+- **Non testé** : l'ouverture réelle du lecteur (impossible sans écran). Le dépôt du fichier, son nom, le ménage et les messages sont testés ; aucune capture de l'écran.
+
+### 122.6 Tests et résultats
+- `ImpressionBulletinsTests` : 9 tests (16 cas) : dépôt sous le bon nom dans un sous-dossier, deux impressions qui ne s'écrasent pas, noms dangereux, ménage des impressions de plus d'un jour (25 h supprimées, 23 h gardées), dossier absent, messages (un élève, une classe, élèves absents).
+- Ciblé : export + impression 32 / 32 ; vues Bulletin, Notes, Conseil de classe 153 / 153.
+
+## 123. Finance : « Enregistrer un paiement » — payer une, plusieurs ou toutes les échéances en une fois (2026-10-23, non commité)
+
+**Demande** : « Point 13.1, écran « Enregistrer un paiement ». Il doit passer avant le reçu du Point 14. » Le paiement groupé existait côté service (§13.1 de PROGRESSION : `CreerPaiementsAsync`, `POST /api/paiements/lot`, tout ou rien) ; la modale, elle, ne savait payer qu'**une** échéance à la fois (liste à choix unique), ce qui obligeait à la rouvrir autant de fois.
+
+### 123.1 Ce qui change à l'écran
+- **Liste à cocher** « Échéances à régler » à la place de la liste déroulante : une ligne par échéance au **solde non nul**, **la plus ancienne d'abord** (sans date : à la fin). La première (la plus ancienne) est cochée à l'ouverture, comme l'ancien choix par défaut.
+- Chaque ligne montre le libellé (« Scolarité — Trimestre 1 »), l'échéance (« Échéance 3 oct. 2026 » ou « Sans date d'échéance »), une pastille **« En retard »** si la date est dépassée, et le **solde en clair** (« Reste 40 000 FCFA »).
+- Une fois cochée, la ligne propose son **montant à encaisser** : le solde entier, ou moins pour un **paiement partiel**. Un montant déjà saisi est gardé si l'on décoche puis recoche.
+- **« Tout cocher » / « Tout décocher »** (visible à partir de deux échéances) ; **total** sous la liste : « Total à encaisser : 65 000 FCFA (2 échéances) » ou « Aucune échéance cochée. ».
+- Le champ « Montant » unique disparaît (il est sur chaque ligne). Le bouton devient « Enregistrer 2 paiements » dès que plusieurs échéances sont cochées.
+- **« Modifier »** (correction d'une échéance jamais payée, 2026-10-12) est maintenant **sur chaque ligne** ; le panneau en ligne nomme l'échéance modifiée. Après une modification, les autres cases et leurs montants sont conservés et l'échéance modifiée est cochée avec son nouveau solde.
+
+### 123.2 Un paiement et un reçu par échéance
+Un `Paiement` n'est jamais à cheval sur plusieurs échéanciers : chaque échéance cochée donne son propre paiement **et son propre reçu**. Le « Numéro de reçu » saisi devient un **numéro de base**, suivi de « -1 », « -2 »… dès que plusieurs échéances sont cochées : « Un reçu par échéance cochée : REC-…-1 à REC-…-2. » (numéro de base modifiable, comme avant, pour un reçu papier préimprimé). Le mode, la date et le motif sont communs.
+- **Une seule échéance cochée** : l'appel d'avant (`POST /api/paiements`), accepté aussi par un serveur qui ne connaît pas encore le lot ; le numéro reste tel quel (sans suffixe).
+- **Plusieurs** : `POST /api/paiements/lot`, **tout ou rien**, synthèse financière de l'élève recalculée une seule fois.
+
+### 123.3 Contrôles et messages
+- Aucune case : « Cochez au moins une échéance à régler. » (disparaît dès qu'on coche).
+- Par ligne cochée : « Le montant doit être strictement positif. », « Le montant dépasse le solde de cette échéance. », « Le montant ne peut pas dépasser 9 999 999 999,99. » (effacé dès que le montant change).
+- Numéro de reçu : obligatoire ; avec plusieurs reçus, « Avec 2 reçus, le numéro de base ne peut pas dépasser 48 caractères (« -1 », « -2 »… lui sont ajoutés). » (50 au plus pour un reçu, comme avant).
+- Un lot refusé (numéro déjà utilisé, mode archivé…) laisse la modale ouverte avec le message du service, les cases cochées et les montants saisis.
+
+### 123.4 Limites et points à savoir
+- **Pas de répartition automatique d'un montant reçu** : on choisit le montant de chaque échéance (la recommandation du §13.1 admettait ce choix). Saisir « 50 000 reçus » et les répartir sur les plus anciennes d'office reste à faire si besoin.
+- **Un reçu par échéance, pas un reçu unique** pour le lot : rien ne relie en base les reçus d'un même paiement groupé, sauf le préfixe commun du numéro. Le reçu imprimable du Point 14.5 devra le tenir compte.
+- **Constaté, non modifié** : `ServicePaiementsLocal` ne contrôle pas le droit `paiement.creer` (le contrôle est dans l'écran de la fiche élève) et le lot local ne refuse pas la même échéance envoyée deux fois (l'écran ne le produit jamais).
+- Aucune migration, aucune permission nouvelle.
+
+### 123.5 Tests et résultats
+- `EnregistrerPaiementViewModelTests` : 32 tests (18 avant), dont les tests de modification adaptés à la liste et **14 nouveaux** : première échéance cochée à l'ouverture, total et libellés, montant partiel, tout cocher / décocher, aucune case, erreurs de chaque ligne, erreur effacée au changement de montant, **lot de plusieurs échéances** (numéros « -1 », « -2 », motif, fermeture), une échéance = appel d'avant, numéro trop long avec plusieurs reçus, lot refusé, tri par ancienneté, retard, conservation des cases après « Modifier », et un **rendu** (deux cases visibles, total qui suit les cases).
+- **Capture réelle** de la modale (3 échéances dont une en retard, deux cochées) : `PLAN/Finance/rendu-enregistrer-paiement.png`.
+- Ciblé : modale 32 / 32 ; finance (écrans, fiche élève, paiements, échéanciers, reçus, impression) 170 / 170.
+- **Incident de build** (déjà décrit au §121.9) revenu une fois : une erreur de XAML en cascade (AVLN2000 sur des fichiers non modifiés) puis un binaire du Client sans XAML précompilé (6,0 Mo au lieu de 7,9 Mo). Cause probable : l'éditeur recompile en même temps. Remède : relancer, puis `touch App.axaml` et recompiler.
+
+## 124. Documents : « Attestation » supprimée, reçu de paiement et certificat de scolarité en PDF et Word (2026-10-23, non commité)
+
+**Demande** : « Point 14, en dernier car il consomme tout le reste : supprimer « Attestation » (14.3), puis le reçu de paiement (14.5) et le certificat de scolarité en PDF et Word (14.4), en réutilisant le moteur d'export du bulletin. »
+
+### 124.1 « Attestation » supprimée (14.3)
+- Retirée de l'enum `TypeDocument`, du filtre de type de l'écran Documents (« Attestations »), de la modale « Générer un document » (le **certificat de scolarité** devient le choix par défaut), des libellés et du texte téléchargé. Client seulement : côté serveur le type est une chaîne libre, rien à changer.
+- **Aucun document ne disparaît** : les lignes déjà générées avec l'ancien code (`attestation_scolarite`) restent lues et s'affichent comme des **certificats de scolarité** (un poste pas encore mis à jour peut aussi en synchroniser de nouvelles). Pas de migration de données.
+
+### 124.2 Un seul moteur d'export pour les trois documents
+Le moteur du bulletin (§117, §122) sert au reçu et au certificat : même PDF Skia, même Word écrit à la main, même sélecteur de fichier, même impression.
+- **PDF** : `RenduPageBulletin` et `GenerateurPdfBulletins` acceptent n'importe quelle page (`AvecPageAsync(…, UserControl, …)`, `EcrirePagesAsync`) ; l'écran, le PDF et le Word montrent la même feuille A4.
+- **Word** : l'assemblage du paquet (`EcrirePaquet`) est partagé ; `EcrireRecu` et `EcrireCertificat` ajoutent seulement la composition de leur page, avec les mêmes briques (tableaux, textes, images, couleurs).
+- **Écriture** : `EnregistrementExportBulletins` n'a plus qu'un chemin, autour d'un `PlanExport` (pages, Word, nom, messages) construit pour les bulletins, le reçu ou le certificat. `ExportDocuments` donne les noms de fichiers (sans accent ni espace) et les messages (« Le reçu n° REC-… est enregistré : … », « …est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P). »).
+- **En-tête partagé** (`EnteteEtablissementDocument`) : logo, pays, coordonnées, nom de l'école, agrément et année scolaire viennent de **Paramètres › Identité**, identiques sur le bulletin, le reçu et le certificat.
+
+### 124.3 Le reçu de paiement (14.5)
+- **Plus rien d'écrit en dur** : « Complexe Scolaire Le Sahel », « Niamey, Niger · Code établissement NE-NIA-00214 », « Halima Garba, Secrétariat » et « Amadou Souley, Directeur » sont remplacés par l'identité réelle de l'établissement (nom, logo, coordonnées) et son signataire (fonction et nom de Paramètres › Identité ; « Le Chef d'établissement » à défaut).
+- **Contenu** : élève, matricule, classe, mode de paiement, motif, montant, « Total réglé », solde restant sur l'année scolaire. L'**année** est celle qui contient la date d'émission du reçu. Trois signatures : « Le Secrétariat » (sans nom inventé), le signataire de l'établissement, « Parent ou tuteur ». Un reçu **annulé** porte un bandeau rouge (« REÇU ANNULÉ — ce reçu n'a plus de valeur. ») sur l'écran, le PDF et le Word.
+- **Écran Reçu** : la page A4 remplace la feuille d'écran ; boutons **« Exporter »** (PDF, Word) et **« Imprimer »**, avancement, messages de confirmation et d'erreur.
+
+### 124.4 Le certificat de scolarité (14.4)
+- **Texte écrit d'après les données** : « Je soussigné(e), **Amadou Sahel**, Directeur de **Complexe Scolaire Le Sahel**, certifie que : **SOULEYMANE Aminata**, matricule **NE-0107**, née le **15 mars 2012** à **Niamey**, est régulièrement inscrite dans notre établissement, en classe de **3ème A**, au titre de l'année scolaire **2026-2027**. En foi de quoi… Fait à Niamey, le 23 octobre 2026. » Les accords suivent le sexe (né/née, inscrit/inscrite ; « né(e) », « inscrit(e) » sans sexe) ; ce qui n'est pas connu (naissance, lieu, classe, année, ville) n'est **pas inventé**, la phrase s'en passe. Sans nom de signataire : « Le Directeur de … certifie que : ».
+- **Un élève sans aucune inscription n'a pas de certificat** : l'écran le dit (« … n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi. Inscrivez d'abord l'élève. ») au lieu d'attester une inscription qui n'existe pas. Classe et année : celles de l'**inscription la plus récente** (`InscriptionDocument`). L'élève « de secours » Aminata Souleymane (affiché quand rien n'était sélectionné) est supprimé.
+- **Où** : écran Certificat (depuis la fiche élève ou le menu d'une ligne de la liste) avec « Exporter » et « Imprimer » ; écran **Documents**, ligne « Certificat » : un menu **PDF / Word / Imprimer** remplace le fichier texte (qui reste pour la **carte scolaire**, inchangée).
+- Page A4 complète avec **cachet** (emplacement en pointillés, repris en image dans le Word) et signature du chef d'établissement.
+
+### 124.5 Limites et points à savoir
+- **Le certificat n'est pas stocké** : il est refait à la demande ; « Générer un document » enregistre toujours l'événement, sans fichier. L'écran Certificat depuis la fiche n'enregistre aucun événement.
+- **Reçu d'un paiement groupé (§123)** : un reçu par échéance, sans lien en base entre eux hormis le préfixe du numéro ; pas de reçu unique regroupant le lot.
+- **Cachet et logo** : l'image du logo vient de l'identité de l'établissement ; le cachet reste un emplacement en pointillés (à tamponner à la main) — aucun paramètre « cachet » n'existe.
+- **Word** : police Arial (celle de l'écran n'est pas installée sur les postes) ; la signature du certificat suit le texte au lieu d'être collée au bas de la page, comme à l'écran. Même contrainte que le Word du bulletin : tableaux et paragraphes mesurés par estimation.
+- **L'impression** dépend d'un lecteur PDF installé (§122) ; l'ouverture réelle du lecteur n'est pas testable sans écran.
+- **Non traité** : la carte scolaire (fichier texte), les mentions « attestation » restant dans des tests serveur qui emploient une chaîne libre (`attestation_reussite`).
+
+### 124.6 Tests et résultats
+- Nouveaux : `DocumentsAdministratifsTests` (18 tests, 25 cas : constructeurs du reçu et du certificat, accords, valeurs inconnues, noms de fichiers, messages, inscription la plus récente), `ExportRecuEtCertificatTests` (15 : Word validé par le validateur Open XML, PDF A4, images du Word prises sur la page, rendu des pages, morceaux de phrase en gras), `CertificatViewModelTests` (9).
+- Étendus : `RecuViewModelTests` (8, dont le document dynamique, l'export, le suivi d'export, une panne d'identité), `DocumentsViewModelTests` (13 : anciennes attestations visibles, filtre, export d'un certificat, élève sans inscription, panne), `GenererDocumentViewModelTests` (4).
+- **Captures réelles** : `PLAN/Documents/rendu-recu-de-paiement.png` et `PLAN/Documents/rendu-certificat-de-scolarite.png`.
+- Passe ciblée (documents, reçu, certificat, export, génération) : 90 / 90.
+- Suite complète du Client (après le lot 7 du §125) : 2 544 / 2 546, 1 ignoré, 1 échec corrigé depuis (voir §125.4).
+- **Incident de machine** : la compilation s'est interrompue (« Fin prématurée du nœud enfant ») quand la mémoire (7,6 Go) était saturée par l'éditeur ; un seul build à la fois, puis relancé sans erreur.
+
+
+## 125. Point 3.2, lot 7 : revalidation serveur des tables restantes du push générique (2026-10-23, non commité)
+
+**Demande** : « Point 3.2, lot 7. Hors scope immédiat selon le journal. »
+
+Le lot 6 (§ précédents) revalide au push générique les permissions de 14 tables. Le lot 7 étend la même garde aux tables dont le service local protège déjà son chemin côté client. Sans elle, un poste modifié à la main pouvait pousser une création ou une modification que son utilisateur n'a pas le droit de faire en local.
+
+### 125.1 Méthode : un audit table par table
+Pour chaque table, on a relevé **tous** les `Service*Local` qui l'écrivent, avec la permission que chacun exige, puis on a gardé l'union (OR) de ces permissions. L'union compte : une table peut être écrite par un autre service que le sien (effets en cascade). Un ensemble trop étroit refuserait un push légitime ; trop large, il laisserait passer un cas qu'il devait fermer.
+
+### 125.2 Ce qui est revalidé
+- **Créations (20 tables)** : `anneescolaire`, `periodenotation`, `filiere`, `niveauclasse`, `typeevaluation`, `statuteleve`, `statutenseignant`, `typefiliere`, `typefrais`, `periodefrais`, `grilletarifaire`, `tuteur`, `elevetuteur`, `etablissementcycleactif`, `etablissementtypeenseignementactif`, `note`, `evaluation`, `decisionconseilclasse` (`bulletin.generer`), `appreciationmatiere` (`note.creer`), `gabaritbulletin` (`gabarit_bulletin.creer`).
+- **Modifications (15 tables)** : `anneescolaire`, `periodenotation`, `filiere`, `niveauclasse`, `typeevaluation`, `typefrais`, `periodefrais`, `grilletarifaire`, `eleve`, `enseignant`, `note`, `evaluation`, `decisionconseilclasse`, `appreciationmatiere`, `gabaritbulletin`.
+- **Effets en cascade intégrés aux ensembles** :
+  - `periodenotation` accepte aussi `annee_scolaire.archiver` (archiver une année archive ses périodes) ;
+  - `grilletarifaire` accepte aussi `type_frais.archiver` et `periode_frais.archiver` (archiver un type ou une période de frais archive ses tarifs) ;
+  - `niveauclasse` accepte aussi `gabarit_bulletin.creer` (choisir le modèle de bulletin d'un niveau écrit sur le niveau) ;
+  - `note` accepte `note.modifier`, `note.creer` (la saisie d'une classe met à jour une note existante) et `evaluation.valider` (neutralisation) ;
+  - `typefrais` et `periodefrais` : renommer exige `…creer`, archiver et restaurer `…archiver`.
+
+### 125.3 Ce qui reste volontairement non revalidé
+- **Création d'un élève et d'un enseignant** : `CreerEleveAsync`, `CreerEnseignantAsync` et l'import n'ont aucun garde côté client et il n'existe ni `eleve.creer` ni `enseignant.creer` ; aucune permission ne pourrait satisfaire une création légitime. Leur modification, elle, est revalidée.
+- `enseignantmatiere` (créée par ces mêmes chemins), `presence`, `paiement`, `recu` : aucun garde côté client (`ServicePaiementsLocal` ne vérifie pas `paiement.creer`, déjà noté au §123).
+- Tables qu'aucun service local ne modifie après création : `statuteleve`, `statutenseignant`, `typefiliere`, `tuteur`, `elevetuteur`, cycles et types d'enseignement actifs, `coefficientmatiere`, `documentgenere`, `inscription`. Une Modification poussée sur elles ne correspond à aucun chemin légitime ; elles restent non revalidées, comportement inchangé.
+
+### 125.4 Tests et résultats
+- Nouveau : `PousserChangementsHandlerLot7Tests` : créations par table (refus sans la permission, acceptation avec), modifications par table, chaque cascade, création d'élève non gardée, tables sans modification locale non refusées.
+- **Quatre anciens tests de `PousserChangementsHandlerTests` corrigés** : ils poussaient une modification d'élève ou la création d'un statut d'élève sans aucune permission, ce que la garde refuse désormais ; ils reçoivent `eleve.modifier` ou `statut_eleve.creer`. Un cinquième, qui prenait `eleve` pour « table hors périmètre », prend maintenant `statuteleve`.
+- `GenieSoft.Application.Tests` : 644 / 644. `GenieSoft.Infrastructure.Tests` : 55 / 55 (au premier lancement, les tests qui s'appuient sur Docker ont tous échoué en 1 ms ; relancé, tout passe — cause probable : conteneur pas encore prêt, non vérifiée).
+- `GenieSoft.Api.Tests` : 89 / 89.
+- **Suite complète du Client** : 2 544 réussis, 1 ignoré, **1 échec** : `Renommer_un_type_ne_change_jamais_son_code` attendait un audit sans la catégorie du type, ajoutée aux valeurs d'audit lors du lot 2. Attendu corrigé ; `ServicesAcademiqueTests` repasse à 29 / 29. La suite complète n'a pas été relancée après cette correction.
+- **Non vérifié** : `GenieSoft.Client.Data.Tests`. `SynchronisationBoutEnBoutTests` (la seule classe qui pousse de vraies lignes au serveur, donc la seule que le lot 7 pourrait refuser) exige Docker et l'hôte de test se bloque sur ce poste, comme déjà noté plus haut dans ce rapport. Un lancement du reste de la suite s'est lui aussi bloqué (8 s de processeur en 7 minutes) et a été arrêté. Aucun test n'a échoué : ils n'ont simplement pas abouti.

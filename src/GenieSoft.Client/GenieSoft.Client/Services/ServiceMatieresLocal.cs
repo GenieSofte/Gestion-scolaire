@@ -19,7 +19,7 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
         var repository = new LocalMatiereRepository(contexte);
         var matieres = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return matieres.Select(m => new MatiereApiDto(m.Id, m.Nom, m.Code, m.EstSupprime)).ToList();
+        return matieres.Select(m => new MatiereApiDto(m.Id, m.Nom, m.Code, m.EstSupprime, m.OrdreBulletin, m.GroupeBulletin, m.Nature)).ToList();
     }
 
     public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
@@ -46,6 +46,8 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
             ?? throw new DomainException("Matière introuvable.");
 
         matiere.Modifier(requete.Nom, requete.Code, DateTime.UtcNow);
+        if (requete.Presentation is { } presentation)
+            matiere.DefinirPresentationBulletin(presentation.Ordre, presentation.Groupe, presentation.Nature, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 

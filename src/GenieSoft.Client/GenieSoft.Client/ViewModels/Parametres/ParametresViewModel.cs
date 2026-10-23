@@ -254,7 +254,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             ConteneurApplication.Fournisseur.GetRequiredService<IServiceDependants>(),
             null,
             ConteneurApplication.Fournisseur.GetRequiredService<IServiceMonCompte>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IGabaritBulletinRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IModelesBulletinRepository>())
     {
     }
 
@@ -268,7 +270,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
         IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants,
         IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null,
-        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null)
+        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null,
+        IGabaritBulletinRepository? gabaritsBulletin = null, IModelesBulletinRepository? modelesBulletin = null)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement);
         General.PropertyChanged += SurChangementGeneral;
@@ -280,7 +283,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             new NiveauxFilieresViewModel(serviceNiveauxClasses, serviceCyclesActifs, serviceTypesFilieres, serviceFilieres, Structure, dependants, modal),
             new TypesEvaluationViewModel(serviceTypesEvaluation, dependants, modal),
             new StatutsElevesViewModel(serviceStatutsEleves),
-            new StatutsEnseignantsViewModel(serviceStatutsEnseignants));
+            new StatutsEnseignantsViewModel(serviceStatutsEnseignants),
+            gabaritsBulletin is not null && modelesBulletin is not null
+                ? new ModelesBulletinViewModel(gabaritsBulletin, serviceNiveauxClasses, modelesBulletin, modal)
+                : null);
         Academique.Regles.PropertyChanged += SurChangementRegles;
         Academique.PropertyChanged += SurChangementAcademique;
         Frais = new ParametresFraisViewModel(

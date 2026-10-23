@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using GenieSoft.Client.Configuration;
 using GenieSoft.Domain.Bulletins;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.Services;
 
@@ -18,7 +20,14 @@ public sealed record AssiduiteEleve(int Absences, int AbsencesJustifiees, int Re
 /// hors ligne compris, et exactement le même calcul que le serveur (<c>GenererSynthesesPeriodeHandler</c>).
 /// <paramref name="NumeroPeriode"/> / <paramref name="NombrePeriodes"/> : place de la période dans son année (1 / 2…).
 /// <paramref name="MoyennesAnnuelles"/> : remplie seulement à la dernière période de l'année.
-/// <paramref name="MatieresEvaluees"/> : matières ayant au moins une évaluation retenue pour la période.</summary>
+/// <paramref name="MatieresEvaluees"/> : matières ayant au moins une évaluation retenue pour la période.
+/// <paramref name="GabaritId"/> : la version du modèle qui a servi (null = modèle intégré au programme) ;
+/// <paramref name="VersionModele"/> : son numéro, écrit au pied du bulletin ;
+/// <paramref name="MoyennesPeriodes"/> : à la dernière période, les moyennes générales de chaque période de l'année, dans l'ordre
+/// (la formule de la moyenne annuelle les détaille) ;
+/// <paramref name="Conseil"/> : ce que le conseil de classe a décidé, par élève (RAPPORT.md §121) — un élève absent de la liste n'a pas encore été
+/// vu par le conseil, le bulletin montre alors les propositions du moteur ;
+/// <paramref name="Appreciations"/> : les appréciations des enseignants, par (élève, matière) — à défaut, le bulletin montre la suggestion du modèle.</summary>
 public sealed record ApercuBulletinClasse(
     DefinitionModeleBulletin Modele,
     ResultatCalculBulletin Resultat,
@@ -27,7 +36,12 @@ public sealed record ApercuBulletinClasse(
     IReadOnlyDictionary<Guid, decimal?> MoyennesAnnuelles,
     IReadOnlyDictionary<Guid, AssiduiteEleve> Assiduite,
     IReadOnlySet<Guid> Redoublants,
-    IReadOnlySet<Guid> MatieresEvaluees)
+    IReadOnlySet<Guid> MatieresEvaluees,
+    Guid? GabaritId = null,
+    int VersionModele = 1,
+    IReadOnlyDictionary<Guid, IReadOnlyList<decimal?>>? MoyennesPeriodes = null,
+    IReadOnlyDictionary<Guid, DecisionConseilApiDto>? Conseil = null,
+    IReadOnlyDictionary<(Guid EleveId, Guid MatiereId), string>? Appreciations = null)
 {
     public bool EstDernierePeriode => NumeroPeriode > 0 && NumeroPeriode == NombrePeriodes;
 }
@@ -45,10 +59,11 @@ public interface IServiceApercuBulletin
 /// <summary>
 /// Rassemble les données de la classe sur le poste et les passe au moteur du Domaine (RAPPORT.md §116) :
 /// <list type="bullet">
-/// <item>modèle « Collège / lycée » (le choix du modèle par niveau arrive au lot 2 du §114) ;</item>
+/// <item>modèle du niveau de la classe (<see cref="ChoixModeleBulletin"/>), sinon celui de l'établissement, sinon celui de
+/// GénieSchool ;</item>
 /// <item>seules les évaluations verrouillées comptent, comme sur le serveur ;</item>
-/// <item>catégorie des types et nature des matières déduites par <see cref="ClassementProvisoire"/> en attendant leur
-/// enregistrement ;</item>
+/// <item>catégorie des types et nature des matières telles qu'enregistrées (<see cref="ClassementProvisoire"/> ne déduit que
+/// ce qui reste « à préciser ») ;</item>
 /// <item>élève classé = inscrit dans la classe avec une fiche active (un élève parti garde ses moyennes, sans rang) ;</item>
 /// <item>redoublant = inscrit une année précédente dans une classe du même niveau.</item>
 /// </list>
@@ -66,13 +81,18 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
     private readonly ITypeEvaluationRepository _types;
     private readonly INoteRepository _notes;
     private readonly IPresenceRepository _presences;
+    private readonly INiveauClasseRepository _niveaux;
+    private readonly IGabaritBulletinRepository _gabarits;
+    private readonly IConseilClasseRepository _conseil;
 
     public ServiceApercuBulletin(
         IClasseRepository classes, IPeriodeNotationRepository periodes, IAnneeScolaireRepository annees,
         IInscriptionRepository inscriptions, IEleveRepository eleves, IMatiereRepository matieres,
         ICoefficientMatiereRepository coefficients, IEvaluationRepository evaluations, ITypeEvaluationRepository types,
-        INoteRepository notes, IPresenceRepository presences)
+        INoteRepository notes, IPresenceRepository presences, INiveauClasseRepository niveaux, IGabaritBulletinRepository gabarits,
+        IConseilClasseRepository conseil)
     {
+        _conseil = conseil;
         _classes = classes;
         _periodes = periodes;
         _annees = annees;
@@ -84,6 +104,8 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         _types = types;
         _notes = notes;
         _presences = presences;
+        _niveaux = niveaux;
+        _gabarits = gabarits;
     }
 
     public async Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct)
@@ -99,8 +121,13 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var tacheTypes = _types.ObtenirTypesEvaluationAsync(ct);
         var tacheNotes = _notes.ObtenirNotesAsync(ct);
         var tachePresences = _presences.ObtenirPresencesAsync(ct);
+        var tacheNiveaux = _niveaux.ObtenirNiveauxClassesAsync(ct);
+        var tacheGabarits = _gabarits.ObtenirGabaritsBulletinAsync(ct);
+        var tacheConseil = _conseil.ObtenirDecisionsAsync(classeId, periodeId, ct);
+        var tacheAppreciations = _conseil.ObtenirAppreciationsAsync(periodeId, ct);
         await Task.WhenAll(tacheClasses, tachePeriodes, tacheAnnees, tacheInscriptions, tacheEleves, tacheMatieres,
-            tacheCoefficients, tacheEvaluations, tacheTypes, tacheNotes, tachePresences);
+            tacheCoefficients, tacheEvaluations, tacheTypes, tacheNotes, tachePresences, tacheNiveaux, tacheGabarits,
+            tacheConseil, tacheAppreciations);
 
         var classes = tacheClasses.Result;
         var classe = classes.FirstOrDefault(c => c.Id == classeId)
@@ -109,7 +136,13 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var periode = periodes.FirstOrDefault(p => p.Id == periodeId)
             ?? throw new ApercuBulletinImpossibleException("La période de ce bulletin est introuvable sur ce poste. Synchronisez, puis réessayez.");
 
-        var modele = ModelesBulletinPrets.CollegeLycee;
+        var familleDuNiveau = tacheNiveaux.Result.FirstOrDefault(n => n.Id == classe.NiveauClasseId)?.ModeleBulletinId;
+        var choix = ChoixModeleBulletin.Resoudre(
+            familleDuNiveau,
+            ConfigurationClient.Actuelle.EtablissementId,
+            tacheGabarits.Result.Select(g => new ModeleCandidat(
+                g.Id, g.Famille, g.Version, g.Systeme, g.EtablissementId, g.ParDefaut, g.Archive, g.DefinitionTypee)));
+        var modele = choix.Definition;
         var inscriptions = tacheInscriptions.Result;
         var roster = inscriptions.Where(i => i.ClasseId == classeId).Select(i => i.EleveId).Distinct().ToList();
         var elevesParId = tacheEleves.Result.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
@@ -121,12 +154,12 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
             .Where(c => c.NiveauClasseId == classe.NiveauClasseId && c.AnneeScolaireId == classe.AnneeScolaireId)
             .GroupBy(c => c.MatiereId)
             .ToDictionary(g => g.Key, g => g.First().Coefficient);
-        var nomsMatieres = tacheMatieres.Result.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().Nom);
+        var matieresParId = tacheMatieres.Result.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
         var typesParId = tacheTypes.Result.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
         var notesParEvaluation = tacheNotes.Result.ToLookup(n => n.EvaluationId);
 
         List<EvaluationApiDto> EvaluationsRetenues(Guid idPeriode) => tacheEvaluations.Result
-            .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && e.Statut == StatutEvaluationApi.Validee)
+            .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && e.Statut == StatutEvaluationApi.Validee && !e.Annulee)
             .ToList();
 
         ResultatCalculBulletin Calculer(Guid idPeriode)
@@ -137,8 +170,11 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                 .Distinct()
                 .Select(id =>
                 {
-                    var nom = nomsMatieres.TryGetValue(id, out var n) ? n : "Matière supprimée";
-                    return new MatiereCalcul(id, nom, ClassementProvisoire.Nature(nom), coefficients.TryGetValue(id, out var c) ? c : null);
+                    matieresParId.TryGetValue(id, out var matiere);
+                    var nom = matiere?.Nom ?? "Matière supprimée";
+                    return new MatiereCalcul(
+                        id, nom, ClassementProvisoire.Nature(matiere?.Nature ?? NatureMatiere.Normale, nom),
+                        coefficients.TryGetValue(id, out var c) ? c : null, matiere?.OrdreBulletin ?? 0, matiere?.GroupeBulletin);
                 })
                 .ToList();
             var evaluationsCalcul = evaluations
@@ -146,11 +182,14 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                 {
                     typesParId.TryGetValue(e.TypeEvaluationId, out var type);
                     return new EvaluationCalcul(
-                        e.Id, e.MatiereId, e.Nom, ClassementProvisoire.Categorie(type?.Code, type?.Libelle), e.NoteMaximale, e.Coefficient);
+                        e.Id, e.MatiereId, e.Nom,
+                        ClassementProvisoire.Categorie(type?.Categorie ?? CategorieEvaluation.Autre, type?.Code, type?.Libelle),
+                        e.NoteMaximale, e.Coefficient);
                 })
                 .ToList();
             var notes = evaluations
                 .SelectMany(e => notesParEvaluation[e.Id])
+                .Where(n => !n.Neutralisee)
                 .Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent))
                 .ToList();
             return MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, elevesCalcul, matieres, evaluationsCalcul, notes));
@@ -161,14 +200,16 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var periodesAnnee = periodes.Where(p => p.AnneeScolaireId == periode.AnneeScolaireId).OrderBy(p => p.DateDebut).ToList();
         var numeroPeriode = periodesAnnee.FindIndex(p => p.Id == periodeId) + 1;
         var moyennesAnnuelles = new Dictionary<Guid, decimal?>();
+        var moyennesPeriodes = new Dictionary<Guid, IReadOnlyList<decimal?>>();
         if (resultat.EstCalculable && numeroPeriode > 0 && numeroPeriode == periodesAnnee.Count
             && modele.Calcul.MoyenneAnnuelle != ModeMoyenneAnnuelle.Aucune)
         {
             var resultatsAnnee = periodesAnnee.Select(p => p.Id == periodeId ? resultat : Calculer(p.Id)).ToList();
             foreach (var eleve in resultat.Eleves)
             {
-                moyennesAnnuelles[eleve.EleveId] = MoteurBulletin.CalculerMoyenneAnnuelle(
-                    modele.Calcul, resultatsAnnee.Select(r => r.Eleve(eleve.EleveId)?.MoyenneGenerale).ToList());
+                var parPeriode = resultatsAnnee.Select(r => r.Eleve(eleve.EleveId)?.MoyenneGenerale).ToList();
+                moyennesPeriodes[eleve.EleveId] = parPeriode;
+                moyennesAnnuelles[eleve.EleveId] = MoteurBulletin.CalculerMoyenneAnnuelle(modele.Calcul, parPeriode);
             }
         }
 
@@ -196,6 +237,12 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var matieresEvaluees = EvaluationsRetenues(periodeId).Select(e => e.MatiereId).ToHashSet();
 
         return new ApercuBulletinClasse(
-            modele, resultat, numeroPeriode, periodesAnnee.Count, moyennesAnnuelles, assiduite, redoublants, matieresEvaluees);
+            modele, resultat, numeroPeriode, periodesAnnee.Count, moyennesAnnuelles, assiduite, redoublants, matieresEvaluees,
+            choix.GabaritId, choix.Version, moyennesPeriodes,
+            tacheConseil.Result.GroupBy(d => d.EleveId).ToDictionary(g => g.Key, g => g.First()),
+            tacheAppreciations.Result
+                .Where(a => !string.IsNullOrWhiteSpace(a.Texte))
+                .GroupBy(a => (a.EleveId, a.MatiereId))
+                .ToDictionary(g => g.Key, g => g.First().Texte));
     }
 }

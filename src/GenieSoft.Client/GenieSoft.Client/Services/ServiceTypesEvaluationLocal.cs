@@ -21,7 +21,7 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         var repository = new LocalTypeEvaluationRepository(contexte);
         var types = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return types.Select(t => new TypeEvaluationApiDto(t.Id, t.Code, t.Libelle, t.Systeme)).ToList();
+        return types.Select(t => new TypeEvaluationApiDto(t.Id, t.Code, t.Libelle, t.Systeme, t.Categorie)).ToList();
     }
 
     private static List<TypeEvaluationExistant> Existants(IEnumerable<TypeEvaluation> types) =>
@@ -41,11 +41,14 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
 
         var code = ReglesTypeEvaluation.NormaliserCode(requete.Code);
         var libelle = TexteNormalise.Nettoyer(requete.Libelle);
-        var type = new TypeEvaluation(code, libelle, systeme: false, etablissementId);
+        // Sans choix explicite, la catégorie est celle que le code laisse deviner (« COMP… » → Composition) : jamais « Autre » par
+        // défaut quand on sait mieux, pour que la note compte dans la bonne composante du bulletin.
+        var categorie = requete.Categorie ?? ReglesTypeEvaluation.SuggererCategorie(code);
+        var type = new TypeEvaluation(code, libelle, systeme: false, etablissementId, categorie);
 
         repository.Ajouter(type);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeEvaluation), type.Id,
-            new Dictionary<string, object?> { ["Code"] = code, ["Libelle"] = libelle },
+            new Dictionary<string, object?> { ["Code"] = code, ["Libelle"] = libelle, ["Categorie"] = categorie.ToString() },
             module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
@@ -68,11 +71,13 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         ReglesTypeEvaluation.Valider(null, requete.Libelle, Existants(await repository.ObtenirTousAsync(etablissementId, ct)),
             ignorerId: typeEvaluationId, verifierCode: false).LeverSiInvalide();
 
-        var anciennes = new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = type.Libelle };
+        var anciennes = new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = type.Libelle, ["Categorie"] = type.Categorie.ToString() };
         var libelle = TexteNormalise.Nettoyer(requete.Libelle);
         type.Modifier(type.Code, libelle, DateTime.UtcNow);
+        if (requete.Categorie is { } categorie)
+            type.DefinirCategorie(categorie, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeEvaluation), type.Id,
-            new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = libelle },
+            new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = libelle, ["Categorie"] = type.Categorie.ToString() },
             anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }

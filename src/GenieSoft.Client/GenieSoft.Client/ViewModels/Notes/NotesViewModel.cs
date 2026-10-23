@@ -64,6 +64,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private readonly IChangementsSortantsRepository? _serviceChangements;
     private readonly IAnneeScolaireRepository? _serviceAnnees;
     private readonly IServiceDocumentsBulletin? _serviceDocumentsBulletin;
+    private readonly IChoixNotesRepository? _serviceChoixNotes;
+    private readonly IFabriqueConseilClasse? _fabriqueConseil;
     private readonly Func<DateTime> _maintenant;
     private readonly Func<bool?> _derniereSynchroReussie;
 
@@ -229,11 +231,14 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     public partial string ResumeReussite { get; set; } = "—";
 
     /// <summary>L'évaluation affichée est en lecture seule : verrouillée, ou l'utilisateur n'a pas le droit de saisir.</summary>
-    public bool EstEnLectureSeule => EvaluationSelectionnee is { } e && (e.EstVerrouillee || !PeutSaisir);
+    public bool EstEnLectureSeule => EvaluationSelectionnee is { } e && (e.EstVerrouillee || e.EstAnnulee || !PeutSaisir);
 
     public string? InfoLectureSeule => EvaluationSelectionnee switch
     {
         null => null,
+        { EstAnnulee: true } e => string.IsNullOrWhiteSpace(e.MotifAnnulation)
+            ? "Cette évaluation est annulée : ni elle ni ses notes ne comptent plus dans les moyennes."
+            : $"Cette évaluation est annulée ({e.MotifAnnulation}) : ni elle ni ses notes ne comptent plus dans les moyennes.",
         { EstVerrouillee: true } => "Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles et ne peuvent plus être modifiées.",
         _ when !PeutSaisir => "Vous pouvez consulter ces notes, mais vous n'avez pas le droit de les modifier.",
         _ => null,
@@ -244,6 +249,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     /// <summary>Le bouton du bas : Verrouiller (les deux droits), Soumettre (l'enseignant), Valider (la direction), ou rien.</summary>
     public ModeVerrouillage? ModeAction => EvaluationSelectionnee switch
     {
+        { EstAnnulee: true } => null,
         { EstBrouillon: true } when PeutValider && PeutSoumettre => ModeVerrouillage.Verrouiller,
         { EstBrouillon: true } when PeutSoumettre => ModeVerrouillage.Soumettre,
         { EstAValider: true } when PeutValider => ModeVerrouillage.Valider,
@@ -297,7 +303,25 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     public bool ARaisonActionImpossible => RaisonActionImpossible is not null;
 
     /// <summary>« Modifier l'évaluation » (intitulé, date, barème, coefficient) : avec le droit, tant que l'évaluation n'est pas verrouillée (S8).</summary>
-    public bool PeutModifierEvaluation => EvaluationSelectionnee is { EstVerrouillee: false } && GardeDroits.Autorise(CodesPermission.EvaluationModifier);
+    public bool PeutModifierEvaluation => EvaluationSelectionnee is { EstVerrouillee: false, EstAnnulee: false } && GardeDroits.Autorise(CodesPermission.EvaluationModifier);
+
+    // ---------- Neutraliser une note, annuler une évaluation (RAPPORT.md §120) ----------
+
+    /// <summary>Avant le verrouillage, le droit de modifier une note suffit ; ensuite, seule la direction peut neutraliser ou rétablir une note.</summary>
+    private bool DroitSurLesNotes(EvaluationPuce evaluation) =>
+        _serviceChoixNotes is not null
+        && GardeDroits.Autorise(evaluation.EstVerrouillee ? CodesPermission.EvaluationValider : CodesPermission.NoteModifier);
+
+    /// <summary>La direction à tout moment ; l'enseignant tant que l'évaluation est un brouillon.</summary>
+    private bool DroitSurEvaluation(EvaluationPuce evaluation) =>
+        _serviceChoixNotes is not null
+        && (evaluation.EstBrouillon
+            ? GardeDroits.AutoriseUnDe(CodesPermission.EvaluationModifier, CodesPermission.EvaluationValider)
+            : GardeDroits.Autorise(CodesPermission.EvaluationValider));
+
+    public bool PeutAnnulerEvaluation => EvaluationSelectionnee is { EstAnnulee: false } e && DroitSurEvaluation(e);
+
+    public bool PeutRetablirEvaluation => EvaluationSelectionnee is { EstAnnulee: true } e && DroitSurEvaluation(e);
 
     /// <summary>L'évaluation attend la validation de la direction et la personne ne peut pas la valider.</summary>
     public bool EnAttenteDeValidation => EvaluationSelectionnee is { EstAValider: true } && !PeutValider;
@@ -445,7 +469,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), new ServiceSynthesesPeriode(),
             ConteneurApplication.Fournisseur.GetService<IHistoriqueNotesRepository>(), ConteneurApplication.Fournisseur.GetService<IChangementsSortantsRepository>(),
             ConteneurApplication.Fournisseur.GetService<IAnneeScolaireRepository>(),
-            serviceDocumentsBulletin: ConteneurApplication.Fournisseur.GetService<IServiceDocumentsBulletin>())
+            serviceDocumentsBulletin: ConteneurApplication.Fournisseur.GetService<IServiceDocumentsBulletin>(),
+            serviceChoixNotes: ConteneurApplication.Fournisseur.GetService<IChoixNotesRepository>(),
+            fabriqueConseil: ConteneurApplication.Fournisseur.GetService<IFabriqueConseilClasse>())
     {
     }
 
@@ -456,9 +482,12 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         IEnseignantRepository serviceEnseignants, IBulletinRepository serviceBulletins, ISynthesePeriodeRepository serviceSynthesesPeriode,
         IHistoriqueNotesRepository? serviceHistorique = null, IChangementsSortantsRepository? serviceChangements = null,
         IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null,
-        IServiceDocumentsBulletin? serviceDocumentsBulletin = null)
+        IServiceDocumentsBulletin? serviceDocumentsBulletin = null, IChoixNotesRepository? serviceChoixNotes = null,
+        IFabriqueConseilClasse? fabriqueConseil = null)
     {
         _serviceDocumentsBulletin = serviceDocumentsBulletin;
+        _serviceChoixNotes = serviceChoixNotes;
+        _fabriqueConseil = fabriqueConseil;
         _serviceClasses = serviceClasses;
         _serviceMatieres = serviceMatieres;
         _servicePeriodes = servicePeriodes;
@@ -847,6 +876,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(BarreActionsVisible));
         OnPropertyChanged(nameof(BarreVisible));
         OnPropertyChanged(nameof(PeutModifierEvaluation));
+        OnPropertyChanged(nameof(PeutAnnulerEvaluation));
+        OnPropertyChanged(nameof(PeutRetablirEvaluation));
         OnPropertyChanged(nameof(RaisonActionImpossible));
         OnPropertyChanged(nameof(ARaisonActionImpossible));
         OnPropertyChanged(nameof(PeutLancerAction));
@@ -931,17 +962,23 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         if (EvaluationSelectionnee is { } evaluation)
         {
-            var lectureSeule = evaluation.EstVerrouillee || !PeutSaisir;
+            var lectureSeule = evaluation.EstVerrouillee || evaluation.EstAnnulee || !PeutSaisir;
+            var droitSurLesNotes = DroitSurLesNotes(evaluation);
             var numero = 0;
             foreach (var eleve in _roster)
             {
                 var existe = _notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note);
                 var ligne = new NoteSaisieLigne(
                     eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
-                    evaluation.Bareme, lectureSeule, note?.Valeur, note?.Absent ?? false, existe);
+                    evaluation.Bareme, lectureSeule, note?.Valeur, note?.Absent ?? false, existe,
+                    note?.Id, note?.Neutralisee ?? false, note?.MotifNeutralisation);
                 ligne.Numero = ++numero;
                 ligne.PropertyChanged += SurLigneChangee;
                 ligne.SurDemandeHistorique = l => _ = OuvrirHistoriqueAsync(l.EleveId, l.Nom);
+                ligne.PeutNeutraliser = droitSurLesNotes && !evaluation.EstAnnulee && note is { Neutralisee: false } && ReglesNote.Etat(note.Valeur, note.Absent) != EtatNote.NonNote;
+                ligne.PeutRetablirNeutralisation = droitSurLesNotes && note is { Neutralisee: true };
+                ligne.SurDemandeNeutralisation = NeutraliserNoteAsync;
+                ligne.SurDemandeRetablissementNeutralisation = RetablirNoteNeutraliseeAsync;
                 Lignes.Add(ligne);
             }
 
@@ -1011,11 +1048,13 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     /// <summary>Progression et résumé de l'évaluation affichée, recalculés à chaque frappe : notés, absents, manquants ; moyenne, meilleure et plus faible note, taux de réussite.</summary>
     private void RecalculerResume()
     {
-        var valides = Lignes.Where(l => l.EstValide).ToList();
+        // Une note neutralisée ne compte pas dans le résumé (RAPPORT.md §120) : elle est comptée à part.
+        var valides = Lignes.Where(l => l.EstValide && !l.EstNeutralisee).ToList();
+        var neutralisees = Lignes.Count(l => l.EstNeutralisee);
         var total = Lignes.Count;
         var notes = valides.Where(l => l.Etat == EtatNote.Note).ToList();
         var absents = valides.Count(l => l.Etat == EtatNote.Absent);
-        var manquantes = total - notes.Count - absents;
+        var manquantes = total - notes.Count - absents - neutralisees;
 
         if (EvaluationSelectionnee is null || total == 0)
         {
@@ -1025,12 +1064,25 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             return;
         }
 
-        EvaluationSelectionnee.DefinirProgression(notes.Count + absents, total);
+        if (EvaluationSelectionnee.EstAnnulee)
+        {
+            ProgressionTexte = "Évaluation annulée : elle ne compte plus";
+            ResumeMoyenne = ResumeMeilleure = ResumePlusFaible = ResumeReussite = "—";
+            OnPropertyChanged(nameof(ResumeLigne));
+            return;
+        }
 
-        var parties = new List<string> { $"{notes.Count + absents}/{total} saisies" };
+        EvaluationSelectionnee.DefinirProgression(notes.Count + absents + neutralisees, total);
+
+        var parties = new List<string> { $"{notes.Count + absents + neutralisees}/{total} saisies" };
         if (absents > 0)
         {
             parties.Add(absents == 1 ? "1 absent" : $"{absents} absents");
+        }
+
+        if (neutralisees > 0)
+        {
+            parties.Add(neutralisees == 1 ? "1 neutralisée" : $"{neutralisees} neutralisées");
         }
 
         if (manquantes > 0)
@@ -1339,6 +1391,209 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     }
 
     // =====================================================================================================
+    // Neutraliser une note, annuler une évaluation (RAPPORT.md §120) — jamais de suppression : la trace est gardée
+    // =====================================================================================================
+
+    private static string MessageChoixEchoue(Exception exception, string repli) =>
+        exception is DomainException or AppelApiEchoueException ? AvecPoint(exception.Message) : repli;
+
+    /// <summary>Annule l'évaluation affichée, avec un motif obligatoire : elle reste visible mais ni elle ni ses notes ne comptent plus.</summary>
+    [RelayCommand]
+    private async Task AnnulerEvaluationAsync()
+    {
+        if (EvaluationSelectionnee is not { } evaluation || _serviceChoixNotes is null)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!PeutAnnulerEvaluation)
+        {
+            MessageEchec = evaluation.EstAnnulee
+                ? $"« {evaluation.Nom} » est déjà annulée."
+                : evaluation.EstBrouillon
+                    ? GardeDroits.MessageRefus("annuler une évaluation")
+                    : "Seule la direction peut annuler une évaluation soumise ou verrouillée.";
+            return;
+        }
+
+        // Le chargement qui suit relit les notes : des saisies non enregistrées sont d'abord enregistrées ou abandonnées.
+        if (!await PeutQuitterLEvaluationAsync())
+        {
+            return;
+        }
+
+        string? motif;
+        try
+        {
+            motif = await ServiceModal.Instance.OuvrirAsync(new AnnulerEvaluationViewModel(evaluation.Nom));
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        if (motif is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _serviceChoixNotes.AnnulerEvaluationAsync(evaluation.Id, motif, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            MessageEchec = MessageChoixEchoue(ex, $"L'annulation de « {evaluation.Nom} » n'a pas abouti ; l'évaluation compte toujours. Réessayez.");
+            return;
+        }
+
+        _evaluationAChoisir = evaluation.Id;
+        ChargementContexte = ChargerContexteAsync();
+        await ChargementContexte;
+        MessageConfirmation = $"« {evaluation.Nom} » est annulée : ses notes ne comptent plus. Motif : {AvecPoint(motif)}";
+    }
+
+    /// <summary>Rétablit l'évaluation annulée : elle et ses notes comptent de nouveau.</summary>
+    [RelayCommand]
+    private async Task RetablirEvaluationAsync()
+    {
+        if (EvaluationSelectionnee is not { } evaluation || _serviceChoixNotes is null)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!PeutRetablirEvaluation)
+        {
+            MessageEchec = evaluation.EstBrouillon
+                ? GardeDroits.MessageRefus("rétablir une évaluation")
+                : "Seule la direction peut rétablir une évaluation soumise ou verrouillée.";
+            return;
+        }
+
+        bool confirme;
+        try
+        {
+            confirme = await ServiceModal.Instance.ConfirmerAsync(
+                "Rétablir l'évaluation ?",
+                $"« {evaluation.Nom} » et ses notes compteront de nouveau dans les moyennes.",
+                ct => _serviceChoixNotes.RetablirEvaluationAsync(evaluation.Id, ct),
+                texteConfirmer: "Rétablir");
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        if (!confirme)
+        {
+            return;
+        }
+
+        _evaluationAChoisir = evaluation.Id;
+        ChargementContexte = ChargerContexteAsync();
+        await ChargementContexte;
+        MessageConfirmation = $"« {evaluation.Nom} » compte de nouveau : ses notes sont reprises dans les moyennes.";
+    }
+
+    /// <summary>Neutralise une note : elle reste visible, barrée, et ne compte plus. Le motif est obligatoire.</summary>
+    private async Task NeutraliserNoteAsync(NoteSaisieLigne ligne)
+    {
+        if (_serviceChoixNotes is null || ligne.NoteId is not { } noteId)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!ligne.PeutNeutraliser)
+        {
+            MessageEchec = EvaluationSelectionnee is { EstVerrouillee: true }
+                ? "Une fois l'évaluation verrouillée, seule la direction peut neutraliser une note."
+                : GardeDroits.MessageRefus("neutraliser une note");
+            return;
+        }
+
+        // Le chargement qui suit relit les notes : des saisies non enregistrées sont d'abord enregistrées ou abandonnées.
+        if (!await PeutQuitterLEvaluationAsync())
+        {
+            return;
+        }
+
+        string? motif;
+        try
+        {
+            motif = await ServiceModal.Instance.OuvrirAsync(new NeutraliserNoteViewModel(ligne.Nom, ligne.TexteInitial));
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        if (motif is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _serviceChoixNotes.NeutraliserNoteAsync(noteId, motif, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            MessageEchec = MessageChoixEchoue(ex, "La neutralisation n'a pas abouti ; la note compte toujours. Réessayez.");
+            return;
+        }
+
+        _evaluationAChoisir = EvaluationSelectionnee?.Id;
+        ChargementContexte = ChargerContexteAsync();
+        await ChargementContexte;
+        MessageConfirmation = $"La note de {ligne.Nom} ({ligne.TexteInitial}) est neutralisée : elle ne compte plus. Motif : {AvecPoint(motif)}";
+    }
+
+    /// <summary>Rétablit une note neutralisée : elle compte de nouveau.</summary>
+    private async Task RetablirNoteNeutraliseeAsync(NoteSaisieLigne ligne)
+    {
+        if (_serviceChoixNotes is null || ligne.NoteId is not { } noteId)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!ligne.PeutRetablirNeutralisation)
+        {
+            MessageEchec = EvaluationSelectionnee is { EstVerrouillee: true }
+                ? "Une fois l'évaluation verrouillée, seule la direction peut rétablir une note."
+                : GardeDroits.MessageRefus("rétablir une note");
+            return;
+        }
+
+        if (!await PeutQuitterLEvaluationAsync())
+        {
+            return;
+        }
+
+        try
+        {
+            await _serviceChoixNotes.RetablirNoteAsync(noteId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            MessageEchec = MessageChoixEchoue(ex, "Le rétablissement n'a pas abouti ; la note reste neutralisée. Réessayez.");
+            return;
+        }
+
+        _evaluationAChoisir = EvaluationSelectionnee?.Id;
+        ChargementContexte = ChargerContexteAsync();
+        await ChargementContexte;
+        MessageConfirmation = $"La note de {ligne.Nom} ({ligne.TexteInitial}) compte de nouveau.";
+    }
+
+    // =====================================================================================================
     // Verrouiller (soumettre / valider)
     // =====================================================================================================
 
@@ -1512,10 +1767,13 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     {
         LignesVueEnsemble.Clear();
         var evaluations = Evaluations.ToList();
-        var retenues = evaluations.Count(e => e.EstVerrouillee);
+        var annulees = evaluations.Count(e => e.EstAnnulee);
+        var comptees = evaluations.Count - annulees;
+        var retenues = evaluations.Count(e => e.EstVerrouillee && !e.EstAnnulee);
         VueEnsembleRetenues = evaluations.Count == 0
             ? string.Empty
-            : $"{retenues} évaluation{(retenues > 1 ? "s" : string.Empty)} verrouillée{(retenues > 1 ? "s" : string.Empty)} sur {evaluations.Count} dans la moyenne officielle";
+            : $"{retenues} évaluation{(retenues > 1 ? "s" : string.Empty)} verrouillée{(retenues > 1 ? "s" : string.Empty)} sur {comptees} dans la moyenne officielle"
+              + (annulees > 0 ? $" · {annulees} annulée{(annulees > 1 ? "s" : string.Empty)} (barrée{(annulees > 1 ? "s" : string.Empty)}, ne compte{(annulees > 1 ? "nt" : string.Empty)} pas)" : string.Empty);
 
         var moyennesProvisoires = new List<decimal>();
         foreach (var eleve in _roster)
@@ -1527,13 +1785,18 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
                 if (_notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note))
                 {
                     var etat = ReglesNote.Etat(note.Valeur, note.Absent);
+                    // Une note neutralisée ou d'une évaluation annulée reste visible, barrée, mais ne compte dans aucune moyenne (RAPPORT.md §120).
+                    var neComptePas = note.Neutralisee || evaluation.EstAnnulee;
                     cellules.Add(etat switch
                     {
-                        EtatNote.Absent => new CelluleLecture("Abs.", true, false),
-                        EtatNote.Note => new CelluleLecture(CalculsNotes.FormaterNote(note.Valeur!.Value), false, false),
+                        EtatNote.Absent => new CelluleLecture("Abs.", true, false, neComptePas),
+                        EtatNote.Note => new CelluleLecture(CalculsNotes.FormaterNote(note.Valeur!.Value), false, false, neComptePas),
                         _ => new CelluleLecture("—", false, true),
                     });
-                    elements.Add((new ElementMoyenne(note.Absent ? null : note.Valeur, note.Absent, evaluation.Bareme, evaluation.Coefficient), evaluation.EstVerrouillee));
+                    if (!neComptePas)
+                    {
+                        elements.Add((new ElementMoyenne(note.Absent ? null : note.Valeur, note.Absent, evaluation.Bareme, evaluation.Coefficient), evaluation.EstVerrouillee));
+                    }
                 }
                 else
                 {
@@ -1823,6 +2086,38 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             ContexteBulletin.Ouvrir(cible, new OrigineBulletin("notes", "Notes & bulletins"),
                 vm.Lignes.Select(l => (l.BulletinId, l.EleveId)).ToList());
             NavigationDemandee?.Invoke(this, "bulletin");
+        }
+    }
+
+    /// <summary>Le bouton « Conseil de classe » de chaque ligne du tableau « Génération par classe » (RAPPORT.md §121). La consultation est ouverte ; les
+    /// champs de la modale sont en lecture seule pour qui n'a pas le droit d'enregistrer.</summary>
+    public bool PeutOuvrirConseil => _fabriqueConseil is not null;
+
+    /// <summary>« Conseil de classe » : décisions du conseil et appréciations par matière de la classe pour la période choisie. Le calcul se fait sur le poste,
+    /// hors ligne compris, avant la génération des bulletins ; ce qui est enregistré apparaît sur le bulletin de l'élève.</summary>
+    [RelayCommand]
+    private async Task OuvrirConseilClasseAsync(ClasseBulletinLigne? ligne)
+    {
+        if (ligne is null || PeriodeSelectionnee is not { } periode || _fabriqueConseil is null)
+        {
+            return;
+        }
+
+        string? message;
+        try
+        {
+            message = await ServiceModal.Instance.OuvrirAsync(_fabriqueConseil.Creer(ligne.ClasseId, periode.Id, ligne.Classe, periode.Nom));
+        }
+        catch (InvalidOperationException)
+        {
+            // Une autre modale est déjà ouverte.
+            return;
+        }
+
+        if (message is not null)
+        {
+            MessageEchec = null;
+            MessageConfirmation = message;
         }
     }
 

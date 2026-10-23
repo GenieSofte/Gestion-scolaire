@@ -7,8 +7,10 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Une note telle que renvoyée par GET /api/notes.</summary>
-public sealed record NoteApiDto(Guid Id, Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);
+/// <summary>Une note telle que renvoyée par GET /api/notes. <paramref name="Neutralisee"/> : elle reste visible mais ne compte plus (RAPPORT.md §120),
+/// pour le motif <paramref name="MotifNeutralisation"/>.</summary>
+public sealed record NoteApiDto(
+    Guid Id, Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent, bool Neutralisee = false, string? MotifNeutralisation = null);
 
 /// <summary>Une note du lot à enregistrer (voir <see cref="INoteRepository.EnregistrerNotesLotAsync"/>).</summary>
 public sealed record NoteLotItemApiRequest(Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);

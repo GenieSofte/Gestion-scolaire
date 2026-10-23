@@ -125,6 +125,9 @@ public sealed class LigneTypeEvaluation
     public bool EstPersonnalise => !Type.Systeme;
 
     public string OrigineTexte => Type.Systeme ? "Fourni par GénieSchool" : "Propre à votre établissement";
+
+    /// <summary>« Composition », « Devoir »… ; « À préciser » tant que la catégorie n'est pas choisie (le moteur le traite alors d'après le code).</summary>
+    public string CategorieTexte => LibellesBulletin.Categorie(Type.Categorie);
 }
 
 public sealed class LigneStatut

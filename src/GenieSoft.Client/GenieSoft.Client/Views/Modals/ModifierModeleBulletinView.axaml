@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.ModifierModeleBulletinView"
+             x:DataType="vm:ModifierModeleBulletinViewModel">
+  <!-- Modale « Modifier le modèle » d'un bulletin (RAPPORT.md §119) : nom, titre, en-tête, rangs, colonnes et cases. Le contenu défile
+       dans la modale pour tenir sur un petit écran. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          MaxHeight="640"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <DockPanel LastChildFill="True">
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}" Margin="0,16,0,0">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+
+      <controls:Banner DockPanel.Dock="Bottom" Classes="danger" Margin="0,12,0,0"
+                       IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding MessageErreur}" />
+
+      <TextBlock DockPanel.Dock="Top" Text="Modifier le modèle de bulletin" Classes="card-title" Foreground="{DynamicResource InkBrush}" Margin="0,0,0,16" />
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{DynamicResource Space4}" Margin="0,0,12,0">
+          <controls:Field Label="Nom du modèle" Error="{Binding NomErreur}" IsRequired="True">
+            <TextBox Text="{Binding Nom}" MaxLength="80" AutomationProperties.Name="Nom du modèle de bulletin" />
+          </controls:Field>
+
+          <controls:Field Label="Titre du bulletin" Error="{Binding TitreErreur}" IsRequired="True">
+            <TextBox Text="{Binding TitreBulletin}" MaxLength="80" AutomationProperties.Name="Titre du bulletin" />
+          </controls:Field>
+
+          <controls:Field Label="Lignes d'en-tête"
+                          Help="Une ligne par ligne de texte (6 au plus) : nom de l'école, adresse, devise, autorisation…">
+            <TextBox Text="{Binding EnteteTexte}" AcceptsReturn="True" TextWrapping="Wrap" Height="96"
+                     AutomationProperties.Name="Lignes d'en-tête du bulletin" />
+          </controls:Field>
+
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ce que le bulletin affiche" />
+            <CheckBox Content="Rang général de l'élève" IsChecked="{Binding RangGeneral}" />
+            <CheckBox Content="Rang dans chaque matière" IsChecked="{Binding RangParMatiere}" IsVisible="{Binding EstCollege}" />
+            <CheckBox Content="Notes multipliées par le coefficient" IsChecked="{Binding NotesMultipliees}" />
+            <CheckBox Content="Colonne des points" IsChecked="{Binding ColonnePoints}" />
+            <CheckBox Content="Appréciation de chaque matière" IsChecked="{Binding AppreciationParMatiere}" IsVisible="{Binding EstCollege}" />
+            <CheckBox Content="Colonne de visa de l'enseignant" IsChecked="{Binding ColonneVisa}" IsVisible="{Binding EstCollege}" />
+            <CheckBox Content="Appréciation générale" IsChecked="{Binding AppreciationGenerale}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}">
+            <controls:Field Grid.Column="0" Label="Cases de conduite" Help="Une case par ligne (ex. Bon, Passable, Médiocre).">
+              <TextBox Text="{Binding ChoixConduiteTexte}" AcceptsReturn="True" TextWrapping="Wrap" Height="96"
+                       AutomationProperties.Name="Cases de conduite du bulletin" />
+            </controls:Field>
+            <controls:Field Grid.Column="1" Label="Cases de travail" Help="Une case par ligne (ex. Satisfaisant, Insuffisant).">
+              <TextBox Text="{Binding ChoixTravailTexte}" AcceptsReturn="True" TextWrapping="Wrap" Height="96"
+                       AutomationProperties.Name="Cases de travail du bulletin" />
+            </controls:Field>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

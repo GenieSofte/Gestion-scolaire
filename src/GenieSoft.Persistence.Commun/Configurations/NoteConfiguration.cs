@@ -18,6 +18,11 @@ public sealed class NoteConfiguration : IEntityTypeConfiguration<Note>
         builder.Property(n => n.Absent).HasColumnName("absent").IsRequired();
         builder.Property(n => n.CreePar).HasColumnName("cree_par");
         builder.Property(n => n.ModifiePar).HasColumnName("modifie_par");
+        // Neutralisation (RAPPORT.md §120) : sans clé étrangère vers l'auteur, comme pour la synchronisation d'un compte pas encore reçu.
+        builder.Property(n => n.Neutralisee).HasColumnName("neutralisee").IsRequired().HasDefaultValue(false);
+        builder.Property(n => n.MotifNeutralisation).HasColumnName("motif_neutralisation").HasMaxLength(250);
+        builder.Property(n => n.NeutraliseePar).HasColumnName("neutralisee_par");
+        builder.Property(n => n.DateNeutralisation).HasColumnName("date_neutralisation");
         builder.Property(n => n.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(n => n.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

@@ -68,41 +68,62 @@
       </controls:Banner>
 
       <StackPanel IsVisible="{Binding !AucunEcheancier}">
-        <controls:Field Label="Échéancier concerné" Error="{Binding ErreurEcheancier}" IsRequired="True">
+        <!-- Point 13.1 (2026-10-23, RAPPORT.md §123) : payer une, plusieurs ou toutes les échéances en une fois.
+             Une ligne par échéance au solde non nul (la plus ancienne d'abord) : case à cocher, libellé, échéance
+             (en retard signalé), solde en clair, et — une fois cochée — le montant à encaisser (le solde, ou moins
+             pour un paiement partiel). Le total est recalculé à chaque changement. Remplace le sélecteur à choix
+             unique et le solde en clair de la correction du 2026-10-01. -->
+        <controls:Field Label="Échéances à régler" Error="{Binding ErreurEcheancier}" IsRequired="True">
           <controls:Field.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Field.Margin>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" IsEnabled="{Binding !DemandeModificationEcheancier}">
-            <ComboBox Grid.Column="0" ItemsSource="{Binding EcheanciersDisponibles}" SelectedItem="{Binding EcheancierSelectionne}"
-                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate DataType="vm:EcheancierOptionLigne">
-                  <TextBlock Text="{Binding Libelle}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <!-- "Modifier" (2026-10-12) : visible seulement pour un échéancier jamais payé, même
-                 partiellement — corrige le bug réel où la seule façon de corriger un montant mal
-                 saisi était d'assigner un nouvel échéancier en plus de l'existant, dépassant
-                 silencieusement le tarif de la grille pour cette période. -->
-            <Button Grid.Column="1" Classes="secondary sm" Content="Modifier"
-                    IsVisible="{Binding EcheancierSelectionne.EstModifiable}"
-                    Command="{Binding ModifierEcheancierCommand}" />
-          </Grid>
+          <StackPanel Spacing="{DynamicResource Space2}" IsEnabled="{Binding !DemandeModificationEcheancier}">
+            <Button Classes="ghost sm" HorizontalAlignment="Left" IsVisible="{Binding PeutBasculerSelection}"
+                    Content="{Binding TexteBasculerSelection}" Command="{Binding BasculerSelectionCommand}" />
+            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding EcheanciersDisponibles}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Space2}" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:EcheancierPaiementLigne">
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="10,8">
+                      <Grid ColumnDefinitions="Auto,*,Auto,96" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space1}">
+                        <CheckBox Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Center" IsChecked="{Binding EstSelectionne}"
+                                  AutomationProperties.Name="{Binding Libelle}" />
+                        <StackPanel Grid.Column="1" Grid.Row="0" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" TextTrimming="CharacterEllipsis" />
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <TextBlock Classes="xs muted" Text="{Binding EcheanceTexte}" VerticalAlignment="Center" />
+                            <controls:Badge Classes="danger" Content="En retard" IsVisible="{Binding EstEnRetard}" VerticalAlignment="Center" />
+                          </StackPanel>
+                          <TextBlock Classes="xs muted" Text="{Binding SoldeTexte}" />
+                        </StackPanel>
+                        <!-- "Modifier" (2026-10-12) : visible seulement pour une échéance jamais payée, même
+                             partiellement — corrige le bug réel où la seule façon de corriger un montant mal
+                             saisi était d'assigner un nouvel échéancier en plus de l'existant, dépassant
+                             silencieusement le tarif de la grille pour cette période. -->
+                        <NumericUpDown Grid.Column="2" Grid.Row="0" Width="150" VerticalAlignment="Center" Value="{Binding Montant}" Minimum="0"
+                                       Maximum="9999999999.99" Increment="1000" FormatString="0"
+                                       IsVisible="{Binding EstSelectionne}" ShowButtonSpinner="False"
+                                       AutomationProperties.Name="Montant à encaisser" />
+                        <Button Grid.Column="3" Grid.Row="0" Classes="ghost sm" Content="Modifier" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                IsVisible="{Binding EstModifiable}"
+                                ToolTip.Tip="Corriger le montant ou l'échéance (possible tant qu'aucun paiement n'a été enregistré)"
+                                Command="{Binding $parent[UserControl].((vm:EnregistrerPaiementViewModel)DataContext).ModifierEcheancierCommand}"
+                                CommandParameter="{Binding}" />
+                        <TextBlock Grid.Column="1" Grid.ColumnSpan="3" Grid.Row="1" Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                                   HorizontalAlignment="Right" Text="{Binding ErreurMontant}"
+                                   IsVisible="{Binding ErreurMontant, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Classes="small" Foreground="{DynamicResource InkBrush}" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding TexteTotal}" />
+          </StackPanel>
         </controls:Field>
-
-        <!-- Reste à payer, en clair (2026-10-01, bug signalé par
-             l'utilisateur) : avant ce correctif, le solde n'était visible
-             que noyé dans le libellé du menu déroulant ci-dessus, alors que
-             le reçu d'un paiement (RecuView.axaml) l'affiche en gras et
-             bien visible — incohérence remontée directement. -->
-        <TextBlock Classes="small" Foreground="{DynamicResource InkMutedBrush}" FontWeight="{DynamicResource WeightSemibold}"
-                   Text="{Binding TexteSoldeEcheancierSelectionne}"
-                   IsVisible="{Binding EcheancierSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </TextBlock.Margin>
-        </TextBlock>
 
         <!-- "Modifier l'échéancier" INLINE (2026-10-12), PAS une deuxième modale — même
              raisonnement que la confirmation d'archivage de mode ci-dessous : ServiceModal
@@ -120,6 +141,7 @@
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
           </Border.Padding>
           <StackPanel Spacing="{DynamicResource Space3}">
+            <TextBlock FontWeight="{DynamicResource WeightMedium}" Text="{Binding EcheancierAModifier.Libelle}" />
             <TextBlock Classes="xs muted" TextWrapping="Wrap" Text="Modifier cet échéancier (aucun paiement n'a encore été enregistré sur lui)." />
             <Grid ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}">
               <controls:Field Grid.Column="0" Label="Montant (FCFA)" Error="{Binding ErreurMontantModification}" IsRequired="True">
@@ -163,20 +185,34 @@
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </Grid.Margin>
 
-          <!-- Maximum aligné sur la borne Domain (Paiement/Recu, 9 999 999 999,99) —
-               retour immédiat plutôt qu'un plantage hors ligne (2026-10-07, audit dédié). -->
-          <controls:Field Grid.Column="0" Grid.Row="0" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
-            <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+          <!-- Le montant se saisit maintenant sur chaque échéance cochée (Point 13.1), borné comme avant à
+               9 999 999 999,99 (borne Domain Paiement/Recu) : retour immédiat plutôt qu'un plantage hors ligne
+               (2026-10-07, audit dédié). -->
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Date du paiement" IsRequired="True">
+            <DatePicker SelectedDate="{Binding DatePaiement}" HorizontalAlignment="Stretch" />
           </controls:Field>
 
-          <controls:Field Grid.Column="1" Grid.Row="0" Label="Date du paiement" IsRequired="True">
-            <DatePicker SelectedDate="{Binding DatePaiement}" HorizontalAlignment="Stretch" />
+          <!-- Numéro généré automatiquement (horodatage + suffixe aléatoire, résistant aux
+               collisions même hors ligne), modifiable pour les cas exceptionnels, avec un bouton
+               "Régénérer" (2026-10-07, audit dédié — jusqu'ici un compteur naïf, ignoré hors ligne).
+               Plusieurs échéances cochées : numéro de base, suivi de « -1 », « -2 »… (Point 13.1). -->
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Numéro de reçu" Error="{Binding ErreurNumeroRecu}" IsRequired="True">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <TextBox Grid.Column="0" Text="{Binding NumeroRecu}" MaxLength="50" />
+                <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Générer un nouveau numéro"
+                        Command="{Binding RegenererNumeroRecuCommand}">
+                  <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
+                </Button>
+              </Grid>
+              <TextBlock Classes="xs muted" TextWrapping="Wrap" Text="{Binding TexteNumerosRecus}" IsVisible="{Binding PlusieursSelectionnes}" />
+            </StackPanel>
           </controls:Field>
 
           <!-- Bouton "Archiver" (2026-10-07, audit dédié) : permet d'annuler une création par
                erreur sans quitter la modale — jusqu'ici, un mode mal nommé restait définitivement
                dans la liste. Masqué pour les modes système (ArchiverModeCommand.CanExecute). -->
-          <controls:Field Grid.Column="0" Grid.Row="1" Label="Mode de paiement" Error="{Binding ErreurMode}" IsRequired="True">
+          <controls:Field Grid.Column="0" Grid.Row="1" Grid.ColumnSpan="2" Label="Mode de paiement" Error="{Binding ErreurMode}" IsRequired="True">
             <StackPanel Spacing="{DynamicResource Space2}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
                 <ComboBox Grid.Column="0" ItemsSource="{Binding ModesDisponibles}" SelectedItem="{Binding ModeSelectionne}"
@@ -218,19 +254,6 @@
               </Border>
             </StackPanel>
           </controls:Field>
-
-          <!-- Numéro généré automatiquement (horodatage + suffixe aléatoire, résistant aux
-               collisions même hors ligne), modifiable pour les cas exceptionnels, avec un bouton
-               "Régénérer" (2026-10-07, audit dédié — jusqu'ici un compteur naïf, ignoré hors ligne). -->
-          <controls:Field Grid.Column="1" Grid.Row="1" Label="Numéro de reçu" Error="{Binding ErreurNumeroRecu}" IsRequired="True">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
-              <TextBox Grid.Column="0" Text="{Binding NumeroRecu}" MaxLength="50" />
-              <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Générer un nouveau numéro"
-                      Command="{Binding RegenererNumeroRecuCommand}">
-                <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
-              </Button>
-            </Grid>
-          </controls:Field>
         </Grid>
 
         <controls:Field Label="Motif (optionnel)" IsVisible="{Binding !DemandeModificationEcheancier}">
@@ -257,7 +280,7 @@
              EnregistrerCommand.CanExecute couvre désormais aussi EstEnCoursAjoutMode/
              EstEnCoursArchiverMode — évite un clic "Enregistrer" pendant qu'un
              "Ajouter"/"Archiver" mode est encore en cours. -->
-        <Button Content="Enregistrer le paiement" Classes="primary" Classes.loading="{Binding EstEnCours}"
+        <Button Content="{Binding TexteBoutonEnregistrer}" Classes="primary" Classes.loading="{Binding EstEnCours}"
                 Command="{Binding EnregistrerCommand}" IsDefault="True" />
       </StackPanel>
     </StackPanel>

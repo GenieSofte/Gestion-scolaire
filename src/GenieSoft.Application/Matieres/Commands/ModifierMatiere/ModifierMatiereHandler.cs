@@ -24,6 +24,8 @@ public sealed class ModifierMatiereHandler : IRequestHandler<ModifierMatiereComm
             throw new RessourceReferenceeIntrouvableException("matiere");
 
         matiere.Modifier(request.Nom, request.Code, _horloge.Maintenant);
+        if (request.Presentation is { } presentation)
+            matiere.DefinirPresentationBulletin(presentation.Ordre, presentation.Groupe, presentation.Nature, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

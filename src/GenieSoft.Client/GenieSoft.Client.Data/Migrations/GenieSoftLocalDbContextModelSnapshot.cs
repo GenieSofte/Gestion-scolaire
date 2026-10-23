@@ -433,6 +433,83 @@ namespace GenieSoft.Client.Data.Migrations
                     b.ToTable("appareil", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.AppreciationMatiere", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("appreciation_matiere_id");
+
+                    b.Property<Guid?>("AuteurId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("auteur_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<Guid>("MatiereId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("matiere_id");
+
+                    b.Property<Guid>("PeriodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("periode_id");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_par_id");
+
+                    b.Property<string>("Texte")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("texte");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuteurId");
+
+                    b.HasIndex("EleveId");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("MatiereId");
+
+                    b.HasIndex("PeriodeId", "MatiereId", "EleveId");
+
+                    b.ToTable("appreciation_matiere", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.AutorisationSortie", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1069,6 +1146,107 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasIndex("EtablissementId", "ClasseId");
 
                     b.ToTable("creneau_edt", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.DecisionConseilClasse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("decision_conseil_classe_id");
+
+                    b.Property<string>("AppreciationGenerale")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("appreciation_generale");
+
+                    b.Property<Guid?>("AuteurId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("auteur_id");
+
+                    b.Property<Guid>("ClasseId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("classe_id");
+
+                    b.Property<string>("Conduite")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conduite");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_modification");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Distinction")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("distinction");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<string>("MotifEcart")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motif_ecart");
+
+                    b.Property<Guid>("PeriodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("periode_id");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_par_id");
+
+                    b.Property<string>("Travail")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("travail");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuteurId");
+
+                    b.HasIndex("ClasseId");
+
+                    b.HasIndex("EleveId");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("PeriodeId", "ClasseId", "EleveId");
+
+                    b.ToTable("decision_conseil_classe", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.Depense", b =>
@@ -2019,6 +2197,16 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("evaluation_id");
 
+                    b.Property<bool>("Annulee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("annulee");
+
+                    b.Property<Guid?>("AnnuleePar")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annulee_par");
+
                     b.Property<Guid>("ClasseId")
                         .HasColumnType("TEXT")
                         .HasColumnName("classe_id");
@@ -2026,6 +2214,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<decimal?>("Coefficient")
                         .HasColumnType("decimal(5,2)")
                         .HasColumnName("coefficient");
+
+                    b.Property<DateTime?>("DateAnnulation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_annulation");
 
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
@@ -2063,6 +2255,11 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<Guid>("MatiereId")
                         .HasColumnType("TEXT")
                         .HasColumnName("matiere_id");
+
+                    b.Property<string>("MotifAnnulation")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motif_annulation");
 
                     b.Property<string>("Nom")
                         .IsRequired()
@@ -2193,6 +2390,12 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("gabarit_id");
 
+                    b.Property<bool>("Archive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("archive");
+
                     b.Property<string>("ConfigurationMisePage")
                         .HasColumnType("jsonb")
                         .HasColumnName("configuration_mise_page");
@@ -2204,6 +2407,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_modification");
+
+                    b.Property<string>("Definition")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
 
                     b.Property<string>("EnteteHtml")
                         .HasColumnType("TEXT")
@@ -2218,6 +2425,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("TEXT")
                         .HasColumnName("etablissement_id");
+
+                    b.Property<Guid?>("FamilleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("famille_id");
 
                     b.Property<string>("HorodatagesChamps")
                         .IsRequired()
@@ -2256,6 +2467,12 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("validation_avant_publication");
 
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EtablissementId")
@@ -2268,37 +2485,49 @@ namespace GenieSoft.Client.Data.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0005-000000000001"),
+                            Archive = false,
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Definition = "{\"VersionSchema\":1,\"Calcul\":{\"Composantes\":[{\"Code\":\"CLASSE\",\"Libelle\":\"Notes de classe\",\"Categories\":[\"Devoir\",\"Interrogation\",\"Pratique\"],\"Poids\":1},{\"Code\":\"COMPO\",\"Libelle\":\"Composition\",\"Categories\":[\"Composition\",\"Examen\"],\"Poids\":1}],\"MoyenneComposante\":\"Ponderee\",\"ComposanteAbsente\":\"Ignoree\",\"MatiereSansNote\":\"NonClasse\",\"RangGeneral\":true,\"RangParMatiere\":true,\"MoyenneAnnuelle\":\"MoyennePeriodes\",\"PoidsPeriodes\":[],\"Distinctions\":[{\"Libelle\":\"Tableau d\\u0027honneur\",\"Seuil\":12,\"ConduiteMinimale\":null},{\"Libelle\":\"Encouragements\",\"Seuil\":14,\"ConduiteMinimale\":null},{\"Libelle\":\"F\\u00E9licitations\",\"Seuil\":16,\"ConduiteMinimale\":null}],\"SeuilDecision\":null,\"LibelleDecisionFavorable\":\"Passe\",\"LibelleDecisionDefavorable\":\"Redouble\",\"AutresDecisions\":[\"Exclu\"]},\"Presentation\":{\"Titre\":\"Bulletin semestriel\",\"LignesEntete\":[],\"NotesMultipliees\":true,\"ColonnePoints\":false,\"AppreciationParMatiere\":true,\"EchelleAppreciation\":[{\"Seuil\":0,\"Libelle\":\"Tr\\u00E8s insuffisant\"},{\"Seuil\":8,\"Libelle\":\"Faible\"},{\"Seuil\":10,\"Libelle\":\"Passable\"},{\"Seuil\":12,\"Libelle\":\"Assez bien\"},{\"Seuil\":14,\"Libelle\":\"Bien\"},{\"Seuil\":16,\"Libelle\":\"Tr\\u00E8s bien\"}],\"ColonneVisa\":true,\"ChoixConduite\":[\"Bien\",\"Passable\",\"Mal\",\"Avertissement\",\"Bl\\u00E2me\"],\"ChoixTravail\":[\"Avertissement\",\"Bl\\u00E2me\"],\"AppreciationGenerale\":true,\"Disposition\":\"CollegeLycee\"}}",
                             EstSupprime = false,
+                            FamilleId = new Guid("00000000-0000-0000-0005-000000000001"),
                             HorodatagesChamps = "{}",
                             Nom = "Gabarit standard",
                             ParDefaut = true,
                             Systeme = true,
-                            ValidationAvantPublication = false
+                            ValidationAvantPublication = false,
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0005-000000000002"),
+                            Archive = false,
                             ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":true,\"AfficherRangParMatiere\":true,\"AfficherRangGlobal\":true}",
                             DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Definition = "{\"VersionSchema\":1,\"Calcul\":{\"Composantes\":[{\"Code\":\"CLASSE\",\"Libelle\":\"Notes de classe\",\"Categories\":[\"Devoir\",\"Interrogation\",\"Pratique\"],\"Poids\":1},{\"Code\":\"COMPO\",\"Libelle\":\"Composition\",\"Categories\":[\"Composition\",\"Examen\"],\"Poids\":1}],\"MoyenneComposante\":\"Ponderee\",\"ComposanteAbsente\":\"Ignoree\",\"MatiereSansNote\":\"NonClasse\",\"RangGeneral\":true,\"RangParMatiere\":true,\"MoyenneAnnuelle\":\"MoyennePeriodes\",\"PoidsPeriodes\":[],\"Distinctions\":[{\"Libelle\":\"Tableau d\\u0027honneur\",\"Seuil\":12,\"ConduiteMinimale\":null},{\"Libelle\":\"Encouragements\",\"Seuil\":14,\"ConduiteMinimale\":null},{\"Libelle\":\"F\\u00E9licitations\",\"Seuil\":16,\"ConduiteMinimale\":null}],\"SeuilDecision\":null,\"LibelleDecisionFavorable\":\"Passe\",\"LibelleDecisionDefavorable\":\"Redouble\",\"AutresDecisions\":[\"Exclu\"]},\"Presentation\":{\"Titre\":\"Bulletin semestriel\",\"LignesEntete\":[],\"NotesMultipliees\":true,\"ColonnePoints\":false,\"AppreciationParMatiere\":true,\"EchelleAppreciation\":[{\"Seuil\":0,\"Libelle\":\"Tr\\u00E8s insuffisant\"},{\"Seuil\":8,\"Libelle\":\"Faible\"},{\"Seuil\":10,\"Libelle\":\"Passable\"},{\"Seuil\":12,\"Libelle\":\"Assez bien\"},{\"Seuil\":14,\"Libelle\":\"Bien\"},{\"Seuil\":16,\"Libelle\":\"Tr\\u00E8s bien\"}],\"ColonneVisa\":true,\"ChoixConduite\":[\"Bien\",\"Passable\",\"Mal\",\"Avertissement\",\"Bl\\u00E2me\"],\"ChoixTravail\":[\"Avertissement\",\"Bl\\u00E2me\"],\"AppreciationGenerale\":true,\"Disposition\":\"CollegeLycee\"}}",
                             EstSupprime = false,
+                            FamilleId = new Guid("00000000-0000-0000-0005-000000000002"),
                             HorodatagesChamps = "{}",
-                            Nom = "Général (avec rang)",
+                            Nom = "Collège / lycée — composition et rang",
                             ParDefaut = false,
                             Systeme = true,
-                            ValidationAvantPublication = false
+                            ValidationAvantPublication = false,
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0005-000000000003"),
+                            Archive = false,
                             ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":false,\"AfficherRangParMatiere\":false,\"AfficherRangGlobal\":false}",
                             DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Definition = "{\"VersionSchema\":1,\"Calcul\":{\"Composantes\":[{\"Code\":\"DEVOIRS\",\"Libelle\":\"Moyenne des devoirs\",\"Categories\":[\"Devoir\",\"Interrogation\",\"Composition\",\"Examen\",\"Pratique\"],\"Poids\":1}],\"MoyenneComposante\":\"Ponderee\",\"ComposanteAbsente\":\"Ignoree\",\"MatiereSansNote\":\"CompteZero\",\"RangGeneral\":false,\"RangParMatiere\":false,\"MoyenneAnnuelle\":\"MoyennePeriodes\",\"PoidsPeriodes\":[],\"Distinctions\":[],\"SeuilDecision\":null,\"LibelleDecisionFavorable\":\"Admis(e)\",\"LibelleDecisionDefavorable\":\"Refus\\u00E9(e)\",\"AutresDecisions\":[]},\"Presentation\":{\"Titre\":\"Bulletin de notes\",\"LignesEntete\":[],\"NotesMultipliees\":false,\"ColonnePoints\":true,\"AppreciationParMatiere\":false,\"EchelleAppreciation\":[],\"ColonneVisa\":false,\"ChoixConduite\":[\"Mauvaise\",\"Assez bonne\",\"Passable\",\"Bonne\"],\"ChoixTravail\":[\"Mauvais\",\"Assez bon\",\"Passable\",\"Bon\"],\"AppreciationGenerale\":true,\"Disposition\":\"Professionnelle\"}}",
                             EstSupprime = false,
+                            FamilleId = new Guid("00000000-0000-0000-0005-000000000003"),
                             HorodatagesChamps = "{}",
-                            Nom = "Professionnel (sans rang)",
+                            Nom = "Formation professionnelle — moyenne des devoirs, sans rang",
                             ParDefaut = false,
                             Systeme = true,
-                            ValidationAvantPublication = false
+                            ValidationAvantPublication = false,
+                            Version = 1
                         });
                 });
 
@@ -3249,6 +3478,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("etablissement_id");
 
+                    b.Property<string>("GroupeBulletin")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("groupe_bulletin");
+
                     b.Property<string>("HorodatagesChamps")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -3256,11 +3490,25 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasDefaultValue("{}")
                         .HasColumnName("horodatages_champs");
 
+                    b.Property<string>("Nature")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Normale")
+                        .HasColumnName("nature");
+
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .HasColumnName("nom");
+
+                    b.Property<int>("OrdreBulletin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ordre_bulletin");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -3441,6 +3689,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasDefaultValue("{}")
                         .HasColumnName("horodatages_champs");
 
+                    b.Property<Guid?>("ModeleBulletinId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("modele_bulletin_id");
+
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -3490,6 +3742,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("date_modification");
 
+                    b.Property<DateTime?>("DateNeutralisation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_neutralisation");
+
                     b.Property<Guid>("EleveId")
                         .HasColumnType("TEXT")
                         .HasColumnName("eleve_id");
@@ -3518,6 +3774,21 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<Guid?>("ModifiePar")
                         .HasColumnType("TEXT")
                         .HasColumnName("modifie_par");
+
+                    b.Property<string>("MotifNeutralisation")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motif_neutralisation");
+
+                    b.Property<bool>("Neutralisee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("neutralisee");
+
+                    b.Property<Guid?>("NeutraliseePar")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("neutralisee_par");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -9347,6 +9618,14 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("type_evaluation_id");
 
+                    b.Property<string>("Categorie")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Autre")
+                        .HasColumnName("categorie");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -9906,6 +10185,38 @@ namespace GenieSoft.Client.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.AppreciationMatiere", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("AuteurId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Matiere", null)
+                        .WithMany()
+                        .HasForeignKey("MatiereId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.PeriodeNotation", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.AutorisationSortie", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
@@ -10094,6 +10405,38 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.Matiere", null)
                         .WithMany()
                         .HasForeignKey("MatiereId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.DecisionConseilClasse", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("AuteurId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Classe", null)
+                        .WithMany()
+                        .HasForeignKey("ClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.PeriodeNotation", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

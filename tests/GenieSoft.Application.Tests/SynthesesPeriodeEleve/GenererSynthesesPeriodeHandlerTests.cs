@@ -76,7 +76,16 @@ public class GenererSynthesesPeriodeHandlerTests
 
         return new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, elevesRepo.Object, matieresRepo.Object, TypesEvaluationVides(types), uow.Object);
+            coefficientsRepo.Object, syntheses.Object, elevesRepo.Object, matieresRepo.Object, TypesEvaluationVides(types), uow.Object,
+            new Mock<INiveauClasseRepository>().Object, GabaritsVides(ctx.EtablissementId));
+    }
+
+    /// <summary>Aucun modèle de bulletin enregistré : le moteur retombe sur le modèle intégré « Collège / lycée » (ChoixModeleBulletin).</summary>
+    private static IGabaritBulletinRepository GabaritsVides(Guid etablissementId)
+    {
+        var gabarits = new Mock<IGabaritBulletinRepository>();
+        gabarits.Setup(g => g.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<GabaritBulletin>());
+        return gabarits.Object;
     }
 
     /// <summary>Aucun type d'évaluation connu : toutes les évaluations comptent dans les notes de classe (déduction
@@ -127,6 +136,73 @@ public class GenererSynthesesPeriodeHandlerTests
         await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
 
         Assert.Equal(12m, Assert.Single(captures).MoyenneGenerale);
+    }
+
+    /// <summary>RAPPORT.md §120 : une évaluation annulée reste visible mais ne compte plus dans la moyenne (jamais supprimée).</summary>
+    [Fact]
+    public async Task Handle_ignore_une_evaluation_annulee()
+    {
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var maths = Guid.NewGuid();
+
+        Evaluation Validee(string nom)
+        {
+            var evaluation = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, maths, Guid.NewGuid(), Guid.NewGuid(), nom, DateTime.UtcNow, noteMaximale: 20);
+            evaluation.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+            evaluation.Valider(Guid.NewGuid(), DateTime.UtcNow);
+            return evaluation;
+        }
+
+        var d1 = Validee("Devoir 1");
+        var d2 = Validee("Devoir 2");
+        d2.Annuler("Sujet diffusé avant l'épreuve", Guid.NewGuid(), DateTime.UtcNow);
+        var notes = new List<Note>
+        {
+            new(ctx.EtablissementId, d1.Id, eleve, valeur: 8m),
+            new(ctx.EtablissementId, d2.Id, eleve, valeur: 18m),
+        };
+        var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
+
+        var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { d1, d2 }, notes: notes, inscriptions: inscriptions);
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        Assert.Equal(8m, Assert.Single(captures).MoyenneGenerale);
+    }
+
+    /// <summary>RAPPORT.md §120 : une note neutralisée reste visible mais ne compte plus (ni dans la moyenne de la matière, ni dans le rang).</summary>
+    [Fact]
+    public async Task Handle_ignore_une_note_neutralisee()
+    {
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var maths = Guid.NewGuid();
+
+        Evaluation Validee(string nom)
+        {
+            var evaluation = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, maths, Guid.NewGuid(), Guid.NewGuid(), nom, DateTime.UtcNow, noteMaximale: 20);
+            evaluation.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+            evaluation.Valider(Guid.NewGuid(), DateTime.UtcNow);
+            return evaluation;
+        }
+
+        var d1 = Validee("Devoir 1");
+        var d2 = Validee("Devoir 2");
+        var fraude = new Note(ctx.EtablissementId, d2.Id, eleve, valeur: 18m);
+        fraude.Neutraliser("Fraude", Guid.NewGuid(), DateTime.UtcNow);
+        var notes = new List<Note> { new(ctx.EtablissementId, d1.Id, eleve, valeur: 8m), fraude };
+        var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
+
+        var handler = CreerHandler(ctx, out var syntheses, evaluations: new List<Evaluation> { d1, d2 }, notes: notes, inscriptions: inscriptions);
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        Assert.Equal(8m, Assert.Single(captures).MoyenneGenerale);
     }
 
     [Fact]
@@ -441,7 +517,8 @@ public class GenererSynthesesPeriodeHandlerTests
 
         var handler = new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object);
+            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object,
+            new Mock<INiveauClasseRepository>().Object, GabaritsVides(ctx.EtablissementId));
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));
@@ -466,7 +543,8 @@ public class GenererSynthesesPeriodeHandlerTests
 
         var handlerReel = new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
-            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object);
+            coefficientsRepo.Object, syntheses.Object, new Mock<IEleveRepository>().Object, new Mock<IMatiereRepository>().Object, TypesEvaluationVides(), uow.Object,
+            new Mock<INiveauClasseRepository>().Object, GabaritsVides(ctx.EtablissementId));
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handlerReel.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));

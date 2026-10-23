@@ -9,8 +9,28 @@ public static class ReglesEvaluation
     public const string ChampCoefficient = "Coefficient";
     public const string ChampDate = "Date";
 
+    public const string ChampMotif = "Motif";
+
     public const int LongueurNomMax = 150;
+    public const int LongueurMotifMax = 250;
     public const decimal ValeurMax = 999.99m;
+
+    /// <summary>Valide le motif d'annulation d'une évaluation (RAPPORT.md §114.6.3) : obligatoire, 250 caractères au plus.</summary>
+    public static ResultatValidation ValiderMotifAnnulation(string? motif)
+    {
+        var resultat = new ResultatValidation();
+        var propre = TexteNormalise.Nettoyer(motif);
+        if (propre.Length == 0)
+        {
+            resultat.AjouterErreur(ChampMotif, "Le motif de l'annulation est obligatoire (ex. « sujet diffusé avant l'épreuve »).");
+        }
+        else if (propre.Length > LongueurMotifMax)
+        {
+            resultat.AjouterErreur(ChampMotif, $"Le motif ne peut pas dépasser {LongueurMotifMax} caractères.");
+        }
+
+        return resultat;
+    }
 
     /// <summary>Valide les champs d'une évaluation. <paramref name="debutPeriode"/> et <paramref name="finPeriode"/> bornent la date ; sans bornes (période inconnue), la date n'est contrôlée que si elle est fournie.</summary>
     public static ResultatValidation Valider(

@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -13,7 +14,30 @@ public partial class DocumentsView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>"Télécharger" d'une ligne Attestation/Certificat/CarteScolaire
+    // Certificat de scolarité (Point 14.4, RAPPORT.md §124) : PDF, Word ou impression par le moteur du bulletin. Le ViewModel prépare le document,
+    // ce code-behind choisit le fichier et l'écrit, ou ouvre le PDF dans le lecteur du système. Les boutons sont dans le menu de la ligne : leur
+    // DataContext est la DocumentLigne elle-même.
+
+    private async void SurClicCertificatPdf(object? sender, RoutedEventArgs e) => await ExporterCertificatAsync(sender, FormatExportBulletin.Pdf, imprimer: false);
+
+    private async void SurClicCertificatWord(object? sender, RoutedEventArgs e) => await ExporterCertificatAsync(sender, FormatExportBulletin.Word, imprimer: false);
+
+    private async void SurClicCertificatImprimer(object? sender, RoutedEventArgs e) => await ExporterCertificatAsync(sender, FormatExportBulletin.Pdf, imprimer: true);
+
+    private async Task ExporterCertificatAsync(object? element, FormatExportBulletin format, bool imprimer)
+    {
+        EnregistrementExportBulletins.FermerMenu(element);
+        if (DataContext is not DocumentsViewModel viewModel || (element as Control)?.DataContext is not DocumentLigne ligne) return;
+
+        var export = await viewModel.PreparerExportCertificatAsync(ligne, format);
+        if (export is null) return; // La raison est déjà à l'écran.
+
+        var hote = this.FindControl<Panel>("HoteExport")!;
+        if (imprimer) await EnregistrementExportBulletins.ImprimerAsync(this, hote, export, viewModel);
+        else await EnregistrementExportBulletins.EnregistrerAsync(this, hote, export, viewModel);
+    }
+
+    /// <summary>"Télécharger" d'une ligne CarteScolaire
     /// (2026-09-20) : le sélecteur de fichiers du système
     /// (Avalonia.Platform.Storage) est une dépendance de plateforme, elle n'a
     /// rien à faire dans DocumentsViewModel — même séparation que

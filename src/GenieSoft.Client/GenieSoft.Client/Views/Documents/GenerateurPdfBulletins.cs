@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -22,8 +23,14 @@ public static class GenerateurPdfBulletins
 
     /// <summary>Écrit le PDF dans <paramref name="sortie"/>. <paramref name="hote"/> : panneau attaché à la fenêtre, où chaque
     /// page est mise en page le temps de son dessin. <paramref name="pageEcrite"/> reçoit le nombre de pages déjà écrites.</summary>
-    public static async Task EcrireAsync(
-        Panel hote, IReadOnlyList<DocumentBulletin> pages, Stream sortie, string titre, Action<int>? pageEcrite = null)
+    public static Task EcrireAsync(
+        Panel hote, IReadOnlyList<DocumentBulletin> pages, Stream sortie, string titre, Action<int>? pageEcrite = null) =>
+        EcrirePagesAsync(hote, [.. pages.Select(p => (Func<UserControl>)(() => RenduPageBulletin.CreerPage(p)))], sortie, titre, pageEcrite);
+
+    /// <summary>Le même PDF pour n'importe quelles pages (reçu, certificat de scolarité : RAPPORT.md §124) : chaque fabrique crée la page
+    /// de l'écran au moment de la dessiner. Une page plus basse qu'une feuille (un reçu) reste en haut de la feuille.</summary>
+    public static async Task EcrirePagesAsync(
+        Panel hote, IReadOnlyList<Func<UserControl>> pages, Stream sortie, string titre, Action<int>? pageEcrite = null)
     {
         var maintenant = DateTime.Now;
         using var pdf = SKDocument.CreatePdf(sortie, new SKDocumentPdfMetadata
@@ -37,7 +44,7 @@ public static class GenerateurPdfBulletins
 
         for (var i = 0; i < pages.Count; i++)
         {
-            await RenduPageBulletin.AvecPageAsync(hote, pages[i], (page, dessin) =>
+            await RenduPageBulletin.AvecPageAsync(hote, pages[i](), (page, dessin) =>
             {
                 var largeur = (float)page.Bounds.Width;
                 var hauteur = (float)page.Bounds.Height;

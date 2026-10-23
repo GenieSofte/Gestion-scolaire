@@ -138,6 +138,15 @@
           </controls:Banner.Margin>
         </controls:Banner>
 
+        <!-- Avancement de l'export d'un certificat (PDF, Word ou impression : RAPPORT.md §124). -->
+        <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
+        </StackPanel>
+
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -307,7 +316,7 @@
                       <!-- Bulletin/Reçu -> "Voir" (navigue vers l'écran de consultation réel) ; ces deux
                            types sont la source de vérité de leur propre module (Finances/Notes) et ne
                            peuvent donc pas être supprimés depuis cet écran de consultation agrégée.
-                           Attestation/Certificat/CarteScolaire -> "Télécharger" (fichier texte réel, voir
+                           Certificat/CarteScolaire -> "Télécharger" (fichier texte réel, voir
                            le code-behind) + "Supprimer" (seuls documents propres à cet écran, voir
                            DocumentsViewModel.SupprimerAsync, audit 2026-10-07). -->
                       <Border Grid.Column="5" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -317,9 +326,39 @@
                                   CommandParameter="{Binding}">
                             <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
                           </Button>
-                          <Button Classes="ghost icon sm" IsVisible="{Binding EstTelechargeable}" ToolTip.Tip="Télécharger"
+                          <Button Classes="ghost icon sm" IsVisible="{Binding EstCarteScolaire}" ToolTip.Tip="Télécharger"
                                   Click="SurClicTelechargerLigne">
                             <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                          </Button>
+                          <!-- Certificat de scolarité (Point 14.4, RAPPORT.md §124) : PDF ou Word, ou impression — refait à la demande par le
+                               moteur du bulletin, d'après l'identité de l'établissement et l'inscription la plus récente de l'élève. -->
+                          <Button Classes="ghost icon sm" IsVisible="{Binding EstCertificat}" ToolTip.Tip="Télécharger ou imprimer le certificat">
+                            <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                            <Button.Flyout>
+                              <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel MinWidth="240">
+                                  <Button Classes="dropdown-item" Click="SurClicCertificatPdf">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconFileText}" />
+                                      <TextBlock Text="Ce certificat en PDF" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Button Classes="dropdown-item" Click="SurClicCertificatWord">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                                      <TextBlock Text="Ce certificat en Word (.docx)" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Border Classes="dropdown-sep" />
+                                  <Button Classes="dropdown-item" Click="SurClicCertificatImprimer">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconPrinter}" />
+                                      <TextBlock Text="Imprimer ce certificat" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
                           </Button>
                           <Button Classes="ghost icon sm" IsVisible="{Binding EstTelechargeable}" ToolTip.Tip="Supprimer"
                                   Command="{Binding ((vm:DocumentsViewModel)DataContext).SupprimerCommand, ElementName=ListeDocuments}"
@@ -390,6 +429,10 @@
             </StackPanel>
           </Grid>
         </Border>
+
+        <!-- Hôte des exports (RAPPORT.md §117, §124) : la page du certificat à exporter y est mise en page le temps de son dessin. 0 × 0 et
+             rogné : rien n'apparaît à l'écran. -->
+        <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
 
       </StackPanel>
     </Border>

@@ -42,6 +42,10 @@ public sealed class EnregistrerNotesLotHandler : IRequestHandler<EnregistrerNote
         if (evaluationsValidees.Count > 0)
             throw new ErreurValidationException(evaluationsValidees.Select(e => ReglesNote.MessageEvaluationVerrouillee(e.Nom)).ToList());
 
+        var evaluationsAnnulees = evaluationsParId.Values.Where(e => e.Annulee).ToList();
+        if (evaluationsAnnulees.Count > 0)
+            throw new ErreurValidationException(evaluationsAnnulees.Select(e => ReglesNote.ErreurEvaluationModifiable(e.Statut, e.Nom, annulee: true)!).ToList());
+
         // Mêmes règles que la saisie et que la voie locale (RAPPORT.md §109, lot 1D) : note entre 0 et le BARÈME de son évaluation, jamais « absent » avec une valeur.
         var erreurs = request.Notes
             .Select(n => ReglesNote.Valider(n.Valeur, n.Absent, evaluationsParId[n.EvaluationId].NoteMaximale).Erreur(ReglesNote.ChampValeur))

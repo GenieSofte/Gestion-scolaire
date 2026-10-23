@@ -90,5 +90,6 @@ public static class ModelesBulletinPrets
             ColonneVisa: false,
             ChoixConduite: ["Mauvaise", "Assez bonne", "Passable", "Bonne"],
             ChoixTravail: ["Mauvais", "Assez bon", "Passable", "Bon"],
-            AppreciationGenerale: true));
+            AppreciationGenerale: true,
+            Disposition: DispositionBulletin.Professionnelle));
 }

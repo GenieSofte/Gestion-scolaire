@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Modals.ConseilClasseView"
+             x:DataType="vm:ConseilClasseViewModel">
+  <!-- Modale « Conseil de classe » (RAPPORT.md §121) : deux onglets, « Décisions du conseil » (une ligne par élève, propositions automatiques
+       modifiables, motif obligatoire en cas d'écart) et « Appréciations par matière ». Largeur : 1 040 px en MAXIMUM (la grille a huit colonnes),
+       étirée sur un petit écran ; la carte ne dépasse jamais la fenêtre, l'en-tête et les boutons restent fixes, seul le corps défile. -->
+  <UserControl.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+  </UserControl.Resources>
+
+  <Grid Margin="16">
+    <Border Background="{DynamicResource SurfaceRaisedBrush}"
+            CornerRadius="{DynamicResource RadiusFloat}"
+            BoxShadow="{DynamicResource ShadowModal}"
+            MaxWidth="1040"
+            MaxHeight="720"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space6,Space6" />
+      </Border.Padding>
+
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="{DynamicResource Space3}">
+
+        <!-- En-tête -->
+        <StackPanel Grid.Row="0" Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="{Binding Titre}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Les propositions automatiques viennent des moyennes et du modèle de bulletin ; ce que vous enregistrez apparaît sur le bulletin de l'élève." />
+        </StackPanel>
+
+        <!-- Onglets -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding AfficherContenu}">
+          <Button Content="Décisions du conseil" Classes="sm" Classes.primary="{Binding OngletDecisions}" Classes.ghost="{Binding OngletAppreciations}"
+                  Command="{Binding ChoisirDecisionsCommand}" />
+          <Button Content="Appréciations par matière" Classes="sm" Classes.primary="{Binding OngletAppreciations}" Classes.ghost="{Binding OngletDecisions}"
+                  Command="{Binding ChoisirAppreciationsCommand}" />
+        </StackPanel>
+
+        <!-- Corps -->
+        <Panel Grid.Row="2">
+          <TextBlock Text="Chargement du conseil de classe…" IsVisible="{Binding EstChargement}" HorizontalAlignment="Center" />
+          <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding ErreurChargement}"
+                           IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Top" />
+
+          <!-- ===== Décisions du conseil ===== -->
+          <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space2}" IsVisible="{Binding OngletDecisions}">
+            <Panel IsVisible="{Binding AfficherContenu}">
+              <TextBlock Classes="small" Text="{Binding ResumeEcarts}" />
+            </Panel>
+            <Grid Grid.Row="1" ColumnDefinitions="44,*,64,56,130,130,150,130" ColumnSpacing="8" MinWidth="900" Margin="0,4,0,0" IsVisible="{Binding AfficherContenu}">
+              <TextBlock Grid.Column="0" Classes="xs" Text="Rang" />
+              <TextBlock Grid.Column="1" Classes="xs" Text="Élève" />
+              <TextBlock Grid.Column="2" Classes="xs" Text="Moy." TextAlignment="Right" />
+              <TextBlock Grid.Column="3" Classes="xs" Text="Abs." TextAlignment="Right" ToolTip.Tip="Absences de la période, tirées de Présences" />
+              <TextBlock Grid.Column="4" Classes="xs" Text="Conduite" />
+              <TextBlock Grid.Column="5" Classes="xs" Text="Travail" />
+              <TextBlock Grid.Column="6" Classes="xs" Text="Distinction" />
+              <TextBlock Grid.Column="7" Classes="xs" Text="Décision" />
+            </Grid>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding AfficherContenu}">
+              <ItemsControl ItemsSource="{Binding Lignes}" MinWidth="900">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LigneConseil">
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,10">
+                      <StackPanel Spacing="{DynamicResource Space2}">
+                        <Grid ColumnDefinitions="44,*,64,56,130,130,150,130" ColumnSpacing="8">
+                          <TextBlock Grid.Column="0" Text="{Binding Rang}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Nom}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                     FontWeight="{DynamicResource WeightMedium}" />
+                          <TextBlock Grid.Column="2" Text="{Binding Moyenne}" VerticalAlignment="Center" TextAlignment="Right" />
+                          <TextBlock Grid.Column="3" Text="{Binding Absences}" VerticalAlignment="Center" TextAlignment="Right" />
+                          <ComboBox Grid.Column="4" ItemsSource="{Binding ChoixConduite}" SelectedItem="{Binding Conduite}" HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                    AutomationProperties.Name="Conduite" />
+                          <ComboBox Grid.Column="5" ItemsSource="{Binding ChoixTravail}" SelectedItem="{Binding Travail}" HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                    AutomationProperties.Name="Travail" />
+                          <ComboBox Grid.Column="6" ItemsSource="{Binding ChoixDistinction}" SelectedItem="{Binding Distinction}" HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                    AutomationProperties.Name="Distinction" />
+                          <ComboBox Grid.Column="7" ItemsSource="{Binding ChoixDecision}" SelectedItem="{Binding Decision}" HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                    AutomationProperties.Name="Décision" />
+                        </Grid>
+                        <controls:Field Label="Appréciation générale" Error="{Binding AppreciationErreur}">
+                          <TextBox Text="{Binding AppreciationGenerale}" MaxLength="300" AcceptsReturn="False" TextWrapping="Wrap"
+                                   IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                   AutomationProperties.Name="Appréciation générale" />
+                        </controls:Field>
+                        <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding EstEcart}">
+                          <TextBlock Classes="xs" Text="{Binding PropositionTexte}" TextWrapping="Wrap" />
+                          <controls:Field Label="Pourquoi ce choix diffère de la proposition" Error="{Binding MotifErreur}" IsRequired="True">
+                            <TextBox Text="{Binding MotifEcart}" MaxLength="300" TextWrapping="Wrap"
+                                     IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                     AutomationProperties.Name="Motif de l'écart avec la proposition" />
+                          </controls:Field>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+
+          <!-- ===== Appréciations par matière ===== -->
+          <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource Space3}" IsVisible="{Binding OngletAppreciations}">
+            <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AfficherContenu}">
+              <controls:Field Label="Matière" Help="Seules les matières qui ont une évaluation retenue pour cette période sont proposées.">
+                <ComboBox ItemsSource="{Binding Matieres}" SelectedItem="{Binding MatiereSelectionnee}" HorizontalAlignment="Left" MinWidth="280"
+                          AutomationProperties.Name="Matière" />
+              </controls:Field>
+              <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !PeutApprecier}"
+                         Text="Vous pouvez consulter les appréciations, mais pas les modifier." />
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding AfficherContenu}">
+              <ItemsControl ItemsSource="{Binding LignesAppreciations}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LigneAppreciation">
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                      <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
+                        <TextBlock Grid.Column="0" Text="{Binding Nom}" VerticalAlignment="Top" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"
+                                   FontWeight="{DynamicResource WeightMedium}" />
+                        <controls:Field Grid.Column="1" Error="{Binding Erreur}">
+                          <TextBox Text="{Binding Texte}" MaxLength="200" TextWrapping="Wrap"
+                                   IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutApprecier}"
+                                   AutomationProperties.Name="Appréciation de l'élève dans la matière" />
+                        </controls:Field>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Panel>
+
+        <!-- Messages -->
+        <StackPanel Grid.Row="3" Spacing="{DynamicResource Space2}">
+          <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                           IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <controls:Banner Classes="success" Text="{Binding MessageConfirmation}"
+                           IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <!-- Boutons -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+          <Button Content="Fermer" Classes="secondary" Command="{Binding TerminerCommand}" IsCancel="True" />
+          <Button Content="Enregistrer le conseil de classe" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                  Command="{Binding EnregistrerConseilCommand}" IsEnabled="{Binding !EstEnCours}" IsVisible="{Binding MontrerEnregistrerDecisions}" />
+          <Button Content="Enregistrer les appréciations" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                  Command="{Binding EnregistrerAppreciationsCommand}" IsEnabled="{Binding !EstEnCours}" IsVisible="{Binding MontrerEnregistrerAppreciations}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

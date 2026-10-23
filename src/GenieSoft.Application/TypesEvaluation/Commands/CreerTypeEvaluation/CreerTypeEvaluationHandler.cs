@@ -17,7 +17,7 @@ public sealed class CreerTypeEvaluationHandler : IRequestHandler<CreerTypeEvalua
 
     public async Task<Guid> Handle(CreerTypeEvaluationCommand request, CancellationToken ct)
     {
-        var type = new TypeEvaluation(request.Code, request.Libelle, request.Systeme, request.EtablissementId);
+        var type = new TypeEvaluation(request.Code, request.Libelle, request.Systeme, request.EtablissementId, request.Categorie);
 
         _typesEvaluation.Ajouter(type);
         await _uow.EnregistrerAsync(ct);

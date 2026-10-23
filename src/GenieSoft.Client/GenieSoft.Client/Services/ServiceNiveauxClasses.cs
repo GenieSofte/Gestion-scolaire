@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Un niveau de classe tel que renvoyé par GET /api/niveaux-classes.</summary>
-public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle, TypeExamenApi? TypeExamenAssocie = null)
+/// <param name="ModeleBulletinId">Famille du modèle de bulletin de ce niveau ; null = modèle par défaut de l'établissement.</param>
+public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle, TypeExamenApi? TypeExamenAssocie = null, Guid? ModeleBulletinId = null)
 {
     /// <summary>Libellé affiché dans les listes (Paramètres) : le nom seul,
     /// suffixé de l'examen associé quand il y en a un — évite une colonne

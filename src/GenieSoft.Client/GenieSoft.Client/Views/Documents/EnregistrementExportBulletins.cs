@@ -10,26 +10,41 @@ using GenieSoft.Client.ViewModels.Documents;
 namespace GenieSoft.Client.Views.Documents;
 
 /// <summary>
-/// Enregistre un export de bulletins (RAPPORT.md §117), pour les écrans « Bulletin » et « Notes &amp; bulletins » : sélecteur
-/// de fichiers du système (dépendance de plateforme, donc dans le code-behind comme les autres exports, jamais dans le
-/// ViewModel), puis écriture du PDF ou du Word. Le fichier est produit en mémoire avant d'être écrit : un échec ne laisse
-/// jamais un fichier à moitié écrit. L'écran suit l'avancement et le résultat par <see cref="ISuiviExportBulletins"/>.
+/// Enregistre ou imprime un export (RAPPORT.md §117, §122, §124), pour les écrans « Bulletin », « Notes &amp; bulletins », « Reçu », « Certificat » et
+/// « Documents » : sélecteur de fichiers du système (dépendance de plateforme, donc dans le code-behind comme les autres exports, jamais dans le
+/// ViewModel), puis écriture du PDF ou du Word. Le fichier est produit en mémoire avant d'être écrit : un échec ne laisse jamais un fichier à moitié
+/// écrit. L'écran suit l'avancement et le résultat par <see cref="ISuiviExportBulletins"/>. Le chemin d'écriture est unique : les bulletins, le reçu et
+/// le certificat passent tous par le même moteur (voir <see cref="PlanExport"/>).
 /// </summary>
 internal static class EnregistrementExportBulletins
 {
-    public static async Task EnregistrerAsync(Control vue, Panel hote, ExportBulletins export, ISuiviExportBulletins suivi)
+    public static Task EnregistrerAsync(Control vue, Panel hote, ExportBulletins export, ISuiviExportBulletins suivi) =>
+        EnregistrerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
+    public static Task EnregistrerAsync(Control vue, Panel hote, ExportDocument export, ISuiviExportBulletins suivi) =>
+        EnregistrerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
+    /// <summary>« Imprimer » (RAPPORT.md §122) : le même PDF que l'export, déposé dans le dossier temporaire puis ouvert dans le lecteur
+    /// PDF du système, qui imprime (Ctrl+P). Aucun sélecteur de fichier : rien n'est enregistré à l'endroit de l'utilisateur.</summary>
+    public static Task ImprimerAsync(Control vue, Panel hote, ExportBulletins export, ISuiviExportBulletins suivi) =>
+        ImprimerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
+    public static Task ImprimerAsync(Control vue, Panel hote, ExportDocument export, ISuiviExportBulletins suivi) =>
+        ImprimerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
+    private static async Task EnregistrerAsync(Control vue, Panel hote, PlanExport plan, ISuiviExportBulletins suivi)
     {
         var topLevel = TopLevel.GetTopLevel(vue);
         if (topLevel is null) return;
 
         try
         {
-            var pdf = export.Format == FormatExportBulletin.Pdf;
+            var pdf = plan.Format == FormatExportBulletin.Pdf;
             var fichier = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = pdf ? "Exporter en PDF" : "Exporter en Word",
-                SuggestedFileName = export.NomFichier,
-                DefaultExtension = export.Extension,
+                SuggestedFileName = plan.NomFichier,
+                DefaultExtension = plan.Extension,
                 ShowOverwritePrompt = true,
                 FileTypeChoices =
                 [
@@ -51,18 +66,15 @@ internal static class EnregistrementExportBulletins
             using var contenu = new MemoryStream();
             if (pdf)
             {
-                var total = export.Pages.Count;
+                var total = plan.NombrePages;
                 suivi.SignalerAvancement(AvancementPdf(0, total));
-                await GenerateurPdfBulletins.EcrireAsync(hote, export.Pages, contenu, export.Titre,
+                await GenerateurPdfBulletins.EcrirePagesAsync(hote, plan.Pages, contenu, plan.Titre,
                     faites => suivi.SignalerAvancement(AvancementPdf(faites, total)));
             }
             else
             {
                 suivi.SignalerAvancement("Création du document Word…");
-                var images = await RenduPageBulletin.AvecPageAsync(hote, export.Pages[0], (page, dessin) => new ImagesBulletinWord(
-                    RenduPageBulletin.ZoneEnPng(page, dessin, "ZoneLogo"),
-                    RenduPageBulletin.ZoneEnPng(page, dessin, "ZoneCachet")));
-                GenerateurWordBulletins.Ecrire(export.Pages, contenu, export.Titre, images);
+                await plan.EcrireWord(hote, contenu);
             }
 
             await using (var flux = await fichier.OpenWriteAsync())
@@ -72,7 +84,7 @@ internal static class EnregistrementExportBulletins
                 await contenu.CopyToAsync(flux);
             }
 
-            suivi.ConfirmerExport(export.MessageConfirmation(fichier.Name));
+            suivi.ConfirmerExport(plan.MessageConfirmation(fichier.Name));
         }
         catch (Exception ex)
         {
@@ -85,6 +97,45 @@ internal static class EnregistrementExportBulletins
                     "Le fichier n'a pas pu être enregistré. Vérifiez qu'il n'est pas ouvert dans un autre programme (Word, lecteur PDF) "
                     + "et qu'il reste de la place sur le disque, puis réessayez.",
                 _ => "L'export n'a pas abouti. Réessayez ; si le problème continue, redémarrez l'application.",
+            });
+        }
+        finally
+        {
+            suivi.SignalerAvancement(null);
+        }
+    }
+
+    private static async Task ImprimerAsync(Control vue, Panel hote, PlanExport plan, ISuiviExportBulletins suivi)
+    {
+        var topLevel = TopLevel.GetTopLevel(vue);
+        if (topLevel is null) return;
+
+        try
+        {
+            using var contenu = new MemoryStream();
+            var total = plan.NombrePages;
+            suivi.SignalerAvancement(AvancementPdf(0, total));
+            await GenerateurPdfBulletins.EcrirePagesAsync(hote, plan.Pages, contenu, plan.Titre,
+                faites => suivi.SignalerAvancement(AvancementPdf(faites, total)));
+
+            contenu.Position = 0;
+            var nomPdf = Path.ChangeExtension(plan.NomFichier, "pdf");
+            var chemin = await FichiersImpressionBulletins.EcrireAsync(contenu, nomPdf);
+
+            if (await topLevel.Launcher.LaunchFileInfoAsync(new FileInfo(chemin))) suivi.ConfirmerExport(plan.MessageImpression());
+            else
+            {
+                suivi.SignalerEchecExport("Le PDF est prêt, mais aucun lecteur PDF n'a pu l'ouvrir. Installez-en un (ou utilisez « Exporter »), "
+                    + $"puis ouvrez le fichier : {chemin}");
+            }
+        }
+        catch (Exception ex)
+        {
+            suivi.SignalerEchecExport(ex switch
+            {
+                UnauthorizedAccessException or IOException =>
+                    "Le PDF n'a pas pu être préparé. Vérifiez qu'il reste de la place sur le disque, puis réessayez.",
+                _ => "L'impression n'a pas abouti. Réessayez ; si le problème continue, redémarrez l'application.",
             });
         }
         finally

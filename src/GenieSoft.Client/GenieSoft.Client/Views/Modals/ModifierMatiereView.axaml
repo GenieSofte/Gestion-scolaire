@@ -37,7 +37,7 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -50,6 +50,23 @@
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}">
           <TextBox Text="{Binding Code}" MaxLength="30" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Place sur le bulletin"
+                        Help="Les petits nombres en haut. À égalité, l'ordre alphabétique.">
+          <NumericUpDown Value="{Binding OrdreBulletin}" Minimum="0" Maximum="9999" Increment="1" FormatString="0" HorizontalAlignment="Stretch"
+                         AutomationProperties.Name="Place de la matière sur le bulletin" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Groupe" Error="{Binding GroupeBulletinErreur}"
+                        Help="Facultatif (« Lettres », « Sciences »).">
+          <TextBox Text="{Binding GroupeBulletin}" MaxLength="60" AutomationProperties.Name="Groupe de la matière sur le bulletin" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Label="Nature de la matière"
+                        Help="Une matière « conduite » est notée directement, sans composantes ; une matière facultative sans aucune note ne compte pas.">
+          <ComboBox ItemsSource="{Binding LibellesNatures}" SelectedIndex="{Binding NatureIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Nature de la matière" />
         </controls:Field>
       </Grid>
 

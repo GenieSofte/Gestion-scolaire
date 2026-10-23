@@ -26,7 +26,7 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
 
         return evaluations.Select(e => new EvaluationApiDto(
             e.Id, e.PeriodeId, e.ClasseId, e.MatiereId, e.EnseignantId, e.TypeEvaluationId,
-            e.Nom, e.DateEvaluation, e.NoteMaximale, e.Coefficient, (StatutEvaluationApi)e.Statut)).ToList();
+            e.Nom, e.DateEvaluation, e.NoteMaximale, e.Coefficient, (StatutEvaluationApi)e.Statut, e.Annulee, e.MotifAnnulation)).ToList();
     }
 
     public async Task<Guid> CreerEvaluationAsync(CreerEvaluationApiRequest requete, CancellationToken ct)

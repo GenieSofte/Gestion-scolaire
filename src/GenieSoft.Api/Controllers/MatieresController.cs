@@ -57,7 +57,8 @@ public sealed class MatieresController : ControllerBase
     [RequierPermission("matiere.modifier")]
     public async Task<IActionResult> Modifier(Guid id, ModifierMatiereRequeteApi requete, CancellationToken ct)
     {
-        var commande = new ModifierMatiereCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.Code);
+        var commande = new ModifierMatiereCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.Code,
+            requete.OrdreBulletin is { } ordre ? new PresentationMatiereBulletin(ordre, requete.GroupeBulletin, requete.Nature ?? GenieSoft.Domain.Enums.NatureMatiere.Normale) : null);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -97,4 +98,5 @@ public sealed record CreerMatiereRequeteApi(string Nom, string? Code);
 /// <summary>Corps de la requête pour modifier une matière existante.</summary>
 /// <param name="Nom">Nom de la matière.</param>
 /// <param name="Code">Code optionnel d'identification de la matière.</param>
-public sealed record ModifierMatiereRequeteApi(string Nom, string? Code);
+public sealed record ModifierMatiereRequeteApi(
+    string Nom, string? Code, int? OrdreBulletin = null, string? GroupeBulletin = null, GenieSoft.Domain.Enums.NatureMatiere? Nature = null);

@@ -13,7 +13,7 @@ public sealed class ObtenirMatieresHandler : IRequestHandler<ObtenirMatieresQuer
     {
         var matieres = await _matieres.ObtenirToutesAsync(request.EtablissementId, ct);
         return matieres
-            .Select(m => new MatiereDto(m.Id, m.Nom, m.Code, m.EstSupprime))
+            .Select(m => new MatiereDto(m.Id, m.Nom, m.Code, m.EstSupprime, m.OrdreBulletin, m.GroupeBulletin, m.Nature))
             .ToList();
     }
 }

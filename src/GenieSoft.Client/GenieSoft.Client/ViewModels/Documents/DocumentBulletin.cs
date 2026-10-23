@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Documents;
@@ -34,9 +36,11 @@ public sealed record TexteGras(string Debut, string Gras, string Fin);
 /// <summary>Une case du bulletin : ☐ ou ☒ et son libellé.</summary>
 public sealed record CaseACocher(string Libelle, bool Cochee);
 
-/// <summary>Une ligne du tableau des disciplines, déjà mise en forme (« 27,00 », « — », « NC »).</summary>
+/// <summary>Une ligne du tableau des disciplines, déjà mise en forme (« 27,00 », « — », « NC »).
+/// <paramref name="Points"/> : moyenne × coefficient (« 7,00 »), pour la mise en page « Formation professionnelle ».</summary>
 public sealed record LigneDocumentBulletin(
-    string Discipline, string Coefficient, string Composante1, string Composante2, string Moyenne, RangDocument Rang, string Appreciation)
+    string Discipline, string Coefficient, string Composante1, string Composante2, string Moyenne, RangDocument Rang, string Appreciation,
+    string Points = "")
 {
     public const string Vide = "—";
 
@@ -50,12 +54,22 @@ public sealed record LigneDocumentBulletin(
     public bool MoyenneNonClassee => Moyenne == NonClasse;
 }
 
-public sealed record EnteteDocumentBulletin(string? Logo, string LignePays, string LigneDetails, string NomEcole, string AnneeScolaire);
+/// <summary>En-tête de la page. <paramref name="LignesEntete"/> : les lignes du modèle (organisme de tutelle, type d'établissement…), écrites au-dessus du nom de
+/// l'école dans la mise en page « Formation professionnelle » ; <paramref name="LigneAgrement"/> : « Agrément n° … ».</summary>
+public sealed record EnteteDocumentBulletin(
+    string? Logo, string LignePays, string LigneDetails, string NomEcole, string AnneeScolaire,
+    IReadOnlyList<string>? LignesEntete = null, string LigneAgrement = "")
+{
+    public IReadOnlyList<string> Lignes => LignesEntete ?? [];
+
+    public bool AUneLigneAgrement => LigneAgrement.Length > 0;
+}
 
 public sealed record IdentiteDocumentBulletin(
     string NomPrenom, string LibelleNaissance, string Naissance, string ProfesseurPrincipal,
     string Classe, string Matricule, string Redoublant,
-    string Moyenne, RangDocument Rang, string Effectif);
+    string Moyenne, RangDocument Rang, string Effectif,
+    string Nom = "", string Prenom = "", string Periode = "");
 
 public sealed record TableauDocumentBulletin(
     string LibelleComposante1,
@@ -73,9 +87,16 @@ public sealed record TableauDocumentBulletin(
     string PlusFaible,
     string MoyenneAnnuelle,
     TexteExposant NoteAnnuelle,
-    TexteGras Legende)
+    TexteGras Legende,
+    string LibelleMoyenneAnnuelle = "MOYENNE ANNUELLE",
+    string FormulePeriode = "",
+    string FormuleAnnuelle = "")
 {
     public bool MoyennePeriodeConnue => MoyennePeriode != LigneDocumentBulletin.Vide;
+
+    /// <summary>« MOYENNE SEMESTRIELLE » : le libellé de la moyenne de la période sans son sigle (« (MS2) »), pour l'encadré de l'identité.</summary>
+    public string LibelleMoyennePeriodeCourt =>
+        LibelleMoyennePeriode.IndexOf(" (", System.StringComparison.Ordinal) is var i and > 0 ? LibelleMoyennePeriode[..i] : LibelleMoyennePeriode;
 
     public bool MoyenneClasseConnue => MoyenneClasse != LigneDocumentBulletin.Vide;
 
@@ -94,14 +115,19 @@ public sealed record BlocsDocumentBulletin(
     string Absences,
     string AbsencesJustifiees,
     string Retards,
-    IReadOnlyList<CaseACocher> Observations);
+    IReadOnlyList<CaseACocher> Observations)
+{
+    /// <summary>Toutes les cases « Conduite » sur une seule ligne (mise en page « Formation professionnelle »).</summary>
+    public IReadOnlyList<CaseACocher> ConduiteComplete => [.. ConduiteGauche, .. ConduiteDroite];
+}
 
 public sealed record SignaturesDocumentBulletin(string AppreciationChef, string Fonction, string Nom);
 
 public sealed record PiedDocumentBulletin(string FaitA, string Version, string Page);
 
-/// <summary>La page A4 du bulletin, modèle « Collège / lycée » (maquette PLAN/Bulletin/maquettes/maquette-college-lycee.png,
-/// RAPPORT.md §116) : tout est déjà calculé et mis en forme, la vue ne fait que placer les textes.</summary>
+/// <summary>La page A4 du bulletin (RAPPORT.md §116, §119) : tout est déjà calculé et mis en forme, la vue ne fait que placer les
+/// textes. <paramref name="Disposition"/> choisit la maquette : « Collège / lycée » (PLAN/Bulletin/maquettes/maquette-college-lycee.png)
+/// ou « Formation professionnelle » (maquette-formation-pro.png).</summary>
 public sealed record DocumentBulletin(
     EnteteDocumentBulletin Entete,
     string Titre,
@@ -110,4 +136,10 @@ public sealed record DocumentBulletin(
     TableauDocumentBulletin Tableau,
     BlocsDocumentBulletin Blocs,
     SignaturesDocumentBulletin Signatures,
-    PiedDocumentBulletin Pied);
+    PiedDocumentBulletin Pied,
+    DispositionBulletin Disposition = DispositionBulletin.CollegeLycee)
+{
+    public bool EstProfessionnel => Disposition == DispositionBulletin.Professionnelle;
+
+    public bool EstCollege => !EstProfessionnel;
+}

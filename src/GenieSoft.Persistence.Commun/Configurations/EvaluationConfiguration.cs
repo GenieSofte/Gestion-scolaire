@@ -24,6 +24,11 @@ public sealed class EvaluationConfiguration : IEntityTypeConfiguration<Evaluatio
         builder.Property(e => e.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.SoumisPar).HasColumnName("soumis_par");
         builder.Property(e => e.ValidePar).HasColumnName("valide_par");
+        // Annulation (RAPPORT.md §120) : sans clé étrangère vers l'auteur, comme pour la synchronisation d'un compte pas encore reçu.
+        builder.Property(e => e.Annulee).HasColumnName("annulee").IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.MotifAnnulation).HasColumnName("motif_annulation").HasMaxLength(250);
+        builder.Property(e => e.AnnuleePar).HasColumnName("annulee_par");
+        builder.Property(e => e.DateAnnulation).HasColumnName("date_annulation");
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

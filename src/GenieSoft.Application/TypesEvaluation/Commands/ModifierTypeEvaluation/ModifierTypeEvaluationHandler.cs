@@ -24,6 +24,8 @@ public sealed class ModifierTypeEvaluationHandler : IRequestHandler<ModifierType
             throw new RessourceReferenceeIntrouvableException("type_evaluation");
 
         typeEvaluation.Modifier(request.Code, request.Libelle, _horloge.Maintenant);
+        if (request.Categorie is { } categorie)
+            typeEvaluation.DefinirCategorie(categorie, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

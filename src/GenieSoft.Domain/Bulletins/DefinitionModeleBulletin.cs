@@ -63,7 +63,19 @@ public sealed record ReglesCalculBulletin(
     string LibelleDecisionDefavorable,
     IReadOnlyList<string> AutresDecisions);
 
-/// <summary>« Comment on présente » (RAPPORT.md §114.6.1, point 3) : ce que le document imprimé (lot 3) lit du modèle.</summary>
+/// <summary>La page A4 du bulletin : une mise en page par maquette (PLAN/Bulletin/maquettes). Les valeurs sont enregistrées dans le
+/// JSON du modèle par leur nom : ne jamais les renommer.</summary>
+public enum DispositionBulletin
+{
+    /// <summary>Maquette « Collège / lycée » : notes de classe et composition, rang, appréciation et visa par discipline.</summary>
+    CollegeLycee = 0,
+
+    /// <summary>Maquette « Formation professionnelle » : une moyenne par matière, les points, la moyenne semestrielle et annuelle
+    /// détaillées, appréciations en cases à cocher et observation libre.</summary>
+    Professionnelle = 1,
+}
+
+/// <summary>« Comment on présente » (RAPPORT.md §114.6.1, point 3) : ce que le document imprimé lit du modèle.</summary>
 public sealed record PresentationBulletin(
     string Titre,
     IReadOnlyList<string> LignesEntete,
@@ -74,7 +86,8 @@ public sealed record PresentationBulletin(
     bool ColonneVisa,
     IReadOnlyList<string> ChoixConduite,
     IReadOnlyList<string> ChoixTravail,
-    bool AppreciationGenerale);
+    bool AppreciationGenerale,
+    DispositionBulletin Disposition = DispositionBulletin.CollegeLycee);
 
 /// <summary>Définition typée d'un modèle de bulletin (RAPPORT.md §114.6.1) : ce qu'on évalue et comment on calcule, puis
 /// comment on présente. Enregistrée en JSON versionné dans <c>gabarit_bulletin</c> ; plus aucun HTML.</summary>

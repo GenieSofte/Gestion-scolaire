@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
+             x:Class="GenieSoft.Client.Views.Documents.DocumentCertificatView"
+             x:DataType="vm:DocumentCertificat"
+             Width="794" MinHeight="1123" Background="White">
+  <!-- Page du certificat de scolarité (Point 14.4, RAPPORT.md §124) : une feuille A4 (794 × 1123 px à 96 ppp). Même papier, même encre et même
+       en-tête que le bulletin et le reçu : fond blanc et encre fixes quel que soit le thème. Le signataire, le nom de l'établissement, la ville, la
+       classe et l'année scolaire viennent de l'identité de l'établissement et des inscriptions : aucun littéral écrit en dur. ZoneLogo et ZoneCachet
+       sont aussi reprises en images dans l'export Word. -->
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="Encre" Color="#12211B" />
+    <SolidColorBrush x:Key="EncreDouce" Color="#33423B" />
+    <SolidColorBrush x:Key="EncrePale" Color="#5A6B62" />
+    <SolidColorBrush x:Key="TraitLeger" Color="#C9CFC9" />
+    <SolidColorBrush x:Key="Pointille" Color="#A9B2AC" />
+    <SolidColorBrush x:Key="Sauge" Color="#2D6A4F" />
+    <SolidColorBrush x:Key="SaugeFonce" Color="#1E4636" />
+    <SolidColorBrush x:Key="Creux" Color="#F4F2EC" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource FontUi}" />
+      <Setter Property="FontSize" Value="12.67" />
+      <Setter Property="Foreground" Value="{StaticResource Encre}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.corps">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="LineHeight" Value="27" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="TextBlock.pied">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid Margin="56,44,56,30" RowDefinitions="Auto,Auto,*,Auto,Auto">
+
+    <!-- ① En-tête : logo, pays, coordonnées, nom de l'école ; année scolaire à droite. -->
+    <Border Grid.Row="0" BorderBrush="{StaticResource Sauge}" BorderThickness="0,0,0,1.87" Padding="0,0,0,9.8">
+      <Grid ColumnDefinitions="68,*,Auto" ColumnSpacing="19">
+        <Panel x:Name="ZoneLogo" Grid.Column="0" Width="68" Height="68" VerticalAlignment="Center">
+          <Panel IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNull}}">
+            <Ellipse Fill="{StaticResource Creux}" Stroke="{StaticResource Pointille}" StrokeThickness="1.07" StrokeDashArray="3,2" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+              <TextBlock Text="LOGO" FontSize="10" FontWeight="Bold" LetterSpacing="1.4" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+              <TextBlock Text="de l'école" FontSize="7.73" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+          <Image Stretch="Uniform"
+                 Source="{Binding Entete.Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}"
+                 IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Panel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1.5">
+          <TextBlock Text="{Binding Entete.LignePays}" FontSize="12" FontWeight="Bold" LetterSpacing="1.2" />
+          <TextBlock Text="{Binding Entete.LigneDetails}" FontSize="11.33" LetterSpacing="0.23" Foreground="{StaticResource EncreDouce}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding Entete.LigneDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding Entete.NomEcole}" FontSize="18" FontWeight="Bold" LetterSpacing="1.44" Margin="0,3,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+          <TextBlock Text="ANNÉE SCOLAIRE" FontSize="9.07" LetterSpacing="1.09" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Right" />
+          <TextBlock Text="{Binding Entete.AnneeScolaire}" FontSize="16.67" FontWeight="Bold" LetterSpacing="0.33" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ② Titre. -->
+    <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,64,0,0">
+      <TextBlock Text="{Binding Titre}" FontSize="22" FontWeight="Bold" LetterSpacing="4.4" Foreground="{StaticResource SaugeFonce}" HorizontalAlignment="Center" />
+      <TextBlock Text="{Binding SousTitre}" FontSize="12.67" LetterSpacing="0.6" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" Margin="0,6,0,0"
+                 IsVisible="{Binding AUnSousTitre}" />
+    </StackPanel>
+
+    <!-- ③ Le texte de certification : un paragraphe par phrase, les noms en gras. -->
+    <ItemsControl Grid.Row="2" ItemsSource="{Binding Paragraphes}" Margin="0,52,0,0">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:ParagrapheCertificat">
+          <TextBlock Classes="corps" docs:SegmentsTexte.Segments="{Binding Segments}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- ④ Le cachet de l'établissement, et la signature de son chef, à droite. -->
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,24,0,28">
+      <Grid x:Name="ZoneCachet" Grid.Column="0" Width="140" Height="140" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+        <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+          <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+          <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Grid.Column="1" Width="240" VerticalAlignment="Bottom">
+        <TextBlock Text="{Binding Fonction}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,64,0,0" />
+        <TextBlock Text="{Binding Nom}" FontSize="12.67" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" Margin="0,3,0,0"
+                   IsVisible="{Binding Nom, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- ⑤ Pied de page. -->
+    <Border Grid.Row="4" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <TextBlock Grid.Column="0" Classes="pied" Text="{Binding Pied.FaitA}" />
+        <TextBlock Grid.Column="1" Classes="pied" Text="{Binding Pied.Version}" />
+        <TextBlock Grid.Column="2" Classes="pied" Text="{Binding Pied.Page}" HorizontalAlignment="Right" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

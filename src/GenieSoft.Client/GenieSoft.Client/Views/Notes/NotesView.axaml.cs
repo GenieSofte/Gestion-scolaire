@@ -57,7 +57,11 @@ public partial class NotesView : UserControl
 
     private async void SurClicExporterClasseWord(object? expediteur, RoutedEventArgs e) => await ExporterClasseAsync(expediteur, FormatExportBulletin.Word);
 
-    private async Task ExporterClasseAsync(object? element, FormatExportBulletin format)
+    // « Imprimer » (RAPPORT.md §122) : le même PDF, ouvert dans le lecteur du système plutôt qu'enregistré à un endroit choisi.
+
+    private async void SurClicImprimerClasse(object? expediteur, RoutedEventArgs e) => await ExporterClasseAsync(expediteur, FormatExportBulletin.Pdf, imprimer: true);
+
+    private async Task ExporterClasseAsync(object? element, FormatExportBulletin format, bool imprimer = false)
     {
         EnregistrementExportBulletins.FermerMenu(element);
         if (DataContext is not NotesViewModel viewModel || (element as Control)?.DataContext is not ClasseBulletinLigne ligne) return;
@@ -65,7 +69,9 @@ public partial class NotesView : UserControl
         var export = await viewModel.PreparerExportClasseAsync(ligne, format);
         if (export is null) return; // La raison est déjà à l'écran.
 
-        await EnregistrementExportBulletins.EnregistrerAsync(this, this.FindControl<Panel>("HoteExport")!, export, viewModel);
+        var hote = this.FindControl<Panel>("HoteExport")!;
+        if (imprimer) await EnregistrementExportBulletins.ImprimerAsync(this, hote, export, viewModel);
+        else await EnregistrementExportBulletins.EnregistrerAsync(this, hote, export, viewModel);
     }
 
     private void MettreAJourModes(double largeur)

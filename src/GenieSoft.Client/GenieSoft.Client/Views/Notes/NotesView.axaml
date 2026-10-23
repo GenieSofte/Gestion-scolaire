@@ -203,6 +203,8 @@
       <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
       <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
     </Style>
+    <!-- Neutralisée ou annulée (RAPPORT.md §120) : la valeur reste lisible, barrée. -->
+    <Style Selector="TextBlock.barre"><Setter Property="TextDecorations" Value="Strikethrough" /></Style>
     <Style Selector="TextBlock.t-numero"><Setter Property="Width" Value="44" /></Style>
     <Style Selector="TextBlock.t-eleve"><Setter Property="Width" Value="280" /></Style>
     <Style Selector="TextBlock.t-note"><Setter Property="Width" Value="170" /></Style>
@@ -441,9 +443,9 @@
                             <Button Classes="puce-eval" Classes.selectionnee="{Binding EstSelectionnee}" ToolTip.Tip="{Binding Description}"
                                     Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).SelectionnerEvaluationCommand}" CommandParameter="{Binding}">
                               <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="2">
-                                <TextBlock Grid.Column="0" Grid.Row="0" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap" />
-                                <controls:Badge Grid.Column="1" Grid.Row="0" Classes.neutral="{Binding EstBrouillon}" Classes.warn="{Binding EstAValider}"
-                                                Classes.success="{Binding EstVerrouillee}" Content="{Binding EtatLibelle}" VerticalAlignment="Top" />
+                                <TextBlock Classes.barre="{Binding EstAnnulee}" Grid.Column="0" Grid.Row="0" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap" />
+                                <controls:Badge Grid.Column="1" Grid.Row="0" Classes.neutral="{Binding EtiquetteNeutre}" Classes.warn="{Binding EtiquetteAttention}"
+                                                Classes.success="{Binding EtiquetteSucces}" Classes.danger="{Binding EstAnnulee}" Content="{Binding EtatLibelle}" VerticalAlignment="Top" />
                                 <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Classes="xs" TextWrapping="Wrap">
                                   <TextBlock.Text>
                                     <MultiBinding StringFormat="{}{0} · {1}">
@@ -479,8 +481,9 @@
                               <TextBlock Classes="card-title" Text="Vue d'ensemble de la matière" TextWrapping="Wrap" IsVisible="{Binding ModeVueEnsemble}" />
                               <!-- Une seule ligne d'état (S7) : l'état et la progression ne sont plus répétés ailleurs dans la carte. -->
                               <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space1}" IsVisible="{Binding !ModeVueEnsemble}">
-                                <controls:Badge Classes.neutral="{Binding EvaluationSelectionnee.EstBrouillon}" Classes.warn="{Binding EvaluationSelectionnee.EstAValider}"
-                                                Classes.success="{Binding EvaluationSelectionnee.EstVerrouillee}" Content="{Binding EvaluationSelectionnee.EtatLibelle}" />
+                                <controls:Badge Classes.neutral="{Binding EvaluationSelectionnee.EtiquetteNeutre}" Classes.warn="{Binding EvaluationSelectionnee.EtiquetteAttention}"
+                                                Classes.success="{Binding EvaluationSelectionnee.EtiquetteSucces}" Classes.danger="{Binding EvaluationSelectionnee.EstAnnulee}"
+                                                Content="{Binding EvaluationSelectionnee.EtatLibelle}" />
                                 <TextBlock Classes="small" Text="{Binding ProgressionTexte}" VerticalAlignment="Center" TextWrapping="Wrap" />
                               </WrapPanel>
                             </StackPanel>
@@ -508,6 +511,18 @@
                                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                         <controls:Icon Data="{DynamicResource IconClock}" />
                                         <TextBlock Text="Historique de l'évaluation" />
+                                      </StackPanel>
+                                    </Button>
+                                    <Button Classes="dropdown-item danger" Command="{Binding AnnulerEvaluationCommand}" IsVisible="{Binding PeutAnnulerEvaluation}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconX}" />
+                                        <TextBlock Text="Annuler l'évaluation…" />
+                                      </StackPanel>
+                                    </Button>
+                                    <Button Classes="dropdown-item" Command="{Binding RetablirEvaluationCommand}" IsVisible="{Binding PeutRetablirEvaluation}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconCheckCircle}" />
+                                        <TextBlock Text="Rétablir l'évaluation" />
                                       </StackPanel>
                                     </Button>
                                   </StackPanel>
@@ -556,13 +571,17 @@
 
                                   <StackPanel Classes="l-note" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <TextBox Classes="champ-note" Classes.erreur="{Binding AUneErreur}" Text="{Binding Texte}" Watermark="{Binding Indication}"
+                                             IsVisible="{Binding !EstNeutralisee}"
                                              IsReadOnly="{Binding !EstEditable}" ToolTip.Tip="Note de l'élève (ex. 14,5) · « a » : absent · « n » : non noté" />
+                                    <!-- Note neutralisée (RAPPORT.md §120) : la valeur reste lisible, barrée ; on la rétablit par le menu de la ligne. -->
+                                    <TextBlock Classes="barre" Text="{Binding Texte}" IsVisible="{Binding EstNeutralisee}" VerticalAlignment="Center" MinWidth="64"
+                                               ToolTip.Tip="{Binding InfoNeutralisation}" />
                                     <TextBlock Classes="small" Text="{Binding BaremeAffiche, StringFormat='/ {0}'}" VerticalAlignment="Center" />
                                   </StackPanel>
 
                                   <StackPanel Classes="l-statut" Orientation="Horizontal">
-                                    <controls:Badge Classes.warn="{Binding EstAbsentAffiche}" Classes.neutral="{Binding EstNonNote}"
-                                                    Content="{Binding EtatLibelle}" IsVisible="{Binding EtatAAfficher}" />
+                                    <controls:Badge Classes.warn="{Binding EtiquetteAttention}" Classes.neutral="{Binding EtiquetteNeutre}"
+                                                    Content="{Binding EtatLibelle}" IsVisible="{Binding EtatAAfficher}" ToolTip.Tip="{Binding InfoNeutralisation}" />
                                   </StackPanel>
 
                                   <Button Classes="ghost icon sm l-menu" ToolTip.Tip="Statut et historique de cette note">
@@ -578,6 +597,12 @@
                                           </Button>
                                           <Button Classes="dropdown-item" Command="{Binding VoirHistoriqueCommand}">
                                             <TextBlock Text="Historique de cette note" />
+                                          </Button>
+                                          <Button Classes="dropdown-item" Command="{Binding NeutraliserCommand}" IsVisible="{Binding PeutNeutraliser}">
+                                            <TextBlock Text="Neutraliser cette note…" ToolTip.Tip="La note reste visible, barrée, mais ne compte plus. Le motif est obligatoire." />
+                                          </Button>
+                                          <Button Classes="dropdown-item" Command="{Binding RetablirNeutralisationCommand}" IsVisible="{Binding PeutRetablirNeutralisation}">
+                                            <TextBlock Text="Rétablir cette note" />
                                           </Button>
                                         </StackPanel>
                                       </Flyout>
@@ -634,7 +659,7 @@
                                   <DataTemplate x:DataType="vm:EvaluationPuce">
                                     <Border Width="110" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
                                       <StackPanel Spacing="0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
+                                        <TextBlock Classes.barre="{Binding EstAnnulee}" Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
                                         <TextBlock Text="{Binding Detail}" Classes="xs" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding EtatLibelle}" Classes="xs" TextAlignment="Center" />
                                       </StackPanel>
@@ -661,7 +686,7 @@
                                       <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:CelluleLecture">
                                           <Border Width="110" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                            <TextBlock Text="{Binding Texte}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock Classes.barre="{Binding NeComptePas}" Text="{Binding Texte}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                           </Border>
                                         </DataTemplate>
                                       </ItemsControl.ItemTemplate>
@@ -780,6 +805,9 @@
                                   <controls:Badge Grid.Column="3" VerticalAlignment="Center" Classes.neutral="{Binding EstNonGenere}" Classes.info="{Binding EstGenere}"
                                                   Classes.warn="{Binding EstPartiellementPublie}" Classes.success="{Binding EstPublie}" Content="{Binding StatutLibelle}" />
                                   <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                                    <Button Classes="ghost sm" Content="Conseil de classe" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
+                                            ToolTip.Tip="Décisions du conseil et appréciations par matière de cette classe"
+                                            Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}" />
                                     <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
                                     <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}" ToolTip.Tip="Enregistrer les bulletins de la classe, un élève par page"
@@ -801,6 +829,13 @@
                                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                                 <controls:Icon Data="{DynamicResource IconEdit}" />
                                                 <TextBlock Text="Tous les bulletins en Word (.docx)" />
+                                              </StackPanel>
+                                            </Button>
+                                            <Border Classes="dropdown-sep" />
+                                            <Button Classes="dropdown-item" Click="SurClicImprimerClasse">
+                                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                                <controls:Icon Data="{DynamicResource IconPrinter}" />
+                                                <TextBlock Text="Imprimer tous les bulletins" />
                                               </StackPanel>
                                             </Button>
                                           </StackPanel>
@@ -836,6 +871,8 @@
                               <TextBlock Classes="small" Text="{Binding Effectif, StringFormat='Effectif : {0}'}" />
                               <TextBlock Classes="small" Text="{Binding MoyenneAffichee, StringFormat='Moyenne de classe : {0}'}" />
                               <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                                <Button Classes="ghost sm" Content="Conseil de classe" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
+                                        Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}" />
                                 <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
                                 <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}"
@@ -857,6 +894,13 @@
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                             <controls:Icon Data="{DynamicResource IconEdit}" />
                                             <TextBlock Text="Tous les bulletins en Word (.docx)" />
+                                          </StackPanel>
+                                        </Button>
+                                        <Border Classes="dropdown-sep" />
+                                        <Button Classes="dropdown-item" Click="SurClicImprimerClasse">
+                                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                            <controls:Icon Data="{DynamicResource IconPrinter}" />
+                                            <TextBlock Text="Imprimer tous les bulletins" />
                                           </StackPanel>
                                         </Button>
                                       </StackPanel>

@@ -17,7 +17,14 @@ public sealed partial class EvaluationPuce : ObservableObject
         Date = evaluation.DateEvaluation;
         Statut = evaluation.Statut;
         TypeEvaluationId = evaluation.TypeEvaluationId;
+        EstAnnulee = evaluation.Annulee;
+        MotifAnnulation = evaluation.MotifAnnulation;
     }
+
+    /// <summary>Évaluation annulée (RAPPORT.md §120) : elle reste visible, mais ni elle ni ses notes ne comptent plus.</summary>
+    public bool EstAnnulee { get; }
+
+    public string? MotifAnnulation { get; }
 
     /// <summary>Type de l'évaluation : affiché (non modifiable) dans la modale « Modifier l'évaluation ».</summary>
     public Guid TypeEvaluationId { get; }
@@ -47,12 +54,19 @@ public sealed partial class EvaluationPuce : ObservableObject
     public bool EstAValider => Statut == StatutEvaluationApi.Soumise;
     public bool EstVerrouillee => Statut == StatutEvaluationApi.Validee;
 
-    public string EtatLibelle => Statut switch
-    {
-        StatutEvaluationApi.Validee => "Verrouillée",
-        StatutEvaluationApi.Soumise => "À valider",
-        _ => "Brouillon",
-    };
+    public string EtatLibelle => EstAnnulee
+        ? "Annulée"
+        : Statut switch
+        {
+            StatutEvaluationApi.Validee => "Verrouillée",
+            StatutEvaluationApi.Soumise => "À valider",
+            _ => "Brouillon",
+        };
+
+    // Couleur de l'étiquette d'état : une évaluation annulée est en rouge, quel que soit son statut.
+    public bool EtiquetteNeutre => EstBrouillon && !EstAnnulee;
+    public bool EtiquetteAttention => EstAValider && !EstAnnulee;
+    public bool EtiquetteSucces => EstVerrouillee && !EstAnnulee;
 
     public string BaremeAffiche => CalculsNotes.FormaterNote(Bareme);
     public string CoefficientAffiche => CalculsNotes.FormaterNote(Coefficient);
@@ -63,5 +77,7 @@ public sealed partial class EvaluationPuce : ObservableObject
     public string DateAffichee => Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Description lue par un lecteur d'écran et affichée en info-bulle.</summary>
-    public string Description => $"{Nom}, {Detail}, {DateAffichee}, {EtatLibelle}";
+    public string Description => EstAnnulee && !string.IsNullOrWhiteSpace(MotifAnnulation)
+        ? $"{Nom}, {Detail}, {DateAffichee}, {EtatLibelle} : {MotifAnnulation}"
+        : $"{Nom}, {Detail}, {DateAffichee}, {EtatLibelle}";
 }

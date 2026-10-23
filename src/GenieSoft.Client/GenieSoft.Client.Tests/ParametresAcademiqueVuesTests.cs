@@ -11,6 +11,7 @@ using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.Tests.Services;
 using GenieSoft.Client.ViewModels.Parametres;
 using GenieSoft.Client.Views.Parametres;
+using GenieSoft.Domain.Bulletins;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -57,7 +58,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
 
     private static async Task<(ParametresAcademiqueViewModel Vm, FauxAnnees Annees, FauxPeriodes Periodes, FauxNiveaux Niveaux, FauxCycles Cycles,
         FauxTypesEvaluation Types, FauxStatutsEleves StatutsEleves, FauxStatutsEnseignants StatutsEnseignants, FauxEtablissement Etab)> CreerAsync(
-        bool professionnel = false, Action<FauxAnnees, FauxPeriodes>? preparer = null)
+        bool professionnel = false, Action<FauxAnnees, FauxPeriodes>? preparer = null, bool avecBulletins = false)
     {
         var annees = new FauxAnnees();
         var periodes = new FauxPeriodes();
@@ -75,15 +76,31 @@ public class ParametresAcademiqueVuesTests : IDisposable
         await structure.ChargerAsync();
         var modal = new FauxServiceModal();
         var dependants = new FauxDependants();
+        ModelesBulletinViewModel? modeles = null;
+        if (avecBulletins)
+        {
+            var gabarits = new FauxGabarits();
+            gabarits.Gabarits.Add(FauxGabarits.Fourni(ModelesBulletinPrets.NomCollegeLycee, ModelesBulletinPrets.CollegeLycee));
+            gabarits.Gabarits.Add(FauxGabarits.Fourni(ModelesBulletinPrets.NomFormationProfessionnelle, ModelesBulletinPrets.FormationProfessionnelle));
+            gabarits.Gabarits.Add(FauxGabarits.Propre("Collège Saint-Jean", ModelesBulletinPrets.CollegeLycee, parDefaut: true));
+            niveaux.Niveaux.Add(new NiveauClasseApiDto(Guid.NewGuid(), "6e", CycleApi.College));
+            modeles = new ModelesBulletinViewModel(gabarits, niveaux, new FauxModelesBulletin(), modal);
+        }
+
         var vm = new ParametresAcademiqueViewModel(
             new AnneesScolairesViewModel(annees, periodes, dependants, modal),
             new ReglesAcademiquesViewModel(etab),
             new NiveauxFilieresViewModel(niveaux, cycles, new FauxTypesFilieres(), new FauxFilieres(), structure, dependants, modal),
             new TypesEvaluationViewModel(types, dependants, modal),
             new StatutsElevesViewModel(statutsEleves),
-            new StatutsEnseignantsViewModel(statutsEnseignants));
+            new StatutsEnseignantsViewModel(statutsEnseignants),
+            modeles);
         await Task.WhenAll(vm.Annees.ChargerAsync(), vm.Regles.ChargerAsync(), vm.Niveaux.ChargerAsync(), vm.TypesEvaluation.ChargerAsync(),
             vm.StatutsEleves.ChargerAsync(), vm.StatutsEnseignants.ChargerAsync());
+        if (modeles is not null)
+        {
+            await modeles.ChargerAsync();
+        }
         return (vm, annees, periodes, niveaux, cycles, types, statutsEleves, statutsEnseignants, etab);
     }
 
@@ -97,7 +114,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
         var fenetre = Realiser(vue);
         try
         {
-            var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet")).ToList();
+            var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).ToList();
             Assert.Equal(
                 ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Statuts des élèves", "Statuts des enseignants"],
                 onglets.Select(b => (string)((TextBlock)b.Content!).Text!).ToArray());
@@ -126,10 +143,41 @@ public class ParametresAcademiqueVuesTests : IDisposable
         var fenetre = Realiser(vue);
         try
         {
-            var noms = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet")).Select(AutomationProperties.GetName).ToList();
+            var noms = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).Select(AutomationProperties.GetName).ToList();
 
             Assert.All(noms, n => Assert.StartsWith("Section ", n));
             Assert.Equal(6, noms.Count);
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task La_section_Bulletins_apparait_apres_les_types_d_evaluation_quand_ses_services_sont_fournis()
+    {
+        var (vm, _, _, _, _, _, _, _, _) = await CreerAsync(avecBulletins: true);
+        var vue = new ParametresAcademiqueView { DataContext = vm };
+        var fenetre = Realiser(vue);
+        try
+        {
+            var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).ToList();
+            Assert.Equal(
+                ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Bulletins", "Statuts des élèves", "Statuts des enseignants"],
+                onglets.Select(b => (string)((TextBlock)b.Content!).Text!).ToArray());
+            Assert.False(vue.GetVisualDescendants().OfType<ModelesBulletinView>().Single().IsEffectivelyVisible);
+
+            onglets[4].Command!.Execute(onglets[4].CommandParameter);
+            Remesurer(fenetre);
+
+            Assert.Equal("bulletins", vm.SectionCle);
+            var section = vue.GetVisualDescendants().OfType<ModelesBulletinView>().Single();
+            Assert.True(section.IsEffectivelyVisible);
+            var textes = Textes(section);
+            Assert.Contains(ModelesBulletinPrets.NomCollegeLycee, textes);
+            Assert.Contains(ModelesBulletinPrets.NomFormationProfessionnelle, textes);
+            Assert.Contains("Collège Saint-Jean", textes);
+            Assert.Contains("· modèle par défaut", textes);
+            Assert.Contains("6e", textes);
+            Assert.Single(section.GetVisualDescendants().OfType<ComboBox>());
         }
         finally { fenetre.Close(); }
     }

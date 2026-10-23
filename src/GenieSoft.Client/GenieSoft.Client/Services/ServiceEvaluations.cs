@@ -16,10 +16,12 @@ public enum StatutEvaluationApi
     Validee,
 }
 
-/// <summary>Une évaluation telle que renvoyée par GET /api/evaluations.</summary>
+/// <summary>Une évaluation telle que renvoyée par GET /api/evaluations. <paramref name="Annulee"/> : elle reste visible mais ne compte plus
+/// (RAPPORT.md §120), pour le motif <paramref name="MotifAnnulation"/>.</summary>
 public sealed record EvaluationApiDto(
     Guid Id, Guid PeriodeId, Guid ClasseId, Guid MatiereId, Guid EnseignantId, Guid TypeEvaluationId,
-    string Nom, DateTime DateEvaluation, decimal? NoteMaximale, decimal? Coefficient, StatutEvaluationApi Statut);
+    string Nom, DateTime DateEvaluation, decimal? NoteMaximale, decimal? Coefficient, StatutEvaluationApi Statut,
+    bool Annulee = false, string? MotifAnnulation = null);
 
 /// <summary>Corps de la requête POST /api/evaluations.</summary>
 public sealed record CreerEvaluationApiRequest(

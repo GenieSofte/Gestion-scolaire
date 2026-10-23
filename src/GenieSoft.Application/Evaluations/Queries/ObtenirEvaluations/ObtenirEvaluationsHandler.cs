@@ -15,7 +15,7 @@ public sealed class ObtenirEvaluationsHandler : IRequestHandler<ObtenirEvaluatio
         return evaluations
             .Select(e => new EvaluationDto(
                 e.Id, e.PeriodeId, e.ClasseId, e.MatiereId, e.EnseignantId, e.TypeEvaluationId,
-                e.Nom, e.DateEvaluation, e.NoteMaximale, e.Coefficient, e.Statut))
+                e.Nom, e.DateEvaluation, e.NoteMaximale, e.Coefficient, e.Statut, e.Annulee, e.MotifAnnulation))
             .ToList();
     }
 }

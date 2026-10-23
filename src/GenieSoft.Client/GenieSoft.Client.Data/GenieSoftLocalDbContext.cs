@@ -102,6 +102,8 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     public DbSet<Bulletin> Bulletins => Set<Bulletin>();
     public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
     public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
+    public DbSet<AppreciationMatiere> AppreciationsMatiere => Set<AppreciationMatiere>();
+    public DbSet<DecisionConseilClasse> DecisionsConseilClasse => Set<DecisionConseilClasse>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
     public DbSet<JournalAudit> JournauxAudit => Set<JournalAudit>();
@@ -638,6 +640,8 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         modelBuilder.ApplyConfiguration(new BulletinConfiguration());
         modelBuilder.ApplyConfiguration(new LigneBulletinConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseBulletinConfiguration());
+        modelBuilder.ApplyConfiguration(new AppreciationMatiereConfiguration());
+        modelBuilder.ApplyConfiguration(new DecisionConseilClasseConfiguration());
         modelBuilder.ApplyConfiguration(new CreneauEdtConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentGenereConfiguration());
         modelBuilder.ApplyConfiguration(new JournalAuditConfiguration());

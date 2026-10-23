@@ -4,17 +4,27 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.Services;
 
 /// <summary>Une matière telle que renvoyée par GET /api/matieres (voir backend/README.md, section Matières).</summary>
-public sealed record MatiereApiDto(Guid Id, string Nom, string? Code, bool EstSupprime = false);
+/// <param name="OrdreBulletin">Place de la matière sur le bulletin (croissante).</param>
+/// <param name="GroupeBulletin">Groupe facultatif, pour des sous-totaux.</param>
+/// <param name="Nature">Rôle dans le calcul : normale, conduite, EPS ou facultative.</param>
+public sealed record MatiereApiDto(
+    Guid Id, string Nom, string? Code, bool EstSupprime = false, int OrdreBulletin = 0, string? GroupeBulletin = null,
+    NatureMatiere Nature = NatureMatiere.Normale);
 
 /// <summary>Corps de la requête POST /api/matieres (voir backend/README.md, section Matières).</summary>
 public sealed record CreerMatiereApiRequest(string Nom, string? Code);
 
 /// <summary>Corps de la requête PUT /api/matieres/{id}.</summary>
-public sealed record ModifierMatiereApiRequest(string Nom, string? Code);
+/// <param name="Presentation">Null : la place, le groupe et la nature de la matière sur le bulletin ne changent pas.</param>
+public sealed record ModifierMatiereApiRequest(string Nom, string? Code, PresentationMatiereApi? Presentation = null);
+
+/// <summary>Place, groupe et nature d'une matière sur le bulletin.</summary>
+public sealed record PresentationMatiereApi(int Ordre, string? Groupe, NatureMatiere Nature);
 
 /// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSchool.</summary>
 public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository

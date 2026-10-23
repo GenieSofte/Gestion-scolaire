@@ -25,7 +25,7 @@ public sealed class ServiceNotesLocal : INoteRepository
         var repository = new LocalNoteRepository(contexte);
         var notes = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return notes.Select(n => new NoteApiDto(n.Id, n.EvaluationId, n.EleveId, n.Valeur, n.Absent)).ToList();
+        return notes.Select(n => new NoteApiDto(n.Id, n.EvaluationId, n.EleveId, n.Valeur, n.Absent, n.Neutralisee, n.MotifNeutralisation)).ToList();
     }
 
     public async Task<Guid> CreerNoteAsync(CreerNoteApiRequest requete, CancellationToken ct)
@@ -94,7 +94,7 @@ public sealed class ServiceNotesLocal : INoteRepository
             throw new DomainException("Évaluation introuvable.");
         }
 
-        var verrouillees = evaluations.Values.Select(e => ReglesNote.ErreurEvaluationModifiable(e.Statut, e.Nom)).FirstOrDefault(m => m is not null);
+        var verrouillees = evaluations.Values.Select(e => ReglesNote.ErreurEvaluationModifiable(e.Statut, e.Nom, e.Annulee)).FirstOrDefault(m => m is not null);
         if (verrouillees is not null)
         {
             throw new DomainException(verrouillees);
@@ -148,7 +148,7 @@ public sealed class ServiceNotesLocal : INoteRepository
 
     private static void ExigerEvaluationModifiable(Evaluation evaluation)
     {
-        if (ReglesNote.ErreurEvaluationModifiable(evaluation.Statut, evaluation.Nom) is { } message)
+        if (ReglesNote.ErreurEvaluationModifiable(evaluation.Statut, evaluation.Nom, evaluation.Annulee) is { } message)
         {
             throw new DomainException(message);
         }

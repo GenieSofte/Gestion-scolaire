@@ -77,6 +77,8 @@ public static class EntitesSynchronisables
         typeof(Bulletin),
         typeof(LigneBulletin),
         typeof(SyntheseBulletin),
+        typeof(AppreciationMatiere),
+        typeof(DecisionConseilClasse),
         typeof(CreneauEdt),
         typeof(DocumentGenere),
         typeof(JournalAudit),

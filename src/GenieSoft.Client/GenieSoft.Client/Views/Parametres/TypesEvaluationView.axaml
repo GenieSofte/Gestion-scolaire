@@ -19,7 +19,7 @@
           <StackPanel Grid.Column="1" Spacing="2">
             <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
             <TextBlock Classes="xs" TextWrapping="Wrap">
-              <Run Text="Code : " /><Run Text="{Binding Code}" /><Run Text=" · " /><Run Text="{Binding OrigineTexte}" />
+              <Run Text="Code : " /><Run Text="{Binding Code}" /><Run Text=" · " /><Run Text="{Binding CategorieTexte}" /><Run Text=" · " /><Run Text="{Binding OrigineTexte}" />
             </TextBlock>
           </StackPanel>
           <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding EstPersonnalise}"
@@ -94,6 +94,11 @@
                        IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Code du nouveau type d'évaluation" />
             </controls:Field>
           </Grid>
+          <controls:Field Label="Catégorie sur le bulletin"
+                          Help="Elle range les notes du type dans une composante du bulletin : « Devoir » et « Interrogation » comptent dans les notes de classe, « Composition » et « Examen » dans la composition.">
+            <ComboBox ItemsSource="{Binding LibellesCategories}" SelectedIndex="{Binding NouvelleCategorieIndex}" HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Catégorie du nouveau type d'évaluation sur le bulletin" />
+          </controls:Field>
           <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
                   IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

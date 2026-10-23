@@ -9,8 +9,10 @@ namespace GenieSoft.Domain.Bulletins;
 public sealed record EleveCalcul(Guid Id, bool Classable, string? Sexe = null);
 
 /// <summary>Une matière du niveau. <paramref name="Coefficient"/> null = non défini pour ce niveau (bloquant si la
-/// matière a des évaluations).</summary>
-public sealed record MatiereCalcul(Guid Id, string Nom, NatureMatiere Nature, decimal? Coefficient);
+/// matière a des évaluations).
+/// <paramref name="Ordre"/> et <paramref name="Groupe"/> : place et groupe de la matière sur le bulletin (Paramètres ›
+/// Matières) ; le moteur ne s'en sert pas pour calculer, il les rend à la ligne pour que le document les respecte.</summary>
+public sealed record MatiereCalcul(Guid Id, string Nom, NatureMatiere Nature, decimal? Coefficient, int Ordre = 0, string? Groupe = null);
 
 /// <summary>Une évaluation retenue pour le calcul. Barème et coefficient null = 20 et 1.</summary>
 public sealed record EvaluationCalcul(
@@ -43,7 +45,9 @@ public sealed record LigneMatiereCalculee(
     bool CompteDansTotal,
     decimal Points,
     Rang? Rang,
-    string Detail);
+    string Detail,
+    int Ordre = 0,
+    string? Groupe = null);
 
 public sealed record ResultatEleveCalcul(
     Guid EleveId,
@@ -316,7 +320,9 @@ public static class MoteurBulletin
                 : "Aucune note : NC, coefficient retiré du total";
         }
 
-        return new LigneMatiereCalculee(matiere.Id, matiere.Nom, matiere.Nature, composantes, moyenne, nonClasse, coefficient, compte, points, null, detail);
+        return new LigneMatiereCalculee(
+            matiere.Id, matiere.Nom, matiere.Nature, composantes, moyenne, nonClasse, coefficient, compte, points, null, detail,
+            matiere.Ordre, matiere.Groupe);
     }
 
     /// <summary>Moyenne sur 20 d'un ensemble d'évaluations pour un élève, avec son détail (« 9,00 (Devoir 1 : 9/20) »).</summary>

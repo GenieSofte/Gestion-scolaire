@@ -41,6 +41,8 @@ public sealed class ModifierNoteHandler : IRequestHandler<ModifierNoteCommand, U
             throw new RessourceReferenceeIntrouvableException("évaluation");
         if (evaluation.Statut == StatutEvaluation.Validee)
             throw new DomainException("Impossible de modifier une note d'une évaluation déjà validée.");
+        if (ReglesNote.ErreurEvaluationModifiable(evaluation.Statut, evaluation.Nom, evaluation.Annulee) is { } evaluationAnnulee)
+            throw new DomainException(evaluationAnnulee);
 
         ReglesNote.Valider(request.NouvelleValeur, request.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 

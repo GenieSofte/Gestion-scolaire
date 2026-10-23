@@ -48,16 +48,19 @@ public static class ConstructeurDocumentBulletin
             ?? throw new ApercuBulletinImpossibleException("Cet élève n'est plus inscrit dans la classe de ce bulletin : son bulletin ne peut pas être recalculé.");
         var sexe = entree.Eleve?.Sexe;
         var (periode, adjectif) = NaturePeriode(entree.Periode?.Nom);
+        var conseil = ConseilDe(entree);
 
         return new DocumentBulletin(
             ConstruireEntete(entree),
             Titre(presentation.Titre, adjectif).ToUpper(Francais),
-            SousTitre(entree.Periode?.Nom, periode),
+            presentation.Disposition == DispositionBulletin.Professionnelle
+                ? $"{Texte(entree.Periode?.Nom) ?? periode} · Année scolaire {entree.Annee?.Libelle ?? "—"}"
+                : SousTitre(entree.Periode?.Nom, periode),
             ConstruireIdentite(entree, calcul, resultat.Effectif, sexe),
             ConstruireTableau(entree, calcul, periode, sexe),
-            ConstruireBlocs(entree, calcul, regles, presentation),
+            ConstruireBlocs(entree, calcul, regles, presentation, conseil),
             new SignaturesDocumentBulletin(
-                entree.CommentaireDirection?.Trim() ?? string.Empty,
+                Texte(conseil?.AppreciationGenerale) ?? entree.CommentaireDirection?.Trim() ?? string.Empty,
                 Texte(entree.Etablissement.FonctionSignataire) ?? "Le Chef d'établissement",
                 Texte(entree.Etablissement.NomSignataire) ?? string.Empty),
             new PiedDocumentBulletin(
@@ -65,29 +68,16 @@ public static class ConstructeurDocumentBulletin
                     ? $"Fait à {ville}, le {entree.DateDocument:dd/MM/yyyy}"
                     : $"Fait le {entree.DateDocument:dd/MM/yyyy}",
                 $"Version {entree.Version}",
-                "Page 1 / 1"));
+                "Page 1 / 1"),
+            presentation.Disposition);
     }
 
-    private static EnteteDocumentBulletin ConstruireEntete(EntreeDocumentBulletin entree)
-    {
-        var e = entree.Etablissement;
-        var details = new[]
-            {
-                Texte(e.Ville), Texte(e.Region),
-                Texte(e.Telephone) is { } tel ? $"Tél. {tel}" : null,
-                Texte(e.Email),
-                Texte(e.NumeroAgrement) is { } agrement ? $"Agrément n° {agrement}" : null,
-            }
-            .Where(t => t is not null)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-
-        return new EnteteDocumentBulletin(
-            Texte(e.LogoUrl),
-            LignePays,
-            string.Join("  ·  ", details),
-            e.Nom.Trim().ToUpper(Francais),
-            entree.Annee?.Libelle ?? "—");
-    }
+    /// <summary>L'en-tête est le même sur tous les documents officiels (bulletin, reçu, certificat : RAPPORT.md §124).</summary>
+    private static EnteteDocumentBulletin ConstruireEntete(EntreeDocumentBulletin entree) =>
+        EnteteEtablissementDocument.Construire(
+            entree.Etablissement,
+            entree.Annee?.Libelle ?? "—",
+            entree.Apercu.Modele.Presentation.LignesEntete.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList());
 
     private static IdentiteDocumentBulletin ConstruireIdentite(
         EntreeDocumentBulletin entree, ResultatEleveCalcul calcul, int effectif, string? sexe)
@@ -108,7 +98,10 @@ public static class ConstructeurDocumentBulletin
             entree.Apercu.Redoublants.Contains(entree.EleveId) ? "Oui" : "Non",
             calcul.MoyenneGenerale is { } moyenne ? MoteurBulletin.Format(moyenne) : "—",
             RangDocument.Depuis(calcul.Rang, sexe),
-            effectif.ToString(CultureInfo.InvariantCulture));
+            effectif.ToString(CultureInfo.InvariantCulture),
+            eleve is null ? "—" : eleve.Nom.Trim().ToUpper(Francais),
+            eleve is null ? "—" : eleve.Prenom.Trim(),
+            Texte(entree.Periode?.Nom) ?? "—");
     }
 
     private static TableauDocumentBulletin ConstruireTableau(
@@ -120,12 +113,15 @@ public static class ConstructeurDocumentBulletin
         var multiplie = presentation.NotesMultipliees;
         var resultat = apercu.Resultat;
 
-        // Ordre des disciplines : matières ordinaires par ordre alphabétique, puis EPS, puis conduite (l'ordre choisi par
-        // l'école arrive au lot 2 du §114). Une matière sans aucune évaluation dans la période ne s'affiche pas quand le
-        // modèle la retire du total : elle n'apporterait qu'une ligne vide.
+        // Ordre des disciplines : celui choisi par l'école (Paramètres › Matières, « Place sur le bulletin »), puis la nature (les
+        // matières ordinaires avant l'EPS, puis la conduite, pour une matière sans place choisie), puis l'ordre alphabétique. Une
+        // matière sans aucune évaluation dans la période ne s'affiche pas quand le modèle la retire du total : elle n'apporterait
+        // qu'une ligne vide.
+        var professionnelle = presentation.Disposition == DispositionBulletin.Professionnelle;
         var lignes = calcul.Lignes
             .Where(l => !l.NonClasse || l.CompteDansTotal || apercu.MatieresEvaluees.Contains(l.MatiereId))
-            .OrderBy(l => l.Nature switch { NatureMatiere.Conduite => 3, NatureMatiere.Eps => 2, NatureMatiere.Facultative => 1, _ => 0 })
+            .OrderBy(l => l.Ordre)
+            .ThenBy(l => l.Nature switch { NatureMatiere.Conduite => 3, NatureMatiere.Eps => 2, NatureMatiere.Facultative => 1, _ => 0 })
             .ThenBy(l => l.Nom, StringComparer.Create(Francais, ignoreCase: true))
             .Select(l =>
             {
@@ -138,7 +134,8 @@ public static class ConstructeurDocumentBulletin
                     l.Composantes.Count > 1 ? Valeur(l.Composantes[1].Moyenne) : "—",
                     l.NonClasse ? "NC" : MoteurBulletin.Format(multiplie ? l.Points : l.Moyenne!.Value),
                     RangDocument.Depuis(l.Rang, sexe),
-                    MoteurBulletin.SuggererAppreciation(presentation, l.Moyenne) ?? string.Empty);
+                    AppreciationDe(apercu, entree.EleveId, l.MatiereId) ?? MoteurBulletin.SuggererAppreciation(presentation, l.Moyenne) ?? string.Empty,
+                    MoteurBulletin.Format(l.Points));
             })
             .ToList();
 
@@ -151,6 +148,30 @@ public static class ConstructeurDocumentBulletin
         var legende = multiplie
             ? new TexteGras("Notes affichées ", "multipliées par le coefficient", $"  ·  {formule}  ·  {absente}")
             : new TexteGras("Notes sur 20", string.Empty, $"  ·  {formule}  ·  {absente}");
+        var annuelleConnue = apercu.MoyennesAnnuelles.TryGetValue(entree.EleveId, out var moyenneAnnuelle) && moyenneAnnuelle.HasValue;
+
+        string libellePeriode = $"Moyenne {(periode == "période" ? "de la" : "du")} {periode}".ToUpper(Francais);
+        var libelleAnnuelle = "MOYENNE ANNUELLE";
+        var formulePeriode = string.Empty;
+        var formuleAnnuelle = string.Empty;
+        if (professionnelle)
+        {
+            // Mise en page « Formation professionnelle » : « MOYENNE SEMESTRIELLE (MS2) » et « MOYENNE ANNUELLE (MA) », chacune avec
+            // son calcul écrit en toutes lettres (« 115,50 ÷ 26 », « (MS1 + MS2) ÷ 2 = (9,14 + 4,44) ÷ 2 »).
+            var sigle = periode switch { "semestre" => "MS", "trimestre" => "MT", _ => "MP" };
+            var adjectif = periode switch { "semestre" => "SEMESTRIELLE", "trimestre" => "TRIMESTRIELLE", _ => "DE LA PÉRIODE" };
+            libellePeriode = apercu.NumeroPeriode > 0
+                ? $"MOYENNE {adjectif} ({sigle}{apercu.NumeroPeriode.ToString(CultureInfo.InvariantCulture)})"
+                : $"MOYENNE {adjectif}";
+            libelleAnnuelle = "MOYENNE ANNUELLE (MA)";
+            formulePeriode = calcul.MoyenneGenerale.HasValue
+                ? $"{MoteurBulletin.Format(calcul.TotalPoints)} ÷ {ReglesNote.FormaterNombre(calcul.TotalCoefficients)}"
+                : string.Empty;
+            formuleAnnuelle = FormuleAnnuelle(entree, apercu, sigle, periode, annuelleConnue);
+            legende = apercu.Modele.Calcul.MatiereSansNote == RegleMatiereSansNote.CompteZero
+                ? new TexteGras("Points = moyenne × coefficient  ·  ", "NC", " : aucune note (non classé), compte 0 point, coefficient maintenu  ·  0,00 : note réellement obtenue.")
+                : new TexteGras("Points = moyenne × coefficient  ·  ", "NC", " : aucune note (non classé), coefficient retiré du total.");
+        }
 
         return new TableauDocumentBulletin(
             composantes.Count > 0 ? composantes[0].Libelle.ToUpper(Francais) : string.Empty,
@@ -159,16 +180,55 @@ public static class ConstructeurDocumentBulletin
             lignes,
             ReglesNote.FormaterNombre(calcul.TotalCoefficients),
             MoteurBulletin.Format(calcul.TotalPoints),
-            $"Moyenne {(periode == "période" ? "de la" : "du")} {periode}".ToUpper(Francais),
+            libellePeriode,
             calcul.MoyenneGenerale is { } mg ? MoteurBulletin.Format(mg) : "—",
             RangDocument.Depuis(calcul.Rang, sexe),
             resultat.Effectif.ToString(CultureInfo.InvariantCulture),
             resultat.MoyenneClasse is { } mc ? MoteurBulletin.Format(mc) : "—",
             resultat.PlusForte is { } pf ? MoteurBulletin.Format(pf) : "—",
             resultat.PlusFaible is { } pb ? MoteurBulletin.Format(pb) : "—",
-            apercu.MoyennesAnnuelles.TryGetValue(entree.EleveId, out var annuelle) && annuelle is { } a ? MoteurBulletin.Format(a) : "—",
-            NoteAnnuelle(apercu, annuelle, periode),
-            legende);
+            annuelleConnue ? MoteurBulletin.Format(moyenneAnnuelle!.Value) : "—",
+            NoteAnnuelle(apercu, moyenneAnnuelle, periode),
+            legende,
+            libelleAnnuelle,
+            formulePeriode,
+            formuleAnnuelle);
+    }
+
+    /// <summary>Le calcul de la moyenne annuelle, écrit comme sur le papier : « (MS1 + MS2) ÷ 2 = (9,14 + 4,44) ÷ 2 ». Avant la dernière
+    /// période, ou si une moyenne de période manque, le texte dit pourquoi elle n'est pas là.</summary>
+    private static string FormuleAnnuelle(EntreeDocumentBulletin entree, ApercuBulletinClasse apercu, string sigle, string periode, bool connue)
+    {
+        var regles = apercu.Modele.Calcul;
+        if (regles.MoyenneAnnuelle == ModeMoyenneAnnuelle.Aucune)
+        {
+            return string.Empty;
+        }
+
+        if (!apercu.EstDernierePeriode)
+        {
+            return apercu.NombrePeriodes == 0 ? string.Empty : $"Calculée à la fin du {apercu.NombrePeriodes.ToString(CultureInfo.InvariantCulture)}{(apercu.NombrePeriodes == 1 ? "er" : "e")} {periode}";
+        }
+
+        if (!connue || apercu.MoyennesPeriodes is null || !apercu.MoyennesPeriodes.TryGetValue(entree.EleveId, out var parPeriode))
+        {
+            return "Incomplète : une période de l'année n'a pas de moyenne";
+        }
+
+        var noms = Enumerable.Range(1, parPeriode.Count).Select(i => $"{sigle}{i}").ToList();
+        var valeurs = parPeriode.Select(m => m.HasValue ? MoteurBulletin.Format(m.Value) : "—").ToList();
+        switch (regles.MoyenneAnnuelle)
+        {
+            case ModeMoyenneAnnuelle.MoyennePeriodes:
+                return $"({string.Join(" + ", noms)}) ÷ {parPeriode.Count} = ({string.Join(" + ", valeurs)}) ÷ {parPeriode.Count}";
+            case ModeMoyenneAnnuelle.Ponderee:
+                var poids = Enumerable.Range(0, parPeriode.Count).Select(i => i < regles.PoidsPeriodes.Count ? regles.PoidsPeriodes[i] : 1m).ToList();
+                var total = ReglesNote.FormaterNombre(poids.Sum());
+                return $"({string.Join(" + ", noms.Select((n, i) => $"{n} × {ReglesNote.FormaterNombre(poids[i])}"))}) ÷ {total}"
+                       + $" = ({string.Join(" + ", valeurs.Select((v, i) => $"{v} × {ReglesNote.FormaterNombre(poids[i])}"))}) ÷ {total}";
+            default:
+                return "Calculée sur toutes les notes de l'année";
+        }
     }
 
     private static TexteExposant NoteAnnuelle(ApercuBulletinClasse apercu, decimal? annuelle, string periode)
@@ -190,18 +250,34 @@ public static class ConstructeurDocumentBulletin
         return new TexteExposant("Calculée à la fin du ", n.ToString(CultureInfo.InvariantCulture), n == 1 ? "er" : "e", $" {periode}");
     }
 
+    /// <summary>Ce que le conseil de classe a décidé pour cet élève ; null tant que le conseil ne l'a pas enregistré (RAPPORT.md §121).</summary>
+    private static DecisionConseilApiDto? ConseilDe(EntreeDocumentBulletin entree) =>
+        entree.Apercu.Conseil is { } parEleve && parEleve.TryGetValue(entree.EleveId, out var decision) ? decision : null;
+
+    /// <summary>L'appréciation écrite par l'enseignant pour cet élève dans cette matière, ou null (la suggestion du modèle prend alors sa place).</summary>
+    private static string? AppreciationDe(ApercuBulletinClasse apercu, Guid eleveId, Guid matiereId) =>
+        apercu.Appreciations is { } textes && textes.TryGetValue((eleveId, matiereId), out var texte) ? Texte(texte) : null;
+
+    private static bool MemeChoix(string? a, string? b) =>
+        string.Equals(TexteNormalise.Cle(a), TexteNormalise.Cle(b), StringComparison.Ordinal);
+
     private static BlocsDocumentBulletin ConstruireBlocs(
-        EntreeDocumentBulletin entree, ResultatEleveCalcul calcul, ReglesCalculBulletin regles, PresentationBulletin presentation)
+        EntreeDocumentBulletin entree, ResultatEleveCalcul calcul, ReglesCalculBulletin regles, PresentationBulletin presentation,
+        DecisionConseilApiDto? conseil)
     {
-        // Conduite et travail : saisis par le conseil de classe (lot 4 du §114) — cases vides d'ici là.
-        var conduite = presentation.ChoixConduite.Select(c => new CaseACocher(c, false)).ToList();
+        // Conduite et travail : choisis par le conseil de classe (RAPPORT.md §121) — cases vides tant qu'il n'est pas enregistré.
+        var conduite = presentation.ChoixConduite
+            .Select(c => new CaseACocher(c, conseil is not null && Texte(conseil.Conduite) is not null && MemeChoix(c, conseil.Conduite)))
+            .ToList();
         var lignesConduite = (conduite.Count + 1) / 2;
 
-        // Tableau d'honneur : la proposition du moteur d'après les seuils du modèle (« Inscrit » = la distinction la plus
-        // basse, « Non inscrit » en dessous) ; le conseil de classe pourra la changer (lot 4).
+        // Tableau d'honneur : la distinction retenue par le conseil si elle a été enregistrée, sinon la proposition du moteur d'après les
+        // seuils du modèle (« Inscrit » = la distinction la plus basse, « Non inscrit » en dessous).
         var distinctions = regles.Distinctions.OrderByDescending(d => d.Seuil).ToList();
         var conduiteNote = calcul.Lignes.FirstOrDefault(l => l.Nature == NatureMatiere.Conduite)?.Moyenne;
-        var proposee = MoteurBulletin.ProposerDistinction(regles, calcul.MoyenneGenerale, conduiteNote);
+        var proposee = conseil is not null
+            ? distinctions.FirstOrDefault(d => MemeChoix(d.Libelle, conseil.Distinction))?.Libelle
+            : MoteurBulletin.ProposerDistinction(regles, calcul.MoyenneGenerale, conduiteNote);
         var distinctionDeBase = distinctions.LastOrDefault();
         var honneurGauche = distinctions.Take(Math.Max(0, distinctions.Count - 1))
             .Select(d => new CaseACocher(d.Libelle, d.Libelle == proposee))
@@ -214,7 +290,7 @@ public static class ConstructeurDocumentBulletin
             ];
 
         var assiduite = entree.Apercu.Assiduite.TryGetValue(entree.EleveId, out var a) ? a : AssiduiteEleve.Aucune;
-        var decision = Texte(entree.Decision);
+        var decision = Texte(conseil?.Decision) ?? Texte(entree.Decision);
         var observations = new[] { regles.LibelleDecisionFavorable, regles.LibelleDecisionDefavorable }
             .Concat(regles.AutresDecisions)
             .Select(d => new CaseACocher(d, decision is not null && string.Equals(d, decision, StringComparison.OrdinalIgnoreCase)))
@@ -225,7 +301,9 @@ public static class ConstructeurDocumentBulletin
             conduite.Skip(lignesConduite).ToList(),
             honneurGauche,
             honneurDroite,
-            presentation.ChoixTravail.Select(t => new CaseACocher(t, false)).ToList(),
+            presentation.ChoixTravail
+                .Select(t => new CaseACocher(t, conseil is not null && Texte(conseil.Travail) is not null && MemeChoix(t, conseil.Travail)))
+                .ToList(),
             assiduite.Absences.ToString(CultureInfo.InvariantCulture),
             assiduite.AbsencesJustifiees.ToString(CultureInfo.InvariantCulture),
             assiduite.Retards.ToString(CultureInfo.InvariantCulture),

@@ -1,6 +1,7 @@
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Domain.Entities;
 
@@ -18,6 +19,16 @@ public sealed class Evaluation : EntiteEtablissement
     public StatutEvaluation Statut { get; private set; }
     public Guid? SoumisPar { get; private set; }
     public Guid? ValidePar { get; private set; }
+
+    /// <summary>Évaluation annulée (RAPPORT.md §120) : toute la colonne cesse de compter, mais l'évaluation et ses notes restent visibles.
+    /// Indépendante du statut (brouillon, soumise, validée) : on peut annuler à tout moment et rétablir ensuite.</summary>
+    public bool Annulee { get; private set; }
+
+    /// <summary>Pourquoi l'évaluation est annulée (obligatoire, 250 caractères au plus).</summary>
+    public string? MotifAnnulation { get; private set; }
+
+    public Guid? AnnuleePar { get; private set; }
+    public DateTime? DateAnnulation { get; private set; }
 
     private Evaluation()
     {
@@ -69,8 +80,40 @@ public sealed class Evaluation : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>L'évaluation ne compte plus. Possible à tout statut ; il faut un motif.</summary>
+    public void Annuler(string motif, Guid par, DateTime maintenant)
+    {
+        if (Annulee)
+            throw new DomainException("Cette évaluation est déjà annulée.");
+
+        var resultat = ReglesEvaluation.ValiderMotifAnnulation(motif);
+        if (!resultat.EstValide)
+            throw new DomainException(resultat.Erreur(ReglesEvaluation.ChampMotif)!);
+
+        Annulee = true;
+        MotifAnnulation = TexteNormalise.Nettoyer(motif);
+        AnnuleePar = par;
+        DateAnnulation = maintenant;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>L'évaluation compte de nouveau. Le motif et l'auteur de l'annulation restent dans le journal d'audit.</summary>
+    public void Retablir(DateTime maintenant)
+    {
+        if (!Annulee)
+            throw new DomainException("Cette évaluation n'est pas annulée.");
+
+        Annulee = false;
+        MotifAnnulation = null;
+        AnnuleePar = null;
+        DateAnnulation = null;
+        MarquerModifie(maintenant);
+    }
+
     public void Modifier(string nom, DateTime dateEvaluation, decimal? noteMaximale, decimal? coefficient, DateTime maintenant)
     {
+        if (Annulee)
+            throw new DomainException("Une évaluation annulée ne se modifie pas : rétablissez-la d'abord.");
         if (Statut != StatutEvaluation.Brouillon)
             throw new DomainException("Seule une évaluation en brouillon peut être modifiée.");
         if (string.IsNullOrWhiteSpace(nom))
@@ -85,6 +128,8 @@ public sealed class Evaluation : EntiteEtablissement
 
     public void Soumettre(Guid soumisPar, DateTime maintenant)
     {
+        if (Annulee)
+            throw new DomainException("Une évaluation annulée ne peut pas être soumise : rétablissez-la d'abord.");
         if (Statut != StatutEvaluation.Brouillon)
             throw new DomainException("Seule une évaluation en brouillon peut être soumise.");
 
@@ -95,6 +140,8 @@ public sealed class Evaluation : EntiteEtablissement
 
     public void Valider(Guid validePar, DateTime maintenant)
     {
+        if (Annulee)
+            throw new DomainException("Une évaluation annulée ne peut pas être validée : rétablissez-la d'abord.");
         if (Statut != StatutEvaluation.Soumise)
             throw new DomainException("Seule une évaluation soumise peut être validée.");
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -11,7 +12,7 @@ namespace GenieSoft.Client.Tests;
 /// <summary>
 /// Couvre la modale "Générer un document" (2026-09-20), qui remplace
 /// l'ancien bouton "Télécharger" inerte de documents.html pour les types
-/// Attestation/Certificat/Carte scolaire.
+/// Certificat/Carte scolaire (l'« Attestation » a été supprimée le 2026-10-23, Point 14.3).
 /// </summary>
 public class GenererDocumentViewModelTests
 {
@@ -52,7 +53,16 @@ public class GenererDocumentViewModelTests
 
         Assert.NotNull(documents.DernierDocument);
         Assert.Equal(Eleve.Id, documents.DernierDocument!.EleveId);
-        Assert.Equal("attestation_scolarite", documents.DernierDocument.TypeDocument);
+        Assert.Equal("certificat_scolarite", documents.DernierDocument.TypeDocument);
+    }
+
+    [Fact]
+    public void Plus_aucune_attestation_n_est_proposee()
+    {
+        var vm = new GenererDocumentViewModel([Eleve], new FakeDocumentGenereRepository());
+
+        Assert.Equal(["certificat_scolarite", "carte_scolaire"], vm.TypesDisponibles.Select(t => t.CodeServeur));
+        Assert.Equal("certificat_scolarite", vm.TypeSelectionne.CodeServeur);
     }
 
     [Fact]

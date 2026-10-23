@@ -2,31 +2,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.CertificatView"
              x:DataType="vm:CertificatViewModel">
-  <!-- Transcrit certificat.html (193 lignes, main.main-content) : fil
-       d'Ariane, en-tête de page, DocSheet (en-tête d'établissement + prose
-       de certification + signature). La sidebar (lignes 16-69) est hors
-       périmètre : cette vue est faite pour être enveloppée dans un AppShell
-       NavActif="eleves" (voir MainViewModel.Ecrans), jamais affichée seule —
-       même convention que les autres écrans de fiche.
+  <!-- Transcrit certificat.html (main.main-content) : fil d'Ariane, en-tête de page, puis le document. La sidebar est hors périmètre : cette
+       vue est faite pour être enveloppée dans un AppShell NavActif="eleves" (voir MainViewModel.Ecrans), jamais affichée seule — même
+       convention que les autres écrans de fiche.
 
-       Document imprimable le plus simple de toute la Phase G — certificat.css
-       (11 lignes) se le dit lui-même : "reprend .doc-sheet/.doc-letterhead
-       tels quels (bulletin.html/recu.html)… pas de tableau de données, juste
-       un paragraphe de certification formel." Réutilise INTÉGRALEMENT
-       .doc-sheet/.doc-letterhead (Phase F1) et .doc-signature-line SEUL
-       (Resources/Utilitaires.axaml, posé en Phase G2) — PAS
-       .doc-signatures/.doc-signature : un seul signataire ici, aligné à
-       droite, pas plusieurs côte à côte comme le bulletin/reçu. Aucune
-       extension de patron partagé nécessaire. -->
+       Point 14.4 (2026-10-23, RAPPORT.md §124) : le certificat est maintenant la page DocumentCertificatView (une feuille A4), la même à l'écran,
+       dans le PDF et dans le Word. Le signataire, le nom de l'établissement, la ville, la classe et l'année scolaire viennent de l'identité de
+       l'établissement et des inscriptions : plus aucun littéral écrit en dur (« Amadou Souley », « Complexe Scolaire Le Sahel », « 2026-2027 »,
+       « Fait à Niamey, le 2 septembre 2026 »). « Exporter » (PDF, Word) et « Imprimer » passent par le moteur du bulletin. -->
   <UserControl.DataContext>
     <vm:CertificatViewModel />
   </UserControl.DataContext>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même idiome
-         qu'EmploiDuTempsView/ElevesFicheView/BulletinView/RecuView. -->
+    <!-- .page (design-system.css:190-194), même idiome qu'EmploiDuTempsView/ElevesFicheView/BulletinView/RecuView. -->
     <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
@@ -35,14 +27,6 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .breadcrumb (:78-84) : "Élèves" cible eleves.html, "Aminata
-             Souleymane" cible eleves-fiche.html, tous deux inertes — vraie
-             navigation hors périmètre, même convention que les autres
-             écrans de document. Le 3e maillon (courant) reprend le texte
-             exact de :83, "Certificat de scolarité" en toutes lettres —
-             contrairement à bulletin.html/recu.html qui raccourcissent ce
-             maillon ("Bulletin"/"Reçu"), certificat.html:83 écrit déjà le
-             titre complet. -->
         <controls:Breadcrumb Items="{Binding FilAriane}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -51,12 +35,8 @@
           </controls:Breadcrumb.Margin>
         </controls:Breadcrumb>
 
-        <!-- .page-header (:86-95) : eyebrow icône+texte "Document
-             administratif", titre "Certificat de scolarité", 2 actions
-             (ghost "Retour à la fiche" cible eleves-fiche.html, primary
-             "Imprimer" — l'impression réelle, window.print() du JS source,
-             est hors périmètre de ce portage, même convention que les
-             autres écrans de document). -->
+        <!-- .page-header : eyebrow « Document administratif », « Retour à la fiche » (réel depuis le 2026-09-21), « Exporter » (PDF ou Word) et
+             « Imprimer » (le PDF s'ouvre dans le lecteur du système). -->
         <controls:PageHeader Title="Certificat de scolarité">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -64,158 +44,99 @@
               <TextBlock Text="Document administratif" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
-          <!-- "Imprimer" retiré le 2026-09-21 (refonte Élèves validée) :
-               aucune capacité PDF/impression réelle n'existe dans ce projet.
-               "Retour à la fiche" câblé pour de vrai. -->
           <controls:PageHeader.Actions>
-            <Button Classes="ghost" Content="Retour à la fiche" Command="{Binding RetourFicheCommand}" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="ghost" Content="Retour à la fiche" Command="{Binding RetourFicheCommand}" />
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" ToolTip.Tip="Enregistrer ce certificat en PDF ou en Word">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="240">
+                      <Button Classes="dropdown-item" Click="SurClicExporterPdf">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="Ce certificat en PDF" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporterWord">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconEdit}" />
+                          <TextBlock Text="Ce certificat en Word (.docx)" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" Click="SurClicImprimer"
+                      ToolTip.Tip="Ouvrir ce certificat dans votre lecteur PDF pour l'imprimer">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+            </WrapPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <!-- article.doc-sheet (:97-121). -->
-        <Border Classes="doc-sheet">
-          <StackPanel>
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
 
-            <!-- header.doc-letterhead (:98-106) : patron F1/G2/G3 réutilisé
-                 tel quel. "CERTIFICAT DE SCOLARITÉ" en majuscules écrites en
-                 dur (même raison que BulletinView/RecuView : Avalonia
-                 TextBlock n'a pas de text-transform:uppercase). Contrairement
-                 à bulletin/reçu, .doc-period ici (:104) n'a qu'une seule
-                 ligne — "Année scolaire 2026-2027", copiée exactement, SANS
-                 le "N° REC-…"/date de reçu que recu.html ajoute en plus sur
-                 la même ligne : certificat.html ne porte aucun numéro de
-                 pièce. -->
-            <Border Classes="doc-letterhead">
-              <StackPanel HorizontalAlignment="Center">
-                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
-                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
-                <StackPanel Classes="doc-title-row">
-                  <TextBlock Classes="doc-title" Text="CERTIFICAT DE SCOLARITÉ" TextAlignment="Center" />
-                  <TextBlock Classes="doc-period" Text="Année scolaire 2026-2027" TextAlignment="Center" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageErreurExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreurExport}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
 
-            <!-- AUCUN doc-info-grid ici (contrairement à bulletin/reçu) :
-                 certificat.html n'a pas de grille d'informations, tout est
-                 en prose (.certificat-body ci-dessous). -->
-
-            <!-- .certificat-body (:107-112, certificat.css:7-9). NOUVEAU
-                 page-scoped (comme .receipt-balance de RecuView) : posé
-                 directement sur l'instance, pas promu en Style partagé —
-                 un seul écran le consomme. max-width:560px (littéral non
-                 tokenisé, propre à ce gabarit de prose, distinct des 840px
-                 de .doc-sheet) -> MaxWidth="560". margin: space-8 0 (haut ET
-                 bas, PAS de marge horizontale) -> RessourceEnMargeVerticale
-                 (Thickness(0,d,0,d), même converter que Border.dropdown-sep)
-                 avec ConverterParameter="Space8". Spacing=Space4 sur ce
-                 StackPanel reproduit nativement ".certificat-body p {
-                 margin-bottom: space-4 }" + ":last-child { margin-bottom: 0
-                 }" (:8-9) : Avalonia Spacing n'ajoute rien après le dernier
-                 enfant, donc aucune marge par paragraphe à gérer à la main.
-                 line-height: var(leading-lg) (:7, tirets consécutifs exclus
-                 ici pour rester un commentaire XML valide) est hérité par tous les
-                 <p> côté CSS ; l'héritage de LineHeight n'étant pas garanti
-                 à travers un StackPanel côté Avalonia, il est reposé
-                 explicitement sur chaque TextBlock ci-dessous plutôt que sur
-                 le StackPanel. -->
-            <StackPanel MaxWidth="560" Spacing="{DynamicResource Space4}">
-              <StackPanel.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeVerticale}"
-                         ConverterParameter="Space8" />
-              </StackPanel.Margin>
-
-              <!-- :109. Tous les segments en gras ci-dessous sont des
-                   <strong> HTML NUS, sans aucune règle "strong {}" dans
-                   certificat.css (11 lignes, lu en entier) ni dans
-                   design-system.css pour .certificat-body : un <strong> est
-                   GRAS PAR DÉFAUT DE LA FEUILLE DE STYLE UTILISATEUR-AGENT
-                   du navigateur, indépendamment de toute règle CSS du
-                   projet — précédent déjà établi et documenté dans
-                   TableauDeBordView.axaml puis RecuView.axaml ci-dessus
-                   (.receipt-balance strong). Reproduit ici par Run
-                   FontWeight="{DynamicResource WeightBold}" sur chacun. -->
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}">
-                <Run Text="Je soussigné, " />
-                <Run Text="Amadou Souley" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text=", Directeur du " />
-                <Run Text="Complexe Scolaire Le Sahel" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text=", certifie que :" />
-              </TextBlock>
-
-              <!-- :110. Rebranché le 2026-09-21 sur le vrai élève consulté
-                   (voir le commentaire de tête du ViewModel) — "à Niamey"
-                   (lieu de naissance) retiré, aucun champ équivalent côté
-                   backend. Le second Run n'apparaît que si la date de
-                   naissance est connue (élève de secours). -->
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}">
-                <Run Text="{Binding NomAffiche}" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text=", matricule " />
-                <Run Text="{Binding MatriculeAffiche}" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text="," />
-              </TextBlock>
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}"
-                         IsVisible="{Binding DateNaissanceAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <Run Text="née le " />
-                <Run Text="{Binding DateNaissanceAffichee}" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text="," />
-              </TextBlock>
-
-              <!-- :111. "en classe de 3ème A" retiré : résoudre la classe
-                   exigerait de dupliquer une 3e fois la résolution par
-                   inscription (voir le commentaire de tête du ViewModel) —
-                   la phrase reste correcte et légalement significative sans
-                   ce détail. -->
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}">
-                <Run Text="est régulièrement inscrite dans notre établissement au titre de l'année scolaire " />
-                <Run Text="2026-2027" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text="." />
-              </TextBlock>
-
-              <!-- :112. Aucun gras. -->
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}"
-                         Text="En foi de quoi, le présent certificat lui est délivré pour servir et valoir ce que de droit." />
-
-              <!-- :113. Aucun gras. -->
-              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}"
-                         Text="Fait à Niamey, le 2 septembre 2026." />
-            </StackPanel>
-
-            <!-- .certificat-signature (:114-118, certificat.css:11). NOUVEAU
-                 page-scoped, comme .certificat-body ci-dessus. margin-left:
-                 auto sur un bloc de largeur fixe (width:200px) pousse le
-                 bloc à droite en CSS ; HorizontalAlignment="Right" sur
-                 l'instance Avalonia reproduit ce même résultat visuel sans
-                 avoir besoin de reproduire littéralement margin-left:auto.
-                 margin-top: space-16 (:11) = RessourceEnMargeHaute (même
-                 jeton et même converter que Grid.doc-signatures dans
-                 Utilitaires.axaml, le plus grand espacement du projet).
-                 text-align:center (:11) hérité par tous les enfants côté
-                 CSS -> TextAlignment="Center" posé sur chaque TextBlock
-                 enfant (Border n'a pas de TextAlignment, même convention que
-                 .doc-signature plus haut dans Utilitaires.axaml). -->
-            <StackPanel Width="200" HorizontalAlignment="Right">
-              <StackPanel.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnMargeHaute}"
-                         ConverterParameter="Space16" />
-              </StackPanel.Margin>
-
-              <!-- :117. -->
-              <TextBlock Classes="xs" Text="Le Directeur" TextAlignment="Center" />
-
-              <!-- :118. .doc-signature-line (patron G2) réutilisé SEUL, sans
-                   Grid.doc-signatures/StackPanel.doc-signature autour : un
-                   seul signataire ici, pas plusieurs côte à côte. -->
-              <Border Classes="doc-signature-line" />
-
-              <!-- :119. -->
-              <TextBlock Classes="body" Text="Amadou Souley" TextAlignment="Center" />
-            </StackPanel>
-
+          <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
           </StackPanel>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible d'établir le certificat"
+                                Text="{Binding ErreurChargement}" />
+        </StackPanel>
+
+        <!-- La feuille : largeur d'une page A4 au plus (100 %), réduite d'un bloc sur un écran plus étroit. -->
+        <Border Background="{DynamicResource SurfaceSunkenBrush}" IsVisible="{Binding AfficherDocument}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                     ConverterParameter="Space4,Space6,Space6" />
+          </Border.Padding>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="796" HorizontalAlignment="Center">
+            <Border BoxShadow="0 2 10 0 #33000000" BorderBrush="#C9CFC9" BorderThickness="1">
+              <docs:DocumentCertificatView DataContext="{Binding Document}" />
+            </Border>
+          </Viewbox>
         </Border>
+
+        <!-- Hôte des exports (RAPPORT.md §117) : la page à exporter y est mise en page le temps de son dessin. 0 × 0 et rogné : rien
+             n'apparaît à l'écran. -->
+        <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
 
       </StackPanel>
     </Border>

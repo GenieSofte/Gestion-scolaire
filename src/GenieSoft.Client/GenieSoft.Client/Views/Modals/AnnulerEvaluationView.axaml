@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.AnnulerEvaluationView"
+             x:DataType="vm:AnnulerEvaluationViewModel">
+  <!-- Modale « Annuler l'évaluation » (RAPPORT.md §120) : motif obligatoire, même gabarit que NomModeleBulletinView. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="Annuler l'évaluation" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+      <TextBlock Text="{Binding Description}" Classes="small" TextWrapping="Wrap" />
+
+      <controls:Field Label="Motif" Error="{Binding MotifErreur}" IsRequired="True"
+                      Help="Par exemple : sujet diffusé avant l'épreuve, évaluation faite par erreur.">
+        <TextBox Text="{Binding Motif}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" MaxLength="250"
+                 AutomationProperties.Name="Motif de l'annulation de l'évaluation" />
+      </controls:Field>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Garder l'évaluation" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Annuler l'évaluation" Classes="destructive" Command="{Binding ConfirmerCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

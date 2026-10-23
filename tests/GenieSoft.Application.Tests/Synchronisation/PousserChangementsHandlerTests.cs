@@ -135,7 +135,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement], Permissions: ["eleve.modifier"]);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(
             () => handler.Handle(commande, CancellationToken.None));
@@ -232,7 +232,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], Permissions: ["eleve.modifier"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
@@ -278,7 +278,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], Permissions: ["eleve.modifier"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
@@ -659,7 +659,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement], Permissions: ["statut_eleve.creer"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
@@ -1363,11 +1363,13 @@ public class PousserChangementsHandlerTests
     public async Task TraiterChangementAsync_une_table_hors_du_perimetre_du_correctif_n_est_jamais_refusee()
     {
         // Confirme la portée délibérément conservatrice (voir le commentaire sur
-        // PermissionsModificationParTable) : "eleve" n'a jamais fait partie des lots 1-5,
-        // donc aucune permission n'y est revalidée ici — même avec une liste vide.
+        // PermissionsModificationParTable) : une table sans aucune modification locale après
+        // création n'est pas revalidée en modification — même avec une liste vide. "eleve" jouait
+        // ce rôle jusqu'aux lots 1-6 ; le lot 7 (2026-10-23) l'a revalidé, "statuteleve" (créé
+        // seulement, jamais modifié par un service local) prend sa place.
         var enregistrementId = Guid.NewGuid();
-        var eleve = new GenieSoft.Domain.Entities.Eleve(
-            Guid.NewGuid(), "NE-LSA-2026-0010", "Sans", "Permission", new DateTime(2012, 1, 1), Guid.NewGuid());
+        var etablissementId = Guid.NewGuid();
+        var statut = new GenieSoft.Domain.Entities.StatutEleve("TEST", "Test", systeme: false, etablissementId);
 
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
@@ -1376,15 +1378,15 @@ public class PousserChangementsHandlerTests
         var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
-        registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(eleve);
+        registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(statut);
 
         var changement = new ChangementEntrantDto(
-            Guid.NewGuid(), "eleve", enregistrementId, "Modification",
+            Guid.NewGuid(), "statuteleve", enregistrementId, "Modification",
             new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(eleve.EtablissementId, Guid.NewGuid(), [changement], Permissions: []);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], Permissions: []);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 

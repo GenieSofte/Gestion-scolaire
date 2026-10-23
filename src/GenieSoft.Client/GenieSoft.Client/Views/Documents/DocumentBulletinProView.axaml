@@ -1,0 +1,409 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Documents.DocumentBulletinProView"
+             x:DataType="vm:DocumentBulletin"
+             Width="794" MinHeight="1123" Background="White">
+  <!-- Page A4 du bulletin, modèle « Formation professionnelle » (RAPPORT.md §119) : reproduction de la maquette
+       PLAN/Bulletin/maquettes/maquette-formation-pro.png (bulletin.css), mesures à 96 ppp comme DocumentBulletinView (210 × 297 mm =
+       794 × 1123 px). C'est du papier : fond blanc et encre fixes, quel que soit le thème de l'application. Les colonnes du tableau
+       ont une largeur fixe, identique sur l'en-tête, chaque ligne et les totaux. Les liaisons d'un Run sont toutes à sens unique :
+       le texte d'un Run est bidirectionnel par défaut et réécrirait sans fin dans le document (§116.2). -->
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="Encre" Color="#12211B" />
+    <SolidColorBrush x:Key="EncreDouce" Color="#33423B" />
+    <SolidColorBrush x:Key="EncrePale" Color="#5A6B62" />
+    <SolidColorBrush x:Key="Trait" Color="#4A5751" />
+    <SolidColorBrush x:Key="TraitLeger" Color="#C9CFC9" />
+    <SolidColorBrush x:Key="Pointille" Color="#A9B2AC" />
+    <SolidColorBrush x:Key="Sauge" Color="#2D6A4F" />
+    <SolidColorBrush x:Key="SaugeFonce" Color="#1E4636" />
+    <SolidColorBrush x:Key="SaugeTeinte" Color="#EAF2ED" />
+    <SolidColorBrush x:Key="Creux" Color="#F4F2EC" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource FontUi}" />
+      <Setter Property="FontSize" Value="12.67" />
+      <Setter Property="Foreground" Value="{StaticResource Encre}" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Identité -->
+    <Style Selector="TextBlock.lbl">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+    <Style Selector="TextBlock.val">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.nom">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.3" />
+    </Style>
+    <Style Selector="TextBlock.res-lbl">
+      <Setter Property="FontSize" Value="9.07" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.9" />
+      <Setter Property="Foreground" Value="{StaticResource SaugeFonce}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Tableau quadrillé : traits de 0,5 pt entre cellules, cadre de 1 pt -->
+    <Style Selector="Border.th">
+      <Setter Property="Padding" Value="8.3,6" />
+      <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
+      <Setter Property="BorderThickness" Value="0,0,0.67,0" />
+    </Style>
+    <Style Selector="Border.th TextBlock">
+      <Setter Property="FontSize" Value="9.6" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.3" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.th TextBlock.petit">
+      <Setter Property="FontSize" Value="8.53" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="LetterSpacing" Value="0.09" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+    <Style Selector="Border.th.gauche TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.td">
+      <Setter Property="Padding" Value="8.3,4.6" />
+      <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
+      <Setter Property="BorderThickness" Value="0,0,0.67,0" />
+    </Style>
+    <Style Selector="Border.tf">
+      <Setter Property="Padding" Value="8.3,4.6" />
+      <Setter Property="Background" Value="{StaticResource Creux}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
+      <Setter Property="BorderThickness" Value="0,0,0.67,0" />
+    </Style>
+    <Style Selector="Border.derniere">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.g">
+      <Setter Property="FontSize" Value="13.2" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.c">
+      <Setter Property="FontSize" Value="13.2" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.n">
+      <Setter Property="FontSize" Value="13.2" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,9,0" />
+    </Style>
+    <Style Selector="TextBlock.f">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.n.nc">
+      <Setter Property="LetterSpacing" Value="0.76" />
+      <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+    </Style>
+    <Style Selector="TextBlock.tf-th">
+      <Setter Property="FontSize" Value="9.87" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.59" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.pale">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Appréciations -->
+    <Style Selector="Border.bh">
+      <Setter Property="Padding" Value="11.3,5.3" />
+      <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
+      <Setter Property="BorderThickness" Value="0,0,0.67,0" />
+      <Setter Property="Background" Value="{StaticResource SaugeTeinte}" />
+    </Style>
+    <Style Selector="TextBlock.titre-bloc">
+      <Setter Property="FontSize" Value="9.6" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.58" />
+    </Style>
+    <Style Selector="TextBlock.case">
+      <Setter Property="FontSize" Value="11.8" />
+    </Style>
+    <Style Selector="TextBlock.case.coche">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.pied">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <!-- Une case ☐ / ☒ et son libellé (gras quand elle est cochée). -->
+    <DataTemplate DataType="vm:CaseACocher">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Panel Width="12.5" Height="12.5" VerticalAlignment="Center">
+          <Border Background="White" BorderBrush="{StaticResource Encre}" BorderThickness="1" />
+          <Path IsVisible="{Binding Cochee}" Data="M0.6,0.6 L11.9,11.9 M11.9,0.6 L0.6,11.9"
+                Stroke="{StaticResource Encre}" StrokeThickness="1.07" />
+        </Panel>
+        <TextBlock Classes="case" Classes.coche="{Binding Cochee}" Text="{Binding Libelle}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="9">
+
+    <!-- ① En-tête centré : lignes du modèle (organisme, type d'établissement), nom de l'école entre guillemets, coordonnées,
+         agrément. Le logo est posé à gauche. ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word. -->
+    <Border Grid.Row="0" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0,0,0.67" Padding="0,0,0,10">
+      <Panel>
+        <Panel x:Name="ZoneLogo" Width="68" Height="68" HorizontalAlignment="Left" VerticalAlignment="Top">
+          <Panel IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNull}}">
+            <Ellipse Fill="{StaticResource Creux}" Stroke="{StaticResource Pointille}" StrokeThickness="1.07" StrokeDashArray="3,2" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+              <TextBlock Text="LOGO" FontSize="10" FontWeight="Bold" LetterSpacing="1.4" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+              <TextBlock Text="de l'école" FontSize="7.73" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+          <Image Stretch="Uniform"
+                 Source="{Binding Entete.Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}"
+                 IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Panel>
+        <StackPanel HorizontalAlignment="Center" Margin="78,0" Spacing="2">
+          <ItemsControl ItemsSource="{Binding Entete.Lignes}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="14.5" FontWeight="SemiBold" LetterSpacing="1.2" TextAlignment="Center"
+                           HorizontalAlignment="Center" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock FontSize="22" FontWeight="Bold" LetterSpacing="3" Foreground="{StaticResource SaugeFonce}" TextAlignment="Center"
+                     HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0">
+            <Run Text="« " /><Run Text="{Binding Entete.NomEcole, Mode=OneWay}" /><Run Text=" »" />
+          </TextBlock>
+          <TextBlock Text="{Binding Entete.LigneDetails}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" TextAlignment="Center"
+                     HorizontalAlignment="Center" TextWrapping="Wrap"
+                     IsVisible="{Binding Entete.LigneDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding Entete.LigneAgrement}" FontSize="11" Foreground="{StaticResource EncrePale}" TextAlignment="Center"
+                     HorizontalAlignment="Center" TextWrapping="Wrap"
+                     IsVisible="{Binding Entete.AUneLigneAgrement}" />
+        </StackPanel>
+      </Panel>
+    </Border>
+
+    <!-- ② Titre -->
+    <StackPanel Grid.Row="1" HorizontalAlignment="Center">
+      <TextBlock Text="{Binding Titre}" FontSize="22" FontWeight="Bold" LetterSpacing="5" Foreground="{StaticResource SaugeFonce}"
+                 HorizontalAlignment="Center" />
+      <TextBlock Text="{Binding SousTitre}" FontSize="13" LetterSpacing="0.8" Foreground="{StaticResource EncrePale}"
+                 HorizontalAlignment="Center" Margin="0,2.5,0,0" />
+    </StackPanel>
+
+    <!-- ③ Identité (matricule, nom, prénom ; section, période, année) et les deux moyennes -->
+    <Border Grid.Row="2" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+      <Grid ColumnDefinitions="1.25*,1.15*,200">
+        <Grid Grid.Column="0" Margin="12,10" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
+              ColumnSpacing="12" RowSpacing="6" VerticalAlignment="Center">
+          <TextBlock Grid.Row="0" Grid.Column="0" Classes="lbl" Text="Matricule" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="val" Text="{Binding Identite.Matricule}" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Classes="lbl" Text="Nom" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="val nom" Text="{Binding Identite.Nom}" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Classes="lbl" Text="Prénom" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Classes="val nom" Text="{Binding Identite.Prenom}" />
+        </Grid>
+        <Border Grid.Column="1" BorderBrush="{StaticResource Trait}" BorderThickness="0.67,0,0,0">
+          <Grid Margin="12,10" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
+                ColumnSpacing="12" RowSpacing="6" VerticalAlignment="Center">
+            <TextBlock Grid.Row="0" Grid.Column="0" Classes="lbl" Text="Section" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Classes="val" Text="{Binding Identite.Classe}" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Classes="lbl" Text="Période" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="val" Text="{Binding Identite.Periode}" />
+            <TextBlock Grid.Row="2" Grid.Column="0" Classes="lbl" Text="Année scolaire" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="val" Text="{Binding Entete.AnneeScolaire}" />
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" BorderBrush="{StaticResource Encre}" BorderThickness="1.33,0,0,0" Background="{StaticResource SaugeTeinte}">
+          <Grid RowDefinitions="*,*">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="11.3,6">
+              <TextBlock Classes="res-lbl" Text="{Binding Tableau.LibelleMoyennePeriodeCourt}" />
+              <TextBlock Grid.Column="1">
+                <Run Text="{Binding Tableau.MoyennePeriode, Mode=OneWay}" FontSize="22" FontWeight="Bold" /><Run Text=" / 20" FontSize="11.33" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
+              </TextBlock>
+            </Grid>
+            <Border Grid.Row="1" BorderBrush="{StaticResource Trait}" BorderThickness="0,0.67,0,0">
+              <Grid ColumnDefinitions="*,Auto" Margin="11.3,6">
+                <TextBlock Classes="res-lbl" Text="MOYENNE ANNUELLE" />
+                <TextBlock Grid.Column="1">
+                  <Run Text="{Binding Tableau.MoyenneAnnuelle, Mode=OneWay}" FontSize="22" FontWeight="Bold" /><Run Text=" / 20" FontSize="11.33" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
+                </TextBlock>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- ④ Tableau des matières (colonnes de 330, 85, 145 px et le reste) -->
+    <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+      <StackPanel>
+        <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
+          <Grid ColumnDefinitions="330,85,145,*">
+            <Border Grid.Column="0" Classes="th gauche"><TextBlock Text="MATIÈRES" /></Border>
+            <Border Grid.Column="1" Classes="th"><TextBlock Text="COEFF." /></Border>
+            <Border Grid.Column="2" Classes="th">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Tableau.LibelleComposante1}" />
+                <TextBlock Classes="petit" Text="{Binding Tableau.SousTitreNotes}" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="3" Classes="th derniere">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="POINTS" />
+                <TextBlock Classes="petit" Text="moyenne × coeff." />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Tableau.Lignes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:LigneDocumentBulletin">
+              <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
+                <Grid ColumnDefinitions="330,85,145,*">
+                  <Border Grid.Column="0" Classes="td"><TextBlock Classes="g" Text="{Binding Discipline}" /></Border>
+                  <Border Grid.Column="1" Classes="td"><TextBlock Classes="c" Text="{Binding Coefficient}" /></Border>
+                  <Border Grid.Column="2" Classes="td"><TextBlock Classes="n" Classes.f="{Binding MoyenneNonClassee}" Classes.nc="{Binding MoyenneNonClassee}" Text="{Binding Moyenne}" /></Border>
+                  <Border Grid.Column="3" Classes="td derniere"><TextBlock Classes="n f" Text="{Binding Points}" /></Border>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Totaux : TOTAL, moyenne de la période avec son calcul, moyenne annuelle avec son calcul -->
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
+          <Grid ColumnDefinitions="330,85,145,*">
+            <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="TOTAL" /></Border>
+            <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.TotalCoefficients}" /></Border>
+            <Border Grid.Column="2" Classes="tf" />
+            <Border Grid.Column="3" Classes="tf derniere"><TextBlock Classes="n f" Text="{Binding Tableau.TotalPoints}" /></Border>
+          </Grid>
+        </Border>
+        <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
+          <Grid ColumnDefinitions="330,230,*">
+            <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.LibelleMoyennePeriode}" /></Border>
+            <Border Grid.Column="1" Classes="tf"><TextBlock Classes="pale" Text="{Binding Tableau.FormulePeriode}" /></Border>
+            <Border Grid.Column="2" Classes="tf derniere">
+              <Panel>
+                <TextBlock Classes="n f" IsVisible="{Binding Tableau.MoyennePeriodeConnue}">
+                  <Run Text="{Binding Tableau.MoyennePeriode, Mode=OneWay}" /><Run Text=" /20" FontSize="10.67" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
+                </TextBlock>
+                <TextBlock Classes="n" Text="—" Foreground="{StaticResource EncrePale}" IsVisible="{Binding !Tableau.MoyennePeriodeConnue}" />
+              </Panel>
+            </Border>
+          </Grid>
+        </Border>
+        <Grid ColumnDefinitions="330,230,*">
+          <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.LibelleMoyenneAnnuelle}" /></Border>
+          <Border Grid.Column="1" Classes="tf"><TextBlock Classes="pale" Text="{Binding Tableau.FormuleAnnuelle}" /></Border>
+          <Border Grid.Column="2" Classes="tf derniere">
+            <Panel>
+              <TextBlock Classes="n f" IsVisible="{Binding Tableau.MoyenneAnnuelleConnue}">
+                <Run Text="{Binding Tableau.MoyenneAnnuelle, Mode=OneWay}" /><Run Text=" /20" FontSize="10.67" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
+              </TextBlock>
+              <TextBlock Classes="n" Text="—" Foreground="{StaticResource EncrePale}" IsVisible="{Binding !Tableau.MoyenneAnnuelleConnue}" />
+            </Panel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Légende, collée sous le tableau -->
+    <TextBlock Grid.Row="4" Margin="0,-6.8,0,0" FontSize="9.6" Foreground="{StaticResource EncrePale}" TextWrapping="Wrap">
+      <Run Text="{Binding Tableau.Legende.Debut, Mode=OneWay}" /><Run Text="{Binding Tableau.Legende.Gras, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource EncreDouce}" /><Run Text="{Binding Tableau.Legende.Fin, Mode=OneWay}" />
+    </TextBlock>
+
+    <!-- ⑤ Appréciations (conduite, travail, décision, observation) et cachet ; occupe le reste de la page -->
+    <Border Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" MinHeight="230">
+      <Grid ColumnDefinitions="1.9*,*">
+        <DockPanel Grid.Column="0">
+          <Border DockPanel.Dock="Top" Classes="bh" BorderThickness="0,0,0.67,0.67">
+            <TextBlock Classes="titre-bloc" Text="APPRÉCIATIONS" />
+          </Border>
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0.67">
+            <Grid ColumnDefinitions="104,*">
+              <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0" Padding="11.3,0"><TextBlock Classes="titre-bloc" Text="CONDUITE" /></Border>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Blocs.ConduiteComplete}" Margin="11.3,9">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+          </Border>
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0.67">
+            <Grid ColumnDefinitions="104,*">
+              <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0" Padding="11.3,0"><TextBlock Classes="titre-bloc" Text="TRAVAIL" /></Border>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Blocs.Travail}" Margin="11.3,9">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+          </Border>
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0.67">
+            <Grid ColumnDefinitions="104,*">
+              <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0" Padding="11.3,0"><TextBlock Classes="titre-bloc" Text="DÉCISION" /></Border>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Blocs.Observations}" Margin="11.3,9">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+          </Border>
+          <Grid ColumnDefinitions="104,*">
+            <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0" Padding="11.3,10" VerticalAlignment="Stretch">
+              <TextBlock Classes="titre-bloc" Text="OBSERVATION" VerticalAlignment="Top" />
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding Signatures.AppreciationChef}" Margin="11.3,9" FontSize="13.2" LineHeight="19"
+                       TextWrapping="Wrap" VerticalAlignment="Top" />
+          </Grid>
+        </DockPanel>
+        <Border Grid.Column="1">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Classes="bh" BorderThickness="0,0,0,0.67" BorderBrush="{StaticResource Trait}">
+              <TextBlock Classes="titre-bloc" Text="CACHET ET SIGNATURE" />
+            </Border>
+            <StackPanel DockPanel.Dock="Bottom" Margin="14,0,14,10">
+              <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" />
+              <TextBlock Text="{Binding Signatures.Nom}" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" />
+              <TextBlock Text="{Binding Signatures.Fonction}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+            <Grid x:Name="ZoneCachet" Width="158.7" Height="158.7" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+                <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+                <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- ⑥ Pied de page -->
+    <Border Grid.Row="6" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <TextBlock Grid.Column="0" Classes="pied" Text="{Binding Pied.FaitA}" />
+        <TextBlock Grid.Column="1" Classes="pied" Text="{Binding Pied.Version}" />
+        <TextBlock Grid.Column="2" Classes="pied" Text="{Binding Pied.Page}" HorizontalAlignment="Right" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

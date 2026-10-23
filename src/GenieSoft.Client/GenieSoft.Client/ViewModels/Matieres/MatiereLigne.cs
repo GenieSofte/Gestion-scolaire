@@ -1,6 +1,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Utilitaires;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
@@ -77,13 +78,24 @@ public partial class MatiereLigne : ObservableObject
     public bool EstArchivee => EstSupprime;
     public string StatutLibelle => EstSupprime ? "Archivée" : "Active";
 
+    /// <summary>Place de la matière sur le bulletin (RAPPORT.md §119), son groupe de sous-total et sa nature (ordinaire, EPS, conduite…).</summary>
+    public int OrdreBulletin { get; }
+
+    public string? GroupeBulletin { get; }
+
+    public NatureMatiere Nature { get; }
+
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public MatiereLigne(
         Guid id, string nom, string? code, string cyclesAffiche, string coefficientAffiche,
-        int nombreEnseignants, int nombreClasses, bool estSupprime = false)
+        int nombreEnseignants, int nombreClasses, bool estSupprime = false,
+        int ordreBulletin = 0, string? groupeBulletin = null, NatureMatiere nature = NatureMatiere.Normale)
     {
+        OrdreBulletin = ordreBulletin;
+        GroupeBulletin = groupeBulletin;
+        Nature = nature;
         Id = id;
         Nom = nom;
         Code = code;

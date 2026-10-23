@@ -84,6 +84,36 @@ public sealed class PousserChangementsHandler
         // gardées par la même permission session_examen.creer (même famille d'opération :
         // constituer/étendre la liste de candidats).
         ["candidatexamen"] = ["session_examen.creer"],
+
+        // Point 3.2, lot 7 (2026-10-23, RAPPORT.md §125) : les tables dont le Service*Local gardait déjà son chemin côté client et que
+        // les lots 1 à 6 n'avaient pas revalidées côté serveur — réaudité une à une dans le code des services (chaque création n'a
+        // qu'une seule permission possible).
+        ["anneescolaire"] = ["annee_scolaire.creer"],
+        ["periodenotation"] = ["periode_notation.creer"],
+        ["filiere"] = ["filiere.creer"],
+        ["niveauclasse"] = ["niveau_classe.creer"],
+        ["typeevaluation"] = ["type_evaluation.creer"],
+        ["statuteleve"] = ["statut_eleve.creer"],
+        ["statutenseignant"] = ["statut_enseignant.creer"],
+        ["typefiliere"] = ["type_filiere.creer"],
+        ["typefrais"] = ["type_frais.creer"],
+        ["periodefrais"] = ["periode_frais.creer"],
+        ["grilletarifaire"] = ["grille_tarifaire.creer"],
+        ["tuteur"] = ["tuteur.creer"],
+        ["elevetuteur"] = ["eleve_tuteur.creer"],
+        ["etablissementcycleactif"] = ["etablissement_cycle.creer"],
+        ["etablissementtypeenseignementactif"] = ["etablissement_type_enseignement.creer"],
+        ["note"] = ["note.creer"],
+        ["evaluation"] = ["evaluation.creer"],
+        // Conseil de classe et modèles de bulletin (§119, §121) : leurs services réutilisent des droits existants — la décision du
+        // conseil exige bulletin.generer, les appréciations de matière note.creer, les modèles gabarit_bulletin.creer. Une ligne est
+        // créée ou modifiée par le même enregistrement, donc la même permission dans les deux tableaux.
+        ["decisionconseilclasse"] = ["bulletin.generer"],
+        ["appreciationmatiere"] = ["note.creer"],
+        ["gabaritbulletin"] = ["gabarit_bulletin.creer"],
+        // Volontairement absents : eleve et enseignant (CreerEleveAsync, CreerEnseignantAsync et l'import n'ont aucun garde côté client,
+        // il n'existe pas de permission « eleve.creer » ni « enseignant.creer » : aucune permission ne pourrait satisfaire une
+        // création légitime), enseignantmatiere (créée par ces mêmes chemins), presence et paiement/recu (aucun garde côté client).
     };
 
     private static readonly IReadOnlyDictionary<string, string[]> PermissionsModificationParTable = new Dictionary<string, string[]>
@@ -113,6 +143,34 @@ public sealed class PousserChangementsHandler
         // après création (retire l'ancien titulaire lors d'un changement) — même permission que
         // la création, voir ArchiverAffectationEnseignantHandler/AffectationsEnseignantsController.
         ["affectationenseignant"] = ["affectation_enseignant.creer"],
+
+        // Point 3.2, lot 7 (2026-10-23, RAPPORT.md §125). Chaque ensemble est un OR qui reprend TOUS les chemins locaux qui modifient la
+        // table, y compris les effets en cascade d'un autre service — la raison pour laquelle l'audit s'est fait une table à la fois.
+        ["anneescolaire"] = ["annee_scolaire.modifier", "annee_scolaire.archiver"],
+        // Archiver une année scolaire archive aussi ses périodes de notation (ServiceAnneesScolairesLocal.ArchiverAsync).
+        ["periodenotation"] = ["periode_notation.modifier", "periode_notation.archiver", "annee_scolaire.archiver"],
+        ["filiere"] = ["filiere.modifier", "filiere.archiver"],
+        // « Choisir le modèle de bulletin d'un niveau » (ServiceModelesBulletinLocal) écrit sur le niveau, sous gabarit_bulletin.creer.
+        ["niveauclasse"] = ["niveau_classe.modifier", "niveau_classe.archiver", "gabarit_bulletin.creer"],
+        ["typeevaluation"] = ["type_evaluation.modifier", "type_evaluation.archiver"],
+        // Renommer exige la permission de création, archiver et restaurer celle d'archivage.
+        ["typefrais"] = ["type_frais.creer", "type_frais.archiver"],
+        ["periodefrais"] = ["periode_frais.creer", "periode_frais.archiver"],
+        // Archiver un type de frais ou une période de frais archive aussi ses tarifs (ServiceTypesFraisLocal, ServicePeriodesFraisLocal).
+        ["grilletarifaire"] = ["grille_tarifaire.modifier", "grille_tarifaire.archiver", "type_frais.archiver", "periode_frais.archiver"],
+        // Modifier ou changer le statut d'un élève ; modifier ou désactiver un enseignant (leur création n'a aucun garde côté client).
+        ["eleve"] = ["eleve.modifier", "eleve.changer_statut"],
+        ["enseignant"] = ["enseignant.modifier", "enseignant.desactiver"],
+        // Une note se modifie par la modification directe, par la saisie d'une classe entière (note.creer, qui met à jour une note existante) et
+        // par la neutralisation, réservée à la direction une fois l'évaluation verrouillée (evaluation.valider : ServiceChoixNotesLocal).
+        ["note"] = ["note.modifier", "note.creer", "evaluation.valider"],
+        // Modifier, soumettre, valider une évaluation ; l'annuler ou la rétablir relève de la modification ou, une fois soumise, de la direction.
+        ["evaluation"] = ["evaluation.modifier", "evaluation.soumettre", "evaluation.valider"],
+        ["decisionconseilclasse"] = ["bulletin.generer"],
+        ["appreciationmatiere"] = ["note.creer"],
+        ["gabaritbulletin"] = ["gabarit_bulletin.creer"],
+        // statuteleve, statutenseignant, typefiliere, tuteur, elevetuteur, etablissementcycleactif, etablissementtypeenseignementactif : absents
+        // — aucun service local ne les modifie après création (confirmé par l'audit du lot 7), même raisonnement que ci-dessous.
         // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
         // Service*Local ne modifie ces lignes après création (confirmé lots 1-5), donc aucune
         // permission ne pourrait jamais satisfaire une Modification poussée sur ces tables. Les y

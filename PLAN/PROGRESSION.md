@@ -97,9 +97,13 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Point 3.2 de l'audit est maintenant intégralement traité (lots 1 à 6).**
 
-### Lot 7 (futur, hors scope immédiat)
+### Lot 7 — Revalidation serveur des tables restantes — ✅ Terminé (2026-10-23, non commité)
 
-Étendre la revalidation serveur du lot 6 aux ~19 services déjà conformes côté client avant ce chantier (Eleve, Enseignant, Note, Evaluation, AnneeScolaire, Filiere, NiveauClasse, PeriodeNotation, TypeEvaluation, StatutEleve, StatutEnseignant, TypeFiliere, TypeFrais, PeriodeFrais, GrilleTarifaire…) — même mécanisme, juste plus de lignes dans les deux tableaux de `PousserChangementsHandler`, après avoir réaudité chacune une à une.
+**Fait** : `PousserChangementsHandler` revalide maintenant 20 tables en création et 15 en modification de plus (AnneeScolaire, PeriodeNotation, Filiere, NiveauClasse, TypeEvaluation, StatutEleve, StatutEnseignant, TypeFiliere, TypeFrais, PeriodeFrais, GrilleTarifaire, Tuteur, EleveTuteur, cycles et types d'enseignement actifs, Note, Evaluation, DecisionConseilClasse, AppreciationMatiere, GabaritBulletin, Eleve, Enseignant). Audit table par table dans RAPPORT.md §125, y compris les **effets en cascade** : archiver une année archive ses périodes, archiver un type/une période de frais archive ses tarifs, choisir un modèle de bulletin écrit sur le niveau.
+
+**Volontairement non revalidées** : création d'élève et d'enseignant (aucun chemin local gardé), `enseignantmatiere`, `presence`, `paiement`, `recu`, et les tables qu'aucun service local ne modifie après création.
+
+**Tests** : `PousserChangementsHandlerLot7Tests` (créations par table, modifications par table, cascades, tables non gardées). Quatre anciens tests de `PousserChangementsHandlerTests` reçoivent désormais les permissions qu'ils omettaient.
 
 ---
 
@@ -299,7 +303,7 @@ L'hôte de modale (`MainView.axaml`) n'imposait aucune contrainte de hauteur —
 
 **Commit** : `c2b2f3c`.
 
-**Reste à faire (Point 13)** : refonte UI de "Enregistrer un paiement" (voir ci-dessus).
+**Reste à faire (Point 13)** : refonte UI de "Enregistrer un paiement" — faite le 2026-10-23, voir la section « Point 13.1 — écran « Enregistrer un paiement » » plus bas et `RAPPORT.md` §123.
 
 ## Point 13.2 — Finance : traçabilité/historique des assignations — ✅ Terminé (2026-10-19)
 
@@ -375,9 +379,55 @@ L'hôte de modale (`MainView.axaml`) n'imposait aucune contrainte de hauteur —
 
 Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse`) : volume horaire de la semaine et jours occupés. Restent du Point 7.1 : carte « Alertes » (aucune source d'alertes dans le projet) et flèche de retour inerte. Voir `RAPPORT.md` §118.4.
 
+## Point 2, lot 2 — Modèles de bulletin gérables, « Formation professionnelle », modèle par niveau — ✅ Terminé (2026-10-22, non commité)
+
+- Un modèle = un gabarit avec une **définition typée** (versionnée, archivable). Choix : modèle du niveau → défaut de l'établissement → défaut GénieSchool → modèle intégré (`ChoixModeleBulletin`, le même pour l'aperçu du poste et le serveur).
+- Écran **Paramètres académiques → Bulletins** : dupliquer, modifier (nouvelle version si un bulletin validé l'utilise), utiliser par défaut, retirer, choisir le modèle de chaque niveau. Réservé au droit `gabarit_bulletin.creer`.
+- Page A4 et Word du modèle « Formation professionnelle » d'après la maquette validée.
+- Migration `AjoutModelesBulletinEtCategories` (serveur + poste) : catégories des types d'évaluation, nature/ordre/groupe des matières, définition des modèles, modèle par niveau.
+- Changement : plus de refus « aucun gabarit par défaut » — sans modèle, le modèle intégré s'applique.
+- Détail et tests : `RAPPORT.md` §119.
+
+## Point 2, lot 5 (2.5) — Neutraliser une note, annuler une évaluation — ✅ Terminé (2026-10-22, non commité)
+
+- Neutraliser une note (motif obligatoire, réversible, barrée, ne compte plus) et annuler une évaluation (motif obligatoire, à tout statut, réversible) : **jamais de suppression**, tracé au journal des notes / d'audit dans la même sauvegarde.
+- Droits : l'enseignant avant le verrouillage, la direction ensuite. Plus aucune saisie sur une évaluation annulée ni sur une note neutralisée.
+- Exclus des calculs : synthèses du serveur, aperçu du bulletin du poste, résumé de l'écran de saisie.
+- Migration `AjoutNeutralisationEtAnnulation` (serveur + poste).
+- **Limites** : pas d'endpoint HTTP ; portails et fiche élève ne tiennent pas encore compte de l'état ; rattrapage, N meilleures notes, sélection figée, validation avec code de vérification et blocage impayé non faits. Détail : `RAPPORT.md` §120.
+- Tests Application remis d'aplomb (ils ne compilaient plus depuis le lot 2).
+
+## Point 2, lot 4 — Conseil de classe — ✅ Terminé (2026-10-23, non commité)
+
+- Par classe et période : conduite, travail, distinction, décision et appréciation générale de chaque élève, plus une appréciation par matière. Motif obligatoire (10 à 300 caractères) quand distinction ou décision s'écartent de la proposition du moteur.
+- Écran : bouton « Conseil de classe » de l'onglet Bulletins de « Notes & bulletins » ; modale à deux onglets (Décisions, Appréciations).
+- Le bulletin (aperçu, PDF, Word) montre le choix du conseil à la place des propositions et l'appréciation de l'enseignant à la place de la suggestion du modèle.
+- Droits existants réutilisés (`bulletin.generer`, `note.creer`) ; une entrée d'audit par ligne créée ou modifiée ; tables synchronisées, pas d'endpoint HTTP.
+- Migration `AjoutConseilDeClasse` (serveur + poste).
+- **Limites** : pas de droits fins ni de restriction par matière d'enseignant, pas de validation figée / code de vérification / blocage impayé, portails et fiche élève non adaptés, écran non lancé réellement. Détail et résultats : `RAPPORT.md` §121.
+
+## Point 2, impression des bulletins — ✅ Terminé (2026-10-23, non commité)
+
+- Bouton « Imprimer » (écran Bulletin) et « Imprimer tous les bulletins » (Notes & bulletins › Bulletins) : le PDF de l'export est déposé dans un dossier temporaire (nettoyé après un jour) et ouvert dans le lecteur PDF du système, qui imprime.
+- **Limites** : dépend d'un lecteur PDF installé ; PDF seulement ; pas de validation/figement ni de blocage impayé ; ouverture réelle non testée. Détail : `RAPPORT.md` §122.
+
+## Point 13.1 — écran « Enregistrer un paiement » (paiement groupé) — ✅ Terminé (2026-10-23, non commité)
+
+- La modale devient une **liste à cocher** des échéances au solde non nul (la plus ancienne d'abord, la première cochée), avec le **montant de chaque ligne** (solde ou paiement partiel), « Tout cocher », le **total à encaisser** et une pastille « En retard ». « Modifier » est sur chaque ligne.
+- Un paiement et un **reçu par échéance** (numéro de base + « -1 », « -2 »…) ; une échéance = l'appel d'avant, plusieurs = `POST /api/paiements/lot` (tout ou rien).
+- **Limites** : pas de répartition automatique d'un montant reçu ; pas de reçu unique pour le lot (à voir au Point 14.5) ; le service local ne contrôle pas `paiement.creer`. Capture : `PLAN/Finance/rendu-enregistrer-paiement.png`. Détail et tests : `RAPPORT.md` §123.
+
+## Point 14 — Documents : Attestation supprimée, reçu et certificat de scolarité en PDF et Word — ✅ Terminé (2026-10-23, non commité)
+
+- **14.3** : « Attestation » retirée (enum, filtre, modale de génération) ; les anciens documents `attestation_scolarite` restent visibles, comme certificats.
+- **14.5 — Reçu** : page A4 dynamique (logo, nom, coordonnées et signataire de Paramètres › Identité ; plus aucun littéral en dur), bandeau « annulé », « Exporter » PDF/Word et « Imprimer ».
+- **14.4 — Certificat de scolarité** : texte écrit d'après l'élève, sa classe, l'année et l'établissement (accords né/née…), refusé pour un élève sans inscription ; PDF, Word et impression depuis l'écran Certificat et depuis la ligne « Certificat » de l'écran Documents.
+- Un seul moteur d'export (celui du bulletin) pour les trois documents. Captures : `PLAN/Documents/`.
+- **Limites** : un reçu par échéance pour un paiement groupé ; cachet = emplacement à tamponner ; carte scolaire toujours en texte. Détail et tests : `RAPPORT.md` §124.
+
 ## Autres points de l'audit (Points 4, 5.1, 9.2, 14)
 
-⏳ **Reste** : Point 4 (bloqué sur Q4), Point 3.1 B (bloqué sur Q3), Point 5.1 (bloqué sur Q5), Q6, Point 2 lots 2-3 et mode de moyenne finale, Point 14, Point 9.2 (aucun correctif requis). Les Points 7.1 (EDT), 7.2, 7.4, 8.1 et 8.3 à 8.6 sont traités ci-dessus.
+⏳ **Reste** : Point 4 (bloqué sur Q4), Point 3.1 B (bloqué sur Q3), Point 5.1 (bloqué sur Q5), Q6, Point 2 : mode de moyenne finale (le conseil de classe §121 et l'impression §122 sont faits), Point 9.2 (aucun correctif requis). Les Points 7.1 (EDT), 7.2, 7.4, 8.1 et 8.3 à 8.6 sont traités ci-dessus.
 
 *(Texte d'origine de ce paragraphe, daté du 2026-10-20, conservé pour l'historique :)* ⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité, 7.1 présence/appel traités ; reste 7.1 Emploi du temps (bloqué sur Point 8), 7.2, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 (traité intégralement — 13.1 assignation multi-périodes/paiement groupé backend, UI de "Enregistrer un paiement" différée ; 13.2 traçabilité, périmètre simplifié) → Point 2 (lot 1 traité — rendu piloté par gabarit ; reste lots 2-3 et le mode de moyenne finale) → Point 14.
 

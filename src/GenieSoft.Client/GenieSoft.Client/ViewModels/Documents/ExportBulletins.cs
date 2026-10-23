@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Documents;
@@ -31,17 +29,21 @@ public sealed record ExportBulletins(
 
     /// <summary>« Le bulletin de SOULEY Ibrahim est enregistré : bulletin-….pdf. », ou « Les 28 bulletins de 6ème A sont
     /// enregistrés : … », complété des élèves absents de l'export.</summary>
-    public string MessageConfirmation(string nomFichier)
+    public string MessageConfirmation(string nomFichier) =>
+        AvecElevesAbsents($"{Sujet} {(Pages.Count > 1 ? "sont enregistrés" : "est enregistré")} : {nomFichier}.");
+
+    /// <summary>« Le bulletin de SOULEY Ibrahim est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P). »
+    /// L'application ne parle pas à l'imprimante : le lecteur PDF du système s'en charge (RAPPORT.md §122).</summary>
+    public string MessageImpression() => AvecElevesAbsents(
+        $"{Sujet} {(Pages.Count > 1 ? "sont ouverts" : "est ouvert")} dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P).");
+
+    private string AvecElevesAbsents(string message) => ElevesAbsents.Count switch
     {
-        var message = $"{Sujet} {(Pages.Count > 1 ? "sont enregistrés" : "est enregistré")} : {nomFichier}.";
-        return ElevesAbsents.Count switch
-        {
-            0 => message,
-            1 => $"{message} {ElevesAbsents[0]} n'y figure pas : cet élève n'est plus inscrit dans la classe.",
-            _ => $"{message} {ElevesAbsents.Count} élèves n'y figurent pas, car ils ne sont plus inscrits dans la classe : "
-                 + $"{string.Join(", ", ElevesAbsents)}.",
-        };
-    }
+        0 => message,
+        1 => $"{message} {ElevesAbsents[0]} n'y figure pas : cet élève n'est plus inscrit dans la classe.",
+        _ => $"{message} {ElevesAbsents.Count} élèves n'y figurent pas, car ils ne sont plus inscrits dans la classe : "
+             + $"{string.Join(", ", ElevesAbsents)}.",
+    };
 
     /// <summary>Le bulletin d'un seul élève : « bulletin-souley-ibrahim-semestre-1-2025-2026.pdf ».</summary>
     public static ExportBulletins PourEleve(FormatExportBulletin format, DocumentBulletin page, string periode)
@@ -76,19 +78,8 @@ public sealed record ExportBulletins(
 
     /// <summary>Nom de fichier sans accent ni espace (même convention que les autres exports de l'application), accepté par
     /// tous les systèmes et les messageries.</summary>
-    private static string NommerFichier(FormatExportBulletin format, params string[] parties)
-    {
-        var builder = new StringBuilder();
-        foreach (var caractere in string.Join(' ', parties).Normalize(NormalizationForm.FormD).ToLowerInvariant())
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(caractere) == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsAsciiLetterOrDigit(caractere)) builder.Append(caractere);
-            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
-        }
-
-        var nom = builder.ToString().Trim('-');
-        return $"{(nom.Length > 0 ? nom : "bulletins")}.{(format == FormatExportBulletin.Pdf ? "pdf" : "docx")}";
-    }
+    private static string NommerFichier(FormatExportBulletin format, params string[] parties) =>
+        ExportDocuments.NommerFichier(string.Join(' ', parties), format == FormatExportBulletin.Pdf ? "pdf" : "docx");
 }
 
 /// <summary>Ce qu'un écran fait voir pendant et après un export : l'avancement, puis la confirmation ou l'échec (RAPPORT.md

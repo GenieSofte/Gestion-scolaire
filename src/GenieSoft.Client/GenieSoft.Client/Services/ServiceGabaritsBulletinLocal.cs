@@ -18,6 +18,6 @@ public sealed class ServiceGabaritsBulletinLocal : IGabaritBulletinRepository
 
         return gabarits.Select(g => new GabaritBulletinApiDto(
             g.Id, g.Nom, g.EnteteHtml, g.PiedPageHtml, g.ConfigurationMisePage, g.ParDefaut, g.Systeme,
-            g.EtablissementId, g.ValidationAvantPublication)).ToList();
+            g.EtablissementId, g.ValidationAvantPublication, g.Definition, g.Version, g.Famille, g.Archive)).ToList();
     }
 }

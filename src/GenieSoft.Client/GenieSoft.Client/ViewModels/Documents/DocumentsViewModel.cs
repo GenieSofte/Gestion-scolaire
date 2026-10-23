@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>Option du filtre de type (ComboBox de la barre d'outils) — "Tous
-/// les types" (Valeur nulle) ou l'un des cinq <see cref="TypeDocument"/>.</summary>
+/// les types" (Valeur nulle) ou l'un des quatre <see cref="TypeDocument"/>.</summary>
 public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 
 /// <summary>
@@ -30,7 +30,7 @@ public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 /// Bulletins publiés (GET /api/bulletins, filtrés sur Statut == Publie — un
 /// brouillon n'est pas encore un document), et Documents générés
 /// (GET /api/documents-generes, nouveau ServiceDocumentsGeneres) pour les
-/// attestations/certificats/cartes scolaires. "Générer un document" ouvre une
+/// certificats/cartes scolaires. "Générer un document" ouvre une
 /// modale qui enregistre réellement l'évènement (POST /api/documents-generes)
 /// puis, comme l'endpoint ne produit aucun fichier (CheminFichier n'est
 /// jamais renseigné côté serveur), "Télécharger" reconstruit un vrai fichier
@@ -42,7 +42,7 @@ public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 /// impression réelle n'existe dans ce projet, même politique que partout
 /// ailleurs dans ce chantier).
 /// </summary>
-public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
+public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISuiviExportBulletins
 {
     /// <summary>Taille de page de LignesAffichees — la liste complète est déjà chargée en mémoire
     /// (offline-first), paginer n'est qu'une découpe locale — même convention que
@@ -57,10 +57,14 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     private readonly IPeriodeNotationRepository _servicePeriodes;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IDocumentGenereRepository _serviceDocumentsGeneres;
+    private readonly IEtablissementRepository _serviceEtablissement;
 
     private static readonly Dictionary<string, TypeDocument> _typesGeneresConnus = new()
     {
-        ["attestation_scolarite"] = TypeDocument.Attestation,
+        // Le type « Attestation » n'existe plus (Point 14.3, RAPPORT.md §124) : les documents déjà générés avec l'ancien code restent
+        // visibles, comme des certificats, plutôt que de disparaître en silence de l'écran (et un poste pas encore mis à jour peut en
+        // synchroniser de nouveaux). Plus aucun écran n'en crée.
+        ["attestation_scolarite"] = TypeDocument.Certificat,
         ["certificat_scolarite"] = TypeDocument.Certificat,
         ["carte_scolaire"] = TypeDocument.CarteScolaire,
     };
@@ -128,6 +132,13 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string? MessageErreurAction { get; set; }
 
+    /// <summary>« Création du PDF… » pendant l'export d'un certificat ; null quand il est fini (RAPPORT.md §124).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstExportEnCours))]
+    public partial string? AvancementExport { get; set; }
+
+    public bool EstExportEnCours => AvancementExport is not null;
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
@@ -136,7 +147,6 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         new("Tous les types", null),
         new("Bulletins", TypeDocument.Bulletin),
         new("Reçus", TypeDocument.Recu),
-        new("Attestations", TypeDocument.Attestation),
         new("Certificats", TypeDocument.Certificat),
         new("Cartes scolaires", TypeDocument.CarteScolaire),
     ];
@@ -183,14 +193,16 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     public DocumentsViewModel()
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>())
     {
     }
 
     public DocumentsViewModel(
         IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
         IRecuRepository serviceRecus, IBulletinRepository serviceBulletins, IPeriodeNotationRepository servicePeriodes,
-        IAnneeScolaireRepository serviceAnneesScolaires, IDocumentGenereRepository serviceDocumentsGeneres)
+        IAnneeScolaireRepository serviceAnneesScolaires, IDocumentGenereRepository serviceDocumentsGeneres,
+        IEtablissementRepository serviceEtablissement)
     {
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
@@ -200,6 +212,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         _servicePeriodes = servicePeriodes;
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceDocumentsGeneres = serviceDocumentsGeneres;
+        _serviceEtablissement = serviceEtablissement;
 
         _ = ChargerDonneesInitialesAsync();
     }
@@ -426,7 +439,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    /// <summary>"Supprimer" (Attestation/Certificat/CarteScolaire uniquement, voir
+    /// <summary>"Supprimer" (Certificat/CarteScolaire uniquement, voir
     /// DocumentLigne.EstTelechargeable) : suppression définitive avec confirmation, jamais pour un
     /// Reçu/Bulletin (gérés depuis leur module d'origine — Finances/Notes, voir la remarque de tête
     /// de ce fichier). Même mécanisme que MatieresListeViewModel.ArchiverAsync.</summary>
@@ -468,7 +481,8 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    /// <summary>"Télécharger" d'une ligne Attestation/Certificat/CarteScolaire :
+    /// <summary>"Télécharger" d'une ligne CarteScolaire (le certificat de scolarité
+    /// s'exporte en PDF ou en Word, voir <see cref="PreparerExportCertificatAsync"/>) :
     /// reconstruit un vrai fichier texte à partir des données réelles de
     /// l'élève — aucun fichier n'est stocké côté serveur (CheminFichier n'est
     /// jamais renseigné), donc rien à récupérer, tout à reconstruire ici. Le
@@ -476,15 +490,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     /// séparation que FinancesViewModel.ConstruireExportCsv).</summary>
     public (string NomFichier, byte[] Contenu) ConstruireDocumentTexte(DocumentLigne ligne)
     {
-        var corps = ligne.Type switch
-        {
-            TypeDocument.Attestation =>
-                $"Nous soussignés certifions que :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}\n\nest régulièrement inscrit(e) et scolarisé(e) dans notre établissement.",
-            TypeDocument.Certificat =>
-                $"Nous soussignés certifions que :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}\n\na été régulièrement scolarisé(e) dans notre établissement.",
-            _ =>
-                $"Carte scolaire délivrée à :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}",
-        };
+        var corps = $"Carte scolaire délivrée à :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}";
 
         var builder = new StringBuilder();
         builder.AppendLine(ligne.TypeLibelle.ToUpperInvariant());
@@ -496,6 +502,60 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 
         var nomFichier = $"{Slugifier(ligne.TypeLibelle)}-{Slugifier(ligne.NomEleve)}.txt";
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    /// <summary>« Télécharger » (PDF ou Word) ou « Imprimer » d'une ligne Certificat (Point 14.4, RAPPORT.md §124) : écrit le certificat de scolarité
+    /// de l'élève de la ligne, par le même moteur que le bulletin. Le certificat n'est jamais stocké : il est refait à la demande, d'après l'identité
+    /// de l'établissement et l'inscription la plus récente de l'élève. Null quand il ne peut pas être établi (élève introuvable, plus aucune
+    /// inscription, panne) : la raison est alors dans <see cref="MessageErreurAction"/>.</summary>
+    public async Task<ExportCertificat?> PreparerExportCertificatAsync(DocumentLigne ligne, FormatExportBulletin format)
+    {
+        MessageErreurAction = null;
+        MessageConfirmation = null;
+        try
+        {
+            var eleve = _eleves.FirstOrDefault(e => e.Id == ligne.EleveId);
+            if (eleve is null)
+            {
+                MessageErreurAction = "Cet élève est introuvable : son certificat de scolarité ne peut pas être établi.";
+                return null;
+            }
+
+            var (classe, annee) = InscriptionDocument.Recente(eleve.Id, _inscriptions, _classesParId.Values, _anneesParId.Values);
+            if (classe is null)
+            {
+                MessageErreurAction = $"{eleve.Prenom} {eleve.Nom} n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi.";
+                return null;
+            }
+
+            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
+            var document = ConstructeurDocumentCertificat.Construire(new EntreeDocumentCertificat(eleve, classe, annee, etablissement, DateTime.Today));
+            return ExportDocuments.PourCertificat(format, document);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageErreurAction = ex.Message;
+            return null;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreurAction = TraducteurErreurs.VersMessageHumain(ex);
+            return null;
+        }
+    }
+
+    public void SignalerAvancement(string? avancement) => AvancementExport = avancement;
+
+    public void ConfirmerExport(string message)
+    {
+        MessageErreurAction = null;
+        MessageConfirmation = message;
+    }
+
+    public void SignalerEchecExport(string message)
+    {
+        MessageConfirmation = null;
+        MessageErreurAction = message;
     }
 
     /// <summary>Barre de sélection groupée, "Télécharger" : construit un vrai
@@ -517,7 +577,6 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 
     private static (string Titre, string Initiales) LibelleEtInitiales(TypeDocument type) => type switch
     {
-        TypeDocument.Attestation => ("Attestation de scolarité", "AT"),
         TypeDocument.Certificat => ("Certificat de scolarité", "CE"),
         TypeDocument.CarteScolaire => ("Carte scolaire", "CA"),
         _ => ("Document", "DO"),

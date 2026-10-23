@@ -30,6 +30,8 @@ public sealed class CreerNoteHandler : IRequestHandler<CreerNoteCommand, Guid>
             throw new RessourceReferenceeIntrouvableException("évaluation");
         if (evaluation.Statut == StatutEvaluation.Validee)
             throw new DomainException("Impossible d'ajouter une note à une évaluation déjà validée.");
+        if (ReglesNote.ErreurEvaluationModifiable(evaluation.Statut, evaluation.Nom, evaluation.Annulee) is { } evaluationAnnulee)
+            throw new DomainException(evaluationAnnulee);
 
         ReglesNote.Valider(request.Valeur, request.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 

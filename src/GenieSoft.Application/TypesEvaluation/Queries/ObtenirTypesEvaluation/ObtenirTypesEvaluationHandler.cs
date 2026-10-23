@@ -13,7 +13,7 @@ public sealed class ObtenirTypesEvaluationHandler : IRequestHandler<ObtenirTypes
     {
         var types = await _typesEvaluation.ObtenirTousAsync(request.EtablissementId, ct);
         return types
-            .Select(t => new TypeEvaluationDto(t.Id, t.Code, t.Libelle, t.Systeme))
+            .Select(t => new TypeEvaluationDto(t.Id, t.Code, t.Libelle, t.Systeme, t.Categorie))
             .ToList();
     }
 }

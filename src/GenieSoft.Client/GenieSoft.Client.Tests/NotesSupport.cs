@@ -51,6 +51,7 @@ internal sealed class BancNotes
     public FauxChangementsNotes Changements { get; } = new();
     public FauxBulletinsNotes Bulletins { get; }
     public FausseSynthesesNotes Syntheses { get; } = new();
+    public FauxChoixNotes Choix { get; private set; } = null!;
 
     /// <summary>Pages des bulletins d'une classe pour l'export (RAPPORT.md §117) ; null : l'export n'est pas disponible.</summary>
     public IServiceDocumentsBulletin? Documents { get; set; }
@@ -63,6 +64,7 @@ internal sealed class BancNotes
         Evaluations = new FausseEvaluationsNotes(this);
         Notes = new FausseNotesNotes();
         Bulletins = new FauxBulletinsNotes(this);
+        Choix = new FauxChoixNotes(this);
 
         Evaluations.Liste.AddRange(
         [
@@ -102,7 +104,7 @@ internal sealed class BancNotes
     {
         Vm = new NotesViewModel(
             Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Evaluations, Notes, Referentiels, Referentiels, Bulletins, Syntheses,
-            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie, Documents);
+            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie, Documents, Choix);
         await Vm.Initialisation;
         await Vm.ChargementContexte;
     }
@@ -443,4 +445,51 @@ internal sealed class FauxAnneesNotes : IAnneeScolaireRepository
     public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+}
+
+/// <summary>Faux des choix sur les notes (RAPPORT.md §120) : neutraliser une note ou annuler une évaluation modifie les listes du banc, comme le ferait
+/// la base locale, et consigne chaque appel. Une panne posée ici est levée par chaque appel.</summary>
+internal sealed class FauxChoixNotes(BancNotes banc) : IChoixNotesRepository
+{
+    public List<(Guid NoteId, string Motif)> Neutralisations { get; } = [];
+    public List<Guid> NotesRetablies { get; } = [];
+    public List<(Guid EvaluationId, string Motif)> Annulations { get; } = [];
+    public List<Guid> EvaluationsRetablies { get; } = [];
+    public Exception? Panne { get; set; }
+
+    public Task NeutraliserNoteAsync(Guid noteId, string motif, CancellationToken ct)
+    {
+        if (Panne is not null) return Task.FromException(Panne);
+        Neutralisations.Add((noteId, motif));
+        var i = banc.Notes.Liste.FindIndex(n => n.Id == noteId);
+        banc.Notes.Liste[i] = banc.Notes.Liste[i] with { Neutralisee = true, MotifNeutralisation = motif };
+        return Task.CompletedTask;
+    }
+
+    public Task RetablirNoteAsync(Guid noteId, CancellationToken ct)
+    {
+        if (Panne is not null) return Task.FromException(Panne);
+        NotesRetablies.Add(noteId);
+        var i = banc.Notes.Liste.FindIndex(n => n.Id == noteId);
+        banc.Notes.Liste[i] = banc.Notes.Liste[i] with { Neutralisee = false, MotifNeutralisation = null };
+        return Task.CompletedTask;
+    }
+
+    public Task AnnulerEvaluationAsync(Guid evaluationId, string motif, CancellationToken ct)
+    {
+        if (Panne is not null) return Task.FromException(Panne);
+        Annulations.Add((evaluationId, motif));
+        var i = banc.Evaluations.Liste.FindIndex(e => e.Id == evaluationId);
+        banc.Evaluations.Liste[i] = banc.Evaluations.Liste[i] with { Annulee = true, MotifAnnulation = motif };
+        return Task.CompletedTask;
+    }
+
+    public Task RetablirEvaluationAsync(Guid evaluationId, CancellationToken ct)
+    {
+        if (Panne is not null) return Task.FromException(Panne);
+        EvaluationsRetablies.Add(evaluationId);
+        var i = banc.Evaluations.Liste.FindIndex(e => e.Id == evaluationId);
+        banc.Evaluations.Liste[i] = banc.Evaluations.Liste[i] with { Annulee = false, MotifAnnulation = null };
+        return Task.CompletedTask;
+    }
 }

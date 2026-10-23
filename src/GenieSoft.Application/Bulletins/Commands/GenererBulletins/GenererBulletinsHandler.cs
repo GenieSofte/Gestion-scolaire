@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
@@ -18,6 +19,7 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
     private readonly IEnseignantRepository _enseignants;
     private readonly ICoefficientMatiereRepository _coefficients;
     private readonly IGabaritBulletinRepository _gabarits;
+    private readonly INiveauClasseRepository _niveaux;
     private readonly IBulletinRepository _bulletins;
     private readonly ILigneBulletinRepository _lignesBulletin;
     private readonly ISyntheseBulletinRepository _synthesesBulletin;
@@ -28,8 +30,9 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
         ISynthesePeriodeEleveRepository synthesesPeriode, IMatiereRepository matieres, IAffectationEnseignantRepository affectations,
         IEnseignantRepository enseignants, ICoefficientMatiereRepository coefficients, IGabaritBulletinRepository gabarits,
         IBulletinRepository bulletins, ILigneBulletinRepository lignesBulletin, ISyntheseBulletinRepository synthesesBulletin,
-        IUnitOfWork uow)
+        IUnitOfWork uow, INiveauClasseRepository niveaux)
     {
+        _niveaux = niveaux;
         _classes = classes;
         _periodes = periodes;
         _inscriptions = inscriptions;
@@ -64,11 +67,12 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
                 "Aucune synthèse de période n'existe pour cette classe et cette période. Générez-les d'abord (POST /api/syntheses-periode/generer)."
             });
 
+        // Le modèle du niveau de la classe, sinon celui de l'établissement, sinon celui de GénieSchool (RAPPORT.md §119).
+        var niveau = await _niveaux.ObtenirParIdAsync(classe.NiveauClasseId, request.EtablissementId, ct);
         var gabarits = await _gabarits.ObtenirTousAsync(request.EtablissementId, ct);
-        var gabarit = gabarits.FirstOrDefault(g => !g.Systeme && g.EtablissementId == request.EtablissementId && g.ParDefaut)
-            ?? gabarits.FirstOrDefault(g => g.Systeme && g.ParDefaut);
-        if (gabarit is null)
-            throw new ErreurValidationException(new[] { "Aucun gabarit de bulletin par défaut n'est disponible." });
+        var gabarit = ChoixModeleBulletin.Resoudre(
+            niveau?.ModeleBulletinId, request.EtablissementId,
+            gabarits.Select(g => new ModeleCandidat(g.Id, g.Famille, g.Version, g.Systeme, g.EtablissementId, g.ParDefaut, g.Archive, g.DefinitionTypee)));
 
         var roster = (await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct))
             .Where(i => i.ClasseId == request.ClasseId)
@@ -129,7 +133,7 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
 
             var bulletin = new Bulletin(
                 request.EtablissementId, inscription.Id, request.PeriodeId, inscription.EleveId, request.ClasseId,
-                version, statutInitial, request.GenerePar, gabarit.Id);
+                version, statutInitial, request.GenerePar, gabarit.GabaritId);
             _bulletins.Ajouter(bulletin);
 
             if (lignesCalculeesParEleve.TryGetValue(inscription.EleveId, out var lignesCalculees))

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.ViewModels.Documents;
 using Xunit;
 
@@ -99,12 +100,14 @@ public class DocumentsViewModelTests
 
     private static DocumentsViewModel CreerViewModel(
         IReadOnlyList<RecuApiDto>? recus = null, IReadOnlyList<BulletinApiDto>? bulletins = null,
-        IReadOnlyList<DocumentGenereApiDto>? documentsGeneres = null, FakeDocumentGenereRepository? repositoryDocumentsGeneres = null)
+        IReadOnlyList<DocumentGenereApiDto>? documentsGeneres = null, FakeDocumentGenereRepository? repositoryDocumentsGeneres = null,
+        FauxEtablissement? etablissement = null)
         => new(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(),
             new FakeRecuRepository(recus ?? []), new FakeBulletinRepository(bulletins ?? []),
             new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
-            repositoryDocumentsGeneres ?? new FakeDocumentGenereRepository((documentsGeneres ?? []).ToList()));
+            repositoryDocumentsGeneres ?? new FakeDocumentGenereRepository((documentsGeneres ?? []).ToList()),
+            etablissement ?? new FauxEtablissement());
 
     private static async Task AttendreChargementAsync(DocumentsViewModel vm)
     {
@@ -121,7 +124,7 @@ public class DocumentsViewModelTests
             var recus = new List<RecuApiDto> { new(Guid.NewGuid(), "REC-2026-000042", IdEleve, null, 60000m, null, new DateTime(2026, 9, 2), null, false, null) };
             var bulletinPublie = new BulletinApiDto(Guid.NewGuid(), IdInscription, IdPeriode, IdEleve, IdClasse, 1, StatutBulletinApi.Publie, [], null);
             var bulletinBrouillon = new BulletinApiDto(Guid.NewGuid(), IdInscription, IdPeriode, IdEleve, IdClasse, 1, StatutBulletinApi.Genere, [], null);
-            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1), null);
+            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
 
             var vm = CreerViewModel(recus, [bulletinPublie, bulletinBrouillon], [documentGenere]);
             await AttendreChargementAsync(vm);
@@ -130,7 +133,7 @@ public class DocumentsViewModelTests
             Assert.Equal(3, vm.Lignes.Count);
             Assert.Contains(vm.Lignes, l => l.Type == TypeDocument.Recu && l.Nom == "Reçu N° REC-2026-000042");
             Assert.Contains(vm.Lignes, l => l.Type == TypeDocument.Bulletin);
-            Assert.Contains(vm.Lignes, l => l.Type == TypeDocument.Attestation);
+            Assert.Contains(vm.Lignes, l => l.Type == TypeDocument.Certificat);
             Assert.All(vm.Lignes, l => Assert.Equal("Aminata Souleymane", l.NomEleve));
         }
         finally
@@ -163,6 +166,173 @@ public class DocumentsViewModelTests
         }
     }
 
+    /// <summary>Point 14.3 (RAPPORT.md §124) : « Attestation » n'existe plus, mais un document déjà généré avec l'ancien code
+    /// (« attestation_scolarite ») ne doit pas disparaître en silence de l'écran : il s'affiche comme un certificat.</summary>
+    [Fact]
+    public async Task Une_ancienne_attestation_reste_visible_comme_un_certificat()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var ancienne = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1), null);
+            var vm = CreerViewModel(documentsGeneres: [ancienne]);
+            await AttendreChargementAsync(vm);
+
+            var ligne = Assert.Single(vm.Lignes);
+            Assert.Equal(TypeDocument.Certificat, ligne.Type);
+            Assert.Equal("Certificat de scolarité", ligne.Nom);
+            Assert.Equal(ancienne.Id, ligne.Id); // La suppression vise bien le document d'origine.
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Le_filtre_de_type_ne_propose_plus_les_attestations()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(["Tous les types", "Bulletins", "Reçus", "Certificats", "Cartes scolaires"], vm.OptionsFiltreType.Select(o => o.Libelle));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    // =====================================================================================================
+    // Point 14.4 (RAPPORT.md §124) : le certificat de scolarité d'une ligne s'exporte en PDF ou en Word, ou s'imprime
+    // =====================================================================================================
+
+    [Fact]
+    public async Task Une_ligne_certificat_s_exporte_en_PDF_ou_en_Word_la_carte_scolaire_reste_en_texte()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
+            var carte = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "carte_scolaire", null, new DateTime(2026, 9, 2), null);
+            var vm = CreerViewModel(documentsGeneres: [certificat, carte]);
+            await AttendreChargementAsync(vm);
+
+            var ligneCertificat = vm.Lignes.Single(l => l.Type == TypeDocument.Certificat);
+            var ligneCarte = vm.Lignes.Single(l => l.Type == TypeDocument.CarteScolaire);
+            Assert.True(ligneCertificat.EstCertificat);
+            Assert.False(ligneCertificat.EstCarteScolaire);
+            Assert.True(ligneCertificat.EstTelechargeable); // « Supprimer » reste proposé
+            Assert.True(ligneCarte.EstCarteScolaire);
+            Assert.False(ligneCarte.EstCertificat);
+
+            var pdf = await vm.PreparerExportCertificatAsync(ligneCertificat, FormatExportBulletin.Pdf);
+            var word = await vm.PreparerExportCertificatAsync(ligneCertificat, FormatExportBulletin.Word);
+
+            Assert.Equal("certificat-de-scolarite-souleymane-aminata-annee-scolaire-2026-2027.pdf", pdf!.NomFichier);
+            Assert.EndsWith(".docx", word!.NomFichier);
+            Assert.Equal("SOULEYMANE Aminata", pdf.Document.NomEleve);
+            Assert.Contains(pdf.Document.Paragraphes, p => p.Texte.Contains("en classe de 3ème A, au titre de l'année scolaire 2026-2027", StringComparison.Ordinal));
+            Assert.Equal("COMPLEXE SCOLAIRE LE SAHEL", pdf.Document.Entete.NomEcole);
+            Assert.Null(vm.MessageErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Un_eleve_sans_inscription_n_a_pas_de_certificat_et_l_ecran_le_dit()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
+            var vm = new DocumentsViewModel(
+                new FakeEleveRepository(), new FakeClasseRepository(), new SansInscriptionRepository(), new FakeRecuRepository([]),
+                new FakeBulletinRepository([]), new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
+                new FakeDocumentGenereRepository([certificat]), new FauxEtablissement());
+            await AttendreChargementAsync(vm);
+
+            var export = await vm.PreparerExportCertificatAsync(vm.Lignes.Single(), FormatExportBulletin.Pdf);
+
+            Assert.Null(export);
+            Assert.Equal("Aminata Souleymane n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi.", vm.MessageErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Une_panne_de_l_identite_de_l_etablissement_est_dite_sans_exporter()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
+            var etablissement = new FauxEtablissement();
+            var vm = CreerViewModel(documentsGeneres: [certificat], etablissement: etablissement);
+            await AttendreChargementAsync(vm);
+            etablissement.EchecLecture = new AppelApiEchoueException("Identité de l'établissement illisible.");
+
+            var export = await vm.PreparerExportCertificatAsync(vm.Lignes.Single(), FormatExportBulletin.Word);
+
+            Assert.Null(export);
+            Assert.Equal("Identité de l'établissement illisible.", vm.MessageErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Le_suivi_de_l_export_alimente_les_bandeaux_de_l_ecran()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            await AttendreChargementAsync(vm);
+
+            vm.SignalerAvancement("Création du PDF…");
+            Assert.True(vm.EstExportEnCours);
+            Assert.Equal("Création du PDF…", vm.AvancementExport);
+            vm.SignalerAvancement(null);
+            Assert.False(vm.EstExportEnCours);
+
+            vm.SignalerEchecExport("Le fichier n'a pas pu être enregistré.");
+            Assert.Equal("Le fichier n'a pas pu être enregistré.", vm.MessageErreurAction);
+            Assert.Null(vm.MessageConfirmation);
+
+            vm.ConfirmerExport("Le certificat est enregistré.");
+            Assert.Equal("Le certificat est enregistré.", vm.MessageConfirmation);
+            Assert.Null(vm.MessageErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    private sealed class SansInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task ConstruireDocumentTexte_contient_les_donnees_reelles_de_leleve()
     {
@@ -170,7 +340,7 @@ public class DocumentsViewModelTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1), null);
+            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "carte_scolaire", null, new DateTime(2026, 9, 1), null);
             var vm = CreerViewModel(documentsGeneres: [documentGenere]);
             await AttendreChargementAsync(vm);
 
@@ -254,7 +424,7 @@ public class DocumentsViewModelTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1), null);
+            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
             var repository = new FakeDocumentGenereRepository([documentGenere]);
             var vm = CreerViewModel(repositoryDocumentsGeneres: repository);
             await AttendreChargementAsync(vm);
@@ -288,7 +458,7 @@ public class DocumentsViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var documents = Enumerable.Range(0, 25)
-                .Select(i => new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1).AddDays(i), null))
+                .Select(i => new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1).AddDays(i), null))
                 .ToList();
 
             var vm = CreerViewModel(documentsGeneres: documents);

@@ -22,7 +22,7 @@ public sealed class ServiceNiveauxClassesLocal : INiveauClasseRepository
         var repository = new LocalNiveauClasseRepository(contexte);
         var niveaux = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return niveaux.Select(n => new NiveauClasseApiDto(n.Id, n.Nom, (CycleApi)n.Cycle, (TypeExamenApi?)n.TypeExamenAssocie)).ToList();
+        return niveaux.Select(n => new NiveauClasseApiDto(n.Id, n.Nom, (CycleApi)n.Cycle, (TypeExamenApi?)n.TypeExamenAssocie, n.ModeleBulletinId)).ToList();
     }
 
     private static List<NiveauExistant> Existants(IEnumerable<NiveauClasse> niveaux) =>

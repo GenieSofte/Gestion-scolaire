@@ -13,7 +13,8 @@ public sealed class ObtenirGabaritsBulletinHandler : IRequestHandler<ObtenirGaba
     {
         var gabarits = await _gabarits.ObtenirTousAsync(request.EtablissementId, ct);
         return gabarits.Select(g => new GabaritBulletinDto(
-            g.Id, g.Nom, g.EnteteHtml, g.PiedPageHtml, g.ConfigurationMisePage, g.ParDefaut, g.Systeme, g.EtablissementId, g.ValidationAvantPublication))
+            g.Id, g.Nom, g.EnteteHtml, g.PiedPageHtml, g.ConfigurationMisePage, g.ParDefaut, g.Systeme, g.EtablissementId, g.ValidationAvantPublication,
+            g.Definition, g.Version, g.Famille, g.Archive))
             .ToList();
     }
 }

@@ -43,7 +43,7 @@ public sealed class TypesEvaluationController : ControllerBase
     [RequierPermission("type_evaluation.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerTypeEvaluationRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerTypeEvaluationCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId);
+        var commande = new CreerTypeEvaluationCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId, requete.Categorie ?? GenieSoft.Domain.Enums.CategorieEvaluation.Autre);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -56,7 +56,7 @@ public sealed class TypesEvaluationController : ControllerBase
     [RequierPermission("type_evaluation.modifier")]
     public async Task<IActionResult> Modifier(Guid id, ModifierTypeEvaluationRequeteApi requete, CancellationToken ct)
     {
-        var commande = new ModifierTypeEvaluationCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Code, requete.Libelle);
+        var commande = new ModifierTypeEvaluationCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Code, requete.Libelle, requete.Categorie);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -77,9 +77,9 @@ public sealed class TypesEvaluationController : ControllerBase
 /// <summary>Corps de la requête pour créer un type d'évaluation.</summary>
 /// <param name="Code">Code unique du type d'évaluation (ex. "CC", "EXA", "COMP").</param>
 /// <param name="Libelle">Libellé descriptif du type d'évaluation (ex. "Contrôle continu", "Examen", "Composition").</param>
-public sealed record CreerTypeEvaluationRequeteApi(string Code, string Libelle);
+public sealed record CreerTypeEvaluationRequeteApi(string Code, string Libelle, GenieSoft.Domain.Enums.CategorieEvaluation? Categorie = null);
 
 /// <summary>Corps de la requête pour modifier un type d'évaluation existant.</summary>
 /// <param name="Code">Code du type d'évaluation.</param>
 /// <param name="Libelle">Libellé du type d'évaluation.</param>
-public sealed record ModifierTypeEvaluationRequeteApi(string Code, string Libelle);
+public sealed record ModifierTypeEvaluationRequeteApi(string Code, string Libelle, GenieSoft.Domain.Enums.CategorieEvaluation? Categorie = null);

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Parametres;
 using GenieSoft.Domain.Regles;
 using GenieSoft.Domain.Exceptions;
 
@@ -30,6 +31,13 @@ public sealed partial class ModifierTypeEvaluationViewModel : ModalViewModelBase
     [ObservableProperty]
     public partial string? LibelleErreur { get; set; }
 
+    /// <summary>Indice de la catégorie dans <see cref="LibellesBulletin.Categories"/> : c'est elle qui range les notes de ce type
+    /// dans la bonne composante du bulletin (notes de classe, composition…).</summary>
+    [ObservableProperty]
+    public partial int CategorieIndex { get; set; }
+
+    public System.Collections.Generic.IReadOnlyList<string> LibellesCategories => LibellesBulletin.LibellesCategories;
+
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
@@ -43,6 +51,7 @@ public sealed partial class ModifierTypeEvaluationViewModel : ModalViewModelBase
 
         Code = type.Code;
         Libelle = type.Libelle;
+        CategorieIndex = LibellesBulletin.IndiceCategorie(type.Categorie);
     }
 
     [RelayCommand]
@@ -57,7 +66,7 @@ public sealed partial class ModifierTypeEvaluationViewModel : ModalViewModelBase
         MessageErreur = null;
         try
         {
-            await _serviceTypesEvaluation.ModifierTypeEvaluationAsync(_typeEvaluationId, new ModifierTypeEvaluationApiRequest(Code, TexteNormalise.Nettoyer(Libelle)), CancellationToken.None);
+            await _serviceTypesEvaluation.ModifierTypeEvaluationAsync(_typeEvaluationId, new ModifierTypeEvaluationApiRequest(Code, TexteNormalise.Nettoyer(Libelle), LibellesBulletin.CategorieA(CategorieIndex)), CancellationToken.None);
             Fermer(true);
         }
         catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)

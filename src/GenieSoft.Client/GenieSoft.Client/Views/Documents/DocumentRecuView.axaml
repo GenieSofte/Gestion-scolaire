@@ -1,0 +1,178 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Documents.DocumentRecuView"
+             x:DataType="vm:DocumentRecu"
+             Width="794" Background="White">
+  <!-- Page du reçu de paiement (Point 14.5, RAPPORT.md §124), à la largeur d'une feuille A4 (794 px à 96 ppp) : l'écran, le PDF et le Word
+       montrent ce même document. Même papier, même encre et même en-tête que le bulletin (DocumentBulletinView) : fond blanc et encre
+       fixes quel que soit le thème. Le nom de l'établissement, son logo, son adresse et son signataire viennent de l'identité de
+       l'établissement (Paramètres › Identité) : aucun littéral écrit en dur. -->
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="Encre" Color="#12211B" />
+    <SolidColorBrush x:Key="EncreDouce" Color="#33423B" />
+    <SolidColorBrush x:Key="EncrePale" Color="#5A6B62" />
+    <SolidColorBrush x:Key="Trait" Color="#4A5751" />
+    <SolidColorBrush x:Key="TraitLeger" Color="#C9CFC9" />
+    <SolidColorBrush x:Key="Pointille" Color="#A9B2AC" />
+    <SolidColorBrush x:Key="Sauge" Color="#2D6A4F" />
+    <SolidColorBrush x:Key="SaugeFonce" Color="#1E4636" />
+    <SolidColorBrush x:Key="SaugeTeinte" Color="#EAF2ED" />
+    <SolidColorBrush x:Key="Creux" Color="#F4F2EC" />
+    <SolidColorBrush x:Key="Alerte" Color="#9B2C2C" />
+    <SolidColorBrush x:Key="AlerteTeinte" Color="#FBEAEA" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource FontUi}" />
+      <Setter Property="FontSize" Value="12.67" />
+      <Setter Property="Foreground" Value="{StaticResource Encre}" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.lbl">
+      <Setter Property="FontSize" Value="10.67" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+    <Style Selector="TextBlock.val">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.th">
+      <Setter Property="FontSize" Value="9.6" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="LetterSpacing" Value="0.58" />
+    </Style>
+    <Style Selector="TextBlock.pied">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+    </Style>
+    <Style Selector="TextBlock.sig">
+      <Setter Property="FontSize" Value="10.67" />
+      <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Margin="45,34,45,26" Spacing="14">
+
+    <!-- ① En-tête : logo, pays, coordonnées, nom de l'école ; année scolaire à droite. ZoneLogo est aussi reprise en image dans l'export Word. -->
+    <Border BorderBrush="{StaticResource Sauge}" BorderThickness="0,0,0,1.87" Padding="0,0,0,9.8">
+      <Grid ColumnDefinitions="68,*,Auto" ColumnSpacing="19">
+        <Panel x:Name="ZoneLogo" Grid.Column="0" Width="68" Height="68" VerticalAlignment="Center">
+          <Panel IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNull}}">
+            <Ellipse Fill="{StaticResource Creux}" Stroke="{StaticResource Pointille}" StrokeThickness="1.07" StrokeDashArray="3,2" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+              <TextBlock Text="LOGO" FontSize="10" FontWeight="Bold" LetterSpacing="1.4" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+              <TextBlock Text="de l'école" FontSize="7.73" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+          <Image Stretch="Uniform"
+                 Source="{Binding Entete.Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}"
+                 IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Panel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1.5">
+          <TextBlock Text="{Binding Entete.LignePays}" FontSize="12" FontWeight="Bold" LetterSpacing="1.2" />
+          <TextBlock Text="{Binding Entete.LigneDetails}" FontSize="11.33" LetterSpacing="0.23" Foreground="{StaticResource EncreDouce}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding Entete.LigneDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding Entete.NomEcole}" FontSize="18" FontWeight="Bold" LetterSpacing="1.44" Margin="0,3,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+          <TextBlock Text="ANNÉE SCOLAIRE" FontSize="9.07" LetterSpacing="1.09" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Right" />
+          <TextBlock Text="{Binding Entete.AnneeScolaire}" FontSize="16.67" FontWeight="Bold" LetterSpacing="0.33" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ② Titre, numéro et date ; un reçu annulé le dit en rouge. -->
+    <StackPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+      <TextBlock Text="{Binding Titre}" FontSize="18.67" FontWeight="Bold" LetterSpacing="4.1" Foreground="{StaticResource SaugeFonce}" HorizontalAlignment="Center" />
+      <TextBlock Text="{Binding SousTitre}" FontSize="12" LetterSpacing="0.6" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Center" Margin="0,2.3,0,0" />
+    </StackPanel>
+    <Border IsVisible="{Binding Annule}" Background="{StaticResource AlerteTeinte}" BorderBrush="{StaticResource Alerte}" BorderThickness="1" Padding="10,6">
+      <TextBlock Text="REÇU ANNULÉ — ce reçu n'a plus de valeur." FontWeight="Bold" Foreground="{StaticResource Alerte}" HorizontalAlignment="Center" />
+    </Border>
+
+    <!-- ③ L'élève et le mode de paiement. -->
+    <Border BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" Margin="11.3,9" ColumnSpacing="19" RowSpacing="9">
+        <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2">
+          <TextBlock Classes="lbl" Text="Élève" />
+          <TextBlock Classes="val" FontSize="14" FontWeight="Bold" Text="{Binding Identite.NomEleve}" />
+        </StackPanel>
+        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2">
+          <TextBlock Classes="lbl" Text="Matricule" />
+          <TextBlock Classes="val" Text="{Binding Identite.Matricule}" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2">
+          <TextBlock Classes="lbl" Text="Classe" />
+          <TextBlock Classes="val" Text="{Binding Identite.Classe}" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+          <TextBlock Classes="lbl" Text="Mode de paiement" />
+          <TextBlock Classes="val" Text="{Binding Identite.ModePaiement}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ④ Le paiement : motif et montant, puis le total réglé. -->
+    <Border BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+      <StackPanel>
+        <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33" Padding="11.3,6">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="th" Text="MOTIF" />
+            <TextBlock Grid.Column="1" Classes="th" Text="MONTANT" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+        <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67" Padding="11.3,10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="19">
+            <TextBlock Text="{Binding Motif}" TextWrapping="Wrap" />
+            <TextBlock Grid.Column="1" Text="{Binding Montant}" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+        <Border Background="{StaticResource Creux}" Padding="11.3,8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="19">
+            <TextBlock Text="TOTAL RÉGLÉ" FontSize="11" FontWeight="Bold" LetterSpacing="0.59" />
+            <TextBlock Grid.Column="1" Text="{Binding Montant}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- ⑤ Solde restant sur l'année scolaire. -->
+    <TextBlock Foreground="{StaticResource EncrePale}">
+      <Run Text="Solde restant sur l'année scolaire : " /><Run Text="{Binding SoldeRestant, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource Encre}" />
+    </TextBlock>
+
+    <!-- ⑥ Signatures : le secrétariat, le signataire de l'établissement (fonction et nom de Paramètres › Identité), le parent. -->
+    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="30" Margin="0,24,0,0">
+      <StackPanel Grid.Column="0" Spacing="3">
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,44,0,0" />
+        <TextBlock Classes="sig" Text="Le Secrétariat" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="3">
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,44,0,0" />
+        <TextBlock Classes="sig" Text="{Binding Signatures.Fonction}" FontWeight="SemiBold" Foreground="{StaticResource EncreDouce}" />
+        <TextBlock Classes="sig" Text="{Binding Signatures.Nom}" IsVisible="{Binding Signatures.Nom, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Spacing="3">
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,44,0,0" />
+        <TextBlock Classes="sig" Text="Parent ou tuteur" />
+      </StackPanel>
+    </Grid>
+
+    <!-- ⑦ Pied de page. -->
+    <Border BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0" Margin="0,10,0,0">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <TextBlock Grid.Column="0" Classes="pied" Text="{Binding Pied.FaitA}" />
+        <TextBlock Grid.Column="1" Classes="pied" Text="{Binding Pied.Version}" />
+        <TextBlock Grid.Column="2" Classes="pied" Text="{Binding Pied.Page}" HorizontalAlignment="Right" />
+      </Grid>
+    </Border>
+  </StackPanel>
+</UserControl>

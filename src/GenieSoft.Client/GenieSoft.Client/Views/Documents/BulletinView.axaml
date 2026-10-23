@@ -113,6 +113,33 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+              <!-- « Imprimer » (RAPPORT.md §122) : le même PDF que « Exporter », ouvert dans le lecteur PDF du système, qui imprime. -->
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}"
+                      ToolTip.Tip="Ouvrir ce bulletin, ou ceux de toute la classe, dans votre lecteur PDF pour l'imprimer">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="240">
+                      <Button Classes="dropdown-item" Click="SurClicImprimerEleve">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="Ce bulletin" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicImprimerClasse">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUsers}" />
+                          <TextBlock Text="Toute la classe" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <Button Classes="primary" IsVisible="{Binding PeutPublier}"
                       Classes.loading="{Binding EstEnCoursPublication}"
                       Command="{Binding PublierCommand}">
@@ -171,7 +198,10 @@
         </Border.Padding>
         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="796" HorizontalAlignment="Center">
           <Border BoxShadow="0 2 10 0 #33000000" BorderBrush="#C9CFC9" BorderThickness="1">
-            <docs:DocumentBulletinView x:Name="Page" DataContext="{Binding Document}" />
+            <Panel>
+              <docs:DocumentBulletinView x:Name="Page" DataContext="{Binding Document}" IsVisible="{Binding EstCollege}" />
+              <docs:DocumentBulletinProView x:Name="PagePro" DataContext="{Binding Document}" IsVisible="{Binding EstProfessionnel}" />
+            </Panel>
           </Border>
         </Viewbox>
       </Border>

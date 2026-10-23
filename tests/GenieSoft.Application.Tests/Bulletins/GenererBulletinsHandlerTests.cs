@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GenieSoft.Application.Bulletins.Commands.GenererBulletins;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
@@ -19,6 +20,15 @@ public class GenererBulletinsHandlerTests
     private readonly Guid _matiereId = Guid.NewGuid();
     private readonly Guid _eleveId = Guid.NewGuid();
     private readonly Guid _inscriptionId = Guid.NewGuid();
+    private readonly Mock<INiveauClasseRepository> _niveaux = new();
+
+    /// <summary>Une ligne de gabarit avec son modèle typé (RAPPORT.md §119) : sans définition, <c>ChoixModeleBulletin</c> l'ignore et retombe
+    /// sur le modèle intégré. La définition n'a pas de fabrique publique pour un modèle « système » : on la pose par réflexion.</summary>
+    private static GabaritBulletin AvecDefinition(GabaritBulletin gabarit)
+    {
+        typeof(GabaritBulletin).GetProperty(nameof(GabaritBulletin.Definition))!.SetValue(gabarit, ModelesBulletinPrets.CollegeLycee.Serialiser());
+        return gabarit;
+    }
 
     private (Mock<IClasseRepository> classes, Mock<IPeriodeNotationRepository> periodes, Mock<IInscriptionRepository> inscriptions,
         Mock<ISynthesePeriodeEleveRepository> synthesesPeriode, Mock<IMatiereRepository> matieres, Mock<IAffectationEnseignantRepository> affectations,
@@ -47,7 +57,7 @@ public class GenererBulletinsHandlerTests
         var matiere = new Matiere(_etablissementId, "Mathématiques");
         var moyennesJson = JsonSerializer.Serialize(new Dictionary<Guid, decimal> { [matiere.Id] = 15m });
         var synthesePeriode = new SynthesePeriodeEleve(_etablissementId, _eleveId, _periodeId, _classeId, moyennesJson, moyenneGenerale, 1, 1);
-        var gabarit = new GabaritBulletin("Gabarit standard", null, null, null, true, true, null, validationAvantPublication);
+        var gabarit = AvecDefinition(new GabaritBulletin("Gabarit standard", null, null, null, true, true, null, validationAvantPublication));
 
         classes.Setup(c => c.ObtenirParIdAsync(_classeId, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(classe);
         periodes.Setup(p => p.ObtenirParIdAsync(_periodeId, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(periode);
@@ -63,7 +73,8 @@ public class GenererBulletinsHandlerTests
 
         var handler = new GenererBulletinsHandler(
             classes.Object, periodes.Object, inscriptions.Object, synthesesPeriode.Object, matieres.Object, affectations.Object,
-            enseignants.Object, coefficients.Object, gabarits.Object, bulletins.Object, lignesBulletin.Object, synthesesBulletin.Object, uow.Object);
+            enseignants.Object, coefficients.Object, gabarits.Object, bulletins.Object, lignesBulletin.Object, synthesesBulletin.Object, uow.Object,
+            _niveaux.Object);
 
         return (classes, periodes, inscriptions, synthesesPeriode, matieres, affectations, enseignants, coefficients, gabarits,
             bulletins, lignesBulletin, synthesesBulletin, uow, handler, inscription, gabarit, matiere);
@@ -150,13 +161,33 @@ public class GenererBulletinsHandlerTests
     }
 
     [Fact]
-    public async Task Handle_refuse_si_aucun_gabarit_par_defaut_nexiste()
+    public async Task Handle_utilise_le_modele_integre_si_aucun_modele_n_existe()
     {
-        var (_, _, _, _, _, _, _, _, gabarits, _, _, _, _, handler, _, _, _) = CreerHandler();
+        // RAPPORT.md §119 : plus de refus « aucun gabarit par défaut » — le modèle intégré « Collège / lycée » s'applique, sans gabarit tracé.
+        var (_, _, _, _, _, _, _, _, gabarits, bulletins, _, _, _, handler, _, _, _) = CreerHandler();
         gabarits.Setup(g => g.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<GabaritBulletin>());
         var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, null);
 
-        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+        await handler.Handle(commande, CancellationToken.None);
+
+        bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(bu => bu.GabaritBulletinId == null)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_utilise_le_modele_choisi_pour_le_niveau_de_la_classe()
+    {
+        var (_, _, _, _, _, _, _, _, gabarits, bulletins, _, _, _, handler, _, gabaritParDefaut, _) = CreerHandler();
+        var gabaritDuNiveau = AvecDefinition(new GabaritBulletin("Formation professionnelle", null, null, null, false, false, _etablissementId, true));
+        gabarits.Setup(g => g.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GabaritBulletin> { gabaritParDefaut, gabaritDuNiveau });
+        var niveau = new NiveauClasse(_etablissementId, "Terminale pro", Cycle.College);
+        niveau.AffecterModeleBulletin(gabaritDuNiveau.Famille, DateTime.UtcNow);
+        _niveaux.Setup(n => n.ObtenirParIdAsync(_niveauClasseId, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(niveau);
+        var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, null);
+
+        await handler.Handle(commande, CancellationToken.None);
+
+        bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(bu => bu.GabaritBulletinId == gabaritDuNiveau.Id)), Times.Once);
     }
 
     [Fact]
@@ -164,7 +195,7 @@ public class GenererBulletinsHandlerTests
     {
         // Le statut ne dépend plus du gabarit (§114, F8) : c'est GabaritBulletinId qui dit lequel a été retenu.
         var (_, _, _, _, _, _, _, _, gabarits, bulletins, _, _, _, handler, _, gabaritSysteme, _) = CreerHandler(validationAvantPublication: false);
-        var gabaritEtablissement = new GabaritBulletin("Gabarit établissement", null, null, null, true, false, _etablissementId, true);
+        var gabaritEtablissement = AvecDefinition(new GabaritBulletin("Gabarit établissement", null, null, null, true, false, _etablissementId, true));
         gabarits.Setup(g => g.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GabaritBulletin> { gabaritSysteme, gabaritEtablissement });
         var commande = new GenererBulletinsCommand(_etablissementId, _classeId, _periodeId, null);

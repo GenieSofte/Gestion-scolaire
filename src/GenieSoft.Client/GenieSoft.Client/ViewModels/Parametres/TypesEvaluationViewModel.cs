@@ -36,6 +36,8 @@ public sealed partial class TypesEvaluationViewModel : SectionParametresViewMode
     private readonly HashSet<string> _touches = [];
     private bool _codeSaisiParUtilisateur;
     private bool _application;
+    private bool _categorieChoisie;
+    private bool _proposition;
 
     public TypesEvaluationViewModel(ITypeEvaluationRepository types, IServiceDependants? dependants = null, IServiceModal? modal = null)
     {
@@ -90,6 +92,13 @@ public sealed partial class TypesEvaluationViewModel : SectionParametresViewMode
     [ObservableProperty]
     public partial string NouveauCode { get; set; } = string.Empty;
 
+    /// <summary>Indice de la catégorie dans <see cref="LibellesBulletin.Categories"/>. Proposée d'après le code (« COMP… » → Composition)
+    /// tant que l'utilisateur n'a pas choisi la sienne.</summary>
+    [ObservableProperty]
+    public partial int NouvelleCategorieIndex { get; set; }
+
+    public System.Collections.Generic.IReadOnlyList<string> LibellesCategories => LibellesBulletin.LibellesCategories;
+
     [ObservableProperty]
     public partial string? NouveauLibelleErreur { get; set; }
 
@@ -133,7 +142,38 @@ public sealed partial class TypesEvaluationViewModel : SectionParametresViewMode
 
         _codeSaisiParUtilisateur = value.Length > 0;
         _touches.Add(ReglesTypeEvaluation.ChampCode);
+        ProposerCategorie(value);
         Valider();
+    }
+
+    /// <summary>Tant que l'utilisateur n'a pas touché au menu, la catégorie suit le code (« COMP » → Composition).</summary>
+    private void ProposerCategorie(string code)
+    {
+        if (_categorieChoisie)
+        {
+            return;
+        }
+
+        var suggeree = ReglesTypeEvaluation.SuggererCategorie(code);
+        _proposition = true;
+        try
+        {
+            NouvelleCategorieIndex = LibellesBulletin.IndiceCategorie(suggeree == GenieSoft.Domain.Enums.CategorieEvaluation.Autre
+                ? GenieSoft.Domain.Enums.CategorieEvaluation.Devoir
+                : suggeree);
+        }
+        finally
+        {
+            _proposition = false;
+        }
+    }
+
+    partial void OnNouvelleCategorieIndexChanged(int value)
+    {
+        if (!_proposition)
+        {
+            _categorieChoisie = true;
+        }
     }
 
     private ResultatValidation Valider()
@@ -166,7 +206,7 @@ public sealed partial class TypesEvaluationViewModel : SectionParametresViewMode
         {
             var libelle = TexteNormalise.Nettoyer(NouveauLibelle);
             var code = ReglesTypeEvaluation.NormaliserCode(NouveauCode);
-            await _types.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest(code, libelle), CancellationToken.None);
+            await _types.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest(code, libelle, LibellesBulletin.CategorieA(NouvelleCategorieIndex)), CancellationToken.None);
 
             _application = true;
             try
@@ -182,6 +222,8 @@ public sealed partial class TypesEvaluationViewModel : SectionParametresViewMode
 
             _touches.Clear();
             _codeSaisiParUtilisateur = false;
+            _categorieChoisie = false;
+            ProposerCategorie(string.Empty);
             await ChargerAsync();
             Reussir($"Le type d'évaluation « {libelle} » est ajouté. Il apparaît dans la saisie des notes.");
         }

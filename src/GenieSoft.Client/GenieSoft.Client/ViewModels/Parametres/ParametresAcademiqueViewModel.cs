@@ -23,7 +23,8 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 {
     public ParametresAcademiqueViewModel(
         AnneesScolairesViewModel annees, ReglesAcademiquesViewModel regles, NiveauxFilieresViewModel niveaux,
-        TypesEvaluationViewModel typesEvaluation, StatutsElevesViewModel statutsEleves, StatutsEnseignantsViewModel statutsEnseignants)
+        TypesEvaluationViewModel typesEvaluation, StatutsElevesViewModel statutsEleves, StatutsEnseignantsViewModel statutsEnseignants,
+        ModelesBulletinViewModel? modeles = null)
     {
         Annees = annees;
         Regles = regles;
@@ -31,6 +32,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         TypesEvaluation = typesEvaluation;
         StatutsEleves = statutsEleves;
         StatutsEnseignants = statutsEnseignants;
+        Modeles = modeles;
 
         // Seule AnneeScolaireConsulter est réservée à Secrétariat/Admin ; PeriodeNotationConsulter est aussi donnée aux Enseignants (saisie des notes).
         AccesRefuseMessage = GardeDroits.AutoriseUnDe(CodesPermission.AnneeScolaireConsulter)
@@ -54,9 +56,15 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 
     public StatutsEnseignantsViewModel StatutsEnseignants { get; }
 
+    /// <summary>Modèles de bulletin de l'école et modèle de chaque niveau (RAPPORT.md §119) ; null quand l'écran est construit sans
+    /// leurs services (la sous-section « Bulletins » est alors absente).</summary>
+    public ModelesBulletinViewModel? Modeles { get; }
+
+    public bool AvecModeles => Modeles is not null;
+
     // ---------- Navigation entre sections ----------
 
-    /// <summary>« annees », « regles », « niveaux », « evaluations », « statuts-eleves » ou « statuts-enseignants ».</summary>
+    /// <summary>« annees », « regles », « niveaux », « evaluations », « bulletins », « statuts-eleves » ou « statuts-enseignants ».</summary>
     [ObservableProperty]
     public partial string SectionCle { get; set; } = "annees";
 
@@ -64,6 +72,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
     public bool SectionEstRegles => SectionCle == "regles";
     public bool SectionEstNiveaux => SectionCle == "niveaux";
     public bool SectionEstEvaluations => SectionCle == "evaluations";
+    public bool SectionEstBulletins => SectionCle == "bulletins";
     public bool SectionEstStatutsEleves => SectionCle == "statuts-eleves";
     public bool SectionEstStatutsEnseignants => SectionCle == "statuts-enseignants";
 
@@ -73,6 +82,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         OnPropertyChanged(nameof(SectionEstRegles));
         OnPropertyChanged(nameof(SectionEstNiveaux));
         OnPropertyChanged(nameof(SectionEstEvaluations));
+        OnPropertyChanged(nameof(SectionEstBulletins));
         OnPropertyChanged(nameof(SectionEstStatutsEleves));
         OnPropertyChanged(nameof(SectionEstStatutsEnseignants));
     }
@@ -89,6 +99,11 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         foreach (var section in new SectionParametresViewModelBase[] { Annees, Regles, Niveaux, TypesEvaluation, StatutsEleves, StatutsEnseignants })
         {
             section.EstCompact = value;
+        }
+
+        if (Modeles is not null)
+        {
+            Modeles.EstCompact = value;
         }
     }
 }

@@ -13,7 +13,7 @@ public sealed class ObtenirNotesHandler : IRequestHandler<ObtenirNotesQuery, IRe
     {
         var notes = await _notes.ObtenirToutesAsync(request.EtablissementId, ct);
         return notes
-            .Select(n => new NoteDto(n.Id, n.EvaluationId, n.EleveId, n.Valeur, n.Absent))
+            .Select(n => new NoteDto(n.Id, n.EvaluationId, n.EleveId, n.Valeur, n.Absent, n.Neutralisee, n.MotifNeutralisation))
             .ToList();
     }
 }

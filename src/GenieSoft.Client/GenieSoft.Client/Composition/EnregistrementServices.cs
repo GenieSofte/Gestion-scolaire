@@ -49,6 +49,7 @@ public static class EnregistrementServices
         services.AddSingleton<IEvaluationRepository, ServiceEvaluationsLocal>();
         services.AddSingleton<IFiliereRepository, ServiceFilieresLocal>();
         services.AddSingleton<IGabaritBulletinRepository, ServiceGabaritsBulletinLocal>();
+        services.AddSingleton<IModelesBulletinRepository, ServiceModelesBulletinLocal>();
         services.AddSingleton<IGrilleTarifaireRepository, ServiceGrillesTarifairesLocal>();
         services.AddSingleton<IInscriptionRepository, ServiceInscriptionsLocal>();
         services.AddSingleton<IJournalAuditRepository, ServiceJournalAuditLocal>();
@@ -62,6 +63,9 @@ public static class EnregistrementServices
         services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();
         services.AddSingleton<INiveauClasseRepository, ServiceNiveauxClassesLocal>();
         services.AddSingleton<INoteRepository, ServiceNotesLocal>();
+        services.AddSingleton<IChoixNotesRepository, ServiceChoixNotesLocal>();
+        services.AddSingleton<IConseilClasseRepository, ServiceConseilClasseLocal>();
+        services.AddSingleton<GenieSoft.Client.ViewModels.Modals.IFabriqueConseilClasse, GenieSoft.Client.ViewModels.Modals.FabriqueConseilClasse>();
         services.AddSingleton<IHistoriqueNotesRepository, ServiceHistoriqueNotesLocal>();
         services.AddSingleton<IPaiementRepository, ServicePaiementsLocal>();
         services.AddSingleton<IPeriodeFraisRepository, ServicePeriodesFraisLocal>();

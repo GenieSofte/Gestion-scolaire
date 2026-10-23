@@ -3,8 +3,9 @@ using System.Collections.Generic;
 
 namespace GenieSoft.Client.ViewModels.Notes;
 
-/// <summary>Une cellule de la vue d'ensemble de la matière (lecture seule) : « 14,5 », « Abs. » ou « — ».</summary>
-public sealed record CelluleLecture(string Texte, bool EstAbsent, bool EstVide);
+/// <summary>Une cellule de la vue d'ensemble de la matière (lecture seule) : « 14,5 », « Abs. » ou « — ». <paramref name="NeComptePas"/> : la note est
+/// neutralisée ou son évaluation annulée (RAPPORT.md §120) ; elle reste visible, barrée.</summary>
+public sealed record CelluleLecture(string Texte, bool EstAbsent, bool EstVide, bool NeComptePas = false);
 
 /// <summary>Une ligne de la vue d'ensemble de la matière (RAPPORT.md §110, lot 1B) : l'élève, ses notes dans chaque évaluation, sa <b>moyenne provisoire</b> (toutes les évaluations, brouillons compris) et sa
 /// <b>moyenne officielle</b> (évaluations verrouillées seulement : c'est celle du bulletin). Avant, une seule colonne « Moyenne » mélangeait les deux et ne correspondait au bulletin qu'une fois tout verrouillé.</summary>

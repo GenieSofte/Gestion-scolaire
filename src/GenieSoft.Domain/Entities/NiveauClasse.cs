@@ -21,6 +21,11 @@ public sealed class NiveauClasse : EntiteEtablissement
     /// nomme ses niveaux autrement.</summary>
     public TypeExamen? TypeExamenAssocie { get; private set; }
 
+    /// <summary>Modèle de bulletin de ce niveau (RAPPORT.md §114.6.1) : identifiant de la FAMILLE du modèle
+    /// (<see cref="GabaritBulletin.FamilleId"/>), pour que l'affectation suive ses nouvelles versions. Null = modèle par
+    /// défaut de l'établissement.</summary>
+    public Guid? ModeleBulletinId { get; private set; }
+
     private NiveauClasse()
     {
     }
@@ -51,6 +56,13 @@ public sealed class NiveauClasse : EntiteEtablissement
 
         Nom = nom;
         TypeExamenAssocie = typeExamenAssocie;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Affecte un modèle de bulletin à ce niveau (null = revenir au modèle par défaut).</summary>
+    public void AffecterModeleBulletin(Guid? familleModeleId, DateTime maintenant)
+    {
+        ModeleBulletinId = familleModeleId;
         MarquerModifie(maintenant);
     }
 }

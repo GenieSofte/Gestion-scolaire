@@ -4,17 +4,20 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.Services;
 
 /// <summary>Un type d'évaluation tel que renvoyé par GET /api/types-evaluation.</summary>
-public sealed record TypeEvaluationApiDto(Guid Id, string Code, string Libelle, bool Systeme);
+/// <param name="Categorie">Famille du type (RAPPORT.md §114.6.2) : elle rattache ses évaluations à une composante du modèle de bulletin.</param>
+public sealed record TypeEvaluationApiDto(Guid Id, string Code, string Libelle, bool Systeme, CategorieEvaluation Categorie = CategorieEvaluation.Autre);
 
 /// <summary>Corps de la requête POST /api/types-evaluation.</summary>
-public sealed record CreerTypeEvaluationApiRequest(string Code, string Libelle);
+public sealed record CreerTypeEvaluationApiRequest(string Code, string Libelle, CategorieEvaluation? Categorie = null);
 
 /// <summary>Corps de la requête PUT /api/types-evaluation/{id}.</summary>
-public sealed record ModifierTypeEvaluationApiRequest(string Code, string Libelle);
+/// <param name="Categorie">Null : la catégorie ne change pas.</param>
+public sealed record ModifierTypeEvaluationApiRequest(string Code, string Libelle, CategorieEvaluation? Categorie = null);
 
 /// <summary>Appelle les endpoints de gestion des types d'évaluation de l'Api GénieSchool.</summary>
 public sealed class ServiceTypesEvaluation : ServiceApiBase, ITypeEvaluationRepository

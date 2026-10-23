@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Entities;
 using Xunit;
 
@@ -34,8 +35,9 @@ public class LocalGabaritBulletinRepositoryTests
             // Les 3 gabarits système seedés (migration InitialCreate + AjoutGabaritBulletinIdEtGabaritsSystemeBulletin)
             // sont visibles par TOUT établissement (EtablissementId == null).
             Assert.Contains(resultat, g => g.Nom == "Gabarit standard" && g.Systeme);
-            Assert.Contains(resultat, g => g.Nom == "Général (avec rang)" && g.Systeme);
-            Assert.Contains(resultat, g => g.Nom == "Professionnel (sans rang)" && g.Systeme);
+            // Le lot 2 du §114 les renomme d'après les deux modèles prêts à l'emploi et leur donne une définition typée.
+            Assert.Contains(resultat, g => g.Nom == ModelesBulletinPrets.NomCollegeLycee && g.Systeme && g.DefinitionTypee is not null);
+            Assert.Contains(resultat, g => g.Nom == ModelesBulletinPrets.NomFormationProfessionnelle && g.Systeme && g.DefinitionTypee is not null);
             Assert.DoesNotContain(resultat, g => g.Nom == "Gabarit d'une autre école");
         }
         finally

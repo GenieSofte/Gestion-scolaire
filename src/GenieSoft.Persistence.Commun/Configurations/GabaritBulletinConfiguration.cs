@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -26,6 +27,12 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
     private const string ConfigurationSansRang =
         """{"AfficherMoyenneClasseParMatiere":false,"AfficherRangParMatiere":false,"AfficherRangGlobal":false}""";
 
+    /// <summary>Définitions typées des modèles fournis (lot 2 du §114) : les anciens gabarits système deviennent la version 1
+    /// des deux modèles prêts à l'emploi ; « Gabarit standard », modèle par défaut, prend celle du collège / lycée.</summary>
+    private static readonly string DefinitionCollegeLycee = ModelesBulletinPrets.CollegeLycee.Serialiser();
+
+    private static readonly string DefinitionFormationProfessionnelle = ModelesBulletinPrets.FormationProfessionnelle.Serialiser();
+
     public void Configure(EntityTypeBuilder<GabaritBulletin> builder)
     {
         builder.ToTable("gabarit_bulletin");
@@ -39,6 +46,12 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
         builder.Property(g => g.Systeme).HasColumnName("systeme").IsRequired();
         builder.Property(g => g.EtablissementId).HasColumnName("etablissement_id");
         builder.Property(g => g.ValidationAvantPublication).HasColumnName("validation_avant_publication").IsRequired();
+        builder.Property(g => g.Definition).HasColumnName("definition").HasColumnType("jsonb");
+        builder.Property(g => g.Version).HasColumnName("version").IsRequired().HasDefaultValue(1);
+        builder.Property(g => g.FamilleId).HasColumnName("famille_id");
+        builder.Property(g => g.Archive).HasColumnName("archive").IsRequired().HasDefaultValue(false);
+        builder.Ignore(g => g.Famille);
+        builder.Ignore(g => g.DefinitionTypee);
         builder.Property(g => g.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(g => g.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
@@ -63,13 +76,17 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             EstSupprime = false,
             SupprimeLe = (DateTime?)null,
             SupprimeParId = (Guid?)null,
-            HorodatagesChamps = "{}"
+            HorodatagesChamps = "{}",
+            Definition = (string?)DefinitionCollegeLycee,
+            Version = 1,
+            FamilleId = (Guid?)IdGabaritSystemeParDefaut,
+            Archive = false
         });
 
         builder.HasData(new
         {
             Id = IdGabaritSystemeGeneralAvecRang,
-            Nom = "Général (avec rang)",
+            Nom = ModelesBulletinPrets.NomCollegeLycee,
             EnteteHtml = (string?)null,
             PiedPageHtml = (string?)null,
             ConfigurationMisePage = (string?)ConfigurationAvecRang,
@@ -82,13 +99,17 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             EstSupprime = false,
             SupprimeLe = (DateTime?)null,
             SupprimeParId = (Guid?)null,
-            HorodatagesChamps = "{}"
+            HorodatagesChamps = "{}",
+            Definition = (string?)DefinitionCollegeLycee,
+            Version = 1,
+            FamilleId = (Guid?)IdGabaritSystemeGeneralAvecRang,
+            Archive = false
         });
 
         builder.HasData(new
         {
             Id = IdGabaritSystemeProfessionnelSansRang,
-            Nom = "Professionnel (sans rang)",
+            Nom = ModelesBulletinPrets.NomFormationProfessionnelle,
             EnteteHtml = (string?)null,
             PiedPageHtml = (string?)null,
             ConfigurationMisePage = (string?)ConfigurationSansRang,
@@ -101,7 +122,11 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             EstSupprime = false,
             SupprimeLe = (DateTime?)null,
             SupprimeParId = (Guid?)null,
-            HorodatagesChamps = "{}"
+            HorodatagesChamps = "{}",
+            Definition = (string?)DefinitionFormationProfessionnelle,
+            Version = 1,
+            FamilleId = (Guid?)IdGabaritSystemeProfessionnelSansRang,
+            Archive = false
         });
     }
 }

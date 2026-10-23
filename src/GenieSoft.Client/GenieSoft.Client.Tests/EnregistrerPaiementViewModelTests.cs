@@ -4,8 +4,12 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Client.Views.Modals;
 using GenieSoft.Domain.Exceptions;
 using Xunit;
 
@@ -136,15 +140,23 @@ public class EnregistrerPaiementViewModelTests
     private static readonly Regex FormatNumeroRecu = new(@"^REC-\d{14}-[0-9A-F]{6}$");
 
     [Fact]
-    public void SelectionnerEcheancier_genere_un_numero_de_recu_au_format_attendu_et_le_montant_par_defaut()
+    public void A_l_ouverture_la_premiere_echeance_est_cochee_avec_son_solde_et_un_numero_de_recu_au_format_attendu()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
 
         Assert.Matches(FormatNumeroRecu, vm.NumeroRecu);
-        Assert.NotNull(vm.EcheancierSelectionne);
-        Assert.Equal(40000m, vm.Montant);
+        Assert.Equal(2, vm.EcheanciersDisponibles.Count);
+        var premiere = vm.EcheanciersDisponibles[0];
+        Assert.Equal(IdEcheancier, premiere.EcheancierId);
+        Assert.True(premiere.EstSelectionne);
+        Assert.Equal(40000m, premiere.Montant);
+        Assert.False(vm.EcheanciersDisponibles[1].EstSelectionne);
+        Assert.Equal(1, vm.NombreSelectionnes);
+        Assert.Equal(40000m, vm.TotalAEncaisser);
+        Assert.Equal("Total à encaisser : 40 000 FCFA", vm.TexteTotal);
+        Assert.Equal("Enregistrer le paiement", vm.TexteBoutonEnregistrer);
+        Assert.Equal(string.Empty, vm.TexteNumerosRecus);
         Assert.False(vm.AucunEcheancier);
-        Assert.Equal("Reste à payer sur cet échéancier : 40 000 FCFA", vm.TexteSoldeEcheancierSelectionne);
     }
 
     [Fact]
@@ -164,27 +176,25 @@ public class EnregistrerPaiementViewModelTests
     /// libellé du menu déroulant, jamais en texte clair — incohérence avec
     /// le reçu d'un paiement (RecuView.axaml, "Solde restant sur l'année
     /// scolaire", affiché en gras et bien visible).</summary>
+    /// <summary>Corrige un bug signalé par l'utilisateur (2026-10-01) : le solde restant n'était visible que noyé dans le libellé du menu
+    /// déroulant, jamais en texte clair — incohérence avec le reçu d'un paiement (RecuView.axaml, « Solde restant sur l'année scolaire »,
+    /// affiché en gras). Depuis le Point 13.1, chaque ligne de la liste montre son solde et le total est affiché sous la liste.</summary>
     [Fact]
-    public void ChangerEleve_vers_un_eleve_sans_echeancier_vide_le_texte_de_solde()
+    public void ChangerEleve_vers_un_eleve_sans_echeancier_vide_la_liste_et_le_total()
     {
-        // Part explicitement d'un élève AVEC échéancier (pas null) : la
-        // revue de 0731678 a releve que partir de null ne prouve rien (le
-        // setter CommunityToolkit no-op sur null -> null, donc
-        // OnEcheancierSelectionneChanged ne se declenche jamais) -- ce
-        // depart exerce reellement le chemin de nettoyage de Montant/
-        // TexteSoldeEcheancierSelectionne quand on bascule vers un eleve
-        // sans rien a payer.
+        // Part explicitement d'un élève AVEC échéancier (pas null) : partir de null ne prouve rien (le setter CommunityToolkit ne
+        // déclenche rien sur null -> null) ; ce départ exerce réellement le nettoyage quand on bascule vers un élève sans rien à payer.
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
-        Assert.Equal(40000m, vm.Montant);
-        Assert.NotEqual(string.Empty, vm.TexteSoldeEcheancierSelectionne);
+        Assert.Equal(40000m, vm.TotalAEncaisser);
 
         vm.EleveSelectionne = EleveSansEcheancier;
 
         Assert.True(vm.AucunEcheancier);
         Assert.Empty(vm.EcheanciersDisponibles);
-        Assert.Null(vm.EcheancierSelectionne);
-        Assert.Null(vm.Montant);
-        Assert.Equal(string.Empty, vm.TexteSoldeEcheancierSelectionne);
+        Assert.Equal(0, vm.NombreSelectionnes);
+        Assert.Equal(0m, vm.TotalAEncaisser);
+        Assert.Equal("Aucune échéance cochée.", vm.TexteTotal);
+        Assert.False(vm.PeutBasculerSelection);
     }
 
     [Fact]
@@ -192,12 +202,13 @@ public class EnregistrerPaiementViewModelTests
     {
         var paiements = new FakePaiementRepository();
         var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
-        vm.Montant = 999999m;
+        vm.EcheanciersDisponibles[0].Montant = 999999m;
 
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
-        Assert.NotNull(vm.ErreurMontant);
+        Assert.Equal("Le montant dépasse le solde de cette échéance.", vm.EcheanciersDisponibles[0].ErreurMontant);
         Assert.Null(paiements.DernierPaiement);
+        Assert.Null(paiements.DernierLot);
     }
 
     [Fact]
@@ -213,6 +224,8 @@ public class EnregistrerPaiementViewModelTests
         Assert.Equal(IdEcheancier, paiements.DernierPaiement.EcheancierId);
         Assert.Equal(40000m, paiements.DernierPaiement.Montant);
         Assert.Equal(ModeEspeces.Id, paiements.DernierPaiement.ModePaiementId);
+        Assert.Equal(vm.NumeroRecu.Trim(), paiements.DernierPaiement.NumeroRecu);
+        Assert.Null(paiements.DernierLot); // Une seule échéance cochée : l'appel d'avant, pas le lot.
     }
 
     [Fact]
@@ -311,30 +324,32 @@ public class EnregistrerPaiementViewModelTests
     /// <summary>Bug réel signalé le 2026-10-12 : la seule façon de corriger un échéancier mal
     /// saisi était d'en assigner un second, dépassant silencieusement le tarif de la grille pour
     /// cette période — "Modifier" (INLINE, pas une deuxième modale, voir la remarque de tête de
-    /// EnregistrerPaiementViewModel) n'est proposé que pour un échéancier jamais payé.</summary>
+    /// EnregistrerPaiementViewModel) n'est proposé que pour un échéancier jamais payé. Depuis le
+    /// Point 13.1, le bouton est sur chaque ligne de la liste (la ligne est le paramètre de la commande).</summary>
     [Fact]
     public void ModifierEcheancierCommand_nest_executable_que_pour_un_echeancier_jamais_paye()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out _);
+        var dejaPaye = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancier);
+        var jamaisPaye = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
 
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancier);
-        Assert.False(vm.EcheancierSelectionne.EstModifiable);
+        Assert.False(dejaPaye.EstModifiable);
+        Assert.False(vm.ModifierEcheancierCommand.CanExecute(dejaPaye));
+        Assert.True(jamaisPaye.EstModifiable);
+        Assert.True(vm.ModifierEcheancierCommand.CanExecute(jamaisPaye));
         Assert.False(vm.ModifierEcheancierCommand.CanExecute(null));
-
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
-        Assert.True(vm.EcheancierSelectionne.EstModifiable);
-        Assert.True(vm.ModifierEcheancierCommand.CanExecute(null));
     }
 
     [Fact]
     public void ModifierEcheancier_ouvre_le_panneau_inline_prerempli()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out _);
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        var jamaisPaye = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
 
-        vm.ModifierEcheancierCommand.Execute(null);
+        vm.ModifierEcheancierCommand.Execute(jamaisPaye);
 
         Assert.True(vm.DemandeModificationEcheancier);
+        Assert.Same(jamaisPaye, vm.EcheancierAModifier);
         Assert.Equal(30000m, vm.MontantModification);
         Assert.False(vm.AppliquerReductionModification);
     }
@@ -343,26 +358,45 @@ public class EnregistrerPaiementViewModelTests
     public async Task ConfirmerModificationEcheancierAsync_envoie_la_modification_et_referme_le_panneau()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
-        vm.ModifierEcheancierCommand.Execute(null);
+        vm.ModifierEcheancierCommand.Execute(vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye));
         vm.MontantModification = 45000m;
 
         await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
 
         Assert.Equal((IdEcheancierJamaisPaye, 45000m), (echeanciers.DerniereModification!.Value.Id, echeanciers.DerniereModification!.Value.Requete.MontantTotal));
         Assert.False(vm.DemandeModificationEcheancier);
-        // Sélection conservée sur le MÊME échéancier (libellé/solde à jour), pas de retour
-        // silencieux au premier de la liste (voir RafraichirEcheanciers(conserverId)).
-        Assert.Equal(IdEcheancierJamaisPaye, vm.EcheancierSelectionne!.EcheancierId);
-        Assert.Equal(45000m, vm.EcheancierSelectionne.Solde);
+        Assert.Null(vm.EcheancierAModifier);
+        // L'échéance modifiée est cochée avec son nouveau solde (libellé/solde à jour), pas de retour silencieux à la première de la liste.
+        var apres = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        Assert.True(apres.EstSelectionne);
+        Assert.Equal(45000m, apres.Solde);
+        Assert.Equal(45000m, apres.Montant);
+    }
+
+    /// <summary>Modifier une échéance ne défait pas ce que l'utilisateur a déjà préparé : les autres cases et leurs montants
+    /// (ici un paiement partiel de 10 000 sur la première) sont conservés.</summary>
+    [Fact]
+    public async Task ConfirmerModificationEcheancierAsync_garde_les_autres_cases_et_leurs_montants()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out _);
+        vm.EcheanciersDisponibles[0].Montant = 10000m;
+        vm.ModifierEcheancierCommand.Execute(vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye));
+        vm.MontantModification = 45000m;
+
+        await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
+
+        var premiere = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancier);
+        Assert.True(premiere.EstSelectionne);
+        Assert.Equal(10000m, premiere.Montant);
+        Assert.Equal(2, vm.NombreSelectionnes);
+        Assert.Equal(55000m, vm.TotalAEncaisser);
     }
 
     [Fact]
     public async Task ConfirmerModificationEcheancierAsync_refuse_un_montant_nul_sans_appel_reseau()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
-        vm.ModifierEcheancierCommand.Execute(null);
+        vm.ModifierEcheancierCommand.Execute(vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye));
         vm.MontantModification = 0m;
 
         await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
@@ -377,8 +411,7 @@ public class EnregistrerPaiementViewModelTests
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
         echeanciers.EchecModification = new DomainException("Cet échéancier a déjà reçu un paiement, il ne peut plus être modifié.");
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
-        vm.ModifierEcheancierCommand.Execute(null);
+        vm.ModifierEcheancierCommand.Execute(vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye));
 
         await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
 
@@ -390,12 +423,256 @@ public class EnregistrerPaiementViewModelTests
     public void AnnulerModificationEcheancierCommand_referme_le_panneau_sans_rien_envoyer()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
-        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
-        vm.ModifierEcheancierCommand.Execute(null);
+        vm.ModifierEcheancierCommand.Execute(vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye));
 
         vm.AnnulerModificationEcheancierCommand.Execute(null);
 
         Assert.False(vm.DemandeModificationEcheancier);
+        Assert.Null(vm.EcheancierAModifier);
         Assert.Null(echeanciers.DerniereModification);
+    }
+
+    // =====================================================================================================
+    // Point 13.1 — payer une, plusieurs ou toutes les échéances en une fois (RAPPORT.md §123)
+    // =====================================================================================================
+
+    private static EcheancierApiDto Echeance(Guid id, Guid periode, decimal total, decimal paye, DateTime? date) =>
+        new(id, IdEleveAvecEcheancier, IdTypeFrais, periode, total, date, paye, total - paye, StatutEcheancierApi.Actif);
+
+    [Fact]
+    public void Cocher_une_deuxieme_echeance_additionne_le_total_et_annonce_un_recu_par_echeance()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+
+        vm.EcheanciersDisponibles[1].EstSelectionne = true;
+
+        Assert.Equal(30000m, vm.EcheanciersDisponibles[1].Montant); // Cocher propose le solde entier.
+        Assert.Equal(2, vm.NombreSelectionnes);
+        Assert.True(vm.PlusieursSelectionnes);
+        Assert.Equal(70000m, vm.TotalAEncaisser);
+        Assert.Equal("Total à encaisser : 70 000 FCFA (2 échéances)", vm.TexteTotal);
+        Assert.Equal("Enregistrer 2 paiements", vm.TexteBoutonEnregistrer);
+        Assert.Equal($"Un reçu par échéance cochée : {vm.NumeroRecu}-1 à {vm.NumeroRecu}-2.", vm.TexteNumerosRecus);
+    }
+
+    [Fact]
+    public void Un_montant_partiel_change_le_total_et_decocher_le_retire()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        vm.EcheanciersDisponibles[1].EstSelectionne = true;
+
+        vm.EcheanciersDisponibles[0].Montant = 15000m;
+        Assert.Equal(45000m, vm.TotalAEncaisser);
+
+        vm.EcheanciersDisponibles[1].EstSelectionne = false;
+        Assert.Equal(15000m, vm.TotalAEncaisser);
+        Assert.Equal("Total à encaisser : 15 000 FCFA", vm.TexteTotal);
+        Assert.Equal("Enregistrer le paiement", vm.TexteBoutonEnregistrer);
+    }
+
+    [Fact]
+    public void Tout_cocher_puis_tout_decocher()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        Assert.True(vm.PeutBasculerSelection);
+        Assert.Equal("Tout cocher", vm.TexteBasculerSelection);
+
+        vm.BasculerSelectionCommand.Execute(null);
+
+        Assert.All(vm.EcheanciersDisponibles, e => Assert.True(e.EstSelectionne));
+        Assert.True(vm.ToutEstSelectionne);
+        Assert.Equal("Tout décocher", vm.TexteBasculerSelection);
+        Assert.Equal(70000m, vm.TotalAEncaisser);
+
+        vm.BasculerSelectionCommand.Execute(null);
+
+        Assert.All(vm.EcheanciersDisponibles, e => Assert.False(e.EstSelectionne));
+        Assert.Equal("Aucune échéance cochée.", vm.TexteTotal);
+        Assert.Equal("Tout cocher", vm.TexteBasculerSelection);
+    }
+
+    [Fact]
+    public async Task EnregistrerAsync_refuse_quand_aucune_echeance_n_est_cochee()
+    {
+        var paiements = new FakePaiementRepository();
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        vm.EcheanciersDisponibles[0].EstSelectionne = false;
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Cochez au moins une échéance à régler.", vm.ErreurEcheancier);
+        Assert.Null(paiements.DernierPaiement);
+        Assert.Null(paiements.DernierLot);
+
+        vm.EcheanciersDisponibles[0].EstSelectionne = true; // Cocher efface l'erreur.
+        Assert.Null(vm.ErreurEcheancier);
+    }
+
+    [Fact]
+    public async Task EnregistrerAsync_signale_le_montant_de_chaque_ligne_fautive()
+    {
+        var paiements = new FakePaiementRepository();
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        vm.EcheanciersDisponibles[1].EstSelectionne = true;
+        vm.EcheanciersDisponibles[0].Montant = 0m;
+        vm.EcheanciersDisponibles[1].Montant = 30001m;
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le montant doit être strictement positif.", vm.EcheanciersDisponibles[0].ErreurMontant);
+        Assert.Equal("Le montant dépasse le solde de cette échéance.", vm.EcheanciersDisponibles[1].ErreurMontant);
+        Assert.Null(paiements.DernierPaiement);
+        Assert.Null(paiements.DernierLot);
+    }
+
+    [Fact]
+    public async Task Une_erreur_de_montant_disparait_des_que_le_montant_change()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        vm.EcheanciersDisponibles[0].Montant = 999999m;
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.EcheanciersDisponibles[0].ErreurMontant);
+
+        vm.EcheanciersDisponibles[0].Montant = 5000m;
+
+        Assert.Null(vm.EcheanciersDisponibles[0].ErreurMontant);
+    }
+
+    [Fact]
+    public async Task Plusieurs_echeances_cochees_sont_envoyees_en_un_lot_avec_un_recu_chacune()
+    {
+        var paiements = new FakePaiementRepository();
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+        vm.EcheanciersDisponibles[1].EstSelectionne = true;
+        vm.EcheanciersDisponibles[1].Montant = 12000m;
+        vm.NumeroRecu = "REC-MANUEL-7";
+        vm.Motif = "Frais de l'année";
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Null(paiements.DernierPaiement);
+        var lot = paiements.DernierLot!;
+        Assert.Equal(IdEleveAvecEcheancier, lot.EleveId);
+        Assert.Equal(ModeEspeces.Id, lot.ModePaiementId);
+        Assert.Equal(2, lot.Lignes.Count);
+        Assert.Equal((IdEcheancier, 40000m, "REC-MANUEL-7-1", "Frais de l'année"), (lot.Lignes[0].EcheancierId, lot.Lignes[0].Montant, lot.Lignes[0].NumeroRecu, lot.Lignes[0].MotifRecu));
+        Assert.Equal((IdEcheancierJamaisPaye, 12000m, "REC-MANUEL-7-2", "Frais de l'année"), (lot.Lignes[1].EcheancierId, lot.Lignes[1].Montant, lot.Lignes[1].NumeroRecu, lot.Lignes[1].MotifRecu));
+        Assert.True(resultat); // La modale se ferme en annonçant l'enregistrement.
+    }
+
+    [Fact]
+    public async Task Une_seule_echeance_cochee_garde_le_numero_de_recu_tel_quel()
+    {
+        var paiements = new FakePaiementRepository();
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        vm.NumeroRecu = "  REC-PAPIER-0042  ";
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("REC-PAPIER-0042", paiements.DernierPaiement!.NumeroRecu);
+    }
+
+    [Fact]
+    public async Task Le_numero_de_base_doit_laisser_la_place_du_suffixe_quand_plusieurs_recus_sont_crees()
+    {
+        var paiements = new FakePaiementRepository();
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        vm.NumeroRecu = new string('A', 49);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null); // Une échéance : 49 caractères passent.
+        Assert.NotNull(paiements.DernierPaiement);
+
+        vm.EcheanciersDisponibles[1].EstSelectionne = true; // Deux : « -1 » porterait le numéro à 51.
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Avec 2 reçus, le numéro de base ne peut pas dépasser 48 caractères (« -1 », « -2 »… lui sont ajoutés).", vm.ErreurNumeroRecu);
+        Assert.Null(paiements.DernierLot);
+    }
+
+    [Fact]
+    public async Task Un_lot_refuse_reste_a_l_ecran_avec_le_message_et_les_cases_cochees()
+    {
+        var paiements = new FakePaiementRepository { EchecLot = new DomainException("Le numéro de reçu « REC-1-2 » est déjà utilisé. Générez-en un nouveau.") };
+        var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+        vm.BasculerSelectionCommand.Execute(null);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le numéro de reçu « REC-1-2 » est déjà utilisé. Générez-en un nouveau.", vm.MessageErreur);
+        Assert.Null(resultat);
+        Assert.Equal(2, vm.NombreSelectionnes);
+        Assert.False(vm.EstEnCours);
+    }
+
+    [Fact]
+    public void Les_echeances_sont_classees_de_la_plus_ancienne_a_la_plus_recente_et_la_plus_ancienne_est_cochee()
+    {
+        var tard = Guid.NewGuid();
+        var tot = Guid.NewGuid();
+        var sansDate = Guid.NewGuid();
+        var periodes = new Dictionary<Guid, string> { [tard] = "Trimestre 3", [tot] = "Trimestre 1", [sansDate] = "Trimestre 2" };
+        var echeanciers = new[]
+        {
+            Echeance(Guid.NewGuid(), tard, 10000m, 0m, new DateTime(2027, 4, 15)),
+            Echeance(Guid.NewGuid(), sansDate, 10000m, 0m, null),
+            Echeance(Guid.NewGuid(), tot, 10000m, 0m, new DateTime(2026, 10, 15)),
+        };
+
+        var vm = new EnregistrerPaiementViewModel(
+            EleveAvecEcheancier, [EleveAvecEcheancier], echeanciers, new Dictionary<Guid, string> { [IdTypeFrais] = "Scolarité" }, periodes,
+            [ModeEspeces], new FakeModePaiementRepository(), new FakePaiementRepository(), new FakeEcheancierRepository(echeanciers));
+
+        Assert.Equal(
+            ["Scolarité — Trimestre 1", "Scolarité — Trimestre 3", "Scolarité — Trimestre 2"],
+            vm.EcheanciersDisponibles.Select(e => e.Libelle));
+        Assert.Equal([true, false, false], vm.EcheanciersDisponibles.Select(e => e.EstSelectionne));
+    }
+
+    [Fact]
+    public void Une_echeance_depassee_est_en_retard_une_echeance_a_venir_ne_l_est_pas()
+    {
+        var passee = Echeance(Guid.NewGuid(), IdPeriodeFrais, 10000m, 0m, DateTime.Today.AddDays(-3));
+        var future = Echeance(Guid.NewGuid(), IdPeriodeFrais2, 10000m, 0m, DateTime.Today.AddDays(30));
+        var sansDate = Echeance(Guid.NewGuid(), IdPeriodeFrais, 10000m, 0m, null);
+        var ignore = () => { };
+
+        var lignePassee = new EcheancierPaiementLigne(passee, "A", ignore);
+        var ligneFuture = new EcheancierPaiementLigne(future, "B", ignore);
+        var ligneSansDate = new EcheancierPaiementLigne(sansDate, "C", ignore);
+
+        Assert.True(lignePassee.EstEnRetard);
+        Assert.False(ligneFuture.EstEnRetard);
+        Assert.False(ligneSansDate.EstEnRetard);
+        Assert.Equal("Sans date d'échéance", ligneSansDate.EcheanceTexte);
+        Assert.Equal($"Échéance {future.Echeance!.Value.ToString("d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", ligneFuture.EcheanceTexte);
+        Assert.Equal("Reste 10 000 FCFA", ligneFuture.SoldeTexte);
+    }
+
+    // =====================================================================================================
+    // Rendu
+    // =====================================================================================================
+
+    [AvaloniaFact]
+    public void La_liste_se_dessine_avec_une_case_par_echeance_et_un_total_qui_suit_les_cases()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        var vue = new EnregistrerPaiementView { DataContext = vm };
+        var fenetre = new Window { Width = 900, Height = 900, Content = vue };
+        fenetre.Show();
+
+        // Le panneau « Modifier » (masqué) porte sa propre case « Accorder une réduction » : seules les cases visibles comptent.
+        var cases = vue.GetVisualDescendants().OfType<CheckBox>().Where(c => c.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, cases.Count);
+        Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text), t => t == "Total à encaisser : 40 000 FCFA");
+        Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text), t => t == "Scolarité — Trimestre 2");
+
+        cases[1].IsChecked = true;
+
+        Assert.True(vm.EcheanciersDisponibles[1].EstSelectionne);
+        Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text), t => t == "Total à encaisser : 70 000 FCFA (2 échéances)");
     }
 }

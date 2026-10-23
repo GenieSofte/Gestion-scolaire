@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Matieres;
+using GenieSoft.Client.ViewModels.Parametres;
 using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
@@ -54,6 +55,22 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? CodeErreur { get; set; }
 
+    /// <summary>Place de la matière sur le bulletin : plus le nombre est petit, plus elle est haut. À égalité, l'ordre alphabétique.</summary>
+    [ObservableProperty]
+    public partial decimal? OrdreBulletin { get; set; }
+
+    [ObservableProperty]
+    public partial string GroupeBulletin { get; set; }
+
+    [ObservableProperty]
+    public partial string? GroupeBulletinErreur { get; set; }
+
+    /// <summary>Indice de la nature dans <see cref="LibellesBulletin.Natures"/>.</summary>
+    [ObservableProperty]
+    public partial int NatureIndex { get; set; }
+
+    public System.Collections.Generic.IReadOnlyList<string> LibellesNatures => LibellesBulletin.LibellesNatures;
+
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
@@ -62,6 +79,10 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
 
     partial void OnNomChanged(string value) => ValiderNom();
     partial void OnCodeChanged(string value) => ValiderCode();
+    partial void OnGroupeBulletinChanged(string value) =>
+        GroupeBulletinErreur = value.Trim().Length > GenieSoft.Domain.Entities.Matiere.LongueurGroupeBulletinMax
+            ? $"Le groupe ne doit pas dépasser {GenieSoft.Domain.Entities.Matiere.LongueurGroupeBulletinMax} caractères."
+            : null;
 
     private void ValiderNom() =>
         NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la matière est obligatoire."
@@ -81,6 +102,9 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
 
         Nom = matiere.Nom;
         Code = matiere.Code ?? string.Empty;
+        OrdreBulletin = matiere.OrdreBulletin;
+        GroupeBulletin = matiere.GroupeBulletin ?? string.Empty;
+        NatureIndex = LibellesBulletin.IndiceNature(matiere.Nature);
     }
 
     [RelayCommand]
@@ -89,7 +113,7 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
         ValiderNom();
         ValiderCode();
 
-        if (NomErreur is not null || CodeErreur is not null)
+        if (NomErreur is not null || CodeErreur is not null || GroupeBulletinErreur is not null)
         {
             return;
         }
@@ -99,7 +123,13 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
         try
         {
             var code = string.IsNullOrWhiteSpace(Code) ? null : Code.Trim();
-            await _serviceMatieres.ModifierMatiereAsync(_matiere.Id, new ModifierMatiereApiRequest(Nom, code), CancellationToken.None);
+            await _serviceMatieres.ModifierMatiereAsync(_matiere.Id, new ModifierMatiereApiRequest(
+                    Nom, code,
+                    new PresentationMatiereApi(
+                        (int)Math.Max(0m, OrdreBulletin ?? 0m),
+                        string.IsNullOrWhiteSpace(GroupeBulletin) ? null : GroupeBulletin.Trim(),
+                        LibellesBulletin.NatureA(NatureIndex))),
+                CancellationToken.None);
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)

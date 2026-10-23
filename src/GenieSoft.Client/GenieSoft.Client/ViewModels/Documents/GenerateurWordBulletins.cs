@@ -23,7 +23,7 @@ public sealed record ImagesBulletinWord(byte[]? Logo, byte[]? Cachet);
 /// (Inter) n'est pas installée sur les postes, Arial l'est partout. Le paquet est écrit à la main (XML + zip), sans
 /// bibliothèque : le format est fixe et les tests le valident avec le validateur Open XML.
 /// </summary>
-public static class GenerateurWordBulletins
+public static partial class GenerateurWordBulletins
 {
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private static readonly XNamespace R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -80,10 +80,21 @@ public static class GenerateurWordBulletins
         }
 
         var contexte = new Contexte(images);
+        EcrirePaquet(contexte, [.. pages.Select(p => new PageWord(Page(p, contexte), p.Pied))], sortie, titre, images, creation);
+    }
+
+    /// <summary>Une page du paquet : ses blocs (déjà mis en forme) et son pied.</summary>
+    private sealed record PageWord(IReadOnlyList<XElement> Blocs, PiedDocumentBulletin Pied);
+
+    /// <summary>Assemble le .docx : une section par page (chacune sur une nouvelle feuille, avec son pied), puis les parties du paquet. C'est le
+    /// même assemblage pour les bulletins, le reçu de paiement et le certificat de scolarité (RAPPORT.md §124).</summary>
+    private static void EcrirePaquet(
+        Contexte contexte, IReadOnlyList<PageWord> pages, Stream sortie, string titre, ImagesBulletinWord images, DateTime? creation)
+    {
         var corps = new XElement(W + "body");
         for (var i = 0; i < pages.Count; i++)
         {
-            corps.Add(Page(pages[i], contexte));
+            corps.Add(pages[i].Blocs);
             var section = contexte.Section(pages[i].Pied);
             if (i < pages.Count - 1)
             {
@@ -141,6 +152,12 @@ public static class GenerateurWordBulletins
 
     private static IReadOnlyList<XElement> Page(DocumentBulletin page, Contexte contexte)
     {
+        // Maquette « Formation professionnelle » : une autre composition de la page (GenerateurWordBulletinsProfessionnel.cs).
+        if (page.EstProfessionnel)
+        {
+            return PageProfessionnelle(page, contexte);
+        }
+
         var (hauteurAppreciation, echelle) = Proportions(page);
         var blocs = new List<XElement>
         {
