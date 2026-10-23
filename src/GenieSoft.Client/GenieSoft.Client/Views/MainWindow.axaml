@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="GenieSoft.Client.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/Marque/icone-application.png"
         Title="GénieSchool"
         MinWidth="860" MinHeight="650">
         <!-- Raccourci global de la palette de recherche (RAPPORT.md §91) : posé sur la Window

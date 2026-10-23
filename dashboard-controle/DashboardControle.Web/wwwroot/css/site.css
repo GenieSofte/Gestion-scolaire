@@ -48,21 +48,10 @@ body {
     margin-bottom: 28px;
 }
 
-.icone-cadenas {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 16px;
-    border-radius: 50%;
-    background: #eef2ff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--couleur-accent);
-}
-
-.icone-cadenas svg {
-    width: 24px;
-    height: 24px;
+/* Logo GénieSchool en tête de la carte de connexion (fond blanc : variante en couleur). */
+.logo-connexion {
+    display: block;
+    margin: 0 auto 12px;
 }
 
 /* Nom de la marque au-dessus du titre : #4338ca sur la carte blanche, 7,90:1 (AAA). */
@@ -170,7 +159,7 @@ body {
 }
 
 /* Marque (RAPPORT.md §112). Contrastes sur le fond de la barre (#0f172a) :
-   nom #ffffff 17,85:1 ; étiquette #cbd5e1 12,02:1 ; pastille #0f172a sur #ffffff 17,85:1. */
+   nom #ffffff 17,85:1 ; étiquette #cbd5e1 12,02:1 ; logo inversé #fbfaf7 sur #0f172a, plus de 16:1. */
 .marque {
     display: flex;
     align-items: center;
@@ -182,16 +171,11 @@ body {
     margin-right: auto;
 }
 
-.marque-pastille {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: #ffffff;
-    color: var(--couleur-fond);
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    font-size: 1rem;
+/* Logo inversé (blanc cassé et jaune) : le vert foncé du logo d'origine disparaîtrait sur la barre sombre. */
+.marque-logo {
+    display: block;
+    width: 36px;
+    height: 36px;
 }
 
 .marque-nom {

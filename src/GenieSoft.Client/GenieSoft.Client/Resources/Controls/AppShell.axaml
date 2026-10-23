@@ -118,45 +118,25 @@
             </Border.Resources>
             <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-              <!-- .sidebar-brand (:91-101). "G" recopié tel quel
-                   (sidebar-brand-mark, eleves.html:18) : la maquette ne
-                   tokenise jamais l'initiale de marque, c'est un texte
-                   libre comme "GénieSchool" juste à côté. -->
-              <!-- Présentation de la marque (RAPPORT.md §112) :
+              <!-- Marque (RAPPORT.md §112, puis §126 : le « G » en texte est remplacé par le logo GénieSchool) :
                    - en-tête de 64 px de haut, filet fin dessous ;
-                   - pastille CLAIRE (InkBrush de la sidebar) portant un "G"
-                     vert foncé : 10,14:1 contre le fond dans les DEUX thèmes
-                     (l'ancienne pastille Sage600 ne faisait que 1,66:1 en
-                     thème clair, quasi invisible) ;
-                   - déplié : pastille centrée sur la colonne des icônes de
-                     navigation (barre active 3 px + marges 12 + 12 + 12 =
-                     icône à 39 px, 20 px de large, centre à 49 px ; pastille
-                     de 32 px => marge gauche 33 px) et nom aligné sur le
-                     début des libellés (71 px : d'où l'écart de 6 px,
-                     littéral non tokenisé) ;
-                   - replié (72 px) : pastille seule, centrée sur la colonne
-                     des icônes (voir Button.nav-item.replie). -->
+                   - la marque INVERSÉE (blanc cassé + jaune) posée directement sur le vert de la sidebar, sans pastille :
+                     le logo d'origine est en vert foncé et disparaîtrait sur ce fond (#1E4636, identique dans les deux thèmes) ;
+                   - déplié : marque de 36 px centrée sur la colonne des icônes de navigation (barre active 3 px +
+                     marges 12 + 12 + 12 = icône à 39 px, 20 px de large, centre à 49 px : marge gauche 31 px) et nom
+                     aligné sur le début des libellés (71 px : d'où l'écart de 4 px, littéral non tokenisé) ;
+                   - replié (72 px) : marque seule, centrée sur la colonne des icônes (voir Button.nav-item.replie). -->
               <Border Grid.Row="0"
                       Height="64"
                       BorderBrush="#1FFBFAF7"
                       BorderThickness="0,0,0,1">
                 <Grid>
                   <StackPanel Orientation="Horizontal"
-                              Spacing="6"
-                              Margin="33,0,12,0"
+                              Spacing="4"
+                              Margin="31,0,12,0"
                               VerticalAlignment="Center"
                               IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}">
-                    <Border Width="{DynamicResource BrandMark}"
-                            Height="{DynamicResource BrandMark}"
-                            CornerRadius="{DynamicResource RadiusControl}"
-                            Background="{DynamicResource InkBrush}">
-                      <TextBlock Text="G"
-                                 Foreground="{DynamicResource SidebarBgBrush}"
-                                 FontWeight="{DynamicResource WeightBold}"
-                                 FontSize="{DynamicResource TextMd}"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
-                    </Border>
+                    <controls:MarqueGenieSchool Variante="Inversee" Taille="36" VerticalAlignment="Center" />
                     <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
                          (design-system.css §15, @media max-width:1024px). -->
                     <TextBlock Text="GénieSchool"
@@ -165,21 +145,10 @@
                                VerticalAlignment="Center" />
                   </StackPanel>
                   <!-- Variante repliée : même pastille, seule et centrée. -->
-                  <Border Width="{DynamicResource BrandMark}"
-                          Height="{DynamicResource BrandMark}"
-                          CornerRadius="{DynamicResource RadiusControl}"
-                          Background="{DynamicResource InkBrush}"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          Margin="3,0,0,0"
-                          IsVisible="{TemplateBinding EstReplie}">
-                    <TextBlock Text="G"
-                               Foreground="{DynamicResource SidebarBgBrush}"
-                               FontWeight="{DynamicResource WeightBold}"
-                               FontSize="{DynamicResource TextMd}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                  </Border>
+                  <controls:MarqueGenieSchool Variante="Inversee" Taille="36"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Margin="3,0,0,0"
+                                      IsVisible="{TemplateBinding EstReplie}" />
                 </Grid>
               </Border>
 

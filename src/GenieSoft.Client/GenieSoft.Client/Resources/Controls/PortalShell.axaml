@@ -50,15 +50,7 @@
                      en gras. -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                  <Border Width="28" Height="28"
-                          CornerRadius="{DynamicResource RadiusControl}"
-                          Background="{DynamicResource Sage600Brush}">
-                    <TextBlock Text="G"
-                               Foreground="{DynamicResource PaperBrush}"
-                               FontWeight="{DynamicResource WeightBold}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                  </Border>
+                  <controls:MarqueGenieSchool Variante="Auto" Taille="32" VerticalAlignment="Center" />
                   <TextBlock Text="GénieSchool"
                              FontWeight="{DynamicResource WeightSemibold}"
                              VerticalAlignment="Center" />

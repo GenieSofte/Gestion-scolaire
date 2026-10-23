@@ -60,6 +60,8 @@ public sealed class ServiceModelesBulletinLocal : IModelesBulletinRepository
         var ancienNom = modele.Nom;
         var nomPropre = TexteNormalise.Nettoyer(nom);
         Guid enService;
+        // Une transaction : le retrait de l'ancien « par défaut » est enregistré AVANT l'ajout du nouveau (voir DefinirParDefautAsync).
+        await using var transaction = await contexte.Database.BeginTransactionAsync(ct);
         if (await contexte.Bulletins.AnyAsync(b => b.GabaritBulletinId == modele.Id, ct))
         {
             // Des bulletins l'ont utilisé : ils gardent cette version. La suivante prend sa place (et le statut « par défaut »).
@@ -67,6 +69,7 @@ public sealed class ServiceModelesBulletinLocal : IModelesBulletinRepository
             if (etaitParDefaut)
             {
                 modele.RetirerParDefaut(maintenant);
+                await contexte.SaveChangesAsync(ct);
             }
 
             var suivante = modele.NouvelleVersion(nomPropre, definition, maintenant);
@@ -88,6 +91,7 @@ public sealed class ServiceModelesBulletinLocal : IModelesBulletinRepository
             new Dictionary<string, object?> { ["Nom"] = nomPropre, ["Version"] = enService == modele.Id ? modele.Version : modele.Version + 1 },
             new Dictionary<string, object?> { ["Nom"] = ancienNom, ["Version"] = modele.Version }, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return enService;
     }
@@ -102,18 +106,28 @@ public sealed class ServiceModelesBulletinLocal : IModelesBulletinRepository
         var maintenant = DateTime.UtcNow;
 
         // Jamais deux modèles par défaut en même temps : on retire d'abord celui de l'école, puis on pose le nouveau.
+        // Deux enregistrements dans une transaction, pas un seul : l'index unique (un « par défaut » par école) est vérifié ligne à ligne,
+        // et dans un enregistrement unique l'ordre des deux écritures n'est pas garanti — le nouveau pouvait passer avant le retrait de
+        // l'ancien et être refusé. Le journal de synchronisation reçoit ainsi le retrait avant la pose, dans l'ordre que le serveur attend.
+        await using var transaction = await contexte.Database.BeginTransactionAsync(ct);
         var actuels = await contexte.GabaritsBulletin
             .Where(g => g.EtablissementId == etablissementId && g.ParDefaut && g.Id != gabaritId)
             .ToListAsync(ct);
-        modele.DefinirParDefaut(maintenant);
         foreach (var actuel in actuels)
         {
             actuel.RetirerParDefaut(maintenant);
         }
 
+        if (actuels.Count > 0)
+        {
+            await contexte.SaveChangesAsync(ct);
+        }
+
+        modele.DefinirParDefaut(maintenant);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(GabaritBulletin), modele.Id,
             new Dictionary<string, object?> { ["Nom"] = modele.Nom, ["ParDefaut"] = true }, module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     public async Task ArchiverAsync(Guid gabaritId, CancellationToken ct)

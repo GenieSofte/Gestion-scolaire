@@ -10599,7 +10599,7 @@ Ce paragraphe couvre le **lot 2** (modèles et catégories). L'annulation et la 
 - `ChoixModeleBulletinTests` (10, Domaine), `ModelesBulletinViewModelTests` (20), `ModifierModeleBulletinViewModelTests` (13, dont le nom d'un modèle dupliqué), `ServiceModelesBulletinLocalTests` (15, base SQLite réelle), `ConstructeurDocumentBulletinProfessionnelTests` (8), `ParametresAcademiqueVuesTests` (modifié : l'onglet « Bulletins » n'est compté que s'il est visible), `GenieSoftLocalDbContextMigrationTests` (compteurs de migrations).
 - **Tests Application remis d'aplomb** : `GenererSynthesesPeriodeHandlerTests` et `GenererBulletinsHandlerTests` ne compilaient plus depuis l'ajout de `INiveauClasseRepository` et `IGabaritBulletinRepository` aux constructeurs (le projet de tests n'avait pas été relancé). Mis à jour ; le refus « aucun gabarit » est remplacé par « sans modèle, modèle intégré », et un test vérifie que le modèle choisi pour le niveau est celui du bulletin.
 
-## 120. Notes : neutraliser une note, annuler une évaluation — sans jamais supprimer (2026-10-22, non commité)
+## 120. Notes : neutraliser une note, annuler une évaluation — sans jamais supprimer (2026-10-22, commit `4d1b54a`)
 
 **Demande** : « la sélection et l'annulation de notes tracées (2.5) » (lot 5 du §114.9, règles du §114.6.3).
 
@@ -10652,7 +10652,7 @@ Ce paragraphe couvre le **lot 2** (modèles et catégories). L'annulation et la 
 - **Non relancés** : la suite complète du client, `GenieSoft.Api.Tests`, `GenieSoft.Infrastructure.Tests`, et l'application de bureau (non lancée à l'écran : aucune capture du menu de ligne ni de la ligne barrée).
 - **Non commité** : tout est dans l'arbre de travail ; le dernier push (§118) est refusé par une divergence avec les commits de Sidikou.
 
-## 121. Conseil de classe : décisions par élève et appréciations par matière (2026-10-23, non commité)
+## 121. Conseil de classe : décisions par élève et appréciations par matière (2026-10-23, commit `4d1b54a`)
 
 **Demande** : « le conseil de classe » (lot 4 du §114.9). Le bulletin affichait jusqu'ici les propositions du moteur (distinction, décision) et une phrase de commentaire ; il montre maintenant ce que le conseil a **décidé** et ce que chaque enseignant a **écrit**.
 
@@ -10706,7 +10706,7 @@ Une entrée du Journal d'audit (module Notes) par ligne **créée ou modifiée**
 - **Incident de build** : un binaire du Client compilé sans le XAML précompilé (6,0 Mo au lieu de 7,9 Mo, reste d'un premier échec transitoire à 31 erreurs AVLN2000) faisait échouer 7 tests de rendu en nettoyage (« No precompiled XAML found for GenieSoft.Client.App »), y compris d'anciens tests de bulletin. Une recompilation forcée (`touch App.axaml`) l'a réglé ; ce n'est pas une régression du lot 4.
 - **Non commité** : tout est dans l'arbre de travail ; le dernier push (§118) est refusé par une divergence avec les commits de Sidikou.
 
-## 122. Imprimer un bulletin ou ceux d'une classe (2026-10-23, non commité)
+## 122. Imprimer un bulletin ou ceux d'une classe (2026-10-23, commit `4d1b54a`)
 
 **Demande** : « l'impression » (lot 4 du §114.9, étape finale « Préparer → Conseil de classe → Valider → Imprimer »).
 
@@ -10736,7 +10736,7 @@ L'application n'a aucune bibliothèque d'impression et n'en ajoute pas. **Imprim
 - `ImpressionBulletinsTests` : 9 tests (16 cas) : dépôt sous le bon nom dans un sous-dossier, deux impressions qui ne s'écrasent pas, noms dangereux, ménage des impressions de plus d'un jour (25 h supprimées, 23 h gardées), dossier absent, messages (un élève, une classe, élèves absents).
 - Ciblé : export + impression 32 / 32 ; vues Bulletin, Notes, Conseil de classe 153 / 153.
 
-## 123. Finance : « Enregistrer un paiement » — payer une, plusieurs ou toutes les échéances en une fois (2026-10-23, non commité)
+## 123. Finance : « Enregistrer un paiement » — payer une, plusieurs ou toutes les échéances en une fois (2026-10-23, commit `4d1b54a`)
 
 **Demande** : « Point 13.1, écran « Enregistrer un paiement ». Il doit passer avant le reçu du Point 14. » Le paiement groupé existait côté service (§13.1 de PROGRESSION : `CreerPaiementsAsync`, `POST /api/paiements/lot`, tout ou rien) ; la modale, elle, ne savait payer qu'**une** échéance à la fois (liste à choix unique), ce qui obligeait à la rouvrir autant de fois.
 
@@ -10771,7 +10771,7 @@ Un `Paiement` n'est jamais à cheval sur plusieurs échéanciers : chaque éché
 - Ciblé : modale 32 / 32 ; finance (écrans, fiche élève, paiements, échéanciers, reçus, impression) 170 / 170.
 - **Incident de build** (déjà décrit au §121.9) revenu une fois : une erreur de XAML en cascade (AVLN2000 sur des fichiers non modifiés) puis un binaire du Client sans XAML précompilé (6,0 Mo au lieu de 7,9 Mo). Cause probable : l'éditeur recompile en même temps. Remède : relancer, puis `touch App.axaml` et recompiler.
 
-## 124. Documents : « Attestation » supprimée, reçu de paiement et certificat de scolarité en PDF et Word (2026-10-23, non commité)
+## 124. Documents : « Attestation » supprimée, reçu de paiement et certificat de scolarité en PDF et Word (2026-10-23, commit `4d1b54a`)
 
 **Demande** : « Point 14, en dernier car il consomme tout le reste : supprimer « Attestation » (14.3), puis le reçu de paiement (14.5) et le certificat de scolarité en PDF et Word (14.4), en réutilisant le moteur d'export du bulletin. »
 
@@ -10814,7 +10814,7 @@ Le moteur du bulletin (§117, §122) sert au reçu et au certificat : même PDF 
 - **Incident de machine** : la compilation s'est interrompue (« Fin prématurée du nœud enfant ») quand la mémoire (7,6 Go) était saturée par l'éditeur ; un seul build à la fois, puis relancé sans erreur.
 
 
-## 125. Point 3.2, lot 7 : revalidation serveur des tables restantes du push générique (2026-10-23, non commité)
+## 125. Point 3.2, lot 7 : revalidation serveur des tables restantes du push générique (2026-10-23, commit `4d1b54a`)
 
 **Demande** : « Point 3.2, lot 7. Hors scope immédiat selon le journal. »
 
@@ -10845,3 +10845,52 @@ Pour chaque table, on a relevé **tous** les `Service*Local` qui l'écrivent, av
 - `GenieSoft.Api.Tests` : 89 / 89.
 - **Suite complète du Client** : 2 544 réussis, 1 ignoré, **1 échec** : `Renommer_un_type_ne_change_jamais_son_code` attendait un audit sans la catégorie du type, ajoutée aux valeurs d'audit lors du lot 2. Attendu corrigé ; `ServicesAcademiqueTests` repasse à 29 / 29. La suite complète n'a pas été relancée après cette correction.
 - **Non vérifié** : `GenieSoft.Client.Data.Tests`. `SynchronisationBoutEnBoutTests` (la seule classe qui pousse de vraies lignes au serveur, donc la seule que le lot 7 pourrait refuser) exige Docker et l'hôte de test se bloque sur ce poste, comme déjà noté plus haut dans ce rapport. Un lancement du reste de la suite s'est lui aussi bloqué (8 s de processeur en 7 minutes) et a été arrêté. Aucun test n'a échoué : ils n'ont simplement pas abouti.
+
+## 126. Logo GénieSchool : la marque remplace le « G » par défaut et l'icône Avalonia (2026-10-23, non commité)
+
+**Demande** : « je vais tu mette ce genieschool.png partout là ou ya le logo G par defaut. et tu remplace le logo avalonia par default (le favicon de l'appli, celle qui s'affiche lors que l'appli est lancée) par genieschool.png. Je veux qu'il soit très bien placé et positionné et qu'il soit très magnifique. » Recommandation validée : « oui je valide fait ça ».
+
+### 126.1 Constat sur le fichier fourni (`PLAN/Logo/genieschool.png`)
+- PNG 1374 × 1145, fond transparent, vert foncé et un losange jaune. Le dessin n'occupe qu'environ 67 % de la largeur et n'est pas centré : il fallait le recadrer en carré avant tout usage.
+- **Le vert du logo disparaît sur le vert de l'appli.** La barre latérale et le panneau de connexion sont en `#1E4636` dans les deux thèmes ; le logo d'origine y est quasi invisible. D'où une **variante inversée** (vert foncé → blanc cassé `#FBFAF7`, jaune conservé).
+
+### 126.2 Fichiers de marque, générés (`scripts/generer-marque.py`)
+Un script à relancer si le logo change (`python3 scripts/generer-marque.py`, Pillow requis) produit tous les fichiers à partir du PNG source, qui reste dans `PLAN/Logo/` :
+- `Assets/Marque/marque-couleur.png` et `marque-inversee.png` (512 px, couvrent l'affichage en double résolution) ;
+- `Assets/Marque/icone-application.png` (256 px) et `GenieSoft.Client.Desktop/icone-application.ico` (7 tailles, de 16 à 256 px) ;
+- Navigateur : `favicon.ico`, `apple-touch-icon.png`, `marque-couleur.png`, `marque-inversee.png` ; Android : `Icon.png` ; tableau de bord web : `wwwroot/favicon.ico` et `wwwroot/img/*`.
+- **Icônes d'application = marque en couleur sur une pastille claire arrondie**, jamais le fond transparent : une icône de fenêtre ou d'onglet est posée sur un fond inconnu (barre des tâches claire ou sombre) et le vert foncé s'y perdrait.
+
+### 126.3 Un seul contrôle : `MarqueGenieSchool`
+`Controls/MarqueGenieSchool.cs` (dérivé d'`Image`) remplace les 7 pastilles « G » en texte copiées dans les vues. Propriétés : `Variante` (`Auto`, `Couleur`, `Inversee`) et `Taille`. `Auto` suit le thème (couleur en clair, inversée en sombre) et réagit au changement de thème en cours de session. Rendu en haute qualité, bitmaps mis en cache par moteur de rendu.
+
+Emplacements :
+| Où | Variante | Taille |
+|---|---|---|
+| Barre latérale, dépliée et repliée (`AppShell.axaml`) | inversée, sans pastille | 36 px, centrée sur la colonne des icônes (marge gauche 31 px), nom à 71 px comme avant |
+| Panneau vert de Connexion, Première connexion, Amorçage, Mot de passe oublié | inversée | 44 px + nom en 21 px ; **plus un filigrane** (440 px, opacité 7 %, coupé par le coin bas droit, ignoré des lecteurs d'écran) |
+| Portail parents/élèves (`PortalShell.axaml`) | `Auto` | 32 px |
+| Icône de la fenêtre (`MainWindow`) | pastille claire | `icone-application.png` |
+| Exécutable Windows | pastille claire | `ApplicationIcon` dans le projet Desktop |
+| Tableau de bord web | inversée sur la barre sombre, couleur sur la carte de connexion (à la place du cadenas) | 36 px et 76 px, plus favicon et `theme-color` |
+| Navigateur (Avalonia) | écran de démarrage à nos couleurs, clair ou sombre, au lieu de « Powered by Avalonia » | 112 px |
+
+Supprimés : `avalonia-logo.ico` et `Assets/Icon.png` (inutilisé, icône d'origine du modèle de projet).
+
+### 126.4 Ce qui n'a PAS été remplacé, volontairement
+Le **logo de l'école** sur le reçu, le certificat, le bulletin et Paramètres > identité : c'est le logo de l'établissement, pas celui du produit. Le texte « LOGO de l'école » reste un emplacement vide tant que l'école n'a pas téléversé le sien.
+
+### 126.5 Limites
+- **Linux** : l'icône du dock ou de la barre des tâches dépend d'un fichier `.desktop` extérieur à l'appli ; le projet n'en fournit pas.
+- **iOS** : le projet n'a pas de catalogue d'icônes (`AppIcon`) ; aucune icône n'a été ajoutée.
+- Android : l'icône du lanceur est un carré plein (la forme est appliquée par le système) ; pas d'icône adaptative à deux couches.
+
+### 126.6 Tests et résultats
+- Nouveau : `MarqueGenieSchoolTests` (24 cas) : la variante `Auto` suit le thème et change avec lui en cours de session ; une variante imposée ne suit pas le thème ; la taille fixe le côté ; la marque n'est pas cliquable et porte le nom du produit ; **mesure sur les pixels** : la marque inversée fait plus de 7:1 sur le vert `#1E4636` alors que celle en couleur est sous 3:1 (c'est la raison d'être de la variante) ; l'accent jaune est conservé dans les deux variantes ; aucun `Text="G"` ne subsiste dans les 6 vues ; chaque écran d'accès porte exactement deux marques inversées (en-tête et filigrane), `ClipToBounds` et un filigrane ignoré des lecteurs d'écran ; la fenêtre principale n'utilise plus `avalonia-logo`.
+- Adaptés dans `AppShellContrasteTests` : le test de contraste de la pastille « G » devient un test de variante (la barre latérale doit imposer la variante inversée, jamais `Auto`) ; le test de centrage mesure la marque ; le plancher de textes examinés en barre repliée passe de 3 à 2 (le « G » en texte n'existe plus).
+- Passe ciblée (marque, barre latérale, portail) : 75 / 75. Compilation du projet Desktop (icône d'exécutable) et du tableau de bord web : sans erreur.
+- **Captures réelles** : `PLAN/Logo/rendu-connexion.png` et `PLAN/Logo/rendu-barre-laterale.png`.
+- Les projets Browser, Android et iOS n'ont pas été compilés ici (charges de travail non installées) : leurs fichiers d'icône sont en place mais non vérifiés à l'exécution.
+- **Suite complète du Client** : 2 566 réussis, 1 ignoré, 1 échec : `Il_n_y_a_jamais_deux_modeles_par_defaut_pour_une_ecole` (rejoué seul : échec 2 fois sur 3). **Ce n'était pas un test instable mais un vrai défaut des modèles de bulletin (§119).** L'index unique garantit un seul modèle « par défaut » par école ; `DefinirParDefautAsync` retirait l'ancien et posait le nouveau dans un seul enregistrement, dont l'ordre d'écriture n'est pas garanti : quand le nouveau passait en premier, SQLite refusait (`UNIQUE constraint failed: gabarit_bulletin.etablissement_id`). Même défaut en modifiant un modèle par défaut déjà utilisé par des bulletins (retrait de l'ancienne version, ajout de la suivante).
+  - **Correction** (`ServiceModelesBulletinLocal`) : le retrait est enregistré avant la pose, dans une transaction. Le journal de synchronisation reçoit ainsi le retrait avant la pose, dans l'ordre que l'index du serveur (PostgreSQL) exige.
+  - `ServiceModelesBulletinLocalTests` rejoué 5 fois de suite : 15 / 15 à chaque fois.

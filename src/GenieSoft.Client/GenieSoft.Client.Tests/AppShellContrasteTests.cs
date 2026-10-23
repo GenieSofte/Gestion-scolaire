@@ -27,7 +27,7 @@ public class AppShellContrasteTests
 {
     private static readonly Color FondSidebar = Color.Parse("#1E4636");
 
-    /// <summary>Écart toléré entre le centre de la pastille de marque et celui des icônes de
+    /// <summary>Écart toléré entre le centre de la marque et celui des icônes de
     /// navigation, en pixels (arrondis de mise en page et barre active de 3 px incluses).</summary>
     private const double ToleranceAlignement = 2.0;
 
@@ -75,9 +75,8 @@ public class AppShellContrasteTests
         return ((ISolidColorBrush)pinceau!).Color;
     }
 
-    private static Border Pastille(AppShell shell) =>
-        shell.GetVisualDescendants().OfType<Border>()
-            .First(b => b.IsEffectivelyVisible && b.Child is TextBlock { Text: "G" });
+    private static MarqueGenieSchool Marque(AppShell shell) =>
+        shell.GetVisualDescendants().OfType<MarqueGenieSchool>().First(m => m.IsEffectivelyVisible);
 
     private static double CentreX(Control c, Visual racine) =>
         c.TranslatePoint(new Point(c.Bounds.Width / 2, 0), racine)!.Value.X;
@@ -209,7 +208,8 @@ public class AppShellContrasteTests
                     echecs.Add($"« {texte.Text} » {encre} sur {fond} : {ratio:F2}:1");
             }
 
-            Assert.True(examines >= 3, $"Seulement {examines} texte(s) examiné(s) : le balayage ne voit rien.");
+            // Barre repliée : un texte de moins qu'avant, le « G » n'existe plus (le logo est une image).
+            Assert.True(examines >= 2, $"Seulement {examines} texte(s) examiné(s) : le balayage ne voit rien.");
             Assert.True(echecs.Count == 0, "Textes sous 4,5:1 : " + string.Join(" ; ", echecs));
         }
         finally
@@ -277,26 +277,24 @@ public class AppShellContrasteTests
         }
     }
 
+    /// <summary>Le logo d'origine est vert foncé : posé sur le vert de la sidebar (identique dans les deux thèmes), il disparaîtrait
+    /// (voir MarqueGenieSchoolTests pour la mesure sur les pixels). La sidebar doit donc imposer la variante inversée, jamais « Auto ».</summary>
     [AvaloniaTheory]
     [InlineData(false, 1366)]
     [InlineData(true, 1366)]
     [InlineData(false, 900)]
     [InlineData(true, 900)]
-    public void LaPastilleDeMarqueSeDetacheDuFondDansLesDeuxThemes(bool sombre, int largeur)
+    public void LaMarqueDeLaSidebarEstInverseeDansLesDeuxThemes(bool sombre, int largeur)
     {
         var (shell, fenetre) = Creer(largeur, sombre);
         try
         {
-            var pastille = Pastille(shell);
-            var fondPastille = Couleur(pastille.Background);
-            var lettre = Couleur(((TextBlock)pastille.Child!).Foreground);
+            var marque = Marque(shell);
 
-            var contrastePastille = ContrasteWcag.Ratio(fondPastille, FondSidebar);
-            Assert.True(contrastePastille >= ContrasteWcag.SeuilForme,
-                $"Pastille / fond : {contrastePastille:F2}:1, {ContrasteWcag.SeuilForme}:1 attendu (elle faisait 1,66:1 en thème clair).");
-
-            var contrasteLettre = ContrasteWcag.Ratio(lettre, fondPastille);
-            Assert.True(contrasteLettre >= ContrasteWcag.SeuilTexte, $"« G » / pastille : {contrasteLettre:F2}:1.");
+            Assert.Equal(VarianteMarque.Inversee, marque.Variante);
+            Assert.Equal(VarianteMarque.Inversee, marque.VarianteEffective);
+            Assert.NotNull(marque.Source);
+            Assert.True(marque.Bounds.Width >= 32, $"Marque de {marque.Bounds.Width:F0} px : 32 px au moins attendus.");
         }
         finally
         {
@@ -329,18 +327,18 @@ public class AppShellContrasteTests
     [AvaloniaTheory]
     [InlineData(1366)]
     [InlineData(900)]
-    public void LaPastilleEstCentreeSurLaColonneDesIcones(int largeur)
+    public void LaMarqueEstCentreeSurLaColonneDesIcones(int largeur)
     {
         var (shell, fenetre) = Creer(largeur, sombre: false);
         try
         {
-            var pastille = Pastille(shell);
+            var marque = Marque(shell);
             var bouton = shell.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("nav-item"));
             var icone = bouton.GetVisualDescendants().OfType<Icon>().First(i => i.IsEffectivelyVisible);
 
-            var ecart = System.Math.Abs(CentreX(pastille, shell) - CentreX(icone, shell));
+            var ecart = System.Math.Abs(CentreX(marque, shell) - CentreX(icone, shell));
             Assert.True(ecart <= ToleranceAlignement,
-                $"Pastille (centre {CentreX(pastille, shell):F1}) et icônes (centre {CentreX(icone, shell):F1}) décalées de {ecart:F1} px.");
+                $"Marque (centre {CentreX(marque, shell):F1}) et icônes (centre {CentreX(icone, shell):F1}) décalées de {ecart:F1} px.");
         }
         finally
         {
