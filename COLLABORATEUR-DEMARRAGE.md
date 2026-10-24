@@ -663,6 +663,21 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-24** (`1f8a933`, `a5d2ed2`, `92628c5`, branche `integration/fusion-2026-09-22`, chantier
+  « mot de passe oublié », lot 1 — voir l'exception de la section 3) — (1) **les mots de passe
+  s'affichaient en clair dans toute l'application** : `Champs.axaml` transmet enfin `PasswordChar`
+  au présentateur ; (2) connexion à réponse unique (inconnu/verrouillé/mauvais mot de passe
+  indiscernables, désactivé et suspendu dits seulement avec le bon mot de passe) + limite par IP sur
+  `/api/auth/login` ; (3) tampon de sécurité dans le jeton (sessions coupées après changement ou
+  réinitialisation de mot de passe, désactivation, changement de rôle) — **`POST /api/utilisateurs/moi/mot-de-passe`
+  répond 200 + nouveau jeton** (avant : 204) ; (4) mot de passe temporaire valable 72 h ; (5) la
+  réinitialisation d'un compte exige le mot de passe de l'administrateur — **`POST /api/utilisateurs/{id}/reinitialiser-mot-de-passe`
+  attend maintenant un corps `{ motDePasseAdministrateur }`**, nouvelle modale
+  `ReinitialiserMotDePasseViewModel` branchée dans `UtilisateursListeViewModel`/`UtilisateursFicheViewModel`
+  (ta zone) ; (6) un mauvais mot de passe actuel répond 400 (avant 401, lu « session expirée »).
+  Migration `AjoutTamponSecuriteEtExpirationMotDePasseTemporaire` (serveur + poste). Tests : Domain 1069,
+  Application 651, Api 92, Client.Data 212, Client 2580/2581 — aucune régression.
+
 - **2026-10-24** (`49bf847`, branche `integration/fusion-2026-09-22`, réponses aux questions
   factuelles Q3-Q6 de `PLAN/RECOMMANDATIONS.md`) — 3 bugs réels trouvés et corrigés à partir des
   réponses de l'utilisateur, aucun rapport avec le travail en cours côté UI/Services (lecture
