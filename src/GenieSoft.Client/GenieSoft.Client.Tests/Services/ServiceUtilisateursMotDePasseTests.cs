@@ -32,4 +32,18 @@ public class ServiceUtilisateursMotDePasseTests : IDisposable
         Assert.Equal("jeton-apres-changement", SessionUtilisateur.Jeton);
         Assert.False(SessionUtilisateur.DoitChangerMotDePasse);
     }
+
+    /// <summary>Serveur pas encore mis à jour (204 sans corps) : le changement réussit et le jeton actuel est gardé, sans planter.</summary>
+    [Fact]
+    public async Task Un_serveur_ancien_qui_repond_204_sans_corps_ne_fait_pas_echouer_le_changement()
+    {
+        using var serveur = new FauxServeurHttp(204, "text/plain", string.Empty);
+        ConfigurationClient.DefinirPourLesTests(new ConfigurationClient { ApiBaseUrl = serveur.Url, EtablissementId = Guid.NewGuid() });
+        SessionUtilisateur.Ouvrir("jeton-actuel", Guid.NewGuid(), "Aminata Souleymane", []);
+
+        await new ServiceUtilisateurs().ChangerMonMotDePasseAsync(
+            new ChangerMotDePasseApiRequest("AncienMotDePasse-1", "NouveauMotDePasse-2"), TestContext.Current.CancellationToken);
+
+        Assert.Equal("jeton-actuel", SessionUtilisateur.Jeton);
+    }
 }

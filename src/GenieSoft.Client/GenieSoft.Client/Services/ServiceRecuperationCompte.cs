@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -32,6 +33,14 @@ public sealed class ServiceRecuperationCompte : ServiceApiBase, IServiceRecupera
     public const string MessageHorsLigne =
         "Cette opération nécessite une connexion Internet. Vérifiez la connexion du poste, puis réessayez.";
 
+    private readonly IReadOnlyList<TimeSpan> _delaisReveilServeur;
+
+    public ServiceRecuperationCompte() : this(DelaisReveilServeurParDefaut)
+    {
+    }
+
+    public ServiceRecuperationCompte(IReadOnlyList<TimeSpan> delaisReveilServeur) => _delaisReveilServeur = delaisReveilServeur;
+
     public async Task<int> RecupererAsync(string nomUtilisateur, string codeSecours, string nouveauMotDePasse, CancellationToken ct)
     {
         var requete = new RequeteRecuperation(ConfigurationClient.Actuelle.EtablissementId, nomUtilisateur, codeSecours, nouveauMotDePasse);
@@ -39,7 +48,7 @@ public sealed class ServiceRecuperationCompte : ServiceApiBase, IServiceRecupera
         HttpResponseMessage reponse;
         try
         {
-            reponse = await Http.PostAsJsonAsync("api/auth/recuperation", requete, ct);
+            reponse = await EnvoyerEnAttendantLeReveilAsync(() => Http.PostAsJsonAsync("api/auth/recuperation", requete, ct), _delaisReveilServeur, ct);
         }
         catch (HttpRequestException)
         {

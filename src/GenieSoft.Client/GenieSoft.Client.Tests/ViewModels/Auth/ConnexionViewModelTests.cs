@@ -46,6 +46,18 @@ public class ConnexionViewModelTests
         }
     }
 
+    /// <summary>Connexion qui ne répond qu'au signal du test : simule un serveur hébergé qui se réveille.</summary>
+    private sealed class ServiceAuthentificationLente : IServiceAuthentification
+    {
+        public TaskCompletionSource Reponse { get; } = new();
+
+        public async Task SeConnecterAsync(string nomUtilisateur, string motDePasse, CancellationToken ct)
+        {
+            await Reponse.Task;
+            SessionUtilisateur.Ouvrir(jeton: null, Guid.NewGuid(), "Test", []);
+        }
+    }
+
     private sealed class FakeServiceRestaurationSessionLocale : IServiceRestaurationSessionLocale
     {
         public ResultatRestaurationSession Resultat { get; set; } = ResultatRestaurationSession.SessionInvalide;
@@ -267,7 +279,34 @@ public class ConnexionViewModelTests
 
             Assert.Equal(1, repliLocal.NombreAppels);
             Assert.True(vm.ErreurVisible);
-            Assert.Equal("Identifiants invalides.", vm.ErreurMessage);
+            // Les deux causes sont dites : le serveur injoignable d'abord (la vraie raison), puis le refus hors ligne. Avant, seul
+            // « Identifiant ou mot de passe incorrect » s'affichait, ce qui égarait sur un poste neuf (signalé le 2026-10-24).
+            Assert.Equal("Serveur injoignable", vm.ErreurTitre);
+            Assert.Contains("Impossible de joindre le serveur.", vm.ErreurMessage);
+            Assert.Contains("Identifiants invalides.", vm.ErreurMessage);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Une_connexion_qui_tarde_explique_que_le_serveur_se_reveille_peut_etre_puis_le_message_disparait()
+    {
+        try
+        {
+            var lente = new ServiceAuthentificationLente();
+            var vm = CreerViewModel(lente, new ServiceAuthentificationDeTest());
+            vm.DelaiAvantIndicationAttente = TimeSpan.FromMilliseconds(50);
+
+            var connexion = vm.SeConnecterCommand.ExecuteAsync(null);
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+            Assert.Equal(ConnexionViewModel.MessageAttenteServeur, vm.IndicationAttente);
+
+            lente.Reponse.SetResult();
+            await connexion;
+            Assert.Null(vm.IndicationAttente);
         }
         finally
         {

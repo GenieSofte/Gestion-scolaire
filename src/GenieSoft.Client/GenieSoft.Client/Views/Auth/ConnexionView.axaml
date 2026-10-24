@@ -194,6 +194,9 @@
                        ConverterParameter="Space1" />
             </Button.Margin>
           </Button>
+          <!-- Connexion qui tarde : le serveur hébergé se réveille peut-être (jusqu'à une minute) — on le dit au lieu de laisser croire à un blocage. -->
+          <TextBlock Classes="xs" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding IndicationAttente}"
+                     IsVisible="{Binding IndicationAttente, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 
         <!-- .auth-offline-note (:747) : rgba/opacité non en jeu ici, mais la

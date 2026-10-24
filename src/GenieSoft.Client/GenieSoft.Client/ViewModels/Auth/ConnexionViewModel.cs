@@ -29,6 +29,7 @@ namespace GenieSoft.Client.ViewModels.Auth;
 public partial class ConnexionViewModel : ViewModelBase
 {
     private const string TitreErreurParDefaut = "Identifiant ou mot de passe incorrect";
+    private const string TitreServeurInjoignable = "Serveur injoignable";
     private const string MessageErreurParDefaut =
         "Vérifiez la saisie ou utilisez « Mot de passe oublié ». Après 5 tentatives, l'accès est bloqué 15 minutes.";
 
@@ -132,6 +133,27 @@ public partial class ConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ConnexionEnCours { get; set; }
 
+    public const string MessageAttenteServeur =
+        "Connexion en cours… Si le serveur était en veille, il peut mettre jusqu'à une minute à répondre. Merci de patienter.";
+
+    /// <summary>Délai avant d'afficher <see cref="MessageAttenteServeur"/> : une connexion normale aboutit bien avant.</summary>
+    public TimeSpan DelaiAvantIndicationAttente { get; set; } = TimeSpan.FromSeconds(4);
+
+    /// <summary>Message affiché sous le bouton quand la connexion tarde (serveur hébergé qui se réveille) ; null sinon.</summary>
+    [ObservableProperty]
+    public partial string? IndicationAttente { get; set; }
+
+    private int _numeroTentative;
+
+    private async Task SignalerAttenteLongueAsync(int tentative)
+    {
+        await Task.Delay(DelaiAvantIndicationAttente);
+        if (ConnexionEnCours && tentative == _numeroTentative)
+        {
+            IndicationAttente = MessageAttenteServeur;
+        }
+    }
+
     [ObservableProperty]
     public partial string? IdentifiantErreur { get; set; }
 
@@ -201,15 +223,28 @@ public partial class ConnexionViewModel : ViewModelBase
             return;
 
         ConnexionEnCours = true;
+        _ = SignalerAttenteLongueAsync(++_numeroTentative);
         try
         {
             try
             {
                 await _serviceAuthentification.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
             }
-            catch (ConnexionReseauIndisponibleException)
+            catch (ConnexionReseauIndisponibleException serveur)
             {
-                await _serviceAuthLocaleDeRepli.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
+                try
+                {
+                    await _serviceAuthLocaleDeRepli.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
+                }
+                catch (ConnexionEchoueeException horsLigne) when (horsLigne is not EtablissementSuspenduException)
+                {
+                    // Les deux causes, la vraie d'abord : afficher seulement le refus hors ligne (« mot de passe incorrect ») faisait
+                    // croire à une erreur de saisie alors que le serveur ne répondait pas (signalé le 2026-10-24).
+                    ErreurTitre = TitreServeurInjoignable;
+                    ErreurMessage = $"{serveur.Message}{Environment.NewLine}{Environment.NewLine}Connexion hors ligne, avec les données de ce poste : {horsLigne.Message}";
+                    ErreurVisible = true;
+                    return;
+                }
             }
 
             if (ResterConnecte && !SessionUtilisateur.DoitChangerMotDePasse && SessionUtilisateur.UtilisateurId is { } utilisateurId)
@@ -239,6 +274,7 @@ public partial class ConnexionViewModel : ViewModelBase
         finally
         {
             ConnexionEnCours = false;
+            IndicationAttente = null;
         }
     }
 

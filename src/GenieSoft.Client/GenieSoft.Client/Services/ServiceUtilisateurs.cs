@@ -89,10 +89,19 @@ public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
-        // L'ancien jeton est révoqué par ce changement : sans reprendre le nouveau, l'appel suivant échouerait en 401.
-        var resultat = await reponse.Content.ReadFromJsonAsync<ChangerMotDePasseResultat>(cancellationToken: ct);
-        if (resultat is { Token.Length: > 0 })
-            SessionUtilisateur.RemplacerJeton(resultat.Token);
+        // L'ancien jeton est révoqué par ce changement : sans reprendre le nouveau, l'appel suivant échouerait en 401. Un serveur pas
+        // encore mis à jour répond 204 sans corps (et ne révoque rien) : on garde alors le jeton actuel, qui reste valable.
+        if (reponse.StatusCode == System.Net.HttpStatusCode.NoContent) return;
+        try
+        {
+            var resultat = await reponse.Content.ReadFromJsonAsync<ChangerMotDePasseResultat>(cancellationToken: ct);
+            if (resultat is { Token.Length: > 0 })
+                SessionUtilisateur.RemplacerJeton(resultat.Token);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException)
+        {
+            // Corps illisible : le mot de passe est bien changé (réponse de succès), seul le nouveau jeton manque.
+        }
     }
 
     /// <summary>Réinitialise le mot de passe d'un utilisateur avec un mot de passe temporaire généré par le serveur.</summary>

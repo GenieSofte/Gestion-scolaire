@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -30,6 +31,27 @@ public abstract class ServiceApiBase
     protected HttpClient Http { get; } = new() { BaseAddress = new Uri(ConfigurationClient.Actuelle.ApiBaseUrl) };
 
     /// <summary>Construit une requête portant le jeton JWT de la session courante, si elle est ouverte.</summary>
+    /// <summary>Attentes entre deux essais quand le serveur répond 502/503/504 : l'hébergeur (Render) endort le serveur inutilisé et répond
+    /// ainsi le temps de le redémarrer (une à quelques dizaines de secondes).</summary>
+    public static readonly IReadOnlyList<TimeSpan> DelaisReveilServeurParDefaut =
+        [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(12)];
+
+    /// <summary>Envoie, puis renvoie tant que le serveur répond « en cours de démarrage » (502/503/504), au plus une fois par délai.
+    /// Les erreurs réseau (HttpRequestException, délai dépassé) remontent telles quelles : un poste sans réseau n'a rien à attendre.</summary>
+    protected static async Task<HttpResponseMessage> EnvoyerEnAttendantLeReveilAsync(
+        Func<Task<HttpResponseMessage>> envoyer, IReadOnlyList<TimeSpan> delais, CancellationToken ct)
+    {
+        for (var essai = 0; ; essai++)
+        {
+            var reponse = await envoyer();
+            var enReveil = reponse.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+            if (!enReveil || essai >= delais.Count) return reponse;
+
+            reponse.Dispose();
+            await Task.Delay(delais[essai], ct);
+        }
+    }
+
     protected static HttpRequestMessage CreerRequeteAuthentifiee(HttpMethod methode, string chemin)
     {
         var requete = new HttpRequestMessage(methode, chemin);

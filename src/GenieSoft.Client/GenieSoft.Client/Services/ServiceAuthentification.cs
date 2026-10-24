@@ -45,6 +45,17 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
     public const string MessageTropDeTentatives =
         "Trop de tentatives de connexion en peu de temps. Patientez un instant avant de réessayer.";
 
+    private readonly IReadOnlyList<TimeSpan> _delaisReveilServeur;
+
+    /// <summary>Sans ces réessais (2026-10-24), un serveur endormi faisait échouer le premier essai : le poste se repliait sur sa base
+    /// locale — vide sur un poste neuf — et affichait « mot de passe incorrect ».</summary>
+    public ServiceAuthentification() : this(DelaisReveilServeurParDefaut)
+    {
+    }
+
+    /// <param name="delaisReveilServeur">Attente avant chaque nouvel essai (un essai de plus que d'attentes) ; vide : aucun réessai.</param>
+    public ServiceAuthentification(IReadOnlyList<TimeSpan> delaisReveilServeur) => _delaisReveilServeur = delaisReveilServeur;
+
     /// <summary>
     /// Authentifie l'utilisateur auprès de l'établissement de ce poste et
     /// ouvre <see cref="SessionUtilisateur"/> en cas de succès.
@@ -60,7 +71,7 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         HttpResponseMessage reponse;
         try
         {
-            reponse = await Http.PostAsJsonAsync("api/auth/login", requete, ct);
+            reponse = await EnvoyerEnAttendantLeReveilAsync(() => Http.PostAsJsonAsync("api/auth/login", requete, ct), _delaisReveilServeur, ct);
         }
         catch (HttpRequestException)
         {

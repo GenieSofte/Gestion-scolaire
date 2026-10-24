@@ -21,6 +21,9 @@ namespace GenieSoft.Client.Services;
 /// </summary>
 public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestaurationSessionLocale
 {
+    public const string MessagePosteJamaisSynchronise =
+        "Ce poste ne connaît encore aucun compte : il n'a jamais été synchronisé. La première connexion doit se faire en ligne.";
+
     private const int SeuilTentatives = PolitiqueVerrouillageCompte.SeuilTentatives;
     private static readonly TimeSpan DureeVerrouillage = PolitiqueVerrouillageCompte.DureeVerrouillage;
 
@@ -81,9 +84,17 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
     {
         // Même ordre et même réponse que le serveur (AuthentifierUtilisateurHandler) : inconnu, verrouillé et mauvais mot de passe
         // sont indiscernables ; « désactivé » n'est dit qu'au détenteur du bon mot de passe.
-        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(nomUtilisateur, ConfigurationClient.Actuelle.EtablissementId, ct);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(nomUtilisateur, etablissementId, ct);
         if (utilisateur is null)
         {
+            // Poste neuf (ou base effacée) : AUCUN compte n'est encore arrivé par la synchronisation. Ce n'est pas un mauvais mot de
+            // passe, et le dire ainsi égarait l'utilisateur (signalé le 2026-10-24). Rien à cacher : le poste ne connaît personne.
+            if ((await _utilisateurs.ObtenirTousAsync(etablissementId, ct)).Count == 0)
+            {
+                throw new ConnexionEchoueeException(MessagePosteJamaisSynchronise);
+            }
+
             _ = _hasher.Hacher(motDePasse);
             throw new ConnexionEchoueeException(PolitiqueConnexion.MessageIdentifiantsInvalides);
         }

@@ -113,6 +113,27 @@ public class ServiceAuthLocaleTests
         }
     }
 
+    /// <summary>Poste neuf ou base effacée : aucun compte n'est encore arrivé. Le dire, au lieu de « mot de passe incorrect » (signalé le 2026-10-24).</summary>
+    [Fact]
+    public async Task SeConnecterAsync_sur_un_poste_jamais_synchronise_dit_que_la_premiere_connexion_doit_se_faire_en_ligne()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+
+            var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                CreerService(contexte).SeConnecterAsync("admin", "MotDePasseSolide123!", TestContext.Current.CancellationToken));
+
+            Assert.Equal(ServiceAuthLocale.MessagePosteJamaisSynchronise, exception.Message);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
     [Fact]
     public async Task SeConnecterAsync_leve_une_exception_pour_un_compte_verrouille()
     {

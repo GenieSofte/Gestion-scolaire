@@ -26,7 +26,8 @@ public class ServiceAuthentificationTests : IDisposable
     private static ServiceAuthentification CreerServicePointantSur(string url)
     {
         ConfigurationClient.DefinirPourLesTests(new ConfigurationClient { ApiBaseUrl = url, EtablissementId = Guid.NewGuid() });
-        return new ServiceAuthentification();
+        // Réessais immédiats : les tests vérifient le NOMBRE d'essais, pas l'attente.
+        return new ServiceAuthentification([TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero]);
     }
 
     private static async Task<TException> ConnecterEnEchecAsync<TException>(int statut, string typeContenu, string corps) where TException : Exception
@@ -124,6 +125,47 @@ public class ServiceAuthentificationTests : IDisposable
         var erreur = await ConnecterEnEchecAsync<ConnexionEchoueeException>(401, "application/json", "{\"erreur\":\"\"}");
 
         Assert.Equal("Connexion refusée par le serveur.", erreur.Message);
+    }
+
+    // ---------- Un hébergeur qui se réveille (Render en veille) ----------
+
+    /// <summary>Le serveur hébergé s'endort quand personne ne l'utilise et répond 502/503 le temps de redémarrer. Avant, le premier essai
+    /// échouait aussitôt, le poste se repliait sur sa base locale (vide sur un poste neuf) et affichait « mot de passe incorrect ».</summary>
+    [Fact]
+    public async Task Un_serveur_qui_se_reveille_est_reessaye_et_la_connexion_aboutit()
+    {
+        var reussite = $"{{\"token\":\"jeton-test\",\"utilisateurId\":\"{Guid.NewGuid()}\",\"nomComplet\":\"Admin\",\"permissions\":[]}}";
+        using var serveur = new FauxServeurHttp((503, "text/html", PageHtmlHebergeur), (502, "text/html", PageHtmlHebergeur), (200, "application/json", reussite));
+        var service = CreerServicePointantSur(serveur.Url);
+
+        await service.SeConnecterAsync("admin", "MotDePasse123!", TestContext.Current.CancellationToken);
+
+        Assert.True(SessionUtilisateur.EstConnecte);
+        Assert.Equal(3, serveur.Requetes);
+    }
+
+    [Fact]
+    public async Task Un_serveur_qui_ne_se_reveille_pas_finit_en_serveur_indisponible_apres_les_reessais()
+    {
+        using var serveur = new FauxServeurHttp(503, "text/html", PageHtmlHebergeur);
+        var service = CreerServicePointantSur(serveur.Url);
+
+        var erreur = await Assert.ThrowsAsync<ConnexionReseauIndisponibleException>(() => service.SeConnecterAsync("admin", "MotDePasse123!", TestContext.Current.CancellationToken));
+
+        Assert.Equal(ServiceAuthentification.MessageServeurIndisponible, erreur.Message);
+        Assert.Equal(4, serveur.Requetes);
+    }
+
+    /// <summary>Une vraie panne (500) n'est pas un réveil : pas de réessai, le poste le dit tout de suite.</summary>
+    [Fact]
+    public async Task Une_erreur_500_n_est_pas_reessayee()
+    {
+        using var serveur = new FauxServeurHttp(500, "text/plain", string.Empty);
+        var service = CreerServicePointantSur(serveur.Url);
+
+        await Assert.ThrowsAsync<ConnexionReseauIndisponibleException>(() => service.SeConnecterAsync("admin", "MotDePasse123!", TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, serveur.Requetes);
     }
 
     // ---------- Succès ----------

@@ -7,7 +7,8 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Tests.Services;
 
-/// <summary>Vrai serveur HTTP local qui renvoie toujours la même réponse : teste un service du poste sans simuler HttpClient.</summary>
+/// <summary>Vrai serveur HTTP local qui renvoie toujours la même réponse — ou une suite de réponses, la dernière se répétant (un hébergeur
+/// qui se réveille : 503, 503, puis 200) : teste un service du poste sans simuler HttpClient.</summary>
 internal sealed class FauxServeurHttp : IDisposable
 {
     private readonly HttpListener _ecouteur = new();
@@ -15,7 +16,16 @@ internal sealed class FauxServeurHttp : IDisposable
 
     public string Url { get; }
 
-    public FauxServeurHttp(int statut, string typeContenu, string corps)
+    /// <summary>Nombre de requêtes reçues.</summary>
+    public int Requetes => _requetes;
+
+    private int _requetes;
+
+    public FauxServeurHttp(int statut, string typeContenu, string corps) : this((statut, typeContenu, corps))
+    {
+    }
+
+    public FauxServeurHttp(params (int Statut, string TypeContenu, string Corps)[] reponses)
     {
         var sonde = new TcpListener(IPAddress.Loopback, 0);
         sonde.Start();
@@ -33,6 +43,7 @@ internal sealed class FauxServeurHttp : IDisposable
                 try
                 {
                     var contexte = await _ecouteur.GetContextAsync();
+                    var (statut, typeContenu, corps) = reponses[Math.Min(Interlocked.Increment(ref _requetes) - 1, reponses.Length - 1)];
                     var octets = Encoding.UTF8.GetBytes(corps);
                     contexte.Response.StatusCode = statut;
                     contexte.Response.ContentType = typeContenu;
