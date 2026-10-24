@@ -496,8 +496,10 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
 
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or GenieSoft.Domain.Exceptions.DomainException)
         {
+            // DomainException couvre notamment le refus de GardeDroits (stage.creer/stage.modifier) —
+            // balayage du 2026-10-24 après le même bug constaté sur ModifierEleveViewModel.
             MessageErreur = $"Impossible d'enregistrer le stage de {nomContexte} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)

@@ -207,8 +207,18 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         var contexte = CreerBase();
         contexte.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash", "Local"));
         await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var d1 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h1", "D1")));
-        var d2 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h2", "D2")));
+        // Deux bases SOURCES distinctes (pas la même) : "dup" porte un index unique par
+        // établissement — les deux utilisateurs distants ne peuvent coexister dans la même base.
+        var u1 = new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h1", "D1");
+        var source1 = CreerBase();
+        source1.Utilisateurs.Add(u1);
+        source1.SaveChanges();
+        var u2 = new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h2", "D2");
+        var source2 = CreerBase();
+        source2.Utilisateurs.Add(u2);
+        source2.SaveChanges();
+        var d1 = DtoDepuisSansOutbox(u1);
+        var d2 = DtoDepuisSansOutbox(u2);
         var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { d1, d2 }, 42, PlusDeChangements: false) };
 
         var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 7, TestContext.Current.CancellationToken);
@@ -313,6 +323,20 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
             System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!);
     }
 
+    /// <summary>Construit le DTO entrant directement depuis l'entité, sans passer par l'Outbox —
+    /// nécessaire pour "utilisateur" depuis le correctif du 2026-10-24 (Point 4 de l'audit,
+    /// OutboxSaveChangesInterceptor n'enfile plus jamais cette table, que le serveur refuse par
+    /// conception au PUSH ; ce correctif ne change rien à la réception au PULL testée ici, qui
+    /// reste un scénario réel : les comptes créés par les endpoits dédiés sont bien distribués aux
+    /// postes hors-ligne par le pull générique, seule leur modification locale est désormais bloquée
+    /// en amont).</summary>
+    private static ChangementEntrantDto DtoDepuisSansOutbox(GenieSoft.Domain.Common.EntiteBase entite)
+    {
+        var horodatages = entite.ObtenirHorodatagesChamps();
+        var champs = GenieSoft.Domain.Common.FusionChampsHelper.ExtraireChamps(entite, horodatages.Keys);
+        return new ChangementEntrantDto(Guid.NewGuid(), entite.GetType().Name.ToLowerInvariant(), entite.Id, "Creation", champs, horodatages);
+    }
+
     [Fact]
     public async Task Un_doublon_local_a_la_reception_est_ignore_et_le_reste_du_pull_est_applique()
     {
@@ -321,7 +345,11 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         contexte.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash", "Local"));
         await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var doublon = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash2", "Distant")));
+        var utilisateurDistant = new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash2", "Distant");
+        var baseDistante = CreerBase();
+        baseDistante.Utilisateurs.Add(utilisateurDistant);
+        baseDistante.SaveChanges();
+        var doublon = DtoDepuisSansOutbox(utilisateurDistant);
         var statut = new GenieSoft.Domain.Entities.StatutEleve("OK-QUAR", "Valide", systeme: false, etablissementId);
         var valide = DtoDepuis(c => c.StatutsEleves.Add(statut));
         var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { doublon, valide }, 42, PlusDeChangements: false) };

@@ -87,7 +87,10 @@ public sealed class ChangementStatutEleve
         {
             var statuts = await _statuts.ObtenirStatutsElevesAsync(CancellationToken.None);
             // « ACTIF » est préféré (intention la plus claire) ; sinon tout statut qui compte comme actif fait l'affaire (§39.18).
-            var actif = statuts.FirstOrDefault(s => s.Code == "ACTIF") ?? statuts.FirstOrDefault(s => s.CompteCommeActif);
+            // Le filtre CompteCommeActif s'applique aux DEUX branches (bug du 2026-10-24) : un statut
+            // nommé « ACTIF » mais mal configuré (case décochée dans Paramètres) ne doit jamais être
+            // choisi — sans quoi la réactivation affiche un succès tout en laissant Eleve.Actif à false.
+            var actif = statuts.FirstOrDefault(s => s.Code == "ACTIF" && s.CompteCommeActif) ?? statuts.FirstOrDefault(s => s.CompteCommeActif);
             if (actif is null)
             {
                 return Echec($"{eleve.Nom} n'a pas pu être réactivé : aucun statut actif n'est configuré. Ajoutez-en un dans Paramètres > Académique > Statuts des élèves.");

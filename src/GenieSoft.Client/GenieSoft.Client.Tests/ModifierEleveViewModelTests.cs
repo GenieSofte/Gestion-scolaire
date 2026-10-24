@@ -206,6 +206,23 @@ public class ModifierEleveViewModelTests
         Assert.Equal("Impossible de modifier Fatima Souley : Erreur serveur.", vm.MessageErreur);
     }
 
+    /// <summary>Reproduit un plantage réel signalé le 2026-10-24 : un utilisateur sans le droit
+    /// `eleve.modifier` déclenche GardeDroits.Exiger côté ServiceElevesLocal, qui lève un
+    /// DomainException — avant ce correctif, seul AppelApiEchoueException était attrapé ici, le
+    /// DomainException remontait non géré et fermait toute l'application desktop.</summary>
+    [Fact]
+    public async Task Refus_de_permission_est_affiche_sans_planter_lapplication()
+    {
+        var eleves = new FakeEleveRepository { EchecModification = new GenieSoft.Domain.Exceptions.DomainException("Vous n'avez pas le droit de modifier un élève. Demandez à un administrateur de le faire.") };
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            "Impossible de modifier Fatima Souley : Vous n'avez pas le droit de modifier un élève. Demandez à un administrateur de le faire.",
+            vm.MessageErreur);
+    }
+
     [Fact]
     public async Task DefinirPhotoAsync_met_a_jour_le_nom_de_fichier_et_lapercu()
     {

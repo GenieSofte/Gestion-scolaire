@@ -88,6 +88,28 @@ public class ElevesListeViewModelReactivationTests
         public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    /// <summary>Reproduit le bug signalé le 2026-10-24 : le statut dont le CODE est
+    /// exactement "ACTIF" existe bien, mais il est mal configuré (CompteCommeActif
+    /// = false — par ex. créé sans cocher la case dans Paramètres), alors qu'un
+    /// AUTRE statut de l'établissement compte réellement comme actif. Avant le
+    /// correctif, ReactiverAsync choisissait "ACTIF" par CODE sans jamais vérifier
+    /// CompteCommeActif, rendait l'élève INACTIF tout en affichant un message de
+    /// succès ("réactivé").</summary>
+    private sealed class FakeStatutEleveRepositoryCodeActifMalconfigure : IStatutEleveRepository
+    {
+        public static readonly Guid IdActifMalconfigure = Guid.NewGuid();
+        public static readonly Guid IdAdmisReellementActif = Guid.NewGuid();
+
+        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
+            [
+                new StatutEleveApiDto(IdActifMalconfigure, "ACTIF", "Actif", true, CompteCommeActif: false),
+                new StatutEleveApiDto(IdAdmisReellementActif, "ADMIS", "Admis", true, CompteCommeActif: true),
+            ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private sealed class FakeStatutEleveRepositoryAucunInactif : IStatutEleveRepository
     {
         public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
@@ -147,6 +169,25 @@ public class ElevesListeViewModelReactivationTests
                 vm.MessageEchec);
             Assert.Null(vm.ErreurChargement);
             Assert.True(vm.EstPret);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task ReactiverAsyncIgnoreUnStatutCodeActifMaisMalconfigureEtUtiliseCeluiReellementActif()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
+            var repoEleves = new FakeEleveRepository();
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodeActifMalconfigure(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
+            var ligne = vm.Lignes.Single();
+
+            await vm.ReactiverCommand.ExecuteAsync(ligne);
+
+            Assert.True(repoEleves.ChangerStatutAppele);
+            Assert.Equal(FakeStatutEleveRepositoryCodeActifMalconfigure.IdAdmisReellementActif, repoEleves.DernierStatutDemande);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

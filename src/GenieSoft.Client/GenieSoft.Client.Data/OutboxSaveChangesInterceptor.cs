@@ -16,6 +16,15 @@ namespace GenieSoft.Client.Data;
 /// </summary>
 public sealed class OutboxSaveChangesInterceptor : SaveChangesInterceptor
 {
+    /// <summary>Tables que le serveur refuse PAR CONCEPTION via la synchronisation générique
+    /// (voir PousserChangementsHandler, mêmes 3 noms exacts) : la gestion des comptes/rôles et
+    /// l'identité de l'appareil ne passent que par leurs endpoints dédiés. Avant ce correctif
+    /// (Point 4 de l'audit, 2026-10-24), toute écriture locale sur "utilisateur" — par ex.
+    /// ServiceAuthLocale qui met à jour DerniereConnexion à CHAQUE connexion hors-ligne — finissait
+    /// dans l'Outbox, était rejetée à chaque synchro, puis mise en quarantaine après 3 tentatives :
+    /// le compteur « Anomalies de synchronisation » grossissait à chaque connexion hors-ligne.</summary>
+    private static readonly HashSet<string> TablesExcluesDeLOutbox = ["utilisateur", "utilisateurrole", "appareil"];
+
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Enfiler(eventData.Context);
@@ -49,6 +58,11 @@ public sealed class OutboxSaveChangesInterceptor : SaveChangesInterceptor
             }
 
             var nomTable = entree.Entity.GetType().Name.ToLowerInvariant();
+            if (TablesExcluesDeLOutbox.Contains(nomTable))
+            {
+                continue;
+            }
+
             var typeOperation = entree.State == EntityState.Added ? "Creation" : "Modification";
 
             var champs = new Dictionary<string, object?>();

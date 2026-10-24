@@ -104,8 +104,10 @@ public sealed partial class AjouterTuteurViewModel : ModalViewModelBase<bool>
 
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or GenieSoft.Domain.Exceptions.DomainException)
         {
+            // DomainException couvre notamment le refus de GardeDroits (tuteur.creer/eleve_tuteur.creer) —
+            // balayage du 2026-10-24 après le même bug constaté sur ModifierEleveViewModel.
             MessageErreur = ex.Message;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)

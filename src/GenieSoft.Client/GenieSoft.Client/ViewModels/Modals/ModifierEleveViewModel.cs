@@ -230,8 +230,11 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
 
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or GenieSoft.Domain.Exceptions.DomainException)
         {
+            // DomainException couvre notamment le refus de GardeDroits ("vous n'avez pas le droit de
+            // modifier un élève") : avant ce correctif, elle n'était pas attrapée ici et remontait non
+            // gérée jusqu'à AsyncRelayCommand, plantant toute l'application desktop (signalé 2026-10-24).
             MessageErreur = $"Impossible de modifier {nomComplet} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
