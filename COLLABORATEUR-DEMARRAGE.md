@@ -663,6 +663,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-24** (`73a012b`) — connexion du poste : réessai automatique quand l'Api hébergée (Render) se réveille (502/503/504),
+  messages exacts (« Serveur injoignable », poste jamais synchronisé) au lieu de « mot de passe incorrect » ; touche
+  `ServiceApiBase`/`ServiceAuthentification`/`ServiceAuthLocale`/`ConnexionViewModel`/`ConnexionView.axaml`.
+
+- **2026-10-24** (`cfbde23`) — **dashboard de contrôle** : vérification en deux étapes (TOTP) de l'opérateur, nouvelles pages
+  `Verification` et `ActiverDoubleAuthentification`, paquet QRCoder 1.6.0, session 30 min. **À la mise en service** : poser
+  `CompteAdmin__SecretDoubleAuthentification` sur Render (la page d'activation donne la valeur), sinon le dashboard reste fermé.
+
 - **2026-10-24** (`3b86aba`, `feeeafc`, `43945a0`, branche `integration/fusion-2026-09-22`, chantier « mot de passe oublié »,
   lot 2 — codes de secours) — 10 codes à usage unique par administrateur, empreintes seulement, table `code_secours` **propre au
   serveur** (pas de migration côté poste). Nouveaux endpoints `GET/POST /api/utilisateurs/moi/codes-secours` et

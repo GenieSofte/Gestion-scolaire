@@ -482,3 +482,13 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 **2c — Paramètres › Sécurité** (commit `43945a0`) : carte « Codes de secours » (état, alerte s'il en reste 3 ou moins, ou aucun) ; modale en deux temps (mot de passe, puis les 10 codes une seule fois avec Imprimer / Enregistrer en PDF / Copier, fermeture possible seulement après avoir coché « je les ai rangés ») ; feuille A4 imprimable (compte, établissement, date, cases à cocher, mode d'emploi). Le PDF d'impression va dans un dossier temporaire à part, effacé au bout de 10 minutes. Captures : `PLAN/MotDePasse/`.
 
 **Reste** : lot 3 (2FA du tableau de bord GénieSoft), lot 4 (récupération assistée par GénieSoft). Proposer la génération des codes juste après l'amorçage d'un établissement (aujourd'hui : bandeau d'alerte « aucun code » dans Paramètres › Sécurité).
+
+## Mot de passe oublié — lot 3 (2FA du tableau de bord GénieSoft) — ✅ Terminé (2026-10-24, commit `cfbde23`)
+
+**Décision de l'utilisateur** : la double authentification va sur le tableau de bord GénieSoft (`dashboard-controle/`), pas sur les comptes des établissements.
+
+**Fait** : connexion en deux étapes (mot de passe → étape intermédiaire de 5 min → code TOTP à 6 chiffres de l'application d'authentification ; code à usage unique, 5 échecs renvoient au mot de passe, limite par IP). Activation une seule fois : tant que `CompteAdmin__SecretDoubleAuthentification` n'est pas configuré, le dashboard reste fermé ; après le mot de passe, une page affiche un code QR + la clé, exige un premier code, puis donne la valeur à poser dans la configuration du service (Render › Environment). Une fois configurée, l'activation est impossible. Session ramenée à 30 min d'inactivité (14 jours auparavant), cookies HttpOnly/Secure/SameSite=Strict, sessions sans 2FA refusées. Captures : `PLAN/DoubleAuthentification/`.
+
+**Mise en service (à faire une fois, après déploiement du dashboard)** : se connecter (mot de passe) → scanner le QR → saisir le code → copier la valeur affichée dans la variable `CompteAdmin__SecretDoubleAuthentification` du service dashboard sur Render → le service redémarre → se reconnecter (mot de passe + code). Téléphone perdu : poser une nouvelle valeur (vider la variable relance l'activation).
+
+**Reste** : lot 4 (récupération assistée d'un administrateur d'établissement depuis le dashboard).
