@@ -454,3 +454,19 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 **Tests** : `GenieSoft.Client.Tests` 2569/2570 (1 ignoré, pré-existant), `GenieSoft.Client.Data.Tests` 212/212 — aucune régression.
 
 **Commit** : `49bf847`.
+
+## Mot de passe oublié — lot 1 (durcissement) — ✅ Terminé (2026-10-24)
+
+**Décisions de l'utilisateur** : pas de 2FA pour les administrateurs d'établissement (la 2FA ira sur le tableau de bord GénieSoft, lot 3) ; pas de règle « deux administrateurs obligatoires » ; pas de limite de validité des identifiants hors-ligne (une école sans Internet pendant des semaines serait bloquée).
+
+**Fait** :
+- **Mots de passe affichés en clair partout** (constaté en auditant l'œil) : le gabarit TextBox du projet (`Champs.axaml`) ne transmettait pas `PasswordChar` au présentateur. Corrigé à la source pour tous les écrans ; test qui lit le texte réellement affiché, avec de vrais clics souris (`MasquageMotDePasseTests`). Commit `1f8a933`.
+- **Connexion** : même réponse pour identifiant inconnu, mauvais mot de passe et compte verrouillé (message qui mentionne le blocage) ; désactivé et suspendu ne sont révélés qu'avec le bon mot de passe ; hachage calculé même pour un identifiant inconnu ; limite par IP sur `/api/auth/login` (30 / 5 min). Seuils et message dans une règle unique du Domaine (`PolitiqueConnexion`). Connexion hors-ligne alignée. Commit `a5d2ed2`.
+- **Sessions coupées** : `Utilisateur.TamponSecurite` dans chaque jeton, vérifié à chaque requête ; renouvelé au changement ou à la réinitialisation du mot de passe, à la désactivation et au changement de rôle. Changer son propre mot de passe renvoie un nouveau jeton (la session en cours continue, les autres sont coupées) ; le poste le reprend seul.
+- **Mot de passe temporaire valable 72 h** (création de compte et réinitialisation), refusé ensuite en ligne comme hors-ligne avec un message clair. Comptes existants repris par la migration.
+- **Réinitialisation par un administrateur** : il confirme avec son propre mot de passe, revérifié par le serveur (échec compté pour le verrouillage) ; nouvelle modale `ReinitialiserMotDePasseViewModel` (erreur sous le champ, œil, adaptée aux écrans étroits) dans la liste et la fiche Utilisateurs.
+- **Bug existant corrigé au passage** : un mauvais « mot de passe actuel » dans Paramètres › Sécurité renvoyait 401, que le poste affichait comme « Votre session a expiré » ; c'est désormais 400 avec le bon message.
+
+**Migration** : `AjoutTamponSecuriteEtExpirationMotDePasseTemporaire` (serveur + poste) ; Étape 16 de `MigrationsLocales` adaptée (retire les deux colonnes à la création d'une très vieille table `utilisateur`).
+
+**Reste** : lot 2 (codes de secours + écran « Mot de passe oublié » réel), lot 3 (2FA du tableau de bord GénieSoft), lot 4 (récupération assistée par GénieSoft).

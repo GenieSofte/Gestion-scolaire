@@ -231,6 +231,22 @@ l'avertissement après coup.
 résumé "Emploi du temps" de cette même fiche reste démonstratif (bloqué sur
 le Point 8, pas encore traité) ; voir PLAN/PROGRESSION.md.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-24, chantier « mot de passe oublié », lot 1 — durcissement) :**
+correctifs de sécurité de la connexion et des mots de passe, validés par Sidikou (pas de 2FA pour les
+administrateurs d'établissement ; la 2FA ira sur le tableau de bord GénieSoft, lot 3). Déjà fait :
+le gabarit commun des champs (`Resources/Controls/Champs.axaml`) transmet enfin `PasswordChar` au
+présentateur — **tous les mots de passe de l'application s'affichaient en clair** (commit `1f8a933`) ;
+connexion à réponse unique + limite par IP (`a5d2ed2`) ; tampon de sécurité dans le jeton (sessions
+coupées après changement/réinitialisation de mot de passe, désactivation, changement de rôle) et
+expiration à 72 h du mot de passe temporaire — **migration `AjoutTamponSecuriteEtExpirationMotDePasseTemporaire`
+(serveur + poste)**, colonnes `tampon_securite`/`mot_de_passe_temporaire_expire_le` sur `utilisateur`,
+et l'Étape 16 de `MigrationsLocales` retire ces deux colonnes à la création d'une très vieille table
+(même procédé que ton `gabarit_bulletin`). `POST /api/utilisateurs/moi/mot-de-passe` renvoie désormais
+200 + un nouveau jeton (plus 204) : `ServiceUtilisateurs.ChangerMonMotDePasseAsync` le reprend tout seul.
+**Reste, dans ta zone :** la réinitialisation par un administrateur exigera son propre mot de passe —
+touche `ViewModels/Utilisateurs/{UtilisateursListeViewModel,UtilisateursFicheViewModel}.cs` et une petite
+modale de confirmation. Dis-moi vite si tu as une branche ouverte sur ces fichiers.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
