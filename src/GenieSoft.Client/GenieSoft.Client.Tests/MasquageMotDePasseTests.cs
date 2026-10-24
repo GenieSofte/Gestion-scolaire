@@ -85,7 +85,6 @@ public class MasquageMotDePasseTests
         try
         {
             var vm = (MotDePasseOublieViewModel)vue.DataContext!;
-            vm.EtapeReset = true;
             vm.NouveauMotDePasse = Secret;
             Remesurer(fenetre);
 

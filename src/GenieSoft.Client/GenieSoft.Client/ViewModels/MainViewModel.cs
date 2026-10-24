@@ -281,6 +281,9 @@ public partial class MainViewModel : ViewModelBase
     /// MotDePasseDefini plutôt que ConnexionReussie.</summary>
     private PremiereConnexionViewModel? _premiereConnexionAbonnee;
 
+    /// <summary>MotDePasseOublieViewModel actuellement affiché, ou null — même cycle de vie que <see cref="_connexionAbonnee"/>.</summary>
+    private MotDePasseOublieViewModel? _motDePasseOublieAbonne;
+
     /// <summary>Contenu actuellement affiché (le DataContext de AppShell.Content)
     /// qui expose <see cref="IDemandeNavigation"/>, ou null sinon — même
     /// raison d'être et même cycle de vie que <see cref="_appShellAbonne"/>,
@@ -366,6 +369,8 @@ public partial class MainViewModel : ViewModelBase
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
             ["premiere-connexion"] = TrouverEcran("Première connexion"),
+            ["connexion"] = TrouverEcran("Connexion"),
+            ["mot-de-passe-oublie"] = TrouverEcran("Mot de passe oublié"),
             // Tâche 10 (licence d'appareil) : voir le commentaire de "Poste bloqué" dans
             // Ecrans ci-dessus — même raison de ne pas être une clé de sidebar que
             // "premiere-connexion" ci-dessus.
@@ -434,6 +439,11 @@ public partial class MainViewModel : ViewModelBase
             _connexionAbonnee.EtablissementSuspendu -= SurEtablissementSuspendu;
         }
 
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.MotDePasseOublieDemande -= SurMotDePasseOublieDemande;
+        }
+
         _connexionAbonnee = (value as ConnexionView)?.DataContext as ConnexionViewModel;
 
         if (_connexionAbonnee is not null)
@@ -444,6 +454,23 @@ public partial class MainViewModel : ViewModelBase
         if (_connexionAbonnee is not null)
         {
             _connexionAbonnee.EtablissementSuspendu += SurEtablissementSuspendu;
+        }
+
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.MotDePasseOublieDemande += SurMotDePasseOublieDemande;
+        }
+
+        if (_motDePasseOublieAbonne is not null)
+        {
+            _motDePasseOublieAbonne.RetourConnexionDemande -= SurRetourConnexionDemande;
+        }
+
+        _motDePasseOublieAbonne = (value as MotDePasseOublieView)?.DataContext as MotDePasseOublieViewModel;
+
+        if (_motDePasseOublieAbonne is not null)
+        {
+            _motDePasseOublieAbonne.RetourConnexionDemande += SurRetourConnexionDemande;
         }
 
         if (_premiereConnexionAbonnee is not null)
@@ -515,6 +542,10 @@ public partial class MainViewModel : ViewModelBase
     /// réussie, contrairement à SurConnexionReussie ci-dessus) quand l'Api refuse la
     /// connexion parce que l'établissement est suspendu — voir
     /// docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md.</summary>
+    private void SurMotDePasseOublieDemande(object? sender, EventArgs e) => EcranSelectionne = _ecranParCleNav["mot-de-passe-oublie"];
+
+    private void SurRetourConnexionDemande(object? sender, EventArgs e) => EcranSelectionne = _ecranParCleNav["connexion"];
+
     private void SurEtablissementSuspendu(object? sender, EventArgs e)
     {
         EcranSelectionne = _ecranParCleNav["etablissement-suspendu"];

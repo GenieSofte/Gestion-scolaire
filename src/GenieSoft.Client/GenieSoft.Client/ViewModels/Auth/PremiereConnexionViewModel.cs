@@ -32,6 +32,30 @@ public partial class PremiereConnexionViewModel : ViewModelBase
     public PremiereConnexionViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
+        // Panneau de gauche réel (il affichait un établissement de démonstration en dur) — seulement dans l'application, les tests
+        // construisant ce ViewModel sans conteneur.
+        _ = ChargerPanneauAsync(
+            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IJournalSynchronisationRepository>());
+    }
+
+    [ObservableProperty]
+    public partial string NomEtablissement { get; set; } = "…";
+
+    [ObservableProperty]
+    public partial string LocalisationEtablissement { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TexteDerniereSynchronisation { get; set; } = string.Empty;
+
+    private async System.Threading.Tasks.Task ChargerPanneauAsync(
+        IEtablissementRepository etablissements, IAnneeScolaireRepository annees, IJournalSynchronisationRepository journal)
+    {
+        var panneau = await PanneauEtablissementAcces.ChargerAsync(etablissements, annees, journal, System.Threading.CancellationToken.None);
+        NomEtablissement = panneau.NomEtablissement;
+        LocalisationEtablissement = panneau.LocalisationEtablissement;
+        TexteDerniereSynchronisation = panneau.TexteDerniereSynchronisation;
     }
 
     public PremiereConnexionViewModel(IUtilisateurRepository serviceUtilisateurs)

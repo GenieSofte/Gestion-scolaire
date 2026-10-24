@@ -177,25 +177,11 @@
             <CheckBox Grid.Column="0" IsChecked="{Binding ResterConnecte}">
               <TextBlock Classes="small" Text="Rester connecté sur ce poste" />
             </CheckBox>
-            <!-- Devenu un vrai bouton (RAPPORT.md §36) : la maquette d'origine
-                 (connexion.html:89, "a.text-small") n'était qu'un TextBlock
-                 non cliquable. Pas de formulaire "code envoyé" (voir
-                 MotDePasseOublieView, resté hors de ce lien intentionnellement) :
-                 aucune réinitialisation en libre-service n'existe côté serveur
-                 — ReinitialiserMotDePasseCommand exige un administrateur déjà
-                 authentifié. Contenu honnête dans un Flyout plutôt qu'un flux
-                 qui simule un envoi de code. -->
-            <Button Grid.Column="1" Classes="ghost sm" Padding="0" VerticalAlignment="Center">
+            <!-- Mène au vrai écran « Mot de passe oublié » (lot 2) : un administrateur y reprend son compte avec un code de secours ;
+                 les autres comptes y sont renvoyés vers leur administrateur. -->
+            <Button Grid.Column="1" Classes="ghost sm" Padding="0" VerticalAlignment="Center"
+                    Command="{Binding OuvrirMotDePasseOublieCommand}">
               <TextBlock Classes="small" Text="Mot de passe oublié ?" />
-              <Button.Flyout>
-                <Flyout Placement="Top">
-                  <StackPanel MaxWidth="260" Spacing="{DynamicResource Space2}">
-                    <TextBlock Classes="body" Text="Mot de passe oublié ?" FontWeight="{DynamicResource WeightBold}" />
-                    <TextBlock Classes="small" TextWrapping="Wrap"
-                               Text="Pour des raisons de sécurité, la réinitialisation se fait par votre administrateur d'établissement. Contactez-le avec votre identifiant pour obtenir un nouveau mot de passe temporaire." />
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
             </Button>
           </Grid>
 

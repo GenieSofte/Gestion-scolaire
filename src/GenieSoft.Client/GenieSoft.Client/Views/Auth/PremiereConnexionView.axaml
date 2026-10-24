@@ -58,15 +58,15 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Complexe Scolaire Le Sahel" FontSize="{DynamicResource TextSm}"
+                <TextBlock Text="{Binding NomEtablissement}" FontSize="{DynamicResource TextSm}"
                            FontWeight="{DynamicResource WeightMedium}" />
-                <TextBlock Text="Niamey, Niger · Année scolaire 2026–2027"
+                <TextBlock Text="{Binding LocalisationEtablissement}"
                            FontSize="{DynamicResource TextXs}" Foreground="#EBFBFAF7" />
               </StackPanel>
             </StackPanel>
           </Border>
           <TextBlock Classes="xs" Foreground="#CCFBFAF7"
-                     Text="Poste enregistré · dernière synchronisation aujourd'hui 07:42" />
+                     Text="{Binding TexteDerniereSynchronisation}" />
         </StackPanel>
       </Grid>
     </Border>

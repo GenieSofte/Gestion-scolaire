@@ -102,6 +102,12 @@ public partial class ConnexionViewModel : ViewModelBase
     /// signale.</summary>
     public event EventHandler? ConnexionReussie;
 
+    /// <summary>Lien « Mot de passe oublié ? » : l'écran hôte (MainViewModel) affiche l'écran de récupération.</summary>
+    public event EventHandler? MotDePasseOublieDemande;
+
+    [RelayCommand]
+    private void OuvrirMotDePasseOublie() => MotDePasseOublieDemande?.Invoke(this, EventArgs.Empty);
+
     [ObservableProperty]
     public partial string Identifiant { get; set; } = string.Empty;
 
@@ -289,41 +295,10 @@ public partial class ConnexionViewModel : ViewModelBase
     /// jamais un bandeau d'erreur.</summary>
     private async Task ChargerContexteAsync()
     {
-        try
-        {
-            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
-            NomEtablissement = etablissement.Nom;
-
-            var annees = await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
-            var aujourdHui = DateTime.Today;
-            var anneeActive = annees.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date);
-
-            var lieu = string.Join(", ", new[] { etablissement.Ville, etablissement.Region }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            LocalisationEtablissement = (lieu.Length > 0, anneeActive) switch
-            {
-                (true, not null) => $"{lieu} · Année scolaire {anneeActive.Libelle}",
-                (true, null) => lieu,
-                (false, not null) => $"Année scolaire {anneeActive.Libelle}",
-                (false, null) => string.Empty,
-            };
-        }
-        catch (Exception ex) when (ex is DomainException or AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            NomEtablissement = "Établissement";
-            LocalisationEtablissement = string.Empty;
-        }
-
-        try
-        {
-            var derniere = await _serviceJournalSynchronisation.ObtenirDerniereSynchronisationReussieAsync(CancellationToken.None);
-            TexteDerniereSynchronisation = derniere is null
-                ? "Aucune synchronisation effectuée."
-                : $"Synchronisé le {derniere.Value.ToLocalTime():dd/MM/yyyy HH:mm}";
-        }
-        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            TexteDerniereSynchronisation = "—";
-        }
+        var panneau = await PanneauEtablissementAcces.ChargerAsync(_serviceEtablissement, _serviceAnneesScolaires, _serviceJournalSynchronisation, CancellationToken.None);
+        NomEtablissement = panneau.NomEtablissement;
+        LocalisationEtablissement = panneau.LocalisationEtablissement;
+        TexteDerniereSynchronisation = panneau.TexteDerniereSynchronisation;
     }
 
     /// <summary>Appelée juste avant chaque levée de <see cref="ConnexionReussie"/> (connexion
