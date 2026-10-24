@@ -17,6 +17,11 @@ public static class PolitiqueConnexion
     public const string MessageMotDePasseTemporaireExpire =
         "Votre mot de passe temporaire a expiré. Demandez-en un nouveau à l'administrateur de votre établissement.";
 
+    /// <summary>Même principe que <see cref="MessageIdentifiantsInvalides"/> : identifiant inconnu, code faux ou déjà utilisé, compte bloqué
+    /// ou sans code donnent la même réponse.</summary>
+    public static readonly string MessageCodeSecoursInvalide =
+        $"Identifiant ou code de secours incorrect. Un code ne sert qu'une fois. Après {SeuilTentatives} essais manqués, le compte est bloqué {DureeVerrouillage.TotalMinutes:0} minutes.";
+
     public static readonly string MessageIdentifiantsInvalides =
         $"Identifiant ou mot de passe incorrect. Après {SeuilTentatives} essais manqués, le compte est bloqué {DureeVerrouillage.TotalMinutes:0} minutes.";
 }

@@ -4,7 +4,9 @@ using GenieSoft.Application.Utilisateurs.Commands.AssignerRoleUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerStatutActifUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.GenererCodesSecours;
 using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
+using GenieSoft.Application.Utilisateurs.Queries.ObtenirEtatCodesSecours;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -71,6 +73,32 @@ public sealed class UtilisateursController : ControllerBase
         return Ok(resultat);
     }
 
+    /// <summary>Codes de secours du compte connecté : combien restent, et depuis quand. Réservé aux administrateurs
+    /// (permission 'utilisateur.modifier', la même que pour réinitialiser le mot de passe des autres).</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Le nombre de codes restants et la date de la série.</returns>
+    [HttpGet("moi/codes-secours")]
+    [RequierPermission("utilisateur.modifier")]
+    public async Task<ActionResult<EtatCodesSecoursDto>> ObtenirEtatCodesSecours(CancellationToken ct)
+    {
+        var etat = await _mediateur.Send(new ObtenirEtatCodesSecoursQuery(_utilisateurCourant.EtablissementId!.Value, _utilisateurCourant.UtilisateurId!.Value), ct);
+        return Ok(etat);
+    }
+
+    /// <summary>Nouvelle série de 10 codes de secours pour le compte connecté (l'ancienne est annulée), confirmée par son mot de passe.</summary>
+    /// <param name="requete">Le mot de passe actuel.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Les codes en clair, rendus une seule fois.</returns>
+    [HttpPost("moi/codes-secours")]
+    [RequierPermission("utilisateur.modifier")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<GenererCodesSecoursResult>> GenererCodesSecours(GenererCodesSecoursRequeteApi requete, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new GenererCodesSecoursCommand(
+            _utilisateurCourant.EtablissementId!.Value, _utilisateurCourant.UtilisateurId!.Value, requete.MotDePasseActuel), ct);
+        return Ok(resultat);
+    }
+
     /// <summary>Réinitialise le mot de passe d'un utilisateur de l'établissement avec un mot de passe temporaire
     /// généré par le serveur (changement exigé à la connexion). Nécessite la permission 'utilisateur.modifier'.</summary>
     /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
@@ -133,6 +161,10 @@ public sealed record ChangerMonMotDePasseRequeteApi(string MotDePasseActuel, str
 /// <summary>Corps de POST /api/utilisateurs/{id}/reinitialiser-mot-de-passe.</summary>
 /// <param name="MotDePasseAdministrateur">Mot de passe de l'administrateur connecté, revérifié avant toute réinitialisation.</param>
 public sealed record ReinitialiserMotDePasseRequeteApi(string MotDePasseAdministrateur);
+
+/// <summary>Corps de POST /api/utilisateurs/moi/codes-secours.</summary>
+/// <param name="MotDePasseActuel">Mot de passe du compte connecté.</param>
+public sealed record GenererCodesSecoursRequeteApi(string MotDePasseActuel);
 
 /// <summary>Corps de la requête pour activer/désactiver un utilisateur.</summary>
 /// <param name="Actif">Nouveau statut actif (true) ou désactivé (false).</param>

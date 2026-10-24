@@ -1,4 +1,5 @@
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.RecupererCompteParCodeSecours;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,20 @@ public sealed class AuthController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("connexion")]
     public async Task<ActionResult<AuthentifierUtilisateurResult>> SeConnecter(AuthentifierUtilisateurCommand commande, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(commande, ct);
+        return Ok(resultat);
+    }
+
+    /// <summary>Mot de passe oublié : choisit un nouveau mot de passe avec un code de secours (administrateurs). Toute erreur sur
+    /// l'identifiant ou le code donne la même réponse 400 ; même limite par adresse IP que la connexion.</summary>
+    /// <param name="commande">Établissement, identifiant, code de secours et nouveau mot de passe.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Le nombre de codes encore utilisables.</returns>
+    [HttpPost("recuperation")]
+    [AllowAnonymous]
+    [EnableRateLimiting("connexion")]
+    public async Task<ActionResult<RecupererCompteParCodeSecoursResult>> RecupererCompte(RecupererCompteParCodeSecoursCommand commande, CancellationToken ct)
     {
         var resultat = await _mediateur.Send(commande, ct);
         return Ok(resultat);

@@ -11,6 +11,10 @@ public static class ActionsAudit
     public const string ChangementMotDePasse = "changement_mot_de_passe";
     public const string ReinitialisationMotDePasse = "reinitialisation_mot_de_passe";
 
+    /// <summary>Codes de secours d'un administrateur (mot de passe oublié, lot 2) : nouvelle série, puis usage d'un code pour reprendre son compte.</summary>
+    public const string GenerationCodesSecours = "generation_codes_secours";
+    public const string RecuperationCodeSecours = "recuperation_code_secours";
+
     /// <summary>Gestion des comptes (RAPPORT.md §102, lot 1A) : jusqu'ici seul le serveur les traçait, jamais le poste hors ligne.</summary>
     public const string ActivationCompte = "activation_compte";
     public const string DesactivationCompte = "desactivation_compte";

@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IPaysRepository, EfPaysRepository>();
         services.AddScoped<IEtablissementRepository, EfEtablissementRepository>();
         services.AddScoped<IUtilisateurRepository, EfUtilisateurRepository>();
+        services.AddScoped<ICodeSecoursRepository, EfCodeSecoursRepository>();
         services.AddScoped<IRoleRepository, EfRoleRepository>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<IUtilisateurRoleRepository, EfUtilisateurRoleRepository>();
@@ -98,6 +99,7 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IGenerateurMotDePasse, GenerateurMotDePasse>();
+        services.AddScoped<IGenerateurCodesSecours, GenerateurCodesSecours>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 

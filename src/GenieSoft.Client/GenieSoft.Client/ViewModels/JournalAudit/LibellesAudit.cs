@@ -25,6 +25,8 @@ public static class LibellesAudit
             ["restauration"] = ("Restauration", VarianteBadgeAudit.Success),
             ["changement_mot_de_passe"] = ("Mot de passe changé", VarianteBadgeAudit.Info),
             ["reinitialisation_mot_de_passe"] = ("Mot de passe réinitialisé", VarianteBadgeAudit.Warn),
+            ["generation_codes_secours"] = ("Codes de secours générés", VarianteBadgeAudit.Info),
+            ["recuperation_code_secours"] = ("Compte récupéré par code de secours", VarianteBadgeAudit.Warn),
             ["activation_compte"] = ("Compte activé", VarianteBadgeAudit.Success),
             ["desactivation_compte"] = ("Compte désactivé", VarianteBadgeAudit.Warn),
             ["changement_role"] = ("Rôle modifié", VarianteBadgeAudit.Info),
