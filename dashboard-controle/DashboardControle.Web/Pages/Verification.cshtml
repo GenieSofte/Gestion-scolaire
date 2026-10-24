@@ -1,0 +1,27 @@
+@page
+@model DashboardControle.Web.Pages.VerificationModel
+<div class="page-connexion">
+    <div class="carte-connexion">
+        <div class="entete-connexion">
+            <img class="logo-connexion" src="~/img/marque-couleur.png" alt="" width="76" height="76" />
+            <p class="marque-connexion">GénieSchool</p>
+            <h1>Vérification en deux étapes</h1>
+            <p class="sous-titre">Saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
+        </div>
+        @if (Model.MessageErreur is not null)
+        {
+            <p class="message-erreur" role="alert">@Model.MessageErreur</p>
+        }
+        <form method="post" class="formulaire-connexion">
+            <label>
+                <span>Code de vérification</span>
+                <input asp-for="Code" class="saisie-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*"
+                       maxlength="7" placeholder="123 456" autofocus />
+            </label>
+            <button type="submit">Vérifier</button>
+        </form>
+        <p class="aide-connexion">Le code change toutes les 30 secondes. Téléphone perdu ? Un nouveau secret se pose dans la configuration du
+            service (variable <code>CompteAdmin__SecretDoubleAuthentification</code>) par une personne qui y a accès.</p>
+        <p class="aide-connexion"><a asp-page="/Connexion">Recommencer la connexion</a></p>
+    </div>
+</div>

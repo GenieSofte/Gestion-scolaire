@@ -1,0 +1,51 @@
+@page
+@model DashboardControle.Web.Pages.ActiverDoubleAuthentificationModel
+<div class="page-connexion">
+    <div class="carte-connexion carte-activation">
+        <div class="entete-connexion">
+            <img class="logo-connexion" src="~/img/marque-couleur.png" alt="" width="76" height="76" />
+            <p class="marque-connexion">GénieSchool</p>
+            <h1>Activer la vérification en deux étapes</h1>
+        </div>
+
+        @if (Model.SecretAConfigurer is null)
+        {
+            <p class="sous-titre">Obligatoire pour ouvrir le dashboard. Elle protège l'accès même si le mot de passe était découvert.</p>
+            @if (Model.MessageErreur is not null)
+            {
+                <p class="message-erreur" role="alert">@Model.MessageErreur</p>
+            }
+            <ol class="etapes-activation">
+                <li>Installez une application d'authentification sur votre téléphone : Google Authenticator, Microsoft Authenticator ou Aegis.</li>
+                <li>
+                    Dans l'application, ajoutez un compte et scannez ce code QR :
+                    <img class="code-qr" src="@Model.ImageQr" alt="Code QR de configuration" width="240" height="240" />
+                    <span class="aide-connexion">Pas d'appareil photo ? Saisissez la clé : <code class="cle-manuelle">@Model.CleSaisieManuelle</code></span>
+                </li>
+                <li>Saisissez le code à 6 chiffres que l'application affiche :</li>
+            </ol>
+            <form method="post" class="formulaire-connexion">
+                <input type="hidden" asp-for="SecretProtege" />
+                <label>
+                    <span>Code de vérification</span>
+                    <input asp-for="Code" class="saisie-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*"
+                           maxlength="7" placeholder="123 456" autofocus />
+                </label>
+                <button type="submit">Vérifier et terminer</button>
+            </form>
+        }
+        else
+        {
+            <p class="message-succes" role="status">Votre téléphone est prêt : il produit les bons codes.</p>
+            <p class="sous-titre">Dernière étape, à faire par une personne qui a accès à la configuration du service (sur Render : Environment) :</p>
+            <ol class="etapes-activation">
+                <li>Ajoutez la variable d'environnement <code>@ActiverDoubleAuthentificationModel.NomVariable</code> avec cette valeur :
+                    <code class="cle-manuelle cle-a-copier">@Model.SecretAConfigurer</code></li>
+                <li>Enregistrez : le service redémarre.</li>
+                <li>Reconnectez-vous : mot de passe, puis le code de l'application.</li>
+            </ol>
+            <p class="aide-connexion">Cette valeur ne sera plus jamais affichée. Ne la conservez nulle part ailleurs que dans la configuration du service.</p>
+            <p class="aide-connexion"><a asp-page="/Connexion">Retour à la connexion</a></p>
+        }
+    </div>
+</div>

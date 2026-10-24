@@ -1,4 +1,5 @@
 using DashboardControle.Web.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -27,6 +28,8 @@ builder.Services.AddHttpClient<ServiceRelaisSuspensionEtablissement>();
 
 // Brute-force sur la propre connexion du dashboard (Fix C de la revue finale) : même
 // schéma de partitionnement par IP que l'amorçage de l'Api (GenieSoft.Api/Program.cs).
+// Mot de passe, code de vérification et activation partagent ce plafond (10 essais/min/IP par défaut).
+var limiteConnexion = builder.Configuration.GetValue("LimitationDebit:Connexion:PermitLimit", 10);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -34,19 +37,46 @@ builder.Services.AddRateLimiter(options =>
         partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
         factory: _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 10,
+            PermitLimit = limiteConnexion,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
         }));
 });
+
+builder.Services.AddSingleton<RegistreDoubleAuthentification>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.LoginPath = "/Connexion";
         options.AccessDeniedPath = "/Connexion";
+        options.Cookie.Name = "GenieSchool.Controle";
+        options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;
+        // 30 minutes sans activité (14 jours par défaut auparavant) : la console qui peut suspendre des établissements ne reste pas ouverte.
+        options.ExpireTimeSpan = DoubleAuthentification.DureeSession;
+        options.SlidingExpiration = true;
+        // Seule une session qui a passé la double authentification ouvre le dashboard ; celles d'avant (sans la revendication) sont fermées.
+        options.Events.OnValidatePrincipal = async contexte =>
+        {
+            if (contexte.Principal?.HasClaim(c => c.Type == DoubleAuthentification.RevendicationVerifiee) != true)
+            {
+                contexte.RejectPrincipal();
+                await contexte.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
+    })
+    .AddCookie(DoubleAuthentification.SchemaEtapeDeux, options =>
+    {
+        options.LoginPath = "/Connexion";
+        options.Cookie.Name = "GenieSchool.Controle.Etape2";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = DoubleAuthentification.DureeEtapeDeux;
+        options.SlidingExpiration = false;
     });
 
 builder.Services.AddAuthorization(options =>

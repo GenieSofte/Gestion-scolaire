@@ -27,8 +27,13 @@ public sealed class ConnexionModel : PageModel
 
     public string? MessageErreur { get; set; }
 
+    /// <summary>Message transmis par l'étape du code (étape expirée, trop d'essais).</summary>
+    [TempData]
+    public string? MessageInformation { get; set; }
+
     public void OnGet()
     {
+        MessageErreur = MessageInformation;
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -43,12 +48,11 @@ public sealed class ConnexionModel : PageModel
             return Page();
         }
 
-        var identite = new ClaimsIdentity(
-            [new Claim(ClaimTypes.Name, NomUtilisateur)],
-            CookieAuthenticationDefaults.AuthenticationScheme);
+        // Mot de passe juste : PAS encore de session. Seulement l'étape intermédiaire (5 min), qui mène au code de l'application
+        // d'authentification — ou, tant que la double authentification n'est pas configurée, à son activation.
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignInAsync(DoubleAuthentification.SchemaEtapeDeux, DoubleAuthentification.PrincipalEtapeDeux(NomUtilisateur));
 
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identite));
-
-        return RedirectToPage("/Index");
+        return RedirectToPage(_options.DoubleAuthentificationConfiguree ? "/Verification" : "/ActiverDoubleAuthentification");
     }
 }

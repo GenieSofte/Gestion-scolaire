@@ -141,6 +141,84 @@ body {
     outline-offset: 2px;
 }
 
+/* ---------- Vérification en deux étapes ---------- */
+
+/* La page d'activation porte un code QR et des consignes : carte plus large, sans dépasser l'écran d'un téléphone. */
+.carte-activation {
+    max-width: 480px;
+}
+
+.saisie-code {
+    font-size: 1.5rem !important;
+    letter-spacing: 0.3em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.aide-connexion {
+    display: block;
+    margin: 18px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--couleur-texte-attenue);
+}
+
+.aide-connexion a {
+    color: var(--couleur-accent-survol);
+}
+
+.etapes-activation {
+    margin: 0 0 20px;
+    padding-left: 20px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.etapes-activation li + li {
+    margin-top: 10px;
+}
+
+.code-qr {
+    display: block;
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    margin: 12px auto;
+    image-rendering: pixelated;
+}
+
+.cle-manuelle {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    font-size: 0.875rem;
+    letter-spacing: 0.05em;
+    /* Coupe entre les groupes de quatre, jamais au milieu d'un groupe (la clé se recopie groupe par groupe). */
+    word-break: normal;
+}
+
+.cle-a-copier {
+    display: block;
+    /* Valeur d'un seul tenant (sans espaces) : elle peut se couper n'importe où pour tenir sur un téléphone. */
+    word-break: break-all;
+    margin: 8px 0;
+    padding: 10px;
+    font-size: 0.9375rem;
+    user-select: all;
+}
+
+.message-succes {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #15803d;
+    font-size: 0.875rem;
+}
+
 /* ---------- Barre de navigation ---------- */
 
 .barre-navigation {

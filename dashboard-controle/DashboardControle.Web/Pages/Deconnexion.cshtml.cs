@@ -10,6 +10,7 @@ public sealed class DeconnexionModel : PageModel
     public async Task<IActionResult> OnPostAsync()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignOutAsync(DashboardControle.Web.Services.DoubleAuthentification.SchemaEtapeDeux);
         return RedirectToPage("/Connexion");
     }
 }
