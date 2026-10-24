@@ -141,6 +141,31 @@
       </StackPanel>
     </Border>
 
+    <!-- Codes de secours (mot de passe oublié, lot 2) : administrateurs seulement ; pour les autres, à qui s'adresser. -->
+    <Border Classes="card card-pad" x:DataType="vm:CodesSecoursViewModel" DataContext="{Binding CodesSecours}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" TextWrapping="Wrap" Text="Codes de secours" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Si vous oubliez votre mot de passe, un de ces codes vous permet d'en choisir un nouveau depuis l'écran de connexion, sans l'aide de personne. Chaque code ne sert qu'une fois." />
+        </StackPanel>
+
+        <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !PeutGerer}"
+                   Text="Réservé aux administrateurs. En cas d'oubli de votre mot de passe, demandez à l'administrateur de votre établissement de le réinitialiser." />
+
+        <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutGerer}">
+          <TextBlock Classes="small" IsVisible="{Binding EstEnCoursChargement}" Text="Lecture de vos codes…" />
+          <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}" Text="{Binding EtatTexte}"
+                           IsVisible="{Binding EstAlerte}" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding EtatTexte}"
+                     IsVisible="{Binding !EstAlerte}" />
+          <Button Classes="secondary" HorizontalAlignment="Left" Content="Générer de nouveaux codes" Command="{Binding GenererCommand}"
+                  AutomationProperties.Name="Générer de nouveaux codes de secours" />
+          <views:BandeauResultatView />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
     <!-- 3. Postes de l'établissement. -->
     <Border Classes="card card-pad" x:DataType="vm:PostesViewModel" DataContext="{Binding Postes}">
       <StackPanel Spacing="{DynamicResource Space4}">

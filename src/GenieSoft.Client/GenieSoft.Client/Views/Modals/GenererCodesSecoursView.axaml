@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.GenererCodesSecoursView"
+             x:DataType="vm:GenererCodesSecoursViewModel">
+  <!-- Générer des codes de secours (mot de passe oublié, lot 2). MaxWidth : la modale se resserre sur un petit écran. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Center">
+    <Border.Margin>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+    </Border.Margin>
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <Panel>
+      <!-- Hôte invisible où la feuille A4 est mise en page, le temps d'être dessinée dans le PDF. -->
+      <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
+
+      <!-- 1. Confirmer avec son mot de passe -->
+      <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeConfirmation}">
+        <TextBlock Text="Générer de nouveaux codes de secours" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+        <TextBlock Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}"
+                   Text="Vous recevrez 10 codes à usage unique, affichés une seule fois. Ils remplacent tous vos codes actuels, qui cesseront de fonctionner." />
+        <controls:Field Label="Votre mot de passe" Error="{Binding ErreurMotDePasse}" IsRequired="True">
+          <Grid>
+            <TextBox Text="{Binding MotDePasseActuel}" PlaceholderText="••••••••••"
+                     PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space3,Space8" />
+              </TextBox.Padding>
+            </TextBox>
+            <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Afficher ou masquer le mot de passe">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space1" />
+              </Button.Margin>
+              <Panel>
+                <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                               IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}" IsVisible="{Binding MotDePasseVisible}" />
+              </Panel>
+            </Button>
+          </Grid>
+        </controls:Field>
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+          <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+          <Button Content="Générer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                  Command="{Binding GenererCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- 2. Les codes, une seule fois -->
+      <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeCodes}">
+        <TextBlock Text="Vos codes de secours" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+        <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}"
+                         Text="Ces codes ne seront plus jamais affichés. Imprimez-les ou recopiez-les maintenant, et rangez-les en lieu sûr — pas à côté du poste." />
+
+        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <ItemsControl ItemsSource="{Binding Codes}" AutomationProperties.Name="Codes de secours">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LigneCodeSecours">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" MinWidth="230" Margin="0,4">
+                  <TextBlock Classes="small" Text="{Binding Numero, StringFormat='{}{0}.'}" Width="24" TextAlignment="Right" VerticalAlignment="Center" />
+                  <SelectableTextBlock Text="{Binding Code}" FontFamily="DejaVu Sans Mono, Consolas, Courier New, monospace"
+                                       FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <WrapPanel>
+          <Button x:Name="BoutonImprimer" Classes="secondary" Margin="0,0,8,8" Click="Imprimer">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Imprimer" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="BoutonEnregistrer" Classes="secondary" Margin="0,0,8,8" Click="EnregistrerPdf">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Enregistrer en PDF" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="BoutonCopier" Classes="secondary" Margin="0,0,8,8" Click="Copier">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Copier" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+
+        <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageAction}"
+                         IsVisible="{Binding MessageAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchecAction}"
+                         IsVisible="{Binding MessageEchecAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <CheckBox IsChecked="{Binding CodesRanges}">
+          <TextBlock Classes="small" TextWrapping="Wrap" Text="J'ai imprimé ou recopié ces codes et je les range en lieu sûr." />
+        </CheckBox>
+        <Button Content="Terminer" Classes="primary" HorizontalAlignment="Right" Command="{Binding TerminerCommand}" />
+      </StackPanel>
+    </Panel>
+  </Border>
+</UserControl>

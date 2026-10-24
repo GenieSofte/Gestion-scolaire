@@ -19,12 +19,14 @@ public static class FichiersImpressionBulletins
     public static string DossierParDefaut => Path.Combine(Path.GetTempPath(), "GenieSoft", "impressions");
 
     /// <summary>Écrit le contenu dans un nouveau sous-dossier et rend le chemin du fichier. Supprime d'abord les impressions de plus
-    /// d'un jour. <paramref name="nomFichier"/> est réduit à un nom simple (jamais de chemin) ; vide, il devient « bulletins.pdf ».</summary>
-    public static async Task<string> EcrireAsync(Stream contenu, string nomFichier, string? dossier = null, DateTimeOffset? maintenant = null)
+    /// d'un jour. <paramref name="nomFichier"/> est réduit à un nom simple (jamais de chemin) ; vide, il devient « bulletins.pdf ».
+    /// <paramref name="dureeDeVie"/> : plus courte pour un contenu sensible (codes de secours), <see cref="DureeDeVie"/> par défaut.</summary>
+    public static async Task<string> EcrireAsync(
+        Stream contenu, string nomFichier, string? dossier = null, DateTimeOffset? maintenant = null, TimeSpan? dureeDeVie = null)
     {
         dossier ??= DossierParDefaut;
         Directory.CreateDirectory(dossier);
-        Purger(dossier, maintenant ?? DateTimeOffset.UtcNow);
+        Purger(dossier, maintenant ?? DateTimeOffset.UtcNow, dureeDeVie);
 
         var sousDossier = Path.Combine(dossier, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(sousDossier);
@@ -37,15 +39,16 @@ public static class FichiersImpressionBulletins
 
     /// <summary>Supprime les sous-dossiers d'impression plus vieux que <see cref="DureeDeVie"/>. Un dossier que le système ne laisse pas
     /// supprimer (PDF encore ouvert dans un lecteur) reste : il partira à une prochaine impression.</summary>
-    public static void Purger(string dossier, DateTimeOffset maintenant)
+    public static void Purger(string dossier, DateTimeOffset maintenant, TimeSpan? dureeDeVie = null)
     {
+        var limite = dureeDeVie ?? DureeDeVie;
         if (!Directory.Exists(dossier)) return;
 
         foreach (var ancien in Directory.EnumerateDirectories(dossier))
         {
             try
             {
-                if (maintenant.UtcDateTime - Directory.GetLastWriteTimeUtc(ancien) > DureeDeVie) Directory.Delete(ancien, recursive: true);
+                if (maintenant.UtcDateTime - Directory.GetLastWriteTimeUtc(ancien) > limite) Directory.Delete(ancien, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

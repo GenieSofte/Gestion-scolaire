@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             x:Class="GenieSoft.Client.Views.Parametres.FeuilleCodesSecoursView"
+             x:DataType="vm:GenererCodesSecoursViewModel"
+             Width="794" Height="1123" Background="White">
+  <!-- Feuille A4 (96 ppp) des codes de secours, dessinée telle quelle dans le PDF à enregistrer ou à imprimer. Couleurs fixes, jamais celles du
+       thème : la feuille doit rester lisible imprimée en noir et blanc, même si l'application est en thème sombre. -->
+  <StackPanel Margin="72,64" Spacing="20" TextElement.Foreground="#1A1A1A">
+    <StackPanel Spacing="4">
+      <TextBlock Text="GénieSchool — Codes de secours" FontSize="26" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding NomEtablissement}" FontSize="15" />
+      <TextBlock FontSize="15">
+        <Run Text="Compte : " />
+        <Run Text="{Binding Identifiant}" FontWeight="SemiBold" />
+      </TextBlock>
+      <TextBlock FontSize="13" Foreground="#555555" Text="{Binding GenereLe, StringFormat='Série générée le {0:dd/MM/yyyy à HH:mm}'}" />
+    </StackPanel>
+
+    <Border BorderBrush="#1A1A1A" BorderThickness="1.5" CornerRadius="6" Padding="28,20">
+      <ItemsControl ItemsSource="{Binding Codes}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LigneCodeSecours">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10">
+              <Border Width="18" Height="18" BorderBrush="#1A1A1A" BorderThickness="1.2" CornerRadius="3" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Numero, StringFormat='{}{0}.'}" FontSize="16" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Code}" FontFamily="DejaVu Sans Mono, Consolas, Courier New, monospace" FontSize="22"
+                         FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <StackPanel Spacing="8">
+      <TextBlock Text="Comment s'en servir" FontSize="16" FontWeight="SemiBold" />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="• En cas d'oubli du mot de passe : écran de connexion › « Mot de passe oublié ? », votre identifiant, puis un de ces codes. Cochez la case du code utilisé : il ne sert qu'une fois." />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="• Rangez cette feuille en lieu sûr (coffre de l'établissement), jamais à côté du poste. Quiconque la détient peut prendre la main sur ce compte." />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="• Feuille perdue, ou presque tous les codes utilisés : Paramètres › Sécurité › « Générer de nouveaux codes ». Cette feuille cesse alors de fonctionner." />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

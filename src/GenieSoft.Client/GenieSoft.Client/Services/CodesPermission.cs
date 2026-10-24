@@ -52,6 +52,10 @@ public static class CodesPermission
     // vérifiées jusqu'ici côté client. Pilotent la visibilité du menu ET des ViewModels.
     public const string EtablissementConsulter = "etablissement.consulter";
     public const string UtilisateurConsulter = "utilisateur.consulter";
+
+    /// <summary>Gestion des comptes (réinitialiser un mot de passe, rôle…) : réservée aux administrateurs. Porte aussi les codes de secours du compte connecté
+    /// (mot de passe oublié, lot 2) — même permission que côté serveur (UtilisateursController).</summary>
+    public const string UtilisateurModifier = "utilisateur.modifier";
     public const string AnneeScolaireConsulter = "annee_scolaire.consulter";
     public const string PeriodeNotationConsulter = "periode_notation.consulter";
     public const string TypeFraisConsulter = "type_frais.consulter";

@@ -21,10 +21,12 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
 {
     public ParametresSecuriteViewModel(
         IUtilisateurRepository utilisateurs, IAppareilRepository appareils,
-        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null, IServiceModal? modal = null)
+        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null, IServiceModal? modal = null,
+        IServiceCodesSecours? codesSecours = null)
     {
         Compte = new MonCompteViewModel(monCompte, modal);
         MotDePasse = new ChangementMotDePasseViewModel(utilisateurs, modal);
+        CodesSecours = new CodesSecoursViewModel(codesSecours ?? new ServiceCodesSecours());
         Postes = new PostesViewModel(appareils);
         Journal = new ApercuJournalViewModel(journalAudit ?? new ServiceJournalAuditLocal());
 
@@ -34,6 +36,12 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
             if (e.PropertyName == nameof(MonCompteViewModel.NomUtilisateur))
             {
                 MotDePasse.Identifiant = string.IsNullOrEmpty(Compte.NomUtilisateur) ? null : Compte.NomUtilisateur;
+                CodesSecours.Identifiant = MotDePasse.Identifiant;
+            }
+
+            if (e.PropertyName == nameof(MonCompteViewModel.EtablissementTexte))
+            {
+                CodesSecours.NomEtablissement = Compte.EtablissementTexte;
             }
         };
 
@@ -44,6 +52,9 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
     public MonCompteViewModel Compte { get; }
 
     public ChangementMotDePasseViewModel MotDePasse { get; }
+
+    /// <summary>Codes de secours du compte (mot de passe oublié, lot 2) — administrateurs seulement.</summary>
+    public CodesSecoursViewModel CodesSecours { get; }
 
     public PostesViewModel Postes { get; }
 
@@ -60,6 +71,7 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
     {
         Compte.EstCompact = value;
         MotDePasse.EstCompact = value;
+        CodesSecours.EstCompact = value;
         Postes.EstCompact = value;
         Journal.EstCompact = value;
     }
@@ -81,6 +93,6 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
 
         AccesRefuseMessage = null;
         MotDePasse.Reinitialiser();
-        await Task.WhenAll(Compte.ChargerAsync(), Postes.ChargerAsync(), Journal.ChargerAsync());
+        await Task.WhenAll(Compte.ChargerAsync(), CodesSecours.ChargerAsync(), Postes.ChargerAsync(), Journal.ChargerAsync());
     }
 }
