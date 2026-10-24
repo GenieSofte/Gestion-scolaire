@@ -9,5 +9,6 @@ public sealed class ReinitialiserMotDePasseValidator : AbstractValidator<Reiniti
         RuleFor(x => x.EtablissementId).NotEmpty();
         RuleFor(x => x.UtilisateurCibleId).NotEmpty();
         RuleFor(x => x.AdministrateurId).NotEmpty();
+        RuleFor(x => x.MotDePasseAdministrateur).NotEmpty().WithMessage("Saisissez votre mot de passe pour confirmer la réinitialisation.");
     }
 }

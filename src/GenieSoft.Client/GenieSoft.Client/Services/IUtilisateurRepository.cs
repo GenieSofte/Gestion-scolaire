@@ -22,8 +22,9 @@ public interface IUtilisateurRepository
     Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct);
 
     /// <summary>Réinitialise le mot de passe d'un utilisateur avec un mot de passe temporaire généré par le
-    /// serveur (2026-10-06, RAPPORT.md §62) — à transmettre immédiatement à l'utilisateur, non récupérable ensuite.</summary>
-    Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct);
+    /// serveur (2026-10-06, RAPPORT.md §62) — à transmettre immédiatement à l'utilisateur, non récupérable ensuite.
+    /// <paramref name="motDePasseAdministrateur"/> : le mot de passe de l'administrateur connecté, revérifié par le serveur.</summary>
+    Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct);
 
     /// <summary>Active ou désactive un utilisateur (2026-10-06, RAPPORT.md §62).</summary>
     Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct);

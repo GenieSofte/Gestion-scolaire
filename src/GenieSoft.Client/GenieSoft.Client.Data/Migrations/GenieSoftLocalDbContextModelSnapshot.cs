@@ -10001,6 +10001,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("mot_de_passe_hash");
 
+                    b.Property<DateTime?>("MotDePasseTemporaireExpireLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mot_de_passe_temporaire_expire_le");
+
                     b.Property<string>("NomComplet")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -10020,6 +10024,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<Guid?>("SupprimeParId")
                         .HasColumnType("TEXT")
                         .HasColumnName("supprime_par_id");
+
+                    b.Property<Guid>("TamponSecurite")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tampon_securite");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(30)

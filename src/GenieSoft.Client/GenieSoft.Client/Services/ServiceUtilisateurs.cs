@@ -28,6 +28,12 @@ public sealed record CreerUtilisateurResultat(Guid Id, string MotDePasseTemporai
 /// <summary>Réponse de POST /api/utilisateurs/{id}/reinitialiser-mot-de-passe.</summary>
 public sealed record ReinitialiserMotDePasseResultat(string MotDePasseTemporaire);
 
+/// <summary>Corps de POST /api/utilisateurs/{id}/reinitialiser-mot-de-passe.</summary>
+public sealed record ReinitialiserMotDePasseApiRequest(string MotDePasseAdministrateur);
+
+/// <summary>Réponse de POST /api/utilisateurs/moi/mot-de-passe : le jeton qui remplace celui de la session.</summary>
+public sealed record ChangerMotDePasseResultat(string Token);
+
 /// <summary>Corps de la requête POST /api/utilisateurs/moi/mot-de-passe.</summary>
 public sealed record ChangerMotDePasseApiRequest(string MotDePasseActuel, string NouveauMotDePasse);
 
@@ -82,20 +88,28 @@ public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
 
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        // L'ancien jeton est révoqué par ce changement : sans reprendre le nouveau, l'appel suivant échouerait en 401.
+        var resultat = await reponse.Content.ReadFromJsonAsync<ChangerMotDePasseResultat>(cancellationToken: ct);
+        if (resultat is { Token.Length: > 0 })
+            SessionUtilisateur.RemplacerJeton(resultat.Token);
     }
 
     /// <summary>Réinitialise le mot de passe d'un utilisateur avec un mot de passe temporaire généré par le serveur.</summary>
     /// <param name="utilisateurId">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="motDePasseAdministrateur">Mot de passe de l'administrateur connecté, revérifié par le serveur.</param>
     /// <param name="ct">Jeton d'annulation.</param>
     /// <returns>Le mot de passe temporaire généré, à transmettre immédiatement à l'utilisateur.</returns>
-    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
-    public async Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct)
+    /// <exception cref="AppelApiEchoueException">Mot de passe de l'administrateur incorrect, ou l'Api a refusé ou échoué la requête.</exception>
+    public async Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct)
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/utilisateurs/{utilisateurId}/reinitialiser-mot-de-passe");
+        httpRequete.Content = JsonContent.Create(new ReinitialiserMotDePasseApiRequest(motDePasseAdministrateur));
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
+        // Le code accompagne le message : 400 = mot de passe de l'administrateur refusé, à afficher sous le champ.
         if (!reponse.IsSuccessStatusCode)
-            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
 
         var resultat = await reponse.Content.ReadFromJsonAsync<ReinitialiserMotDePasseResultat>(cancellationToken: ct)
             ?? throw new AppelApiEchoueException("Réponse de réinitialisation invalide.");

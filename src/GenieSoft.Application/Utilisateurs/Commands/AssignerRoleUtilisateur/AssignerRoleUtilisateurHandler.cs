@@ -13,14 +13,16 @@ public sealed class AssignerRoleUtilisateurHandler : IRequestHandler<AssignerRol
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IRoleRepository _roles;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
+    private readonly IDateTimeProvider _horloge;
     private readonly IUnitOfWork _uow;
 
     public AssignerRoleUtilisateurHandler(
-        IUtilisateurRepository utilisateurs, IRoleRepository roles, IUtilisateurRoleRepository utilisateurRoles, IUnitOfWork uow)
+        IUtilisateurRepository utilisateurs, IRoleRepository roles, IUtilisateurRoleRepository utilisateurRoles, IDateTimeProvider horloge, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _roles = roles;
         _utilisateurRoles = utilisateurRoles;
+        _horloge = horloge;
         _uow = uow;
     }
 
@@ -39,6 +41,9 @@ public sealed class AssignerRoleUtilisateurHandler : IRequestHandler<AssignerRol
             _utilisateurRoles.Retirer(roleExistant);
 
         _utilisateurRoles.Ajouter(new UtilisateurRole(request.EtablissementId, request.UtilisateurId, request.RoleId, rolePrincipal: true, request.AttribuePar));
+
+        // Les permissions voyagent dans le jeton : sans ce renouvellement, l'ancien rôle restait actif jusqu'à l'expiration du jeton.
+        utilisateur.RenouvelerTamponSecurite(_horloge.Maintenant);
 
         await _uow.EnregistrerAsync(ct);
 

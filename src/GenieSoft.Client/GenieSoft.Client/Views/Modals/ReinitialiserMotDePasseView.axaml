@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.ReinitialiserMotDePasseView"
+             x:DataType="vm:ReinitialiserMotDePasseViewModel">
+  <!-- Même gabarit que ChangerRoleView ; MaxWidth (et non Width) : la modale se resserre sur un écran étroit au lieu de déborder. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="{DynamicResource ModalW}"
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Center">
+    <Border.Margin>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+               ConverterParameter="Space4" />
+    </Border.Margin>
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Réinitialiser le mot de passe" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <TextBlock Text="{Binding Recapitulatif}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <controls:Field Label="Votre mot de passe" Error="{Binding ErreurMotDePasse}" IsRequired="True"
+                      Help="Par sécurité, confirmez avec le mot de passe de votre propre compte.">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <Grid>
+          <TextBox Text="{Binding MotDePasseAdministrateur}" PlaceholderText="••••••••••"
+                   PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
+            <TextBox.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                       ConverterParameter="Space3,Space8" />
+            </TextBox.Padding>
+          </TextBox>
+          <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                  ToolTip.Tip="Afficher ou masquer le mot de passe">
+            <Button.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                       ConverterParameter="Space1" />
+            </Button.Margin>
+            <Panel>
+              <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                             IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+              <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                             IsVisible="{Binding MotDePasseVisible}" />
+            </Panel>
+          </Button>
+        </Grid>
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Réinitialiser" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

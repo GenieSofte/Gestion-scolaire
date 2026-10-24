@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Domain.Exceptions;
 
 using GenieSoft.Client.Composition;
@@ -47,7 +48,6 @@ public enum FiltreStatutUtilisateur { Tous, Actifs, Inactifs }
 public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IUtilisateurRepository _serviceUtilisateurs;
-    private string? _motDePasseReinitialiseTemp;
 
     /// <summary>Taille de page de <see cref="LignesAffichees"/> : la liste
     /// complète est déjà chargée en mémoire (offline-first), paginer n'est
@@ -420,27 +420,22 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
 
     /// <summary>"Réinitialiser le mot de passe" (menu "…" de chaque ligne,
     /// 2026-10-06, audit dédié) : même patron que
-    /// UtilisateursFicheViewModel.ReinitialiserMotDePasseAsync — le mot de
-    /// passe temporaire généré par le serveur est capturé dans la fermeture
-    /// passée à la modale de confirmation, puis révélé une seule fois.</summary>
+    /// UtilisateursFicheViewModel.ReinitialiserMotDePasseAsync — la modale
+    /// ReinitialiserMotDePasseViewModel rend le mot de passe temporaire
+    /// généré par le serveur, révélé une seule fois.</summary>
     [RelayCommand]
     private async Task ReinitialiserMotDePasseAsync(UtilisateurLigne ligne)
     {
         MessageConfirmationAction = null;
         MessageErreurAction = null;
 
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            "Réinitialiser le mot de passe ?",
-            $"{ligne.Nom} devra se connecter avec un nouveau mot de passe temporaire, puis en définir un personnel. L'ancien mot de passe ne fonctionnera plus immédiatement après.",
-            async ct => _motDePasseReinitialiseTemp = await _serviceUtilisateurs.ReinitialiserMotDePasseAsync(ligne.Id, ct),
-            texteConfirmer: "Réinitialiser");
-
-        if (confirme && _motDePasseReinitialiseTemp is { } motDePasse)
+        // L'administrateur confirme avec son propre mot de passe (revérifié par le serveur) ; la modale rend le mot de passe temporaire.
+        var motDePasse = await ServiceModal.Instance.OuvrirAsync(new ReinitialiserMotDePasseViewModel(ligne.Id, ligne.Nom, _serviceUtilisateurs));
+        if (motDePasse is not null)
         {
             MotDePasseGenere = motDePasse;
             NomPourMotDePasseGenere = ligne.Nom;
             MotDePasseCopie = false;
-            _motDePasseReinitialiseTemp = null;
         }
     }
 

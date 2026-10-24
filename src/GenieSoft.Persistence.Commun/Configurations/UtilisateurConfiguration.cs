@@ -23,6 +23,8 @@ public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisat
         builder.Property(u => u.VerrouilleJusquA).HasColumnName("verrouille_jusqu_a");
         builder.Property(u => u.DoitChangerMotDePasse).HasColumnName("doit_changer_mot_de_passe").IsRequired().HasDefaultValue(false);
         builder.Property(u => u.Version).HasColumnName("version").IsConcurrencyToken();
+        builder.Property(u => u.TamponSecurite).HasColumnName("tampon_securite").IsRequired();
+        builder.Property(u => u.MotDePasseTemporaireExpireLe).HasColumnName("mot_de_passe_temporaire_expire_le");
         builder.Property(u => u.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(u => u.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

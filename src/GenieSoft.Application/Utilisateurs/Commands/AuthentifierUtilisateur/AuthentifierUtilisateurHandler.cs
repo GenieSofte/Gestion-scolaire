@@ -70,6 +70,9 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         if (!utilisateur.Actif)
             throw new CompteDesactiveException();
 
+        if (utilisateur.MotDePasseTemporaireExpire(maintenant))
+            throw new MotDePasseTemporaireExpireException();
+
         var etablissement = await _etablissements.ObtenirParIdAsync(utilisateur.EtablissementId, ct);
         if (etablissement is { EstSuspendu: true })
             throw new EtablissementSuspenduException(etablissement.MotifSuspension ?? "motif non précisé");
@@ -78,9 +81,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         await _uow.EnregistrerAsync(ct);
 
         var rolesUtilisateur = await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateur.Id, ct);
-        var roleIds = rolesUtilisateur.Select(r => r.RoleId).Distinct().ToList();
-        var permissions = await _permissions.ObtenirParRolesAsync(roleIds, ct);
-        var codes = permissions.Select(p => p.Code).Distinct().ToList();
+        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, utilisateur.Id, ct);
 
         var token = _jwt.GenererToken(utilisateur, codes);
 

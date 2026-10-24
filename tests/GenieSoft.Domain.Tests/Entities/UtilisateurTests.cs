@@ -229,4 +229,86 @@ public class UtilisateurTests
         Assert.Equal("a.souley@ecole.ne", utilisateur.Email);
         Assert.True(utilisateur.DoitChangerMotDePasse);
     }
+
+    // ----- Tampon de sécurité : tout jeton émis avant ces événements devient invalide -----
+
+    [Fact]
+    public void Un_nouvel_utilisateur_a_un_tampon_de_securite()
+    {
+        Assert.NotEqual(Guid.Empty, CreerUtilisateur().TamponSecurite);
+    }
+
+    [Fact]
+    public void Changer_reinitialiser_le_mot_de_passe_ou_desactiver_renouvelle_le_tampon()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        var avant = utilisateur.TamponSecurite;
+        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant);
+        Assert.NotEqual(avant, utilisateur.TamponSecurite);
+
+        avant = utilisateur.TamponSecurite;
+        utilisateur.ReinitialiserMotDePasse("hash-temporaire", Maintenant);
+        Assert.NotEqual(avant, utilisateur.TamponSecurite);
+
+        avant = utilisateur.TamponSecurite;
+        utilisateur.Desactiver(Maintenant);
+        Assert.NotEqual(avant, utilisateur.TamponSecurite);
+
+        avant = utilisateur.TamponSecurite;
+        utilisateur.RenouvelerTamponSecurite(Maintenant);
+        Assert.NotEqual(avant, utilisateur.TamponSecurite);
+    }
+
+    /// <summary>Une connexion n'est pas un événement de sécurité : sinon se connecter sur un poste fermerait les sessions ouvertes ailleurs.</summary>
+    [Fact]
+    public void Se_connecter_ou_echouer_ne_change_pas_le_tampon()
+    {
+        var utilisateur = CreerUtilisateur();
+        var avant = utilisateur.TamponSecurite;
+
+        utilisateur.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
+        utilisateur.EnregistrerConnexionReussie(Maintenant);
+
+        Assert.Equal(avant, utilisateur.TamponSecurite);
+    }
+
+    // ----- Mot de passe temporaire : valable 72 heures -----
+
+    [Fact]
+    public void Un_mot_de_passe_temporaire_expire_apres_sa_duree_de_validite()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.ReinitialiserMotDePasse("hash-temporaire", Maintenant);
+
+        Assert.Equal(Maintenant + GenieSoft.Domain.Regles.PolitiqueConnexion.DureeValiditeMotDePasseTemporaire, utilisateur.MotDePasseTemporaireExpireLe);
+        Assert.False(utilisateur.MotDePasseTemporaireExpire(Maintenant.AddHours(71)));
+        Assert.True(utilisateur.MotDePasseTemporaireExpire(Maintenant.AddHours(72)));
+    }
+
+    [Fact]
+    public void Choisir_son_mot_de_passe_efface_l_expiration_du_mot_de_passe_temporaire()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.ReinitialiserMotDePasse("hash-temporaire", Maintenant);
+
+        utilisateur.ChangerMotDePasse("hash-choisi", Maintenant.AddHours(1));
+
+        Assert.Null(utilisateur.MotDePasseTemporaireExpireLe);
+        Assert.False(utilisateur.MotDePasseTemporaireExpire(Maintenant.AddYears(1)));
+    }
+
+    [Fact]
+    public void Le_mot_de_passe_temporaire_d_un_compte_tout_juste_cree_expire_lui_aussi()
+    {
+        var utilisateur = new Utilisateur(Guid.NewGuid(), "nouveau.compte", "hash-temporaire", "Nouveau Compte", doitChangerMotDePasse: true);
+
+        Assert.Equal(utilisateur.DateCreation + GenieSoft.Domain.Regles.PolitiqueConnexion.DureeValiditeMotDePasseTemporaire, utilisateur.MotDePasseTemporaireExpireLe);
+    }
+
+    [Fact]
+    public void Un_compte_jamais_reinitialise_n_a_pas_de_mot_de_passe_temporaire_a_faire_expirer()
+    {
+        Assert.False(CreerUtilisateur().MotDePasseTemporaireExpire(Maintenant.AddYears(10)));
+    }
 }

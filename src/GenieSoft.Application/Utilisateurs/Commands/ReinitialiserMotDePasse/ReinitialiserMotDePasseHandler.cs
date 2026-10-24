@@ -4,6 +4,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
@@ -36,6 +37,19 @@ public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<Reinitialis
             ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
 
         var maintenant = _horloge.Maintenant;
+
+        // Ré-authentification de l'administrateur : mêmes règles qu'à la connexion (verrouillage, échec compté).
+        var administrateur = await _utilisateurs.ObtenirParIdAsync(request.AdministrateurId, request.EtablissementId, ct)
+            ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
+        if (administrateur.EstVerrouille(maintenant))
+            throw new CompteVerrouilleException(administrateur.VerrouilleJusquA!.Value);
+        if (!_hasher.Verifier(request.MotDePasseAdministrateur, administrateur.MotDePasseHash))
+        {
+            administrateur.EnregistrerEchecConnexion(maintenant, PolitiqueConnexion.SeuilTentatives, PolitiqueConnexion.DureeVerrouillage);
+            await _uow.EnregistrerAsync(ct);
+            throw new MotDePasseActuelIncorrectException("Votre mot de passe est incorrect : la réinitialisation n'a pas été faite.");
+        }
+
         var motDePasseTemporaire = _generateurMotDePasse.Generer();
         cible.ReinitialiserMotDePasse(_hasher.Hacher(motDePasseTemporaire), maintenant);
 

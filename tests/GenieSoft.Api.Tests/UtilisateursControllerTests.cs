@@ -72,7 +72,9 @@ public class UtilisateursControllerTests
         // l'attribut RequierPermission de celui de la résolution des permissions par rôle (déjà couvert
         // par AuthentifierUtilisateurHandlerTests, Task 8).
         var client = _fabrique.CreateClient();
-        var jetonSansPermission = FabriquerJetonSansPermission();
+        // Identité et tampon de sécurité d'un VRAI compte (sinon le jeton est refusé dès l'authentification, 401), permissions retirées.
+        var jetonReel = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(await ObtenirJetonAdministrateurAsync(client, "sanspermission"));
+        var jetonSansPermission = FabriquerJetonSansPermission(jetonReel);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonSansPermission);
 
         var reponse = await client.GetAsync("/api/utilisateurs");
@@ -119,7 +121,14 @@ public class UtilisateursControllerTests
 
         var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
             new ChangerMonMotDePasseRequeteApi("MotDePasseSolide123!", "NouveauMotDePasseSolide456!"));
-        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+
+        // L'ancien jeton est révoqué ; le jeton renvoyé prolonge la session qui a fait le changement.
+        var ancienneSession = await client.GetAsync("/api/utilisateurs");
+        Assert.Equal(HttpStatusCode.Unauthorized, ancienneSession.StatusCode);
+        var nouveauJeton = (await reponse.Content.ReadFromJsonAsync<GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse.ChangerMonMotDePasseResult>())!.Token;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", nouveauJeton);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/utilisateurs")).StatusCode);
 
         // Le nouveau mot de passe permet une vraie connexion.
         var clientNouvelleConnexion = _fabrique.CreateClient();
@@ -138,7 +147,27 @@ public class UtilisateursControllerTests
         var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
             new ChangerMonMotDePasseRequeteApi("MauvaisMotDePasse123!", "NouveauMotDePasseSolide456!"));
 
-        Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
+        // 400 et non 401 : la session reste valable, c'est le mot de passe redemandé qui est faux (un 401 se lisait « session expirée » sur le poste).
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/utilisateurs")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReinitialiserMotDePasse_refuse_sans_le_bon_mot_de_passe_de_l_administrateur_et_ne_change_rien()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "reinitrefus");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.reinitrefus", "Secrétaire Refus", RoleConfiguration.IdRoleAdministrateur));
+        var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+
+        var reponse = await client.PostAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/reinitialiser-mot-de-passe", new ReinitialiserMotDePasseRequeteApi("PasLeBonMotDePasse!"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        // Le mot de passe temporaire d'origine fonctionne toujours : rien n'a été réinitialisé.
+        var login = await _fabrique.CreateClient().PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("s.reinitrefus", utilisateurCree.MotDePasseTemporaire, ObtenirEtablissementIdDepuisJeton(jetonAdmin)));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     [Fact]
@@ -184,7 +213,7 @@ public class UtilisateursControllerTests
         var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.reinit", "Secrétaire Réinit", RoleConfiguration.IdRoleAdministrateur));
         var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
 
-        var reponse = await client.PostAsync($"/api/utilisateurs/{utilisateurCree!.Id}/reinitialiser-mot-de-passe", null);
+        var reponse = await client.PostAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/reinitialiser-mot-de-passe", new ReinitialiserMotDePasseRequeteApi("MotDePasseSolide123!"));
         Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
         var resultat = await reponse.Content.ReadFromJsonAsync<ReinitialiserMotDePasseResult>();
         Assert.NotEqual(utilisateurCree.MotDePasseTemporaire, resultat!.MotDePasseTemporaire);
@@ -194,6 +223,29 @@ public class UtilisateursControllerTests
         var reponseLogin = await clientConnexion.PostAsJsonAsync("/api/auth/login",
             new AuthentifierUtilisateurCommand("s.reinit", resultat.MotDePasseTemporaire, etablissement));
         Assert.Equal(HttpStatusCode.OK, reponseLogin.StatusCode);
+    }
+
+    /// <summary>Un jeton volé ne survit pas à la réinitialisation du mot de passe de sa victime par un administrateur.</summary>
+    [Fact]
+    public async Task ReinitialiserMotDePasse_revoque_les_jetons_deja_emis_pour_ce_compte()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "revocation");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.revoque", "Secrétaire Révoquée", RoleConfiguration.IdRoleAdministrateur));
+        var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+
+        var clientCible = _fabrique.CreateClient();
+        var login = await clientCible.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("s.revoque", utilisateurCree!.MotDePasseTemporaire, ObtenirEtablissementIdDepuisJeton(jetonAdmin)));
+        var jetonCible = (await login.Content.ReadFromJsonAsync<AuthentifierUtilisateurResult>())!.Token;
+        clientCible.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonCible);
+        Assert.Equal(HttpStatusCode.OK, (await clientCible.GetAsync("/api/utilisateurs")).StatusCode);
+
+        var reinitialisation = await client.PostAsJsonAsync($"/api/utilisateurs/{utilisateurCree.Id}/reinitialiser-mot-de-passe", new ReinitialiserMotDePasseRequeteApi("MotDePasseSolide123!"));
+        reinitialisation.EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await clientCible.GetAsync("/api/utilisateurs")).StatusCode);
     }
 
     [Fact]
@@ -252,7 +304,7 @@ public class UtilisateursControllerTests
         return Guid.Parse(jeton.Claims.Single(c => c.Type == "etablissement_id").Value);
     }
 
-    private static string FabriquerJetonSansPermission()
+    private static string FabriquerJetonSansPermission(System.IdentityModel.Tokens.Jwt.JwtSecurityToken jetonReel)
     {
         var cle = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
             System.Text.Encoding.UTF8.GetBytes("cle-de-test-suffisamment-longue-pour-hmac-sha256-0123456789"));
@@ -263,8 +315,9 @@ public class UtilisateursControllerTests
             audience: "GenieSoft.Tests",
             claims: new[]
             {
-                new System.Security.Claims.Claim(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString()),
-                new System.Security.Claims.Claim("etablissement_id", Guid.NewGuid().ToString())
+                new System.Security.Claims.Claim(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub, jetonReel.Subject),
+                new System.Security.Claims.Claim("etablissement_id", jetonReel.Claims.First(c => c.Type == "etablissement_id").Value),
+                new System.Security.Claims.Claim("tampon_securite", jetonReel.Claims.First(c => c.Type == "tampon_securite").Value)
             },
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: identifiants);

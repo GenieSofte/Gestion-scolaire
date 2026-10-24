@@ -1,5 +1,6 @@
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Domain.Entities;
 
@@ -16,6 +17,13 @@ public sealed class Utilisateur : EntiteEtablissement
     public DateTime? VerrouilleJusquA { get; private set; }
     public bool DoitChangerMotDePasse { get; private set; }
     public int Version { get; private set; }
+
+    /// <summary>Repris dans chaque jeton de connexion : le changer invalide tous les jetons déjà émis (mot de passe changé ou
+    /// réinitialisé, compte désactivé, rôle modifié). Distinct de <see cref="Version"/>, qui change aussi à chaque connexion.</summary>
+    public Guid TamponSecurite { get; private set; }
+
+    /// <summary>Date limite d'usage du mot de passe temporaire ; null quand l'utilisateur a choisi son mot de passe.</summary>
+    public DateTime? MotDePasseTemporaireExpireLe { get; private set; }
 
     private Utilisateur()
     {
@@ -47,11 +55,24 @@ public sealed class Utilisateur : EntiteEtablissement
         Actif = true;
         TentativesEchec = 0;
         Version = 1;
+        TamponSecurite = Guid.NewGuid();
         DateCreation = DateTime.UtcNow;
+        if (doitChangerMotDePasse)
+            MotDePasseTemporaireExpireLe = DateCreation + PolitiqueConnexion.DureeValiditeMotDePasseTemporaire;
     }
 
     public bool EstVerrouille(DateTime maintenant) =>
         VerrouilleJusquA.HasValue && VerrouilleJusquA.Value > maintenant;
+
+    public bool MotDePasseTemporaireExpire(DateTime maintenant) =>
+        DoitChangerMotDePasse && MotDePasseTemporaireExpireLe.HasValue && MotDePasseTemporaireExpireLe.Value <= maintenant;
+
+    public void RenouvelerTamponSecurite(DateTime maintenant)
+    {
+        TamponSecurite = Guid.NewGuid();
+        Version++;
+        MarquerModifie(maintenant);
+    }
 
     public void EnregistrerEchecConnexion(DateTime maintenant, int seuilTentatives, TimeSpan dureeVerrouillage)
     {
@@ -84,8 +105,10 @@ public sealed class Utilisateur : EntiteEtablissement
 
         MotDePasseHash = nouveauHash;
         DoitChangerMotDePasse = false;
+        MotDePasseTemporaireExpireLe = null;
         TentativesEchec = 0;
         VerrouilleJusquA = null;
+        TamponSecurite = Guid.NewGuid();
         Version++;
         MarquerModifie(maintenant);
     }
@@ -97,8 +120,10 @@ public sealed class Utilisateur : EntiteEtablissement
 
         MotDePasseHash = hashTemporaire;
         DoitChangerMotDePasse = true;
+        MotDePasseTemporaireExpireLe = maintenant + PolitiqueConnexion.DureeValiditeMotDePasseTemporaire;
         TentativesEchec = 0;
         VerrouilleJusquA = null;
+        TamponSecurite = Guid.NewGuid();
         Version++;
         MarquerModifie(maintenant);
     }
@@ -106,6 +131,7 @@ public sealed class Utilisateur : EntiteEtablissement
     public void Desactiver(DateTime maintenant)
     {
         Actif = false;
+        TamponSecurite = Guid.NewGuid();
         Version++;
         MarquerModifie(maintenant);
     }

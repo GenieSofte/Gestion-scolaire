@@ -107,6 +107,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtOptions.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.CleSecrete))
         };
+        options.Events = new JwtBearerEvents { OnTokenValidated = ValidationTamponSecurite.VerifierAsync };
     });
 
 builder.Services.AddAuthorization();

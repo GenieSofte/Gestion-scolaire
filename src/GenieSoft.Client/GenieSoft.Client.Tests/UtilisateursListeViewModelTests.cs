@@ -43,7 +43,7 @@ public class UtilisateursListeViewModelTests
         public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
 
-        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct) => Task.FromResult(MotDePasseARenvoyer);
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct) => Task.FromResult(MotDePasseARenvoyer);
 
         public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct)
         {
@@ -295,7 +295,7 @@ public class UtilisateursListeViewModelTests
         public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct) =>
             throw new InvalidOperationException("Ne doit jamais être appelé sans permission.");
         public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct) => throw new NotSupportedException();
         public Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct) => throw new NotSupportedException();

@@ -10,6 +10,13 @@ public static class PolitiqueConnexion
 
     public static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
 
+    /// <summary>Un mot de passe temporaire (création d'un compte, réinitialisation par un administrateur) circule de la main à la main :
+    /// passé ce délai sans avoir été remplacé, il ne permet plus de se connecter.</summary>
+    public static readonly TimeSpan DureeValiditeMotDePasseTemporaire = TimeSpan.FromHours(72);
+
+    public const string MessageMotDePasseTemporaireExpire =
+        "Votre mot de passe temporaire a expiré. Demandez-en un nouveau à l'administrateur de votre établissement.";
+
     public static readonly string MessageIdentifiantsInvalides =
         $"Identifiant ou mot de passe incorrect. Après {SeuilTentatives} essais manqués, le compte est bloqué {DureeVerrouillage.TotalMinutes:0} minutes.";
 }

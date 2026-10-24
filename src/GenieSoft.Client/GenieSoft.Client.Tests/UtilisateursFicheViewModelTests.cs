@@ -32,9 +32,12 @@ public class UtilisateursFicheViewModelTests
         public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct)
+        public string? DernierMotDePasseAdministrateur { get; private set; }
+
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct)
         {
             NombreAppelsReinitialiser++;
+            DernierMotDePasseAdministrateur = motDePasseAdministrateur;
             if (ExceptionAJeter is { } ex) throw ex;
             return Task.FromResult(MotDePasseARenvoyer);
         }
@@ -174,16 +177,18 @@ public class UtilisateursFicheViewModelTests
             var vm = new UtilisateursFicheViewModel(fake, new FakeRoleRepository());
 
             var tache = vm.ReinitialiserMotDePasseCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            var modal = Assert.IsType<ReinitialiserMotDePasseViewModel>(ServiceModal.Instance.ModalActif);
+            modal.MotDePasseAdministrateur = "MotDePasseAdmin-2026";
             await modal.ConfirmerCommand.ExecuteAsync(null);
             await tache;
 
             Assert.Equal(1, fake.NombreAppelsReinitialiser);
+            Assert.Equal("MotDePasseAdmin-2026", fake.DernierMotDePasseAdministrateur);
             Assert.Equal("Nouveau123Genere!", vm.MotDePasseGenere);
         }
         finally
         {
-            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
+            if (ServiceModal.Instance.ModalActif is ReinitialiserMotDePasseViewModel m) m.AnnulerCommand.Execute(null);
             ContexteFicheUtilisateur.Prochain = null;
         }
     }

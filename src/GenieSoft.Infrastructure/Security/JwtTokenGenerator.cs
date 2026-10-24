@@ -23,6 +23,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         {
             new(JwtRegisteredClaimNames.Sub, utilisateur.Id.ToString()),
             new("etablissement_id", utilisateur.EtablissementId.ToString()),
+            new(RevendicationsJeton.TamponSecurite, utilisateur.TamponSecurite.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         claims.AddRange(permissions.Select(p => new Claim("permission", p)));

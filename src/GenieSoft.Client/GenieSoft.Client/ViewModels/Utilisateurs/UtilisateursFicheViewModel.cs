@@ -34,7 +34,6 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     private readonly IUtilisateurRepository _serviceUtilisateurs;
     private readonly IRoleRepository _serviceRoles;
     private readonly Guid _utilisateurId;
-    private string? _motDePasseReinitialiseTemp;
 
     /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet écran — la
     /// vue affiche alors ce message à la place de la fiche (2026-10-17, sous-projet 1 du masquage
@@ -163,24 +162,18 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
         if (confirme) ActifAffiche = nouvelActif;
     }
 
-    /// <summary>"Réinitialiser le mot de passe" : le mot de passe temporaire
-    /// généré par le serveur est capturé dans la fermeture passée à la
-    /// modale de confirmation, puis affiché une seule fois dans le même
-    /// panneau que UtilisateursNouveauViewModel.</summary>
+    /// <summary>"Réinitialiser le mot de passe" : la modale ReinitialiserMotDePasseViewModel (mot de passe de
+    /// l'administrateur exigé) rend le mot de passe temporaire, affiché une seule fois dans le même panneau que
+    /// UtilisateursNouveauViewModel.</summary>
     [RelayCommand(CanExecute = nameof(PeutAgirSurLeCompte))]
     private async Task ReinitialiserMotDePasseAsync()
     {
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            "Réinitialiser le mot de passe ?",
-            $"{NomAffiche} devra se connecter avec un nouveau mot de passe temporaire, puis en définir un personnel. L'ancien mot de passe ne fonctionnera plus immédiatement après.",
-            async ct => _motDePasseReinitialiseTemp = await _serviceUtilisateurs.ReinitialiserMotDePasseAsync(_utilisateurId, ct),
-            texteConfirmer: "Réinitialiser");
-
-        if (confirme && _motDePasseReinitialiseTemp is { } motDePasse)
+        // L'administrateur confirme avec son propre mot de passe (revérifié par le serveur) ; la modale rend le mot de passe temporaire.
+        var motDePasse = await ServiceModal.Instance.OuvrirAsync(new ReinitialiserMotDePasseViewModel(_utilisateurId, NomAffiche, _serviceUtilisateurs));
+        if (motDePasse is not null)
         {
             MotDePasseGenere = motDePasse;
             MotDePasseCopie = false;
-            _motDePasseReinitialiseTemp = null;
         }
     }
 

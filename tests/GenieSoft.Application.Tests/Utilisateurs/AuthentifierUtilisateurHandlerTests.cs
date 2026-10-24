@@ -157,6 +157,22 @@ public class AuthentifierUtilisateurHandlerTests
     }
 
     [Fact]
+    public async Task Handle_refuse_un_mot_de_passe_temporaire_expire_et_l_accepte_avant_l_echeance()
+    {
+        var expire = CreerUtilisateurActif(Guid.NewGuid());
+        expire.ReinitialiserMotDePasse(HashValide, Maintenant.AddHours(-73));
+        var (h1, _, _) = CreerHandler(expire, motDePasseValide: true);
+        await Assert.ThrowsAsync<MotDePasseTemporaireExpireException>(() =>
+            h1.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, expire.EtablissementId), CancellationToken.None));
+
+        var valide = CreerUtilisateurActif(Guid.NewGuid());
+        valide.ReinitialiserMotDePasse(HashValide, Maintenant.AddHours(-71));
+        var (h2, _, _) = CreerHandler(valide, motDePasseValide: true);
+        var resultat = await h2.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, valide.EtablissementId), CancellationToken.None);
+        Assert.True(resultat.DoitChangerMotDePasse);
+    }
+
+    [Fact]
     public async Task Handle_leve_CompteDesactiveException_si_le_compte_est_desactive()
     {
         var utilisateur = CreerUtilisateurActif(Guid.NewGuid());

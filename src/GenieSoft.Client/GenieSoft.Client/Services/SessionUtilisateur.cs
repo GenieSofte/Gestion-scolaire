@@ -54,6 +54,14 @@ public static class SessionUtilisateur
         RoleAffiche = roleAffiche;
     }
 
+    /// <summary>Remplace le jeton de la session en cours (changement de son propre mot de passe : le serveur révoque l'ancien et en
+    /// renvoie un nouveau). Le mot de passe vient d'être choisi : il n'y a plus de changement en attente.</summary>
+    public static void RemplacerJeton(string jeton)
+    {
+        Jeton = jeton;
+        DoitChangerMotDePasse = false;
+    }
+
     /// <summary>Efface la session (déconnexion).</summary>
     public static void Fermer()
     {

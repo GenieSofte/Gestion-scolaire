@@ -34,7 +34,29 @@ public class ChangerMonMotDePasseHandlerTests
         var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, uow.Object), utilisateur, uow, hasher, journalAudit);
+        var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
+        utilisateurRoles.Setup(r => r.ObtenirParUtilisateurAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<UtilisateurRole>());
+        var permissions = new Mock<IPermissionRepository>();
+        permissions.Setup(r => r.ObtenirParRolesAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new List<Permission>());
+        var jwt = new Mock<IJwtTokenGenerator>();
+        jwt.Setup(j => j.GenererToken(It.IsAny<Utilisateur>(), It.IsAny<IReadOnlyList<string>>()))
+            .Returns((Utilisateur u, IReadOnlyList<string> _) => $"jeton-{u.TamponSecurite}");
+
+        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, utilisateurRoles.Object, permissions.Object, jwt.Object, uow.Object),
+            utilisateur, uow, hasher, journalAudit);
+    }
+
+    /// <summary>Le jeton renvoyé porte le NOUVEAU tampon : la session qui vient de changer le mot de passe continue, les autres sont coupées.</summary>
+    [Fact]
+    public async Task Handle_renvoie_un_jeton_qui_porte_le_nouveau_tampon_de_securite()
+    {
+        var (handler, u, _, _, _) = Creer();
+        var tamponAvant = u!.TamponSecurite;
+
+        var resultat = await handler.Handle(new ChangerMonMotDePasseCommand(u.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None);
+
+        Assert.NotEqual(tamponAvant, u.TamponSecurite);
+        Assert.Equal($"jeton-{u.TamponSecurite}", resultat.Token);
     }
 
     [Fact]
@@ -77,7 +99,7 @@ public class ChangerMonMotDePasseHandlerTests
     {
         var (handler, u, uow, _, _) = Creer(ancienValide: false);
 
-        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+        await Assert.ThrowsAsync<MotDePasseActuelIncorrectException>(() =>
             handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None));
 
         Assert.Equal(1, u!.TentativesEchec);
@@ -91,7 +113,7 @@ public class ChangerMonMotDePasseHandlerTests
         var (handler, u, _, _, _) = Creer(ancienValide: false);
 
         for (var i = 0; i < 5; i++)
-            await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            await Assert.ThrowsAsync<MotDePasseActuelIncorrectException>(() =>
                 handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None));
 
         Assert.Equal(Maintenant.AddMinutes(15), u!.VerrouilleJusquA);

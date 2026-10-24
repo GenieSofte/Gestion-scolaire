@@ -15,53 +15,6 @@ public class ServiceAuthentificationTests : IDisposable
 {
     private const string PageHtmlHebergeur = "<!DOCTYPE html><html><head><title>502</title></head><body>Bad Gateway</body></html>";
 
-    private sealed class FauxServeur : IDisposable
-    {
-        private readonly HttpListener _ecouteur = new();
-        private readonly CancellationTokenSource _arret = new();
-
-        public string Url { get; }
-
-        public FauxServeur(int statut, string typeContenu, string corps)
-        {
-            var sonde = new TcpListener(IPAddress.Loopback, 0);
-            sonde.Start();
-            var port = ((IPEndPoint)sonde.LocalEndpoint).Port;
-            sonde.Stop();
-
-            Url = $"http://localhost:{port}";
-            _ecouteur.Prefixes.Add(Url + "/");
-            _ecouteur.Start();
-
-            _ = Task.Run(async () =>
-            {
-                while (!_arret.IsCancellationRequested)
-                {
-                    try
-                    {
-                        var contexte = await _ecouteur.GetContextAsync();
-                        var octets = Encoding.UTF8.GetBytes(corps);
-                        contexte.Response.StatusCode = statut;
-                        contexte.Response.ContentType = typeContenu;
-                        contexte.Response.ContentLength64 = octets.Length;
-                        await contexte.Response.OutputStream.WriteAsync(octets);
-                        contexte.Response.Close();
-                    }
-                    catch (Exception) when (_arret.IsCancellationRequested || !_ecouteur.IsListening)
-                    {
-                        return;
-                    }
-                }
-            });
-        }
-
-        public void Dispose()
-        {
-            _arret.Cancel();
-            _ecouteur.Close();
-        }
-    }
-
     public ServiceAuthentificationTests() => SessionUtilisateur.Fermer();
 
     public void Dispose()
@@ -78,7 +31,7 @@ public class ServiceAuthentificationTests : IDisposable
 
     private static async Task<TException> ConnecterEnEchecAsync<TException>(int statut, string typeContenu, string corps) where TException : Exception
     {
-        using var serveur = new FauxServeur(statut, typeContenu, corps);
+        using var serveur = new FauxServeurHttp(statut, typeContenu, corps);
         var service = CreerServicePointantSur(serveur.Url);
         return await Assert.ThrowsAsync<TException>(() => service.SeConnecterAsync("admin", "MotDePasse123!", TestContext.Current.CancellationToken));
     }
@@ -179,7 +132,7 @@ public class ServiceAuthentificationTests : IDisposable
     public async Task Une_connexion_reussie_ouvre_la_session_avec_le_jeton_et_les_permissions()
     {
         var utilisateurId = Guid.NewGuid();
-        using var serveur = new FauxServeur(200, "application/json",
+        using var serveur = new FauxServeurHttp(200, "application/json",
             $"{{\"token\":\"jeton-test\",\"utilisateurId\":\"{utilisateurId}\",\"nomComplet\":\"Admin Test\",\"permissions\":[\"eleve.creer\"],\"doitChangerMotDePasse\":false,\"roleNom\":\"Administrateur\"}}");
         var service = CreerServicePointantSur(serveur.Url);
 
@@ -198,7 +151,7 @@ public class ServiceAuthentificationTests : IDisposable
     [Fact]
     public async Task Une_annulation_demandee_par_l_appelant_n_est_pas_prise_pour_un_serveur_trop_lent()
     {
-        using var serveur = new FauxServeur(200, "application/json", "{}");
+        using var serveur = new FauxServeurHttp(200, "application/json", "{}");
         var service = CreerServicePointantSur(serveur.Url);
         using var annulation = new CancellationTokenSource();
         await annulation.CancelAsync();

@@ -25,9 +25,25 @@ public class AssignerRoleUtilisateurHandlerTests
             .ReturnsAsync(rolesExistants ?? []);
 
         var uow = new Mock<IUnitOfWork>();
-        var handler = new AssignerRoleUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, uow.Object);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(new DateTime(2026, 10, 24, 10, 0, 0, DateTimeKind.Utc));
+        var handler = new AssignerRoleUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, horloge.Object, uow.Object);
 
         return (handler, utilisateurRoles, uow);
+    }
+
+    [Fact]
+    public async Task Handle_renouvelle_le_tampon_de_securite_pour_invalider_les_jetons_porteurs_de_l_ancien_role()
+    {
+        var etablissementId = Guid.NewGuid();
+        var utilisateur = new Utilisateur(etablissementId, "m.issoufou", "hash", "Moussa Issoufou");
+        var avant = utilisateur.TamponSecurite;
+        var nouveauRole = new Role("COMPTABLE", "Comptable", true, null);
+        var (handler, _, _) = CreerHandler(etablissementId, utilisateur, nouveauRole);
+
+        await handler.Handle(new AssignerRoleUtilisateurCommand(etablissementId, utilisateur.Id, nouveauRole.Id, null), CancellationToken.None);
+
+        Assert.NotEqual(avant, utilisateur.TamponSecurite);
     }
 
     [Fact]

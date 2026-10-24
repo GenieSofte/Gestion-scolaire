@@ -7,7 +7,7 @@ using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 
-public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotDePasseCommand, Unit>
+public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotDePasseCommand, ChangerMonMotDePasseResult>
 {
     // Mêmes paramètres que la connexion (AuthentifierUtilisateurHandler) : un mauvais ancien mot de passe compte comme un échec de connexion.
     private const int SeuilTentatives = GenieSoft.Domain.Regles.PolitiqueConnexion.SeuilTentatives;
@@ -17,20 +17,27 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
     private readonly IPasswordHasher _hasher;
     private readonly IDateTimeProvider _horloge;
     private readonly IJournalAuditRepository _journalAudit;
+    private readonly IUtilisateurRoleRepository _utilisateurRoles;
+    private readonly IPermissionRepository _permissions;
+    private readonly IJwtTokenGenerator _jwt;
     private readonly IUnitOfWork _uow;
 
     public ChangerMonMotDePasseHandler(
         IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge,
-        IJournalAuditRepository journalAudit, IUnitOfWork uow)
+        IJournalAuditRepository journalAudit, IUtilisateurRoleRepository utilisateurRoles, IPermissionRepository permissions,
+        IJwtTokenGenerator jwt, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _hasher = hasher;
         _horloge = horloge;
         _journalAudit = journalAudit;
+        _utilisateurRoles = utilisateurRoles;
+        _permissions = permissions;
+        _jwt = jwt;
         _uow = uow;
     }
 
-    public async Task<Unit> Handle(ChangerMonMotDePasseCommand request, CancellationToken ct)
+    public async Task<ChangerMonMotDePasseResult> Handle(ChangerMonMotDePasseCommand request, CancellationToken ct)
     {
         var utilisateur = await _utilisateurs.ObtenirParIdAsync(request.UtilisateurId, request.EtablissementId, ct)
             ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
@@ -47,7 +54,7 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
         {
             utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
             await _uow.EnregistrerAsync(ct);
-            throw new IdentifiantsInvalidesException();
+            throw new MotDePasseActuelIncorrectException();
         }
 
         if (request.NouveauMotDePasse == request.AncienMotDePasse)
@@ -64,6 +71,7 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
 
         await _uow.EnregistrerAsync(ct);
 
-        return Unit.Value;
+        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, utilisateur.Id, ct);
+        return new ChangerMonMotDePasseResult(_jwt.GenererToken(utilisateur, codes));
     }
 }

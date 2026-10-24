@@ -107,6 +107,11 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
             throw new ConnexionEchoueeException("Ce compte a été désactivé.");
         }
 
+        if (utilisateur.MotDePasseTemporaireExpire(maintenant))
+        {
+            throw new ConnexionEchoueeException(PolitiqueConnexion.MessageMotDePasseTemporaireExpire);
+        }
+
         utilisateur.EnregistrerConnexionReussie(maintenant);
         await _uow.EnregistrerAsync(ct);
 
