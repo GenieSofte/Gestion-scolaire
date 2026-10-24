@@ -647,6 +647,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-24** (`49bf847`, branche `integration/fusion-2026-09-22`, réponses aux questions
+  factuelles Q3-Q6 de `PLAN/RECOMMANDATIONS.md`) — 3 bugs réels trouvés et corrigés à partir des
+  réponses de l'utilisateur, aucun rapport avec le travail en cours côté UI/Services (lecture
+  seule de ta zone pour investiguer, écriture dans des fichiers que tu n'as pas en cours) :
+  (1) **quarantaine "utilisateur" (Q4)** — `ServiceAuthLocale` met à jour `DerniereConnexion` à
+  chaque connexion hors-ligne par un `SaveChanges` normal, qui finissait dans l'Outbox, rejeté par
+  le serveur (gestion des comptes réservée à ses endpoints dédiés) puis mis en quarantaine après 3
+  tentatives — à CHAQUE connexion hors-ligne, motif exact donné par l'utilisateur. Corrigé à la
+  source : `OutboxSaveChangesInterceptor` n'enfile plus jamais `utilisateur`/`utilisateurrole`/
+  `appareil`, que le serveur refuse par conception ; (2) **plantage de l'app** (signalé avec Q4) —
+  `ModifierEleveViewModel.EnregistrerAsync` ne rattrapait pas le `DomainException` d'un refus
+  `GardeDroits`, qui fermait toute l'application ; balayage de tout `ViewModels/` qui a trouvé
+  3 autres écrans avec le même défaut (`StageViewModel`, `AjouterTuteurViewModel`,
+  `GenererDocumentViewModel`), tous corrigés ; (3) **réactivation élève sans effet (Q5)** —
+  `ChangementStatutEleve.ReactiverAsync` choisissait le statut par son CODE "ACTIF" sans vérifier
+  `CompteCommeActif` sur cette branche, rendant la réactivation silencieusement inopérante si ce
+  statut est mal configuré. Détail complet : `PLAN/PROGRESSION.md`. Tests : `GenieSoft.Client.Tests`
+  2569/2570 (1 ignoré, pré-existant), `GenieSoft.Client.Data.Tests` 212/212 — aucune régression.
+
 - **2026-10-20** (`f3080e4`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 7.1 ci-dessus) — Point 7.1 (fiche classe) : carte "Présence aujourd'hui" calcule le
   vrai décompte du jour via `IPresenceRepository` (présents/effectif/taux/détail
