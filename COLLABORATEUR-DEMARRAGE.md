@@ -663,6 +663,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-24** (`3b86aba`, `feeeafc`, `43945a0`, branche `integration/fusion-2026-09-22`, chantier « mot de passe oublié »,
+  lot 2 — codes de secours) — 10 codes à usage unique par administrateur, empreintes seulement, table `code_secours` **propre au
+  serveur** (pas de migration côté poste). Nouveaux endpoints `GET/POST /api/utilisateurs/moi/codes-secours` et
+  `POST /api/auth/recuperation`. **Ta zone, touchée** : `Views/Auth/MotDePasseOublieView.axaml` (réécrite, c'était une
+  maquette), `ConnexionView.axaml` (le lien « Mot de passe oublié ? » navigue au lieu d'ouvrir une bulle),
+  `PremiereConnexionView.axaml` (panneau de gauche réel au lieu de « Complexe Scolaire Le Sahel » en dur),
+  `MainViewModel.cs` (deux clés de navigation, « connexion » et « mot-de-passe-oublie »), `ParametresSecuriteView.axaml`
+  (nouvelle carte « Codes de secours »), nouvelles modale `GenererCodesSecoursView` et feuille `FeuilleCodesSecoursView`.
+  `FichiersImpressionBulletins.EcrireAsync/Purger` acceptent une durée de vie (défaut inchangé). Chargeur partagé du panneau de
+  gauche des écrans d'accès : `PanneauEtablissementAcces`. Tests : Domain 1077, Application 659, Api 95, Client vert.
+
 - **2026-10-24** (`1f8a933`, `a5d2ed2`, `92628c5`, branche `integration/fusion-2026-09-22`, chantier
   « mot de passe oublié », lot 1 — voir l'exception de la section 3) — (1) **les mots de passe
   s'affichaient en clair dans toute l'application** : `Champs.axaml` transmet enfin `PasswordChar`

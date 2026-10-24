@@ -470,3 +470,15 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 **Migration** : `AjoutTamponSecuriteEtExpirationMotDePasseTemporaire` (serveur + poste) ; Étape 16 de `MigrationsLocales` adaptée (retire les deux colonnes à la création d'une très vieille table `utilisateur`).
 
 **Reste** : lot 2 (codes de secours + écran « Mot de passe oublié » réel), lot 3 (2FA du tableau de bord GénieSoft), lot 4 (récupération assistée par GénieSoft).
+
+## Mot de passe oublié — lot 2 (codes de secours) — ✅ Terminé (2026-10-24)
+
+**Principe** (validé par l'utilisateur) : chaque administrateur dispose de 10 codes à usage unique, affichés une seule fois, à imprimer ou recopier et à ranger en lieu sûr. En cas d'oubli, il choisit lui-même un nouveau mot de passe depuis l'écran de connexion. Les autres comptes restent réinitialisés par leur administrateur. Pas d'e-mail, de SMS ni de WhatsApp (vol de carte SIM, adresses peu tenues, coût).
+
+**2a — serveur** (commit `3b86aba`) : table `code_secours` propre au serveur (jamais synchronisée), seule une empreinte SHA-256 liée au compte est stockée ; `GET/POST /api/utilisateurs/moi/codes-secours` (administrateurs, mot de passe exigé, réponse non mise en cache) ; `POST /api/auth/recuperation` (anonyme, limite par IP, réponse unique pour identifiant inconnu / code faux / compte bloqué, échec compté, nouveau mot de passe contrôlé avant de consommer le code, sessions coupées, audit). Migration `AjoutCodesSecours` (serveur uniquement).
+
+**2b — écran « Mot de passe oublié »** (commit `feeeafc`) : vrai formulaire (identifiant, code, nouveau mot de passe avec critères, confirmation), messages propres à chaque cas, écran de réussite avec les codes restants ; lien depuis la connexion et retour ; panneau de gauche réel (et corrigé aussi sur « Première connexion ») ; adapté aux écrans étroits.
+
+**2c — Paramètres › Sécurité** (commit `43945a0`) : carte « Codes de secours » (état, alerte s'il en reste 3 ou moins, ou aucun) ; modale en deux temps (mot de passe, puis les 10 codes une seule fois avec Imprimer / Enregistrer en PDF / Copier, fermeture possible seulement après avoir coché « je les ai rangés ») ; feuille A4 imprimable (compte, établissement, date, cases à cocher, mode d'emploi). Le PDF d'impression va dans un dossier temporaire à part, effacé au bout de 10 minutes. Captures : `PLAN/MotDePasse/`.
+
+**Reste** : lot 3 (2FA du tableau de bord GénieSoft), lot 4 (récupération assistée par GénieSoft). Proposer la génération des codes juste après l'amorçage d'un établissement (aujourd'hui : bandeau d'alerte « aucun code » dans Paramètres › Sécurité).
