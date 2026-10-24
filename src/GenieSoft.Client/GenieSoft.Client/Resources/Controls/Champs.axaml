@@ -132,8 +132,13 @@
                        Foreground="{TemplateBinding PlaceholderForeground}"
                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                        IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            <!-- PasswordChar/RevealPassword : Avalonia ne les transmet PAS au présentateur tout seul
+                 (contrairement à TextWrapping). Sans ces deux liaisons, tout champ mot de passe de
+                 l'application s'affichait EN CLAIR quel que soit l'œil (constaté le 2026-10-24). -->
             <TextPresenter Name="PART_TextPresenter"
                            Text="{TemplateBinding Text, Mode=TwoWay}"
+                           PasswordChar="{TemplateBinding PasswordChar}"
+                           RevealPassword="{TemplateBinding RevealPassword}"
                            CaretIndex="{TemplateBinding CaretIndex}"
                            SelectionStart="{TemplateBinding SelectionStart}"
                            SelectionEnd="{TemplateBinding SelectionEnd}"
