@@ -20,7 +20,8 @@ public class AuthentifierUtilisateurHandlerTests
 
     private static (AuthentifierUtilisateurHandler handler, Mock<IUtilisateurRepository> utilisateurs, Mock<IUnitOfWork> uow) CreerHandler(
         Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null,
-        IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null, Etablissement? etablissement = null)
+        IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null, Etablissement? etablissement = null,
+        Mock<IPasswordHasher>? hasher = null)
     {
         var utilisateurs = new Mock<IUtilisateurRepository>();
         utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -42,7 +43,7 @@ public class AuthentifierUtilisateurHandlerTests
         roles.Setup(r => r.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(rolePrincipal);
 
-        var hasher = new Mock<IPasswordHasher>();
+        hasher ??= new Mock<IPasswordHasher>();
         hasher.Setup(h => h.Verifier(MotDePasseClair, HashValide)).Returns(motDePasseValide);
 
         var jwt = new Mock<IJwtTokenGenerator>();
@@ -99,8 +100,10 @@ public class AuthentifierUtilisateurHandlerTests
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>Un compte verrouillé répond EXACTEMENT comme un mauvais mot de passe, même avec le bon : une réponse
+    /// distincte ferait du verrouillage un oracle (« ce mot de passe est le bon ») et révélerait que le compte existe.</summary>
     [Fact]
-    public async Task Handle_verrouille_le_compte_apres_cinq_echecs_puis_refuse_meme_avec_le_bon_mot_de_passe()
+    public async Task Handle_verrouille_le_compte_apres_cinq_echecs_puis_refuse_meme_avec_le_bon_mot_de_passe_sans_le_reveler()
     {
         var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
         for (var i = 0; i < 5; i++)
@@ -108,8 +111,34 @@ public class AuthentifierUtilisateurHandlerTests
 
         var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true);
 
-        await Assert.ThrowsAsync<CompteVerrouilleException>(() =>
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
             handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+    }
+
+    /// <summary>Un identifiant inconnu coûte le même calcul de hachage qu'un identifiant connu : sans cela, la durée de la réponse
+    /// suffirait à savoir quels comptes existent.</summary>
+    [Fact]
+    public async Task Handle_un_identifiant_inconnu_calcule_quand_meme_un_hachage()
+    {
+        var hasher = new Mock<IPasswordHasher>();
+        var (handler, _, _) = CreerHandler(utilisateur: null, motDePasseValide: false, hasher: hasher);
+
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("inconnu", MotDePasseClair, Guid.NewGuid()), CancellationToken.None));
+
+        hasher.Verify(h => h.Hacher(MotDePasseClair), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_un_compte_desactive_avec_un_mauvais_mot_de_passe_repond_comme_un_mauvais_mot_de_passe()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        utilisateur.Desactiver(Maintenant);
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: false);
+
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", "mauvais-mot-de-passe", utilisateur.EtablissementId), CancellationToken.None));
+        Assert.Equal(1, utilisateur.TentativesEchec);
     }
 
     [Fact]
@@ -151,8 +180,10 @@ public class AuthentifierUtilisateurHandlerTests
             handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, etablissement.Id), CancellationToken.None));
     }
 
+    /// <summary>La suspension (et son motif) n'est révélée qu'au détenteur du bon mot de passe : avec un mauvais, la réponse est celle
+    /// d'un mauvais mot de passe — sinon n'importe qui connaissant un identifiant lirait le motif et saurait que le compte existe.</summary>
     [Fact]
-    public async Task Handle_leve_EtablissementSuspenduException_meme_avec_un_mauvais_mot_de_passe()
+    public async Task Handle_un_mauvais_mot_de_passe_sur_un_etablissement_suspendu_ne_revele_pas_la_suspension()
     {
         var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
         etablissement.Suspendre("Impayé", Maintenant);
@@ -160,7 +191,7 @@ public class AuthentifierUtilisateurHandlerTests
 
         var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: false, etablissement: etablissement);
 
-        await Assert.ThrowsAsync<EtablissementSuspenduException>(() =>
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
             handler.Handle(new AuthentifierUtilisateurCommand("a.souley", "mauvais-mot-de-passe", etablissement.Id), CancellationToken.None));
     }
 

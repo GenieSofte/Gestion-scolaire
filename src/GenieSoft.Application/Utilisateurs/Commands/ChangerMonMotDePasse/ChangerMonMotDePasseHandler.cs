@@ -10,8 +10,8 @@ namespace GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotDePasseCommand, Unit>
 {
     // Mêmes paramètres que la connexion (AuthentifierUtilisateurHandler) : un mauvais ancien mot de passe compte comme un échec de connexion.
-    private const int SeuilTentatives = 5;
-    private static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
+    private const int SeuilTentatives = GenieSoft.Domain.Regles.PolitiqueConnexion.SeuilTentatives;
+    private static readonly TimeSpan DureeVerrouillage = GenieSoft.Domain.Regles.PolitiqueConnexion.DureeVerrouillage;
 
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IPasswordHasher _hasher;

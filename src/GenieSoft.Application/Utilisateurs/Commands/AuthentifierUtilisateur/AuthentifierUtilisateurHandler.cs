@@ -7,8 +7,8 @@ namespace GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 
 public sealed class AuthentifierUtilisateurHandler : IRequestHandler<AuthentifierUtilisateurCommand, AuthentifierUtilisateurResult>
 {
-    private const int SeuilTentatives = 5;
-    private static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
+    private const int SeuilTentatives = GenieSoft.Domain.Regles.PolitiqueConnexion.SeuilTentatives;
+    private static readonly TimeSpan DureeVerrouillage = GenieSoft.Domain.Regles.PolitiqueConnexion.DureeVerrouillage;
 
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
@@ -44,20 +44,21 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
 
     public async Task<AuthentifierUtilisateurResult> Handle(AuthentifierUtilisateurCommand request, CancellationToken ct)
     {
-        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(request.NomUtilisateur, request.EtablissementId, ct)
-            ?? throw new IdentifiantsInvalidesException();
+        // Inconnu, verrouillé ou mauvais mot de passe : une seule et même réponse. Désactivé et suspendu ne sont dits qu'au
+        // détenteur du bon mot de passe. Tout autre ordre permet de savoir quels comptes existent, ou de tester un mot de passe
+        // pendant le verrouillage.
+        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(request.NomUtilisateur, request.EtablissementId, ct);
+        if (utilisateur is null)
+        {
+            // Même coût qu'une vraie vérification : la durée de la réponse ne doit pas trahir un identifiant inconnu.
+            _ = _hasher.Hacher(request.MotDePasse);
+            throw new IdentifiantsInvalidesException();
+        }
 
         var maintenant = _horloge.Maintenant;
 
         if (utilisateur.EstVerrouille(maintenant))
-            throw new CompteVerrouilleException(utilisateur.VerrouilleJusquA!.Value);
-
-        if (!utilisateur.Actif)
-            throw new CompteDesactiveException();
-
-        var etablissement = await _etablissements.ObtenirParIdAsync(utilisateur.EtablissementId, ct);
-        if (etablissement is { EstSuspendu: true })
-            throw new EtablissementSuspenduException(etablissement.MotifSuspension ?? "motif non précisé");
+            throw new IdentifiantsInvalidesException();
 
         if (!_hasher.Verifier(request.MotDePasse, utilisateur.MotDePasseHash))
         {
@@ -65,6 +66,13 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
             await _uow.EnregistrerAsync(ct);
             throw new IdentifiantsInvalidesException();
         }
+
+        if (!utilisateur.Actif)
+            throw new CompteDesactiveException();
+
+        var etablissement = await _etablissements.ObtenirParIdAsync(utilisateur.EtablissementId, ct);
+        if (etablissement is { EstSuspendu: true })
+            throw new EtablissementSuspenduException(etablissement.MotifSuspension ?? "motif non précisé");
 
         utilisateur.EnregistrerConnexionReussie(maintenant);
         await _uow.EnregistrerAsync(ct);

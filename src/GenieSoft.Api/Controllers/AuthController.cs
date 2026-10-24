@@ -2,6 +2,7 @@ using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GenieSoft.Api.Controllers;
 
@@ -21,6 +22,7 @@ public sealed class AuthController : ControllerBase
     /// <returns>Le jeton et les données de l'utilisateur authentifié.</returns>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("connexion")]
     public async Task<ActionResult<AuthentifierUtilisateurResult>> SeConnecter(AuthentifierUtilisateurCommand commande, CancellationToken ct)
     {
         var resultat = await _mediateur.Send(commande, ct);

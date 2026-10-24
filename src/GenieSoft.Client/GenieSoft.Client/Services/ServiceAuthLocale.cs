@@ -6,6 +6,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -78,26 +79,32 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
 
     public async Task SeConnecterAsync(string nomUtilisateur, string motDePasse, CancellationToken ct)
     {
-        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(nomUtilisateur, ConfigurationClient.Actuelle.EtablissementId, ct)
-            ?? throw new ConnexionEchoueeException("Identifiants invalides.");
+        // Même ordre et même réponse que le serveur (AuthentifierUtilisateurHandler) : inconnu, verrouillé et mauvais mot de passe
+        // sont indiscernables ; « désactivé » n'est dit qu'au détenteur du bon mot de passe.
+        var utilisateur = await _utilisateurs.ObtenirParNomUtilisateurAsync(nomUtilisateur, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (utilisateur is null)
+        {
+            _ = _hasher.Hacher(motDePasse);
+            throw new ConnexionEchoueeException(PolitiqueConnexion.MessageIdentifiantsInvalides);
+        }
 
         var maintenant = _horloge.Maintenant;
 
         if (utilisateur.EstVerrouille(maintenant))
         {
-            throw new ConnexionEchoueeException("Compte temporairement verrouillé après plusieurs échecs de connexion.");
-        }
-
-        if (!utilisateur.Actif)
-        {
-            throw new ConnexionEchoueeException("Ce compte a été désactivé.");
+            throw new ConnexionEchoueeException(PolitiqueConnexion.MessageIdentifiantsInvalides);
         }
 
         if (!_hasher.Verifier(motDePasse, utilisateur.MotDePasseHash))
         {
             utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
             await _uow.EnregistrerAsync(ct);
-            throw new ConnexionEchoueeException("Identifiants invalides.");
+            throw new ConnexionEchoueeException(PolitiqueConnexion.MessageIdentifiantsInvalides);
+        }
+
+        if (!utilisateur.Actif)
+        {
+            throw new ConnexionEchoueeException("Ce compte a été désactivé.");
         }
 
         utilisateur.EnregistrerConnexionReussie(maintenant);

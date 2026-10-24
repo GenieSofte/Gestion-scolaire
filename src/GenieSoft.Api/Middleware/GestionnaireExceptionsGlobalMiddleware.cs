@@ -31,7 +31,7 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
             var (statut, message, erreurInterne) = ex switch
             {
                 ErreurValidationException v => (StatusCodes.Status400BadRequest, string.Join(" ", v.Erreurs), false),
-                IdentifiantsInvalidesException => (StatusCodes.Status401Unauthorized, "Identifiants invalides.", false),
+                IdentifiantsInvalidesException => (StatusCodes.Status401Unauthorized, GenieSoft.Domain.Regles.PolitiqueConnexion.MessageIdentifiantsInvalides, false),
                 MotDePasseActuelIncorrectException => (StatusCodes.Status401Unauthorized, "Le mot de passe actuel est incorrect.", false),
                 CompteVerrouilleException => (StatusCodes.Status423Locked, "Compte temporairement verrouillé.", false),
                 CompteDesactiveException => (StatusCodes.Status403Forbidden, "Compte désactivé.", false),

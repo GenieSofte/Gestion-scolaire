@@ -35,6 +35,8 @@ public sealed class AmorcageLimitationDebitFactory : WebApplicationFactory<Progr
         builder.UseSetting("Amorcage:CleSecrete", CleAmorcageDeTest);
         builder.UseSetting("LimitationDebit:Amorcage:PermitLimit", "3");
         builder.UseSetting("LimitationDebit:Amorcage:FenetreMinutes", "10");
+        builder.UseSetting("LimitationDebit:Connexion:PermitLimit", "3");
+        builder.UseSetting("LimitationDebit:Connexion:FenetreMinutes", "10");
 
         builder.ConfigureServices(services =>
         {

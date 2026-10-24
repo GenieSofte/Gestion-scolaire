@@ -129,9 +129,12 @@ public class ServiceAuthLocaleTests
                     service.SeConnecterAsync("test.local", "MauvaisMotDePasse", TestContext.Current.CancellationToken));
             }
 
+            // Même avec le BON mot de passe, la réponse est celle d'un mauvais mot de passe (pas d'oracle pendant le verrouillage) ;
+            // le message unique mentionne le blocage pour que l'utilisateur légitime comprenne.
             var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
                 service.SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken));
-            Assert.Contains("verrouillé", exception.Message);
+            Assert.Equal(GenieSoft.Domain.Regles.PolitiqueConnexion.MessageIdentifiantsInvalides, exception.Message);
+            Assert.Contains("bloqué", exception.Message);
         }
         finally
         {
@@ -152,6 +155,26 @@ public class ServiceAuthLocaleTests
             var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
                 CreerService(contexte).SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken));
             Assert.Contains("désactivé", exception.Message);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task SeConnecterAsync_un_compte_desactive_avec_un_mauvais_mot_de_passe_ne_revele_pas_la_desactivation()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (_, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!", actif: false);
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+
+            var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                CreerService(contexte).SeConnecterAsync("test.local", "MauvaisMotDePasse", TestContext.Current.CancellationToken));
+            Assert.Equal(GenieSoft.Domain.Regles.PolitiqueConnexion.MessageIdentifiantsInvalides, exception.Message);
         }
         finally
         {

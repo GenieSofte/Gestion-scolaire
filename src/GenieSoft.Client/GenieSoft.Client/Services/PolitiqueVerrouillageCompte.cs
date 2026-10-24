@@ -9,7 +9,7 @@ namespace GenieSoft.Client.Services;
 /// l'écran de connexion (« Après 5 tentatives, l'accès est bloqué 15 minutes »).</summary>
 public static class PolitiqueVerrouillageCompte
 {
-    public const int SeuilTentatives = 5;
+    public const int SeuilTentatives = GenieSoft.Domain.Regles.PolitiqueConnexion.SeuilTentatives;
 
-    public static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan DureeVerrouillage = GenieSoft.Domain.Regles.PolitiqueConnexion.DureeVerrouillage;
 }

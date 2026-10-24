@@ -25,6 +25,11 @@ builder.Services.Configure<GenieSoft.Api.Controllers.DashboardEtablissementsOpti
 var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
 var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
 
+// Connexion : tout le personnel d'une école sort souvent par UNE seule adresse IP (même box) et se connecte à la même heure,
+// d'où un plafond large ; il borne l'essai de mots de passe en masse sur de nombreux comptes, que le verrouillage PAR COMPTE ne voit pas.
+var limitationConnexionPermitLimit = builder.Configuration.GetValue("LimitationDebit:Connexion:PermitLimit", 30);
+var limitationConnexionFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Connexion:FenetreMinutes", 5);
+
 var limitationDashboardAppareilsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:PermitLimit", 20);
 var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:FenetreMinutes", 10);
 
@@ -48,6 +53,15 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationAmorcagePermitLimit,
             Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("connexion", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationConnexionPermitLimit,
+            Window = TimeSpan.FromMinutes(limitationConnexionFenetreMinutes),
             QueueLimit = 0,
         }));
 
