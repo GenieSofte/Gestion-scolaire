@@ -667,6 +667,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-25** (`bbfdc64`) — **vulnérabilités NuGet** : tous les paquets Microsoft passent de 10.0.12 à **10.0.13**
+  (`Directory.Packages.props` du poste et les `.csproj` serveur), à cause de `System.Security.Cryptography.Xml/.Pkcs` (5 avis
+  de déni de service, tirés par DataProtection dans le poste). Testcontainers passe en **4.16** (SSH.NET corrigé, tests
+  seulement) ; `new PostgreSqlBuilder("postgres:16-alpine")` remplace l'ancien constructeur sans image, devenu obsolète.
+  **Pour toi** : fais un `git pull` et un `dotnet restore` ; n'ajoute aucun paquet Microsoft en 10.0.12.
+
 - **2026-10-25** (`e33302c`, chantier « mot de passe oublié », lot 4 — récupération assistée) — le support GénieSoft
   réinitialise un **administrateur** depuis le dashboard (fiche établissement › Administrateurs › « Réinitialiser… ») :
   motif obligatoire, case « identité vérifiée par un canal indépendant », mot de passe temporaire de **24 h** affiché une seule

@@ -506,3 +506,10 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 **Mise en service** : redéployer l'Api (migrations) **et** le dashboard sur Render. `ApiDashboardEtablissements__UrlBase` et `__CleSecrete` sont déjà posées pour la suspension.
 
 **Chantier « mot de passe oublié » terminé** (lots 1 à 4). Idée encore ouverte : proposer la génération des codes de secours juste après l'amorçage d'un établissement.
+
+## Vulnérabilités NuGet — ✅ Corrigées (2026-10-25, commit `bbfdc64`)
+
+- **Poste (livré aux écoles)** : `System.Security.Cryptography.Xml` et `.Pkcs` 10.0.12, tirés par `Microsoft.AspNetCore.DataProtection.Extensions`. Cinq avis Microsoft de déni de service (CVE-2026-84008, -70162, -96958, -96959, -96960) : un fichier XML ou PKCS piégé fait planter ou geler le processus, sans fuite de données. Corrigé en 10.0.13 ; tous les paquets Microsoft du dépôt suivent ensemble.
+- **Tests seulement** : SSH.NET 2023.0.0, via Testcontainers 3.10 (écriture de fichier arbitraire par SCP, jamais utilisé ici). Passage à Testcontainers 4.16 ; 10 fixtures adaptées au nouveau constructeur.
+- **Vérification** : `dotnet list package --vulnerable --include-transitive` ne trouve plus rien, sur tous les projets. Tests : Domain 1080, Application 665, Persistence.Commun 6, Infrastructure 55, Api 98, Dashboard 53, Client 2614, Client.Data 212.
+- **À faire au déploiement** : l'Api et le dashboard tournent sur l'image `aspnet:10.0`. Redéployer sur Render **en reconstruisant l'image**, pour obtenir le runtime corrigé.
