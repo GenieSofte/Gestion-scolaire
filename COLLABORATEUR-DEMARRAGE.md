@@ -251,6 +251,14 @@ modale de confirmation. Dis-moi vite si tu as une branche ouverte sur ces fichie
 `LibellesAudit.cs`. **Nouvelle colonne `reinitialise_par_support_le` sur `utilisateur` (serveur + poste)**, également
 retirée par l'Étape 16 de `MigrationsLocales` : si tu ajoutes une migration locale, rebase d'abord (25 migrations attendues).
 
+**EXCEPTION PONCTUELLE (2026-10-25, conditions d'utilisation, commit `2ccacf9`, demandée par Sidikou) :** nouveaux écrans
+`Views/Auth/ConditionsUtilisationView` (après la connexion) et `Views/Modals/DocumentLegalView`, contrôle `Controls/DocumentJuridique`.
+**Ta zone, touchée** : `ConnexionView.axaml` (liens « Conditions d'utilisation · Confidentialité » sous le formulaire),
+`ParametresSecuriteView.axaml` (ligne « Documents légaux » dans la carte du compte), `MainViewModel.cs` (écran « Conditions
+d'utilisation » entre la connexion et le tableau de bord) et **`Resources/Controls/Selection.axaml`** : le gabarit de CheckBox et de
+RadioButton utilise maintenant une grille `Auto,*` au lieu d'un `StackPanel` horizontal, parce qu'un libellé long ne passait jamais à la
+ligne. Un libellé court s'affiche comme avant ; si tu vois une case dont l'alignement a changé, dis-le-moi.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -666,6 +674,13 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-26** (`2ccacf9`) — **conditions d'utilisation** : textes dans `src/GenieSoft.Client/GenieSoft.Client/Juridique/`
+  (conditions + politique de confidentialité, inclus dans le programme), écran d'acceptation après la connexion, fenêtre de lecture
+  depuis la connexion et Compte et sécurité. Nouvelle entité synchronisée `AcceptationConditions` (migration `AjoutAcceptationConditions`,
+  serveur + poste : **26 migrations locales**) ; le serveur n'accepte que la propre acceptation de celui qui pousse. **Changer un mot du
+  texte des conditions = changer `DocumentsLegauxClient.VersionConditionsUtilisation`**, sinon personne ne le réaccepte. Voir aussi
+  l'exception de la section 3 (gabarit des cases à cocher).
 
 - **2026-10-25** (`6c3666c`) — **Api fermée par défaut** : `FallbackPolicy` (utilisateur connecté) dans `Program.cs`, et nouveau
   test `ProtectionParDefautTests`. **Pour toi** : si tu ajoutes un contrôleur ou une action, mets-lui un `[RequierPermission(...)]`

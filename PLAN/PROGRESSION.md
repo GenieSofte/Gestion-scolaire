@@ -519,3 +519,19 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 Point 2 de la revue de sécurité du 2026-10-25. `FallbackPolicy` = utilisateur connecté : une action ajoutée sans attribut n'est plus ouverte à Internet. `ProtectionParDefautTests` vérifie que la politique existe, que les actions anonymes sont exactement les 6 portes prévues (connexion, code de secours, amorçage, licence, suspension, récupération assistée, chacune protégée par identifiants ou par clé du dashboard), et que toute autre action porte une exigence explicite. Aucun changement de comportement aujourd'hui. Api.Tests 101/101.
 
 **Reste de la revue de sécurité** : (1) clé de la base locale en clair sous Linux/macOS, rangée à côté de la base : à protéger par le coffre de l'OS (décision attendue sur les OS cibles) ; (3) verrouillage du poste après inactivité, durée de « rester connecté » (30 jours) ; (4) comptes opérateurs nominatifs sur le dashboard, audit de l'envoi de fichiers.
+
+## Conditions d'utilisation et politique de confidentialité — ✅ Écrans faits (2026-10-26, commit `2ccacf9`)
+
+**Textes** : projets rédigés le 2026-10-25 (documents en ligne sur claude.ai, à faire relire par un juriste nigérien), recopiés dans `src/GenieSoft.Client/GenieSoft.Client/Juridique/`. Ils contiennent encore des passages entre crochets (identité de GénieSoft, tribunal, durées de conservation, sauvegardes, délai d'alerte) : **à compléter avant le pilote**. Loi citée : n° 2022-59 du 16 décembre 2022. L'hébergement est décrit sans nommer l'hébergeur ni le pays (« peut être situé hors du Niger ») ; l'école les connaîtra par son contrat.
+
+**Fait** :
+- Écran « Conditions d'utilisation » après la connexion et après le changement du mot de passe temporaire, tant que la version en vigueur (`2026-10-25`) n'est pas acceptée : texte complet qui défile, case « J'ai lu… et je les accepte » obligatoire, « Accepter et continuer » / « Refuser et se déconnecter », lien vers la politique, message clair en cas d'échec. Adapté aux téléphones. Si la vérification échoue, les conditions sont demandées quand même.
+- Fenêtre de lecture des deux documents depuis l'écran de connexion (avant toute connexion), l'écran d'acceptation et Paramètres › Compte et sécurité.
+- Acceptation enregistrée dans la base du poste (hors ligne), synchronisée ensuite ; le serveur n'accepte que la propre acceptation de celui qui pousse, en création seulement, et l'inscrit au journal d'audit (« Conditions d'utilisation acceptées »).
+- Correctif au passage : les cases à cocher et boutons radio de toute l'application faisaient sortir un libellé long de l'écran au lieu de le passer à la ligne.
+
+**Captures** : `PLAN/ConditionsUtilisation/`. **Tests** : Domain 1087, Application 671, Infrastructure 55, Api 101, Dashboard 53, Client 2640, Client.Data 212.
+
+**Mise en service** : redéployer l'Api (migration). **Nouvelle version du texte** = changer `DocumentsLegauxClient.VersionConditionsUtilisation` (et la date affichée) : tout le monde réaccepte à la connexion suivante.
+
+**Reste** : compléter les crochets et faire relire ; contrat établissement et convention de pilote (avec le nom de l'hébergeur et le pays) ; notice d'information des parents ; lettre à la HAPDP.
