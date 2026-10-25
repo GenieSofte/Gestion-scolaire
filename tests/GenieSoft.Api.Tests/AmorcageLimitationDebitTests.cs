@@ -17,8 +17,7 @@ namespace GenieSoft.Api.Tests;
 /// être bloqués — voir GenieSoftApiFactory.ConfigureWebHost).</summary>
 public sealed class AmorcageLimitationDebitFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_limitation_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

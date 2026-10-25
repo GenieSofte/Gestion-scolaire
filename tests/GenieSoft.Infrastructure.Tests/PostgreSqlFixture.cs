@@ -7,8 +7,7 @@ namespace GenieSoft.Infrastructure.Tests;
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

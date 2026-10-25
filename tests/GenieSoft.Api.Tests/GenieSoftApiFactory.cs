@@ -11,8 +11,7 @@ namespace GenieSoft.Api.Tests;
 
 public sealed class GenieSoftApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_api_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

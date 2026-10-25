@@ -16,8 +16,7 @@ namespace GenieSoft.Client.Data.Tests;
 /// dépendre un projet de test d'un autre.</summary>
 public sealed class SynchronisationApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_sync_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

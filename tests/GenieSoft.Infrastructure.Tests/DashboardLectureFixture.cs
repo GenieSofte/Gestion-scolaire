@@ -13,8 +13,7 @@ namespace GenieSoft.Infrastructure.Tests;
 /// modifier le comportement des tests qui n'ont besoin que du modèle.</summary>
 public sealed class DashboardLectureFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_dashboard_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

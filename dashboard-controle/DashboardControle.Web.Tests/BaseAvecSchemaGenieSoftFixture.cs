@@ -13,8 +13,7 @@ namespace DashboardControle.Web.Tests;
 /// depuis l'application DashboardControle.Web elle-même.</summary>
 public sealed class BaseAvecSchemaGenieSoftFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_dashboard_lecture_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")

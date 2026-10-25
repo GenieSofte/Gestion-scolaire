@@ -20,7 +20,7 @@
         <!-- Conteneur DI côté client (RAPPORT.md §10.2) : version alignée sur
              net10.0 (TFM de GenieSoft.Client, et de tout le reste de la
              solution depuis RAPPORT.md §38). -->
-        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
 
         <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.15" />
 
@@ -43,9 +43,9 @@
              transitive. .Core laisse le choix du fournisseur natif — voir
              SQLitePCLRaw.bundle_e_sqlcipher ci-dessous (RAPPORT.md §28,
              chiffrement au repos de la base locale). -->
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.12" />
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
-        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.13" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
+        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.13" />
 
         <!-- Chiffrement au repos de la base locale SQLite (RAPPORT.md §28,
              §10.1 de la recommandation transverse) : fournisseur natif
@@ -57,7 +57,7 @@
         <!-- .Extensions (pas seulement .DataProtection) : porte la factory
              statique DataProtectionProvider.Create(DirectoryInfo), pour un
              usage hors hébergement ASP.NET Core / sans conteneur DI. -->
-        <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.13" />
 
         <!-- Lecture du registre Windows (GestionnaireEmpreinteMaterielle,
              MachineGuid sous HKLM\SOFTWARE\Microsoft\Cryptography) — cible
@@ -71,13 +71,13 @@
              avec le reste des versions ci-dessus (même raison : une
              dépendance transitive n'est pas forcée par la seule présence
              d'une PackageVersion centrale). -->
-        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.13" />
 
         <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : même
              version que tests/GenieSoft.Api.Tests — GenieSoft.Api est
              maintenant net10.0 aussi (RAPPORT.md §38). -->
-        <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
-        <PackageVersion Include="Testcontainers.PostgreSql" Version="3.10.0" />
+        <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.13" />
+        <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
 
         <!-- Tests seulement (RAPPORT.md §117) : le validateur Open XML vérifie que le .docx des bulletins, écrit à la main
              par GenerateurWordBulletins, respecte le schéma de Word. L'application elle-même n'en dépend pas. -->

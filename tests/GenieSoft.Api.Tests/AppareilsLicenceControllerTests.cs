@@ -22,8 +22,7 @@ namespace GenieSoft.Api.Tests;
 /// test partagent le même budget).</summary>
 public sealed class AppareilsLicenceFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_appareils_licence_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")
@@ -183,8 +182,7 @@ public class AppareilsLicenceControllerTests
 /// Même patron que AmorcageLimitationDebitFactory/AmorcageLimitationDebitTests.</summary>
 public sealed class AppareilsLicenceLimitationDebitFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _conteneur = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("geniesoft_appareils_licence_limitation_test")
         .WithUsername("geniesoft")
         .WithPassword("motdepasse_test")
