@@ -513,3 +513,9 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 - **Tests seulement** : SSH.NET 2023.0.0, via Testcontainers 3.10 (écriture de fichier arbitraire par SCP, jamais utilisé ici). Passage à Testcontainers 4.16 ; 10 fixtures adaptées au nouveau constructeur.
 - **Vérification** : `dotnet list package --vulnerable --include-transitive` ne trouve plus rien, sur tous les projets. Tests : Domain 1080, Application 665, Persistence.Commun 6, Infrastructure 55, Api 98, Dashboard 53, Client 2614, Client.Data 212.
 - **À faire au déploiement** : l'Api et le dashboard tournent sur l'image `aspnet:10.0`. Redéployer sur Render **en reconstruisant l'image**, pour obtenir le runtime corrigé.
+
+## Api fermée par défaut — ✅ Terminé (2026-10-25, commit `6c3666c`)
+
+Point 2 de la revue de sécurité du 2026-10-25. `FallbackPolicy` = utilisateur connecté : une action ajoutée sans attribut n'est plus ouverte à Internet. `ProtectionParDefautTests` vérifie que la politique existe, que les actions anonymes sont exactement les 6 portes prévues (connexion, code de secours, amorçage, licence, suspension, récupération assistée, chacune protégée par identifiants ou par clé du dashboard), et que toute autre action porte une exigence explicite. Aucun changement de comportement aujourd'hui. Api.Tests 101/101.
+
+**Reste de la revue de sécurité** : (1) clé de la base locale en clair sous Linux/macOS, rangée à côté de la base : à protéger par le coffre de l'OS (décision attendue sur les OS cibles) ; (3) verrouillage du poste après inactivité, durée de « rester connecté » (30 jours) ; (4) comptes opérateurs nominatifs sur le dashboard, audit de l'envoi de fichiers.

@@ -667,6 +667,11 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-25** (`6c3666c`) — **Api fermée par défaut** : `FallbackPolicy` (utilisateur connecté) dans `Program.cs`, et nouveau
+  test `ProtectionParDefautTests`. **Pour toi** : si tu ajoutes un contrôleur ou une action, mets-lui un `[RequierPermission(...)]`
+  (ou `[Authorize]`), sinon le test échoue. Une nouvelle porte `[AllowAnonymous]` doit être ajoutée à la liste du test, et c'est une
+  décision de sécurité à me signaler.
+
 - **2026-10-25** (`bbfdc64`) — **vulnérabilités NuGet** : tous les paquets Microsoft passent de 10.0.12 à **10.0.13**
   (`Directory.Packages.props` du poste et les `.csproj` serveur), à cause de `System.Security.Cryptography.Xml/.Pkcs` (5 avis
   de déni de service, tirés par DataProtection dans le poste). Testcontainers passe en **4.16** (SSH.NET corrigé, tests
