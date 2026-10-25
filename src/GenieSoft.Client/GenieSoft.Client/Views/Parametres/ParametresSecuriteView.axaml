@@ -84,6 +84,19 @@
           </StackPanel>
         </UniformGrid>
 
+        <!-- Documents légaux acceptés ou consultables à tout moment (article 10 des conditions, section 9 de la politique). -->
+        <StackPanel Spacing="2">
+          <TextBlock Classes="xs" Text="Documents légaux" />
+          <WrapPanel>
+            <Button Classes="ghost sm" Padding="0,0,12,0" Command="{Binding LireConditionsUtilisationCommand}">
+              <TextBlock Classes="small" Text="Conditions d'utilisation" />
+            </Button>
+            <Button Classes="ghost sm" Padding="0" Command="{Binding LirePolitiqueConfidentialiteCommand}">
+              <TextBlock Classes="small" Text="Politique de confidentialité" />
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+
         <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding SeDeconnecterCommand}"
                 AutomationProperties.Name="Se déconnecter de ce poste">
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

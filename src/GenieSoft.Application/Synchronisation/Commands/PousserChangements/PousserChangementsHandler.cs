@@ -5,6 +5,7 @@ using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -360,6 +361,11 @@ public sealed class PousserChangementsHandler
                 "La gestion des utilisateurs et des rôles est gérée exclusivement par le serveur via les endpoints dédiés — aucune modification n'est acceptée depuis un client via la synchronisation générique.");
         }
 
+        if (changement.NomTable == NomTableAcceptationConditions)
+        {
+            ValiderAcceptationConditions(request, changement);
+        }
+
         ExigerPermissionDeSynchronisation(request.Permissions, changement.NomTable, changement.TypeOperation);
 
         if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
@@ -386,6 +392,7 @@ public sealed class PousserChangementsHandler
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
                 AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
+                AjouterAuditAcceptationConditions(request, changement, champs, maintenant);
             }
 
             statut = "Applique";
@@ -452,6 +459,51 @@ public sealed class PousserChangementsHandler
 
         return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
 
+    }
+
+    private const string NomTableAcceptationConditions = "acceptationconditions";
+
+    /// <summary>Acceptation des conditions d'utilisation : n'importe quel utilisateur connecté peut la pousser (aucune permission
+    /// particulière, c'est l'écran de connexion qui la demande), mais seulement la SIENNE — sinon un compte pourrait faire croire
+    /// qu'un collègue a accepté — et seulement en création : une acceptation ne se réécrit jamais. Le document et la version sont
+    /// revérifiés ici, la création générique contournant le constructeur du domaine.</summary>
+    private static void ValiderAcceptationConditions(PousserChangementsCommand request, ChangementEntrantDto changement)
+    {
+        if (changement.TypeOperation != "Creation")
+            throw new DomainException("Une acceptation des conditions d'utilisation ne peut pas être modifiée.");
+
+        if (request.UtilisateurId is not { } utilisateurQuiPousse || utilisateurQuiPousse == Guid.Empty
+            || !changement.Champs.TryGetValue(nameof(AcceptationConditions.UtilisateurId), out var elementUtilisateur)
+            || elementUtilisateur.ValueKind != JsonValueKind.String
+            || !elementUtilisateur.TryGetGuid(out var utilisateurLigne)
+            || utilisateurLigne != utilisateurQuiPousse)
+        {
+            throw new DomainException("Chacun ne peut enregistrer que sa propre acceptation des conditions d'utilisation.");
+        }
+
+        var document = LireTexte(changement.Champs, nameof(AcceptationConditions.Document));
+        var version = LireTexte(changement.Champs, nameof(AcceptationConditions.Version));
+        if (!DocumentsLegaux.EstConnu(document) || string.IsNullOrWhiteSpace(version) || version.Length > DocumentsLegaux.LongueurMaxVersion)
+            throw new DomainException("Acceptation des conditions d'utilisation invalide (document ou version).");
+    }
+
+    private static string? LireTexte(IReadOnlyDictionary<string, JsonElement> champs, string nom) =>
+        champs.TryGetValue(nom, out var element) && element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+
+    private void AjouterAuditAcceptationConditions(
+        PousserChangementsCommand request, ChangementEntrantDto changement, IReadOnlyDictionary<string, JsonElement> champs, DateTime maintenant)
+    {
+        if (changement.NomTable != NomTableAcceptationConditions || request.UtilisateurId is not { } utilisateurId)
+            return;
+
+        var nouvellesValeurs = JsonSerializer.Serialize(new
+        {
+            Document = LireTexte(champs, nameof(AcceptationConditions.Document)),
+            Version = LireTexte(champs, nameof(AcceptationConditions.Version)),
+        });
+        _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+            request.EtablissementId, utilisateurId, ActionsAudit.AcceptationConditions, maintenant,
+            ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateurId, null, nouvellesValeurs));
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Auth;
@@ -108,6 +109,15 @@ public partial class ConnexionViewModel : ViewModelBase
 
     [RelayCommand]
     private void OuvrirMotDePasseOublie() => MotDePasseOublieDemande?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Fenêtre qui affiche les documents légaux ; remplacée par une fausse dans les tests.</summary>
+    public IServiceModal Modale { get; init; } = ServiceModal.Instance;
+
+    [RelayCommand]
+    private Task LireConditionsUtilisationAsync() => Modale.OuvrirAsync(DocumentLegalViewModel.ConditionsUtilisation());
+
+    [RelayCommand]
+    private Task LirePolitiqueConfidentialiteAsync() => Modale.OuvrirAsync(DocumentLegalViewModel.PolitiqueConfidentialite());
 
     [ObservableProperty]
     public partial string Identifiant { get; set; } = string.Empty;

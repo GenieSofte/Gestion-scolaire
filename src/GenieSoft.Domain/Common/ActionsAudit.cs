@@ -19,6 +19,9 @@ public static class ActionsAudit
     /// de son identité. Motif et opérateur dans NouvellesValeurs.</summary>
     public const string ReinitialisationParSupport = "reinitialisation_par_support";
 
+    /// <summary>L'utilisateur a accepté une version des conditions d'utilisation (écran affiché à la connexion). Version dans NouvellesValeurs.</summary>
+    public const string AcceptationConditions = "acceptation_conditions";
+
     /// <summary>Gestion des comptes (RAPPORT.md §102, lot 1A) : jusqu'ici seul le serveur les traçait, jamais le poste hors ligne.</summary>
     public const string ActivationCompte = "activation_compte";
     public const string DesactivationCompte = "desactivation_compte";

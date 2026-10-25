@@ -28,6 +28,7 @@ public static class LibellesAudit
             ["generation_codes_secours"] = ("Codes de secours générés", VarianteBadgeAudit.Info),
             ["recuperation_code_secours"] = ("Compte récupéré par code de secours", VarianteBadgeAudit.Warn),
             ["reinitialisation_par_support"] = ("Mot de passe réinitialisé par le support GénieSchool", VarianteBadgeAudit.Warn),
+            ["acceptation_conditions"] = ("Conditions d'utilisation acceptées", VarianteBadgeAudit.Info),
             ["activation_compte"] = ("Compte activé", VarianteBadgeAudit.Success),
             ["desactivation_compte"] = ("Compte désactivé", VarianteBadgeAudit.Warn),
             ["changement_role"] = ("Rôle modifié", VarianteBadgeAudit.Info),

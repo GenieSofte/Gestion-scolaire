@@ -74,6 +74,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     public DbSet<HistoriquePresence> HistoriquesPresence => Set<HistoriquePresence>();
     public DbSet<AutorisationSortie> AutorisationsSortie => Set<AutorisationSortie>();
     public DbSet<AlerteAbsence> AlertesAbsence => Set<AlerteAbsence>();
+    public DbSet<AcceptationConditions> AcceptationsConditions => Set<AcceptationConditions>();
     public DbSet<TypeIncident> TypesIncident => Set<TypeIncident>();
     public DbSet<IncidentDisciplinaire> IncidentsDisciplinaires => Set<IncidentDisciplinaire>();
     public DbSet<TypeSanction> TypesSanction => Set<TypeSanction>();
@@ -612,6 +613,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         modelBuilder.ApplyConfiguration(new HistoriquePresenceConfiguration());
         modelBuilder.ApplyConfiguration(new AutorisationSortieConfiguration());
         modelBuilder.ApplyConfiguration(new AlerteAbsenceConfiguration());
+        modelBuilder.ApplyConfiguration(new AcceptationConditionsConfiguration());
         modelBuilder.ApplyConfiguration(new TypeIncidentConfiguration());
         modelBuilder.ApplyConfiguration(new IncidentDisciplinaireConfiguration());
         modelBuilder.ApplyConfiguration(new TypeSanctionConfiguration());

@@ -9,6 +9,12 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <!-- Conditions d'utilisation et politique de confidentialité : incluses dans le programme pour être lues sans réseau
+       (DocumentsLegauxClient). Une nouvelle version du texte = une nouvelle VersionConditionsUtilisation. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Juridique\*.md" LogicalName="GenieSoft.Client.Juridique.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\GenieSoft.Client.Data\GenieSoft.Client.Data.csproj" />
   </ItemGroup>

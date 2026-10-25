@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.DocumentLegalView"
+             x:DataType="vm:DocumentLegalViewModel">
+  <!-- Lecture d'un document légal. Hauteur bornée : l'en-tête et le bouton Fermer restent visibles, seul le texte défile.
+       Sur une fenêtre plus basse que la carte, l'hôte des modales (MainView) fait défiler l'ensemble. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="{DynamicResource ModalWLg}"
+          MaxHeight="680"
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Center">
+    <Border.Margin>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+    </Border.Margin>
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space5" />
+        </Grid.Margin>
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding SousTitre}" Classes="xs" Foreground="{DynamicResource InkMutedBrush}"
+                     IsVisible="{Binding SousTitre, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="ghost icon sm" Command="{Binding FermerCommand}" VerticalAlignment="Top"
+                ToolTip.Tip="Fermer" AutomationProperties.Name="Fermer">
+          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+        </Button>
+      </Grid>
+
+      <Border Grid.Row="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <controls:DocumentJuridique Blocs="{Binding Blocs}">
+            <controls:DocumentJuridique.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space5" />
+            </controls:DocumentJuridique.Margin>
+          </controls:DocumentJuridique>
+        </ScrollViewer>
+      </Border>
+
+      <Button Grid.Row="2" Content="Fermer" Classes="secondary" Command="{Binding FermerCommand}" IsCancel="True" IsDefault="True"
+              HorizontalAlignment="Right">
+        <Button.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space4" />
+        </Button.Margin>
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

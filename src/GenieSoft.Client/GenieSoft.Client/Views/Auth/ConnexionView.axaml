@@ -210,6 +210,17 @@
           <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
                      Text="Sans connexion, seule une session déjà ouverte sur cet appareil reste accessible." />
         </StackPanel>
+
+        <!-- Documents légaux, consultables avant toute connexion (article 10 des conditions, section 9 de la politique). -->
+        <WrapPanel HorizontalAlignment="Center">
+          <Button Classes="ghost sm" Padding="4,0" Command="{Binding LireConditionsUtilisationCommand}">
+            <TextBlock Classes="xs" Text="Conditions d'utilisation" />
+          </Button>
+          <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" Text="·" VerticalAlignment="Center" />
+          <Button Classes="ghost sm" Padding="4,0" Command="{Binding LirePolitiqueConfidentialiteCommand}">
+            <TextBlock Classes="xs" Text="Confidentialité" />
+          </Button>
+        </WrapPanel>
       </StackPanel>
     </Border>
   </Grid>

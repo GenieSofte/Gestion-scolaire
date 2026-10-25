@@ -24,6 +24,7 @@ public static class EntitesSynchronisables
         typeof(Etablissement),
         typeof(Eleve),
         typeof(Utilisateur),
+        typeof(AcceptationConditions),
         typeof(Role),
         typeof(Permission),
         typeof(UtilisateurRole),

@@ -71,6 +71,7 @@ public partial class MainViewModel : ViewModelBase
         new("Provisionner un établissement", () => new AmorcageView()),
         new("Mot de passe oublié", () => new MotDePasseOublieView()),
         new("Première connexion", () => new PremiereConnexionView()),
+        new("Conditions d'utilisation", () => new ConditionsUtilisationView()),
         new("Coquille (démo)", () => new ShellDemoView()),
         new("Primitives graphiques (démo)", () => new PrimitivesGraphiquesDemoView { DataContext = new PrimitivesGraphiquesDemoViewModel() }),
         new("Tableau de bord", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordView() }),
@@ -281,6 +282,8 @@ public partial class MainViewModel : ViewModelBase
     /// MotDePasseDefini plutôt que ConnexionReussie.</summary>
     private PremiereConnexionViewModel? _premiereConnexionAbonnee;
 
+    private ConditionsUtilisationViewModel? _conditionsAbonnees;
+
     /// <summary>MotDePasseOublieViewModel actuellement affiché, ou null — même cycle de vie que <see cref="_connexionAbonnee"/>.</summary>
     private MotDePasseOublieViewModel? _motDePasseOublieAbonne;
 
@@ -369,6 +372,7 @@ public partial class MainViewModel : ViewModelBase
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
             ["premiere-connexion"] = TrouverEcran("Première connexion"),
+            [AiguillageApresConnexion.CleConditions] = TrouverEcran("Conditions d'utilisation"),
             ["connexion"] = TrouverEcran("Connexion"),
             ["mot-de-passe-oublie"] = TrouverEcran("Mot de passe oublié"),
             // Tâche 10 (licence d'appareil) : voir le commentaire de "Poste bloqué" dans
@@ -485,6 +489,20 @@ public partial class MainViewModel : ViewModelBase
             _premiereConnexionAbonnee.MotDePasseDefini += SurMotDePasseDefini;
         }
 
+        if (_conditionsAbonnees is not null)
+        {
+            _conditionsAbonnees.ConditionsAcceptees -= SurConditionsAcceptees;
+            _conditionsAbonnees.ConditionsRefusees -= SurConditionsRefusees;
+        }
+
+        _conditionsAbonnees = (value as ConditionsUtilisationView)?.DataContext as ConditionsUtilisationViewModel;
+
+        if (_conditionsAbonnees is not null)
+        {
+            _conditionsAbonnees.ConditionsAcceptees += SurConditionsAcceptees;
+            _conditionsAbonnees.ConditionsRefusees += SurConditionsRefusees;
+        }
+
         if (_contenuAbonne is not null)
         {
             _contenuAbonne.NavigationDemandee -= SurNavigationDemandee;
@@ -535,7 +553,24 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+        _ = AllerApresConnexionAsync();
+    }
+
+    private readonly IServiceConditionsUtilisation _conditionsUtilisation =
+        ConteneurApplication.Fournisseur.GetService<IServiceConditionsUtilisation>() ?? new ServiceConditionsUtilisationLocal();
+
+    /// <summary>Conditions d'utilisation d'abord, tant que la version en vigueur n'est pas acceptée ; sinon le tableau de bord.</summary>
+    private async Task AllerApresConnexionAsync() =>
+        EcranSelectionne = _ecranParCleNav[await AiguillageApresConnexion.CleEcranAsync(_conditionsUtilisation)];
+
+    private void SurConditionsAcceptees(object? sender, EventArgs e) => EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+
+    /// <summary>Refuser les conditions, c'est renoncer à utiliser le logiciel : même nettoyage qu'une déconnexion (session mémorisée
+    /// comprise), puis retour à l'écran de connexion.</summary>
+    private void SurConditionsRefusees(object? sender, EventArgs e)
+    {
+        ServiceDeconnexion.Nettoyer();
+        EcranSelectionne = _ecranParCleNav["connexion"];
     }
 
     /// <summary>Levé depuis ConnexionViewModel.SeConnecter lui-même (avant toute connexion
@@ -551,14 +586,10 @@ public partial class MainViewModel : ViewModelBase
         EcranSelectionne = _ecranParCleNav["etablissement-suspendu"];
     }
 
-    /// <summary>Le mot de passe vient d'être défini avec succès : ramène
-    /// enfin au tableau de bord (la synchro tourne déjà depuis
-    /// SurConnexionReussie — Demarrer() est idempotent mais inutile de le
-    /// rappeler ici).</summary>
-    private void SurMotDePasseDefini(object? sender, EventArgs e)
-    {
-        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
-    }
+    /// <summary>Le mot de passe vient d'être défini avec succès : passe aux
+    /// conditions d'utilisation si elles restent à accepter, sinon au tableau
+    /// de bord (la synchro tourne déjà depuis SurConnexionReussie).</summary>
+    private void SurMotDePasseDefini(object? sender, EventArgs e) => _ = AllerApresConnexionAsync();
 
     /// <summary>Un clic de nav-item ramène TOUJOURS à la racine de sa
     /// section (jamais une pile d'historique/retour arrière) : même en

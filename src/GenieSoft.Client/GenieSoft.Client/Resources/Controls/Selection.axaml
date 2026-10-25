@@ -37,14 +37,17 @@
           seul le clic (hérité de ToggleButton) bascule l'état — la maquette
           CSS elle-même ne prévoit que le clic. -->
 
+  <!-- Case et libellé dans une grille (2026-10-25), ici comme pour RadioButton : l'ancien StackPanel horizontal donnait au libellé
+       une largeur infinie, si bien qu'un libellé long ne passait jamais à la ligne et sortait de l'écran sur un téléphone.
+       La 2e colonne prend la largeur restante ; un libellé court s'affiche exactement comme avant. -->
   <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
     <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Orientation="Horizontal"
-                    Spacing="{DynamicResource Space2}"
-                    VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*"
+              ColumnSpacing="{DynamicResource Space2}"
+              VerticalAlignment="Center">
           <!-- 1,5px : design-system.css:302, .checkbox/.radio, épaisseur de
                bordure écrite en dur — ce n'est pas un jeton. -->
           <Border Name="PART_Boite"
@@ -65,10 +68,11 @@
                            Foreground="{DynamicResource PaperBrush}"
                            IsVisible="False" />
           </Border>
-          <ContentPresenter Content="{TemplateBinding Content}"
+          <ContentPresenter Grid.Column="1"
+                            Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             VerticalAlignment="Center" />
-        </StackPanel>
+        </Grid>
       </ControlTemplate>
     </Setter>
 
@@ -90,9 +94,9 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Orientation="Horizontal"
-                    Spacing="{DynamicResource Space2}"
-                    VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*"
+              ColumnSpacing="{DynamicResource Space2}"
+              VerticalAlignment="Center">
           <!-- 1,5px : design-system.css:302 (voir CheckBox ci-dessus). -->
           <Border Name="PART_Boite"
                   Width="{DynamicResource CheckboxSize}"
@@ -110,10 +114,11 @@
                      Fill="{DynamicResource PaperBrush}"
                      IsVisible="False" />
           </Border>
-          <ContentPresenter Content="{TemplateBinding Content}"
+          <ContentPresenter Grid.Column="1"
+                            Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             VerticalAlignment="Center" />
-        </StackPanel>
+        </Grid>
       </ControlTemplate>
     </Setter>
 

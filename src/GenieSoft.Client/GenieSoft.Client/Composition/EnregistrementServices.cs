@@ -100,6 +100,9 @@ public static class EnregistrementServices
         // (qui l'a démarré à la connexion) parlent bien du même cycle.
         services.AddSingleton(_ => new ServiceSynchronisationArrierePlan(intervalle: TimeSpan.FromMinutes(5)));
 
+        // Conditions d'utilisation : acceptation enregistrée dans la base du poste, puis synchronisée (écran après la connexion).
+        services.AddSingleton<IServiceConditionsUtilisation, ServiceConditionsUtilisationLocal>();
+
         return services;
     }
 }

@@ -789,4 +789,22 @@ public class ConnexionViewModelTests
             Assert.Null(vm.TitreBlocageAppareil);
             Assert.Null(vm.MessageBlocageAppareil);
         });
+
+    [Fact]
+    public async Task Les_documents_legaux_se_lisent_depuis_l_ecran_de_connexion()
+    {
+        var modale = new FausseModale();
+        var vm = new ConnexionViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(), new FakeServiceRestaurationSessionLocale(),
+            new FakeServiceSessionPersistante(), new FakeEtablissementRepository(), new FakeAnneeScolaireRepository(),
+            new FakeJournalSynchronisationRepository(), new FakeServiceLicenceAppareil(estBloque: false), () => CreerContexteLicenceDeTest().Contexte)
+        {
+            Modale = modale,
+        };
+
+        await vm.LireConditionsUtilisationCommand.ExecuteAsync(null);
+        Assert.Equal("Conditions d'utilisation", Assert.IsType<GenieSoft.Client.ViewModels.Modals.DocumentLegalViewModel>(modale.DerniereOuverte).Titre);
+
+        await vm.LirePolitiqueConfidentialiteCommand.ExecuteAsync(null);
+        Assert.Equal("Politique de confidentialité", Assert.IsType<GenieSoft.Client.ViewModels.Modals.DocumentLegalViewModel>(modale.DerniereOuverte).Titre);
+    }
 }

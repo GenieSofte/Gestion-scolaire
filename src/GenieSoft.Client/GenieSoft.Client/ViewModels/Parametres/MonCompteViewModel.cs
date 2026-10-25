@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -81,6 +82,12 @@ public sealed partial class MonCompteViewModel : SectionParametresViewModelBase
             : "—";
         Initiales = CalculerInitiales(profil.NomComplet);
     }, EchecChargement);
+
+    [RelayCommand]
+    private Task LireConditionsUtilisationAsync() => _modal.OuvrirAsync(DocumentLegalViewModel.ConditionsUtilisation());
+
+    [RelayCommand]
+    private Task LirePolitiqueConfidentialiteAsync() => _modal.OuvrirAsync(DocumentLegalViewModel.PolitiqueConfidentialite());
 
     [RelayCommand]
     private async Task SeDeconnecterAsync()

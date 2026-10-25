@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             x:Class="GenieSoft.Client.Views.Auth.ConditionsUtilisationView"
+             x:DataType="vm:ConditionsUtilisationViewModel">
+  <!-- Conditions d'utilisation à accepter après la connexion (articles 1 et 14). Une seule colonne centrée, le texte défile dans sa
+       carte et la zone d'acceptation reste toujours visible en bas, quelle que soit la taille de l'écran. -->
+  <UserControl.DataContext>
+    <vm:ConditionsUtilisationViewModel />
+  </UserControl.DataContext>
+
+  <Border Background="{DynamicResource PaperBrush}" TextElement.FontFamily="{DynamicResource FontUi}">
+    <Grid x:Name="Colonne" RowDefinitions="Auto,*" MaxWidth="880" HorizontalAlignment="Stretch" Margin="32,24">
+      <StackPanel Grid.Row="0" Spacing="{DynamicResource Space2}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <controls:MarqueGenieSchool Taille="28" />
+          <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}"
+                     Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock Classes="page-title" Text="Conditions d'utilisation" TextWrapping="Wrap" />
+        <TextBlock Classes="small" Text="{Binding Salutation}" TextWrapping="Wrap" />
+        <TextBlock Classes="xs" Foreground="{DynamicResource InkMutedBrush}" Text="{Binding TexteVersion}" />
+        <Border Height="{DynamicResource Space4}" />
+      </StackPanel>
+
+      <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+              CornerRadius="{DynamicResource RadiusCard}" ClipToBounds="True">
+        <Grid RowDefinitions="*,Auto">
+          <ScrollViewer x:Name="DefilementTexte" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <controls:DocumentJuridique Blocs="{Binding Blocs}">
+              <controls:DocumentJuridique.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space5" />
+              </controls:DocumentJuridique.Margin>
+            </controls:DocumentJuridique>
+          </ScrollViewer>
+
+          <Border Grid.Row="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space4" />
+            </Border.Padding>
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <CheckBox IsChecked="{Binding ConditionsLuesEtAcceptees}">
+                <TextBlock Classes="small" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}"
+                           Text="J'ai lu les conditions d'utilisation de GénieSchool et je les accepte." />
+              </CheckBox>
+              <Button Classes="ghost sm" Padding="0" HorizontalAlignment="Left" Command="{Binding LirePolitiqueConfidentialiteCommand}">
+                <TextBlock Classes="small" Text="Lire la politique de confidentialité" TextWrapping="Wrap" />
+              </Button>
+              <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                               IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <WrapPanel HorizontalAlignment="Right">
+                <Button Content="Refuser et se déconnecter" Classes="secondary" Command="{Binding RefuserCommand}" Margin="0,4,12,0" />
+                <Button Content="Accepter et continuer" Classes="primary" Classes.loading="{Binding EnregistrementEnCours}"
+                        Command="{Binding AccepterCommand}" IsDefault="True" Margin="0,4,0,0" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>
