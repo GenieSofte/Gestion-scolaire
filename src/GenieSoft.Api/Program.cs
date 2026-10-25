@@ -5,6 +5,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Infrastructure;
 using GenieSoft.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -110,7 +111,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Events = new JwtBearerEvents { OnTokenValidated = ValidationTamponSecurite.VerifierAsync };
     });
 
-builder.Services.AddAuthorization();
+// Fermée par défaut : une action ou une route ajoutée sans attribut exige quand même un utilisateur connecté. Les portes
+// anonymes portent [AllowAnonymous] et sont listées dans ProtectionParDefautTests (une nouvelle fait échouer ce test).
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
