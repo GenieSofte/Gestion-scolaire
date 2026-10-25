@@ -492,3 +492,17 @@ Le résumé est calculé depuis les créneaux réels (`ResumeEmploiDuTempsClasse
 **Mise en service (à faire une fois, après déploiement du dashboard)** : se connecter (mot de passe) → scanner le QR → saisir le code → copier la valeur affichée dans la variable `CompteAdmin__SecretDoubleAuthentification` du service dashboard sur Render → le service redémarre → se reconnecter (mot de passe + code). Téléphone perdu : poser une nouvelle valeur (vider la variable relance l'activation).
 
 **Reste** : lot 4 (récupération assistée d'un administrateur d'établissement depuis le dashboard).
+
+## Mot de passe oublié — lot 4 (récupération assistée par GénieSoft) — ✅ Terminé (2026-10-25, commit `e33302c`)
+
+**Principe** (validé par l'utilisateur) : dernier recours, quand un administrateur a perdu son mot de passe **et** ses codes de secours, et qu'aucun autre administrateur de l'école ne peut le réinitialiser. GénieSoft ne voit jamais l'ancien mot de passe. Il crée un mot de passe temporaire que le directeur doit remplacer à la connexion suivante.
+
+**Fait** :
+- **Dashboard** : section « Administrateurs » sur la fiche établissement (nom, identifiant, dernière connexion, statut, mention « réinitialisé par le support le… »), puis page de réinitialisation. Motif de 10 à 300 caractères et case « identité vérifiée par un canal indépendant (rappel au numéro officiel, courrier tamponné) » obligatoires, avec erreurs sous les champs. Le mot de passe temporaire n'est affiché qu'une fois, avec l'expiration (UTC) et les consignes de dictée (pas de SMS, WhatsApp ni courriel). Pages non mises en cache, aucun rejeu automatique (chaque envoi crée un nouveau mot de passe). Message clair si l'Api hébergée est en veille. Captures : `PLAN/RecuperationAssistee/`.
+- **Api** : `POST api/etablissements/{id}/administrateurs/{utilisateurId}/reinitialisation-mot-de-passe`, protégé par la clé du dashboard (celle de la suspension) et la limite `dashboard-etablissements`. Réservé aux comptes portant le rôle système ADMINISTRATEUR (sinon 400). Mot de passe temporaire valable **24 h** (au lieu de 72 h). Toutes les sessions sont coupées (tampon de sécurité). L'entrée au journal d'audit de l'établissement porte l'opérateur et le motif, jamais le mot de passe.
+- **Base** : colonne `reinitialise_par_support_le` (serveur + poste, Étape 16 de `MigrationsLocales` adaptée). Vue `dashboard_administrateurs` sans hash, tampon ni coordonnées : le rôle `dashboard_lecture` n'a toujours aucun droit sur la table `utilisateur` (testé).
+- **Poste** : à la première connexion qui suit, bandeau « mot de passe réinitialisé par le support GénieSchool » ; libellé dédié dans le journal d'audit.
+
+**Mise en service** : redéployer l'Api (migrations) **et** le dashboard sur Render. `ApiDashboardEtablissements__UrlBase` et `__CleSecrete` sont déjà posées pour la suspension.
+
+**Chantier « mot de passe oublié » terminé** (lots 1 à 4). Idée encore ouverte : proposer la génération des codes de secours juste après l'amorçage d'un établissement.

@@ -246,6 +246,10 @@ et l'Étape 16 de `MigrationsLocales` retire ces deux colonnes à la création d
 **Reste, dans ta zone :** la réinitialisation par un administrateur exigera son propre mot de passe —
 touche `ViewModels/Utilisateurs/{UtilisateursListeViewModel,UtilisateursFicheViewModel}.cs` et une petite
 modale de confirmation. Dis-moi vite si tu as une branche ouverte sur ces fichiers.
+**Lot 4 (2026-10-25, commit `e33302c`)** : récupération assistée par le support GénieSoft. Dans ta zone, seulement
+`PremiereConnexionView.axaml` (un bandeau `warn` de plus, lié à `AvertissementSupport`) et un libellé dans
+`LibellesAudit.cs`. **Nouvelle colonne `reinitialise_par_support_le` sur `utilisateur` (serveur + poste)**, également
+retirée par l'Étape 16 de `MigrationsLocales` : si tu ajoutes une migration locale, rebase d'abord (25 migrations attendues).
 
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
@@ -662,6 +666,15 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-25** (`e33302c`, chantier « mot de passe oublié », lot 4 — récupération assistée) — le support GénieSoft
+  réinitialise un **administrateur** depuis le dashboard (fiche établissement › Administrateurs › « Réinitialiser… ») :
+  motif obligatoire, case « identité vérifiée par un canal indépendant », mot de passe temporaire de **24 h** affiché une seule
+  fois, journal d'audit de l'établissement (`reinitialisation_par_support`). Api : `POST api/etablissements/{id}/administrateurs/
+  {utilisateurId}/reinitialisation-mot-de-passe` (clé `X-Cle-Dashboard-Etablissements`). Migrations `AjoutReinitialisationParSupport`
+  (serveur + poste) et `AjoutVueDashboardAdministrateurs` (serveur : vue sans hash lisible par `dashboard_lecture`, toujours aucun
+  droit sur `utilisateur`). Poste : bandeau d'avertissement à la première connexion qui suit. Tests : Domain 1080, Application 665,
+  Infrastructure 55, Api 98, Client.Data 212, Client 2614, Dashboard 53.
 
 - **2026-10-24** (`73a012b`) — connexion du poste : réessai automatique quand l'Api hébergée (Render) se réveille (502/503/504),
   messages exacts (« Serveur injoignable », poste jamais synchronisé) au lieu de « mot de passe incorrect » ; touche
