@@ -500,7 +500,8 @@ body {
 }
 
 .formulaire-standard input,
-.formulaire-standard select {
+.formulaire-standard select,
+.formulaire-standard textarea {
     padding: 10px 12px;
     font-size: 0.9375rem;
     border: 1px solid var(--couleur-bordure);
@@ -511,11 +512,47 @@ body {
 }
 
 .formulaire-standard input:focus,
-.formulaire-standard select:focus {
+.formulaire-standard select:focus,
+.formulaire-standard textarea:focus {
     outline: none;
     border-color: var(--couleur-accent);
     box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
     background: #ffffff;
+}
+
+.formulaire-standard textarea {
+    font-family: inherit;
+    resize: vertical;
+}
+
+/* Case à cocher : la case à gauche du texte, et non au-dessus comme les autres champs. */
+.formulaire-standard .case-a-cocher {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--couleur-texte);
+    line-height: 1.5;
+}
+
+.formulaire-standard .case-a-cocher input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    padding: 0;
+}
+
+.erreur-champ {
+    color: var(--couleur-erreur-texte);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+/* Mot de passe à dicter : gros caractères à chasse fixe, pour distinguer l et 1, O et 0. */
+.mot-de-passe-temporaire {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 1.375rem;
+    letter-spacing: 0.08em;
 }
 
 .formulaire-standard button {

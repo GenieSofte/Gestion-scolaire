@@ -10096,6 +10096,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nom_utilisateur");
 
+                    b.Property<DateTime?>("ReinitialiseParSupportLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reinitialise_par_support_le");
+
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("supprime_le");

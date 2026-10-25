@@ -162,6 +162,7 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         var rolePrincipal = rolesUtilisateur.FirstOrDefault(r => r.RolePrincipal) ?? rolesUtilisateur.FirstOrDefault();
         var roleNom = rolePrincipal is not null ? (await _roles.ObtenirParIdAsync(rolePrincipal.RoleId, ct))?.Nom : null;
 
-        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom);
+        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom,
+            utilisateur.ReinitialiseParSupportLe);
     }
 }

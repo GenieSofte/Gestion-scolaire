@@ -311,4 +311,44 @@ public class UtilisateurTests
     {
         Assert.False(CreerUtilisateur().MotDePasseTemporaireExpire(Maintenant.AddYears(10)));
     }
+
+    // ----- Réinitialisation par le support GénieSchool (lot 4) -----
+
+    [Fact]
+    public void Le_support_reinitialise_avec_un_mot_de_passe_valable_24_heures_et_le_signale()
+    {
+        var utilisateur = CreerUtilisateur();
+        var tamponAvant = utilisateur.TamponSecurite;
+
+        utilisateur.ReinitialiserMotDePasseParSupport("hash-support", Maintenant);
+
+        Assert.Equal("hash-support", utilisateur.MotDePasseHash);
+        Assert.True(utilisateur.DoitChangerMotDePasse);
+        Assert.Equal(Maintenant + GenieSoft.Domain.Regles.PolitiqueConnexion.DureeValiditeMotDePasseSupport, utilisateur.MotDePasseTemporaireExpireLe);
+        Assert.Equal(TimeSpan.FromHours(24), GenieSoft.Domain.Regles.PolitiqueConnexion.DureeValiditeMotDePasseSupport);
+        Assert.Equal(Maintenant, utilisateur.ReinitialiseParSupportLe);
+        Assert.NotEqual(tamponAvant, utilisateur.TamponSecurite);
+    }
+
+    [Fact]
+    public void Choisir_son_mot_de_passe_efface_la_marque_du_support()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.ReinitialiserMotDePasseParSupport("hash-support", Maintenant);
+
+        utilisateur.ChangerMotDePasse("hash-choisi", Maintenant.AddMinutes(5));
+
+        Assert.Null(utilisateur.ReinitialiseParSupportLe);
+    }
+
+    [Fact]
+    public void Une_reinitialisation_par_un_administrateur_efface_aussi_la_marque_du_support()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.ReinitialiserMotDePasseParSupport("hash-support", Maintenant);
+
+        utilisateur.ReinitialiserMotDePasse("hash-admin", Maintenant.AddMinutes(5));
+
+        Assert.Null(utilisateur.ReinitialiseParSupportLe);
+    }
 }

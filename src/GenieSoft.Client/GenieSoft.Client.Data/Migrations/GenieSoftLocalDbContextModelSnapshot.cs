@@ -10017,6 +10017,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("nom_utilisateur");
 
+                    b.Property<DateTime?>("ReinitialiseParSupportLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reinitialise_par_support_le");
+
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
                         .HasColumnName("supprime_le");

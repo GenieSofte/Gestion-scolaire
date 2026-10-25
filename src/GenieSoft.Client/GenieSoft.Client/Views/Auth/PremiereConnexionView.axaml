@@ -81,6 +81,8 @@
       <StackPanel MaxWidth="{DynamicResource FormW}" Spacing="{DynamicResource Space6}"
                   HorizontalAlignment="Center" VerticalAlignment="Center">
 
+        <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}" Text="{Binding AvertissementSupport}"
+                         IsVisible="{Binding AvertissementSupport, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <StackPanel Spacing="{DynamicResource Space1}">
           <TextBlock Classes="page-title" Text="Bienvenue sur GénieSchool" />
           <TextBlock Classes="small" TextWrapping="Wrap"

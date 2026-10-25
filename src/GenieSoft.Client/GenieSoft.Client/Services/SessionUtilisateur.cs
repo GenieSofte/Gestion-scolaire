@@ -44,8 +44,13 @@ public static class SessionUtilisateur
     public static bool DoitChangerMotDePasse { get; private set; }
 
     /// <summary>Enregistre la session après une connexion réussie.</summary>
-    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false, string? roleAffiche = null)
+    /// <summary>Si le support GénieSchool a réinitialisé le mot de passe (récupération assistée) : annoncé au titulaire à cette connexion.</summary>
+    public static DateTime? ReinitialiseParSupportLe { get; private set; }
+
+    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false, string? roleAffiche = null,
+        DateTime? reinitialiseParSupportLe = null)
     {
+        ReinitialiseParSupportLe = reinitialiseParSupportLe;
         Jeton = jeton;
         UtilisateurId = utilisateurId;
         NomComplet = nomComplet;
@@ -60,11 +65,13 @@ public static class SessionUtilisateur
     {
         Jeton = jeton;
         DoitChangerMotDePasse = false;
+        ReinitialiseParSupportLe = null;
     }
 
     /// <summary>Efface la session (déconnexion).</summary>
     public static void Fermer()
     {
+        ReinitialiseParSupportLe = null;
         Jeton = null;
         UtilisateurId = null;
         NomComplet = null;

@@ -38,6 +38,51 @@
 </div>
 
 <div class="entete-page">
+    <h1>Administrateurs</h1>
+</div>
+<div class="carte">
+    @if (Model.Administrateurs.Count == 0)
+    {
+        <p class="carte-vide">Aucun administrateur trouvé pour cet établissement.</p>
+    }
+    else
+    {
+        <table class="tableau-donnees">
+            <thead><tr><th>Nom</th><th>Identifiant</th><th>Dernière connexion</th><th>Statut</th><th>Mot de passe oublié</th></tr></thead>
+            <tbody>
+            @foreach (var administrateur in Model.Administrateurs)
+            {
+                <tr>
+                    <td>@administrateur.NomComplet</td>
+                    <td>@administrateur.NomUtilisateur</td>
+                    <td>@(administrateur.DerniereConnexion?.ToString("g") ?? "Jamais")</td>
+                    <td>
+                        @if (administrateur.Actif)
+                        {
+                            <span class="badge badge-succes">Actif</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-erreur">Désactivé</span>
+                        }
+                        @if (administrateur.ReinitialiseParSupportLe is not null)
+                        {
+                            <br />
+                            <span class="badge badge-attention">Réinitialisé par le support le @administrateur.ReinitialiseParSupportLe.Value.ToString("g")</span>
+                        }
+                    </td>
+                    <td>
+                        <a asp-page="/RecuperationAdministrateur" asp-route-etablissementId="@Model.Etablissement?.EtablissementId"
+                           asp-route-utilisateurId="@administrateur.UtilisateurId">Réinitialiser…</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="entete-page">
     <h1>Appareils</h1>
 </div>
 <div class="carte">

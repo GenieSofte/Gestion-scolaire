@@ -173,4 +173,25 @@ public class PremiereConnexionViewModelTests
 
         Assert.NotNull(vm);
     }
+
+    /// <summary>Récupération assistée (lot 4) : le titulaire apprend, à sa connexion, que le support a réinitialisé son mot de passe.</summary>
+    [Fact]
+    public void Une_reinitialisation_par_le_support_est_annoncee_et_rien_sinon()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Directeur Issa", [], doitChangerMotDePasse: true,
+                reinitialiseParSupportLe: new DateTime(2026, 10, 25, 8, 30, 0, DateTimeKind.Utc));
+            var annoncee = new PremiereConnexionViewModel(new FakeUtilisateurRepository());
+            Assert.NotNull(annoncee.AvertissementSupport);
+            Assert.Contains("support GénieSchool", annoncee.AvertissementSupport);
+
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Enseignant", [], doitChangerMotDePasse: true);
+            Assert.Null(new PremiereConnexionViewModel(new FakeUtilisateurRepository()).AvertissementSupport);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
 }

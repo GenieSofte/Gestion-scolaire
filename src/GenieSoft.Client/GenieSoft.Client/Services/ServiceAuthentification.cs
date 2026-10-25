@@ -25,7 +25,8 @@ public sealed class EtablissementSuspenduException(string message) : ConnexionEc
 internal sealed record RequeteConnexion(string NomUtilisateur, string MotDePasse, Guid EtablissementId);
 
 /// <summary>Corps de la réponse 200 de POST /api/auth/login.</summary>
-internal sealed record ReponseConnexion(string Token, Guid UtilisateurId, string NomComplet, IReadOnlyList<string> Permissions, bool DoitChangerMotDePasse = false, string? RoleNom = null);
+internal sealed record ReponseConnexion(string Token, Guid UtilisateurId, string NomComplet, IReadOnlyList<string> Permissions, bool DoitChangerMotDePasse = false, string? RoleNom = null,
+    DateTime? ReinitialiseParSupportLe = null);
 
 /// <summary>Corps d'une réponse d'erreur de l'Api (voir backend/README.md, section Conventions transverses).</summary>
 internal sealed record ReponseErreur(string Erreur);
@@ -123,7 +124,8 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
             throw new ConnexionEchoueeException("Réponse du serveur invalide.");
         }
 
-        SessionUtilisateur.Ouvrir(resultat.Token, resultat.UtilisateurId, resultat.NomComplet, resultat.Permissions, resultat.DoitChangerMotDePasse, resultat.RoleNom);
+        SessionUtilisateur.Ouvrir(resultat.Token, resultat.UtilisateurId, resultat.NomComplet, resultat.Permissions, resultat.DoitChangerMotDePasse, resultat.RoleNom,
+            resultat.ReinitialiseParSupportLe);
 
         // Best-effort : la connexion en ligne a déjà réussi (SessionUtilisateur
         // est déjà ouvert juste au-dessus) — un échec d'écriture du cache local

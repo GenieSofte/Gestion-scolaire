@@ -23,12 +23,14 @@ public sealed class EtablissementModel : PageModel
     public EtablissementLecture? Etablissement { get; private set; }
     public IReadOnlyList<AppareilLecture> Appareils { get; private set; } = [];
     public IReadOnlyList<SynchronisationLecture> HistoriqueSync { get; private set; } = [];
+    public IReadOnlyList<AdministrateurLecture> Administrateurs { get; private set; } = [];
 
     public async Task OnGetAsync(Guid id, CancellationToken ct)
     {
         Etablissement = await _service.ObtenirEtablissementAsync(id, ct);
         Appareils = await _service.ObtenirAppareilsAsync(id, ct);
         HistoriqueSync = await _service.ObtenirHistoriqueSyncAsync(id, ct);
+        Administrateurs = await _service.ObtenirAdministrateursAsync(id, ct);
     }
 
     public async Task<IActionResult> OnPostSuspendreAsync([FromRoute] Guid id, string motif, CancellationToken ct)

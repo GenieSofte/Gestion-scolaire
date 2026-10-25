@@ -14,6 +14,9 @@ public static class PolitiqueConnexion
     /// passé ce délai sans avoir été remplacé, il ne permet plus de se connecter.</summary>
     public static readonly TimeSpan DureeValiditeMotDePasseTemporaire = TimeSpan.FromHours(72);
 
+    /// <summary>Plus court quand c'est le support GénieSchool qui l'a dicté au téléphone : il n'a qu'à servir à la connexion qui suit.</summary>
+    public static readonly TimeSpan DureeValiditeMotDePasseSupport = TimeSpan.FromHours(24);
+
     public const string MessageMotDePasseTemporaireExpire =
         "Votre mot de passe temporaire a expiré. Demandez-en un nouveau à l'administrateur de votre établissement.";
 

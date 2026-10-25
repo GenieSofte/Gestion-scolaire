@@ -95,4 +95,55 @@ public class ServiceLectureDashboardTests
         Assert.Equal("EnAttente", resultat.StatutLicence);
         Assert.NotNull(resultat.DateDebutAttente);
     }
+
+    private static async Task<Guid> AjouterCompteAsync(GenieSoft.Infrastructure.Persistence.GenieSoftDbContext contexte, Guid etablissementId,
+        string nomUtilisateur, Guid roleId)
+    {
+        var utilisateur = new GenieSoft.Domain.Entities.Utilisateur(etablissementId, nomUtilisateur, "hash-jamais-lu", $"Compte {nomUtilisateur}");
+        contexte.Utilisateurs.Add(utilisateur);
+        contexte.Set<GenieSoft.Domain.Entities.UtilisateurRole>().Add(
+            new GenieSoft.Domain.Entities.UtilisateurRole(etablissementId, utilisateur.Id, roleId, true, null));
+        await contexte.SaveChangesAsync();
+        return utilisateur.Id;
+    }
+
+    [Fact]
+    public async Task ObtenirAdministrateursAsync_ne_renvoie_que_les_administrateurs_de_l_etablissement()
+    {
+        Guid etablissementId, administrateurId, enseignantId, administrateurAilleursId;
+        await using (var contexte = _fixture.CreerContexteSuperutilisateur())
+        {
+            var etablissement = new GenieSoft.Domain.Entities.Etablissement(PaysConfiguration.IdNiger, "École administrateurs", GenieSoft.Domain.Enums.Secteur.Public);
+            var autre = new GenieSoft.Domain.Entities.Etablissement(PaysConfiguration.IdNiger, "Autre école administrateurs", GenieSoft.Domain.Enums.Secteur.Prive);
+            contexte.Etablissements.AddRange(etablissement, autre);
+            await contexte.SaveChangesAsync();
+            etablissementId = etablissement.Id;
+            administrateurId = await AjouterCompteAsync(contexte, etablissement.Id, "dir.lecture", GenieSoft.Persistence.Commun.Configurations.RoleConfiguration.IdRoleAdministrateur);
+            enseignantId = await AjouterCompteAsync(contexte, etablissement.Id, "ens.lecture", GenieSoft.Persistence.Commun.Configurations.RoleConfiguration.IdRoleEnseignant);
+            administrateurAilleursId = await AjouterCompteAsync(contexte, autre.Id, "dir.ailleurs", GenieSoft.Persistence.Commun.Configurations.RoleConfiguration.IdRoleAdministrateur);
+        }
+
+        var service = CreerService();
+        var administrateurs = await service.ObtenirAdministrateursAsync(etablissementId, CancellationToken.None);
+
+        var administrateur = Assert.Single(administrateurs);
+        Assert.Equal(administrateurId, administrateur.UtilisateurId);
+        Assert.Equal("dir.lecture", administrateur.NomUtilisateur);
+        Assert.True(administrateur.Actif);
+        Assert.Null(await service.ObtenirAdministrateurAsync(etablissementId, enseignantId, CancellationToken.None));
+        Assert.Null(await service.ObtenirAdministrateurAsync(etablissementId, administrateurAilleursId, CancellationToken.None));
+        Assert.NotNull(await service.ObtenirAdministrateurAsync(etablissementId, administrateurId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Le_role_du_dashboard_ne_lit_toujours_pas_la_table_utilisateur()
+    {
+        await using var connexion = new Npgsql.NpgsqlConnection(_fixture.ChaineConnexionDashboardLecture);
+        await connexion.OpenAsync();
+        await using var commande = new Npgsql.NpgsqlCommand("SELECT mot_de_passe_hash FROM utilisateur LIMIT 1", connexion);
+
+        var erreur = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => commande.ExecuteScalarAsync());
+
+        Assert.Equal("42501", erreur.SqlState); // permission refusée
+    }
 }

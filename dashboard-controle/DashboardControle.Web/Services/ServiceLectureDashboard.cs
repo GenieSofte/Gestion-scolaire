@@ -30,11 +30,31 @@ public sealed record SynchronisationLecture(
     int? EnregistrementsPousses,
     int? EnregistrementsTires);
 
+/// <summary>Administrateur d'un établissement, lu dans la vue dashboard_administrateurs (jamais la table utilisateur : ni hash, ni
+/// tampon de sécurité, ni coordonnées).</summary>
+public sealed record AdministrateurLecture(
+    Guid UtilisateurId,
+    string NomUtilisateur,
+    string NomComplet,
+    bool Actif,
+    DateTime? DerniereConnexion,
+    DateTime? ReinitialiseParSupportLe);
+
+/// <summary>Ce dont la page de récupération assistée a besoin — une interface pour la tester sans base.</summary>
+public interface ILectureAdministrateurs
+{
+    Task<IReadOnlyList<AdministrateurLecture>> ObtenirAdministrateursAsync(Guid etablissementId, CancellationToken ct);
+
+    Task<AdministrateurLecture?> ObtenirAdministrateurAsync(Guid etablissementId, Guid utilisateurId, CancellationToken ct);
+
+    Task<EtablissementLecture?> ObtenirEtablissementAsync(Guid etablissementId, CancellationToken ct);
+}
+
 /// <summary>Lit directement la base Postgres de production via le rôle restreint
 /// dashboard_lecture (jamais l'API) — voir docs/superpowers/specs/
 /// 2026-10-11-dashboard-controle-design.md. Connexion ouverte/fermée à chaque appel plutôt
 /// que partagée : usage interne peu fréquent, pas de pool dédié nécessaire pour la V1.</summary>
-public sealed class ServiceLectureDashboard
+public sealed class ServiceLectureDashboard : ILectureAdministrateurs
 {
     private readonly string _chaineConnexion;
 
@@ -151,6 +171,37 @@ public sealed class ServiceLectureDashboard
                 lecteur.GetString(3),
                 lecteur.IsDBNull(4) ? null : lecteur.GetInt32(4),
                 lecteur.IsDBNull(5) ? null : lecteur.GetInt32(5)));
+        }
+        return resultats;
+    }
+
+    private const string RequeteAdministrateurs =
+        "SELECT utilisateur_id, nom_utilisateur, nom_complet, actif, derniere_connexion, reinitialise_par_support_le " +
+        "FROM dashboard_administrateurs WHERE etablissement_id = @id";
+
+    public async Task<IReadOnlyList<AdministrateurLecture>> ObtenirAdministrateursAsync(Guid etablissementId, CancellationToken ct) =>
+        await LireAdministrateursAsync(RequeteAdministrateurs + " ORDER BY nom_complet", etablissementId, null, ct);
+
+    public async Task<AdministrateurLecture?> ObtenirAdministrateurAsync(Guid etablissementId, Guid utilisateurId, CancellationToken ct) =>
+        (await LireAdministrateursAsync(RequeteAdministrateurs + " AND utilisateur_id = @utilisateur", etablissementId, utilisateurId, ct))
+            .SingleOrDefault();
+
+    private async Task<IReadOnlyList<AdministrateurLecture>> LireAdministrateursAsync(string requete, Guid etablissementId, Guid? utilisateurId, CancellationToken ct)
+    {
+        await using var connexion = new NpgsqlConnection(_chaineConnexion);
+        await connexion.OpenAsync(ct);
+        await using var commande = new NpgsqlCommand(requete, connexion);
+        commande.Parameters.AddWithValue("id", etablissementId);
+        if (utilisateurId is not null) commande.Parameters.AddWithValue("utilisateur", utilisateurId.Value);
+        await using var lecteur = await commande.ExecuteReaderAsync(ct);
+
+        var resultats = new List<AdministrateurLecture>();
+        while (await lecteur.ReadAsync(ct))
+        {
+            resultats.Add(new AdministrateurLecture(
+                lecteur.GetGuid(0), lecteur.GetString(1), lecteur.GetString(2), lecteur.GetBoolean(3),
+                lecteur.IsDBNull(4) ? null : lecteur.GetDateTime(4),
+                lecteur.IsDBNull(5) ? null : lecteur.GetDateTime(5)));
         }
         return resultats;
     }

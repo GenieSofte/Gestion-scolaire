@@ -15,6 +15,10 @@ public static class ActionsAudit
     public const string GenerationCodesSecours = "generation_codes_secours";
     public const string RecuperationCodeSecours = "recuperation_code_secours";
 
+    /// <summary>Récupération assistée (lot 4) : le support GénieSchool a réinitialisé le mot de passe d'un administrateur, après vérification
+    /// de son identité. Motif et opérateur dans NouvellesValeurs.</summary>
+    public const string ReinitialisationParSupport = "reinitialisation_par_support";
+
     /// <summary>Gestion des comptes (RAPPORT.md §102, lot 1A) : jusqu'ici seul le serveur les traçait, jamais le poste hors ligne.</summary>
     public const string ActivationCompte = "activation_compte";
     public const string DesactivationCompte = "desactivation_compte";

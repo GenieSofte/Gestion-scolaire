@@ -63,12 +63,19 @@ public partial class PremiereConnexionViewModel : ViewModelBase
         _serviceUtilisateurs = serviceUtilisateurs;
         _motDePasseActuel = ContextePremiereConnexion.MotDePasseActuel ?? string.Empty;
         ContextePremiereConnexion.MotDePasseActuel = null;
+        AvertissementSupport = SessionUtilisateur.ReinitialiseParSupportLe is { } le
+            ? $"Votre mot de passe a été réinitialisé par le support GénieSchool le {le.ToLocalTime():dd/MM/yyyy à HH:mm}. "
+              + "Si vous n'êtes pas à l'origine de cette demande, prévenez immédiatement le support et la direction de l'établissement."
+            : null;
     }
 
     /// <summary>Levé une fois le mot de passe changé avec succès côté
     /// serveur. Évènement .NET ordinaire, pas un ICommand — même choix que
     /// ConnexionViewModel.ConnexionReussie.</summary>
     public event EventHandler? MotDePasseDefini;
+
+    /// <summary>Annonce d'une réinitialisation par le support GénieSchool (récupération assistée) : aucune intervention ne passe inaperçue.</summary>
+    public string? AvertissementSupport { get; }
 
     [ObservableProperty]
     public partial string NouveauMotDePasse { get; set; } = string.Empty;

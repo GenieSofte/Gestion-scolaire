@@ -25,6 +25,7 @@ public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisat
         builder.Property(u => u.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(u => u.TamponSecurite).HasColumnName("tampon_securite").IsRequired();
         builder.Property(u => u.MotDePasseTemporaireExpireLe).HasColumnName("mot_de_passe_temporaire_expire_le");
+        builder.Property(u => u.ReinitialiseParSupportLe).HasColumnName("reinitialise_par_support_le");
         builder.Property(u => u.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(u => u.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

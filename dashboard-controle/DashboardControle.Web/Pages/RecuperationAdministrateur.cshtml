@@ -1,0 +1,80 @@
+@page "/RecuperationAdministrateur/{etablissementId:guid}/{utilisateurId:guid}"
+@model DashboardControle.Web.Pages.RecuperationAdministrateurModel
+@{
+    var etablissementId = RouteData.Values["etablissementId"];
+}
+<a class="lien-retour" asp-page="/Etablissement" asp-route-id="@etablissementId">← Retour à l'établissement</a>
+
+<div class="entete-page">
+    <h1>Réinitialiser le mot de passe d'un administrateur</h1>
+</div>
+
+@if (Model.MessageErreur is not null)
+{
+    <p class="message-erreur" role="alert">@Model.MessageErreur</p>
+}
+
+@if (Model.Administrateur is not null)
+{
+    <div class="carte">
+        <div class="carte-corps">
+            <p><strong>@Model.Administrateur.NomComplet</strong> — identifiant <code>@Model.Administrateur.NomUtilisateur</code></p>
+            <p>Établissement : @Model.Etablissement?.Nom</p>
+            @if (!Model.Administrateur.Actif)
+            {
+                <p><span class="badge badge-erreur">Compte désactivé</span> Il ne pourra pas se connecter tant qu'il n'est pas réactivé.</p>
+            }
+            @if (Model.Administrateur.ReinitialiseParSupportLe is not null)
+            {
+                <p><span class="badge badge-attention">Déjà réinitialisé par le support le @Model.Administrateur.ReinitialiseParSupportLe.Value.ToString("g")</span></p>
+            }
+        </div>
+    </div>
+
+    @if (Model.Resultat is not null)
+    {
+        <div class="carte">
+            <div class="carte-corps">
+                <p class="message-succes" role="status">Mot de passe temporaire créé pour <strong>@Model.Resultat.NomComplet</strong> (@Model.Resultat.NomUtilisateur).</p>
+                <p>Mot de passe temporaire — affiché une seule fois :</p>
+                <code class="cle-a-copier mot-de-passe-temporaire">@Model.Resultat.MotDePasseTemporaire</code>
+                @* Heure UTC annoncée comme telle : le serveur hébergé tourne en UTC, ToLocalTime() y serait trompeur. *@
+                <p>Valable 24 heures, jusqu'au <strong>@Model.Resultat.ExpireLe.ToUniversalTime().ToString("dddd d MMMM yyyy 'à' HH:mm", new System.Globalization.CultureInfo("fr-FR")) UTC</strong>.</p>
+                <ol class="etapes-activation">
+                    <li>Dictez-le au directeur lors de l'appel au numéro officiel de l'école, caractère par caractère. Ne l'envoyez ni par SMS, ni par WhatsApp, ni par courriel.</li>
+                    <li>Il le saisit sur un poste de l'école <strong>connecté à Internet</strong> : GénieSchool lui demande aussitôt de choisir un nouveau mot de passe.</li>
+                    <li>Toutes ses autres sessions sont fermées. L'intervention figure dans le journal d'audit de l'établissement, avec votre motif.</li>
+                </ol>
+                <p>Fermez cette page une fois le mot de passe transmis : il ne pourra plus être réaffiché. En cas de perte, recommencez la procédure.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="carte">
+            <div class="carte-corps">
+                <p>Dernier recours, quand l'administrateur a perdu son mot de passe <strong>et</strong> ses codes de secours, et qu'aucun autre administrateur de l'école ne peut le réinitialiser.</p>
+                <form method="post" class="formulaire-standard" novalidate>
+                    <label>
+                        <span>Motif et vérification effectuée</span>
+                        <textarea asp-for="Motif" rows="4" maxlength="@RecuperationAdministrateurModel.LongueurMaxMotif"
+                                  placeholder="Ex. : appel du directeur, rappel au numéro officiel de l'école, courrier tamponné reçu le 24/10."></textarea>
+                        @if (Model.ErreurMotif is not null)
+                        {
+                            <span class="erreur-champ" role="alert">@Model.ErreurMotif</span>
+                        }
+                    </label>
+                    <label class="case-a-cocher">
+                        <input asp-for="IdentiteVerifiee" type="checkbox" />
+                        <span>J'ai vérifié l'identité du demandeur par un canal indépendant de son appel : rappel au numéro officiel de l'école, ou courrier tamponné et signé.</span>
+                    </label>
+                    @if (Model.ErreurIdentite is not null)
+                    {
+                        <span class="erreur-champ" role="alert">@Model.ErreurIdentite</span>
+                    }
+                    <button type="submit">Créer un mot de passe temporaire</button>
+                </form>
+            </div>
+        </div>
+    }
+}

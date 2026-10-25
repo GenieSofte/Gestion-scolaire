@@ -25,6 +25,10 @@ public sealed class Utilisateur : EntiteEtablissement
     /// <summary>Date limite d'usage du mot de passe temporaire ; null quand l'utilisateur a choisi son mot de passe.</summary>
     public DateTime? MotDePasseTemporaireExpireLe { get; private set; }
 
+    /// <summary>Renseigné quand le support GénieSchool a réinitialisé ce mot de passe (récupération assistée) : affiché au titulaire à sa
+    /// connexion suivante, pour qu'aucune intervention ne passe inaperçue. Effacé dès qu'il choisit son mot de passe.</summary>
+    public DateTime? ReinitialiseParSupportLe { get; private set; }
+
     private Utilisateur()
     {
     }
@@ -106,6 +110,7 @@ public sealed class Utilisateur : EntiteEtablissement
         MotDePasseHash = nouveauHash;
         DoitChangerMotDePasse = false;
         MotDePasseTemporaireExpireLe = null;
+        ReinitialiseParSupportLe = null;
         TentativesEchec = 0;
         VerrouilleJusquA = null;
         TamponSecurite = Guid.NewGuid();
@@ -121,11 +126,21 @@ public sealed class Utilisateur : EntiteEtablissement
         MotDePasseHash = hashTemporaire;
         DoitChangerMotDePasse = true;
         MotDePasseTemporaireExpireLe = maintenant + PolitiqueConnexion.DureeValiditeMotDePasseTemporaire;
+        ReinitialiseParSupportLe = null;
         TentativesEchec = 0;
         VerrouilleJusquA = null;
         TamponSecurite = Guid.NewGuid();
         Version++;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Récupération assistée par le support GénieSchool (administrateur ayant perdu mot de passe ET codes de secours) : mot de passe
+    /// temporaire valable 24 h, à remplacer dès la connexion, et marque <see cref="ReinitialiseParSupportLe"/> montrée au titulaire.</summary>
+    public void ReinitialiserMotDePasseParSupport(string hashTemporaire, DateTime maintenant)
+    {
+        ReinitialiserMotDePasse(hashTemporaire, maintenant);
+        MotDePasseTemporaireExpireLe = maintenant + PolitiqueConnexion.DureeValiditeMotDePasseSupport;
+        ReinitialiseParSupportLe = maintenant;
     }
 
     public void Desactiver(DateTime maintenant)

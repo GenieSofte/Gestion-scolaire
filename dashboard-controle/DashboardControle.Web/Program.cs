@@ -19,12 +19,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<OptionsCompteAdmin>(
     builder.Configuration.GetSection(OptionsCompteAdmin.Section));
 builder.Services.AddScoped<ServiceLectureDashboard>();
+builder.Services.AddScoped<ILectureAdministrateurs>(fournisseur => fournisseur.GetRequiredService<ServiceLectureDashboard>());
 builder.Services.Configure<OptionsApiAmorcage>(builder.Configuration.GetSection(OptionsApiAmorcage.Section));
 builder.Services.AddHttpClient<ServiceRelaisAmorcage>();
 builder.Services.Configure<OptionsApiDashboardAppareils>(builder.Configuration.GetSection(OptionsApiDashboardAppareils.Section));
 builder.Services.AddHttpClient<ServiceRelaisValidationAppareil>();
 builder.Services.Configure<OptionsApiDashboardEtablissements>(builder.Configuration.GetSection(OptionsApiDashboardEtablissements.Section));
 builder.Services.AddHttpClient<ServiceRelaisSuspensionEtablissement>();
+builder.Services.AddHttpClient<ServiceRelaisRecuperationAdministrateur>();
 
 // Brute-force sur la propre connexion du dashboard (Fix C de la revue finale) : même
 // schéma de partitionnement par IP que l'amorçage de l'Api (GenieSoft.Api/Program.cs).

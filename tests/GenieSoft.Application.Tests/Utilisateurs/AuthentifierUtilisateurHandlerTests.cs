@@ -173,6 +173,19 @@ public class AuthentifierUtilisateurHandlerTests
     }
 
     [Fact]
+    public async Task Handle_annonce_une_reinitialisation_par_le_support()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        utilisateur.ReinitialiserMotDePasseParSupport(HashValide, Maintenant.AddHours(-1));
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true);
+
+        var resultat = await handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None);
+
+        Assert.Equal(Maintenant.AddHours(-1), resultat.ReinitialiseParSupportLe);
+        Assert.True(resultat.DoitChangerMotDePasse);
+    }
+
+    [Fact]
     public async Task Handle_leve_CompteDesactiveException_si_le_compte_est_desactive()
     {
         var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
