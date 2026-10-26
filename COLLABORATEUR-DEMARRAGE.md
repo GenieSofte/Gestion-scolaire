@@ -675,6 +675,16 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-27** (`c58b30f`) — **boutons Retour et boutons inertes, dans ta zone** (demandé par Sidikou) : nouveau type
+  `Services/OrigineNavigation` (même principe que `OrigineBulletin`) ; `ContexteFicheEleve.Ouvrir(eleve, origine)` remplace
+  `ContexteFicheEleve.Prochain = …` pour **entrer** dans la fiche (liste, présences), `ContexteRecu.Ouvrir(id, origine)` pour le reçu,
+  `ContexteFicheClasse.Origine`. Fichiers touchés : `ClassesFiche*` (bouton retour enfin branché), `RecuViewModel/View`,
+  `ElevesFiche*`, `CertificatViewModel`, `PortailEleve*`, `PortailParentView`, `PresencesViewModel`, `FinancesViewModel`,
+  `DocumentsViewModel`, `ElevesListeViewModel`, `TableauDeBordEnseignantViewModel`. **Rebase avant de pousser.**
+  **Pour toi, carte scolaire** : `CarteScolaireViewModel.RetourFiche` a le même défaut que le certificat — il ne repose pas
+  l'élève, donc la fiche rouverte est vide. Il suffit de garder l'`EleveLigne` reçue et de faire `ContexteFicheEleve.Prochain =
+  eleve;` avant de naviguer (voir `CertificatViewModel.RetourFiche`). Je n'y ai pas touché, puisque tu travailles dessus.
+
 - **2026-10-26** (`2ccacf9`) — **conditions d'utilisation** : textes dans `src/GenieSoft.Client/GenieSoft.Client/Juridique/`
   (conditions + politique de confidentialité, inclus dans le programme), écran d'acceptation après la connexion, fenêtre de lecture
   depuis la connexion et Compte et sécurité. Nouvelle entité synchronisée `AcceptationConditions` (migration `AjoutAcceptationConditions`,

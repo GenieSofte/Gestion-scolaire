@@ -544,3 +544,11 @@ Les photos d'élèves sont de simples fichiers JPG/PNG dans le dossier `photos` 
 
 **Proposé, dans l'ordre** : chiffrer les fichiers avec la clé de la base locale ; synchroniser les fichiers avec le serveur ; corriger la politique en attendant.
 
+## Boutons Retour et boutons inertes — ✅ Corrigé (2026-10-27, commit `c58b30f`)
+
+Signalé par l'utilisateur : des boutons « Retour » sans effet ou menant à une autre page. Inventaire de toutes les destinations de navigation (aucune clé inconnue) et de tous les boutons sans commande.
+
+**Corrigé** : fiche classe (bouton retour inerte depuis l'origine) ; reçu (toujours vers la liste des élèves, même ouvert depuis Finances ou Documents) ; fiche élève (ouverte depuis Présences, retour vers la liste) ; certificat (« Retour à la fiche » ouvrait une fiche vide) ; portail élève (2 raccourcis d'emploi du temps inertes, branchés) ; portail parent (raccourci de reçu inerte, retiré). Mécanisme commun `OrigineNavigation`. Client.Tests 2650/2650.
+
+**Signalé, non corrigé** : carte scolaire, même défaut que le certificat (zone du collègue, en cours) ; fiche classe et portail parent affichent encore des valeurs de démonstration figées quand le contexte manque (« 3ème A », « 40 / 45 élèves », « 120 000 / 180 000 ») ; l'écran « États limites » (démonstration, hors navigation réelle) a des boutons inertes.
+
