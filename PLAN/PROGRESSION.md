@@ -535,3 +535,12 @@ Point 2 de la revue de sécurité du 2026-10-25. `FallbackPolicy` = utilisateur 
 **Mise en service** : redéployer l'Api (migration). **Nouvelle version du texte** = changer `DocumentsLegauxClient.VersionConditionsUtilisation` (et la date affichée) : tout le monde réaccepte à la connexion suivante.
 
 **Reste** : compléter les crochets et faire relire ; contrat établissement et convention de pilote (avec le nom de l'hébergeur et le pays) ; notice d'information des parents ; lettre à la HAPDP.
+
+## Photos et fichiers des élèves — ⏸ À traiter plus tard (constaté le 2026-10-26)
+
+Les photos d'élèves sont de simples fichiers JPG/PNG dans le dossier `photos` à côté de la base locale (dossier de l'application, sinon `%LOCALAPPDATA%\GenieSoft`). Seul leur nom est en base et synchronisé. Validation déjà correcte (5 Mo, vrai JPG/PNG, nom aléatoire, chemin piégé refusé).
+
+**Problèmes** : (1) fichiers non synchronisés, donc absents des autres postes et perdus avec l'ordinateur ; (2) non chiffrés, contrairement à la base, alors qu'il s'agit de photos d'enfants ; (3) la politique de confidentialité dit « copie chiffrée », ce qui est faux pour ces fichiers. À vérifier : même schéma pour les documents des élèves et les justificatifs de dépenses.
+
+**Proposé, dans l'ordre** : chiffrer les fichiers avec la clé de la base locale ; synchroniser les fichiers avec le serveur ; corriger la politique en attendant.
+
