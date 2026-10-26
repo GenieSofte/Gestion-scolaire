@@ -415,6 +415,9 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             classe.NiveauClasseId, classe.AnneeScolaireId,
             titulaireEnseignantId: null, titulaireNom: null, titulaireMatiereId: null, titulaireMatiere: null,
             effectifActuel: ligne.Effectif);
+        var enseignant = _enseignant;
+        ContexteFicheClasse.Origine = new OrigineNavigation(
+            "enseignants-tableau-de-bord", "Tableau de bord enseignant", () => ContexteTableauDeBordEnseignant.Prochain = enseignant);
         NavigationDemandee?.Invoke(this, "classes-fiche");
     }
 

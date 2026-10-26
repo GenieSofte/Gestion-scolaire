@@ -55,11 +55,12 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
     public partial string? ErreurChargement { get; set; }
 
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
-    [
-        new("Élèves", false),
-        new("Reçu", true),
-    ];
+    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+
+    /// <summary>Écran d'où le reçu a été ouvert (Documents, Finances, fiche élève) ; null = liste des élèves.</summary>
+    private readonly OrigineNavigation? _origine;
+
+    public string LibelleRetour => _origine?.LibelleRetour ?? "Retour à la liste des élèves";
 
     [ObservableProperty]
     public partial string EyebrowAffiche { get; set; } = string.Empty;
@@ -184,6 +185,9 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
 
         _recuId = ContexteRecu.Prochain;
         ContexteRecu.Prochain = null;
+        _origine = ContexteRecu.Origine;
+        ContexteRecu.Origine = null;
+        FilAriane = [new(_origine?.Libelle ?? "Élèves", false), new("Reçu", true)];
 
         _ = ChargerAsync();
     }
@@ -269,6 +273,12 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
+    /// <summary>Ramène à l'écran d'où le reçu a été ouvert (avant le 2026-10-27 : toujours la liste des élèves, même depuis
+    /// Finances ou Documents).</summary>
     [RelayCommand]
-    private void Retour() => NavigationDemandee?.Invoke(this, "eleves");
+    private void Retour()
+    {
+        _origine?.PreparerRetour?.Invoke();
+        NavigationDemandee?.Invoke(this, _origine?.Route ?? "eleves");
+    }
 }

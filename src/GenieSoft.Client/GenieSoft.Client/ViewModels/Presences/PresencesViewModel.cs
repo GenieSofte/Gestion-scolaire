@@ -997,8 +997,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void VoirFicheEleve(AbsenceLigne ligne)
     {
-        ContexteFicheEleve.Prochain = new EleveLigne(
-            ligne.Eleve.Id, ligne.Eleve.Prenom, ligne.Eleve.Nom, ligne.Eleve.NumeroMatricule, ligne.Eleve.Actif);
+        // Origine « Présences » : le retour de la fiche ramène ici, plus à la liste des élèves (2026-10-27).
+        ContexteFicheEleve.Ouvrir(
+            new EleveLigne(ligne.Eleve.Id, ligne.Eleve.Prenom, ligne.Eleve.Nom, ligne.Eleve.NumeroMatricule, ligne.Eleve.Actif),
+            new OrigineNavigation("presences", "Présences"));
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 }

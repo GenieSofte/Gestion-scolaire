@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Eleves;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Documents;
@@ -32,6 +33,9 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IEtablissementRepository _serviceEtablissement;
     private readonly Guid? _eleveId;
+
+    /// <summary>L'élève reçu de la fiche, rendu tel quel à la fiche au retour (sans lui, elle s'ouvrait vide).</summary>
+    private readonly EleveLigne? _eleve;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
@@ -58,7 +62,11 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
 
     /// <summary>"Retour à la fiche" : réel depuis le 2026-09-21, navigue vers la fiche du même élève.</summary>
     [RelayCommand]
-    private void RetourFiche() => NavigationDemandee?.Invoke(this, "eleves-fiche");
+    private void RetourFiche()
+    {
+        ContexteFicheEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
 
     // =====================================================================================================
     // Exporter et imprimer (RAPPORT.md §124) : même mécanisme que l'écran Bulletin (§117, §122)
@@ -137,6 +145,7 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
         var eleve = ContexteDocumentEleve.Prochain;
         ContexteDocumentEleve.Prochain = null;
         _eleveId = eleve?.Id;
+        _eleve = eleve;
 
         FilAriane = Ariane(eleve?.Nom);
         _ = ChargerAsync();

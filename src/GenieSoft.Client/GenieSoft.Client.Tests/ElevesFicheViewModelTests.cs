@@ -628,4 +628,81 @@ public class ElevesFicheViewModelTests
         }
         finally { FicheEleveFabrique.Nettoyer(); }
     }
+
+    // ---------- Retour vers l'écran d'origine (2026-10-27 : il ramenait toujours à la liste des élèves) ----------
+
+    private static ElevesFicheViewModel OuvrirFiche(GenieSoft.Client.Services.EleveApiDto dto) => new(
+        new FauxServiceFicheEleve { Eleve = dto }, new FauxEleveRepositoryFiche(), new FauxStatutEleveRepositoryFiche(), new FausseServicePhotoFiche(),
+        new FauxTuteurRepositoryFiche(), new FauxEleveTuteurRepositoryFiche(), new FauxPresenceRepositoryFiche(), () => Aujourdhui);
+
+    [Fact]
+    public async Task Ouverte_depuis_les_presences_la_fiche_y_ramene()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var dto = FicheEleveFabrique.Eleve();
+            ContexteFicheEleve.Ouvrir(FicheEleveFabrique.Ligne(dto), new OrigineNavigation("presences", "Présences"));
+            var vm = OuvrirFiche(dto);
+            await vm.ChargementInitial;
+            string? destination = null;
+            vm.NavigationDemandee += (_, cible) => destination = cible;
+
+            vm.RetourCommand.Execute(null);
+
+            Assert.Equal("presences", destination);
+            Assert.Equal("Retour à Présences", vm.LibelleRetour);
+            Assert.Equal("Présences", vm.FilAriane[0].Texte);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task L_origine_survit_a_un_aller_retour_par_le_certificat()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var dto = FicheEleveFabrique.Eleve();
+            var ligne = FicheEleveFabrique.Ligne(dto);
+            ContexteFicheEleve.Ouvrir(ligne, new OrigineNavigation("presences", "Présences"));
+            var premiere = OuvrirFiche(dto);
+            await premiere.ChargementInitial;
+            premiere.VoirCertificatCommand.Execute(null);
+            GenieSoft.Client.Services.ContexteDocumentEleve.Prochain = null;
+
+            // Le certificat rouvre la fiche en ne transmettant que l'élève.
+            ContexteFicheEleve.Prochain = ligne;
+            var seconde = OuvrirFiche(dto);
+            await seconde.ChargementInitial;
+            string? destination = null;
+            seconde.NavigationDemandee += (_, cible) => destination = cible;
+
+            seconde.RetourCommand.Execute(null);
+
+            Assert.Equal("presences", destination);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Depuis_la_liste_le_retour_reste_la_liste_des_eleves()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var dto = FicheEleveFabrique.Eleve();
+            ContexteFicheEleve.Ouvrir(FicheEleveFabrique.Ligne(dto), origine: null);
+            var vm = OuvrirFiche(dto);
+            await vm.ChargementInitial;
+            string? destination = null;
+            vm.NavigationDemandee += (_, cible) => destination = cible;
+
+            vm.RetourCommand.Execute(null);
+
+            Assert.Equal("eleves", destination);
+            Assert.Equal("Retour à la liste des élèves", vm.LibelleRetour);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
 }

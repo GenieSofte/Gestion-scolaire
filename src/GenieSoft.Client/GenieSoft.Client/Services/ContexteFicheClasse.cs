@@ -10,4 +10,7 @@ namespace GenieSoft.Client.Services;
 public static class ContexteFicheClasse
 {
     public static ClasseCarte? Prochain { get; set; }
+
+    /// <summary>Écran d'origine ; null = liste des classes.</summary>
+    public static OrigineNavigation? Origine { get; set; }
 }

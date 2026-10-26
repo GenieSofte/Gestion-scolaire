@@ -461,7 +461,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     private void OuvrirFicheComplete()
     {
         if (LigneConsultee is null) return;
-        ContexteFicheEleve.Prochain = LigneConsultee;
+        ContexteFicheEleve.Ouvrir(LigneConsultee, origine: null);
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 
@@ -473,7 +473,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void VoirLaFiche(EleveLigne ligne)
     {
-        ContexteFicheEleve.Prochain = ligne;
+        ContexteFicheEleve.Ouvrir(ligne, origine: null);
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 

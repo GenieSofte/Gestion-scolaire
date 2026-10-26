@@ -192,6 +192,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
         _eleve = ContexteFicheEleve.Prochain;
         ContexteFicheEleve.Prochain = null;
+        _origine = ContexteFicheEleve.PrendreOrigine(_eleve?.Id);
 
         NomAffiche = _eleve?.Nom ?? "Élève";
         InitialesAffichees = _eleve?.Initiales ?? "?";
@@ -306,7 +307,25 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     private Guid IdEleve => _eleve?.Id ?? Guid.Empty;
 
-    private IReadOnlyList<BreadcrumbItem> ConstruireFilAriane() => [new("Élèves", false), new(NomAffiche, true)];
+    private IReadOnlyList<BreadcrumbItem> ConstruireFilAriane() => [new(_origine?.Libelle ?? "Élèves", false), new(NomAffiche, true)];
+
+    /// <summary>Écran d'où la fiche a été ouverte (Présences…) ; null = liste des élèves. Gardée pendant un détour par le certificat,
+    /// la carte scolaire, les portails, le reçu ou le bulletin (<see cref="ContexteFicheEleve.ConserverOrigine"/>).</summary>
+    private readonly OrigineNavigation? _origine;
+
+    public string LibelleRetour => _origine?.LibelleRetour ?? "Retour à la liste des élèves";
+
+    /// <summary>Avant d'ouvrir un écran qui reviendra ensuite à cette fiche : met l'origine de côté pour la fiche rouverte.</summary>
+    private void ConserverOrigine()
+    {
+        if (_eleve is not null) ContexteFicheEleve.ConserverOrigine(_eleve.Id, _origine);
+    }
+
+    private void RevenirALOrigine()
+    {
+        _origine?.PreparerRetour?.Invoke();
+        NavigationDemandee?.Invoke(this, _origine?.Route ?? "eleves");
+    }
 
     // ====================================================================================================
     // Chargement
@@ -455,15 +474,16 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     /// <summary>Le code-behind y copie le texte dans le presse-papiers (la plateforme n'a rien à faire dans le ViewModel), puis rappelle <see cref="SignalerResultatCopie"/>.</summary>
     public event EventHandler<string>? CopieDemandee;
 
+    /// <summary>Ramène à l'écran d'où la fiche a été ouverte (avant le 2026-10-27 : toujours la liste des élèves).</summary>
     [RelayCommand]
-    private void Retour() => NavigationDemandee?.Invoke(this, "eleves");
+    private void Retour() => RevenirALOrigine();
 
     /// <summary>Clic sur « Élèves » du fil d'Ariane (jusqu'ici aucun abonnement : le lien était mort).</summary>
     public void SurMaillonFilAriane(BreadcrumbItem maillon)
     {
         if (!maillon.EstCourant)
         {
-            NavigationDemandee?.Invoke(this, "eleves");
+            RevenirALOrigine();
         }
     }
 
@@ -521,6 +541,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     {
         if (_eleve is null) return;
         ContexteDocumentEleve.Prochain = _eleve;
+        ConserverOrigine();
         NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
     }
 
@@ -529,6 +550,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     {
         if (_eleve is null) return;
         ContexteDocumentEleve.Prochain = _eleve;
+        ConserverOrigine();
         NavigationDemandee?.Invoke(this, "eleves-certificat");
     }
 
@@ -548,6 +570,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     {
         if (_eleve is null) return;
         ContextePortailEleve.Prochain = _eleve;
+        ConserverOrigine();
         NavigationDemandee?.Invoke(this, "eleves-portail-eleve");
     }
 
@@ -556,6 +579,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     {
         if (_eleve is null) return;
         ContextePortailEleve.Prochain = _eleve;
+        ConserverOrigine();
         NavigationDemandee?.Invoke(this, "eleves-portail-parent");
     }
 
@@ -563,7 +587,9 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     private void VoirRecu(Guid? recuId)
     {
         if (recuId is not { } id) return;
-        ContexteRecu.Prochain = id;
+        var eleve = _eleve;
+        ConserverOrigine();
+        ContexteRecu.Ouvrir(id, new OrigineNavigation("eleves-fiche", "Fiche élève", () => ContexteFicheEleve.Prochain = eleve));
         NavigationDemandee?.Invoke(this, "recu");
     }
 
@@ -574,6 +600,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         var eleve = _eleve;
         ContexteBulletin.Ouvrir((bulletinId, eleve.Id),
             new OrigineBulletin("eleves-fiche", "Fiche élève", () => ContexteFicheEleve.Prochain = eleve));
+        ConserverOrigine();
         NavigationDemandee?.Invoke(this, "bulletin");
     }
 

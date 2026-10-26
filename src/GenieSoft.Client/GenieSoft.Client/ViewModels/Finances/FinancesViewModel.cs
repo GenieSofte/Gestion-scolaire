@@ -956,7 +956,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private void VoirRecu(PaiementLigne ligne)
     {
         if (ligne.DernierRecuId is not { } recuId) return;
-        ContexteRecu.Prochain = recuId;
+        ContexteRecu.Ouvrir(recuId, new OrigineNavigation("finances", "Finances"));
         NavigationDemandee?.Invoke(this, "recu");
     }
 

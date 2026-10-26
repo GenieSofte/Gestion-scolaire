@@ -120,24 +120,8 @@
                                     DeltaVariante="success" />
               </Grid>
 
-              <!-- .portal-shortcut-grid (:69-78, 2 colonnes, gap:space-3). -->
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}">
-                <!-- Raccourci « Bulletin du Trimestre 1 — Encouragements » retiré (RAPPORT.md §114, H1) : texte figé et
-                     bouton inerte. Il reviendra, branché, au lot qui publiera réellement les bulletins aux familles. -->
-                <!-- Cible recu.html, pas encore construit — inerte. -->
-                <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="portal-shortcut">
-                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                    <Border Grid.Column="0" Width="36" Height="36"
-                            CornerRadius="{DynamicResource RadiusControl}"
-                            Background="{DynamicResource SageTintBrush}">
-                      <controls:Icon Data="{DynamicResource IconWallet}" Foreground="{DynamicResource Sage600Brush}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
-                      <TextBlock Classes="body" Text="Dernier reçu de paiement" />
-                    </StackPanel>
-                  </Grid>
-                </Button>
-              </Grid>
+              <!-- Raccourcis « Bulletin du Trimestre 1 » (RAPPORT.md §114, H1) et « Dernier reçu de paiement » (2026-10-27) retirés :
+                   boutons inertes, ce portail ne charge ni bulletin ni reçu. Ils reviendront, branchés, avec le portail des familles. -->
 
               <!-- "Alertes" (:80-86) : câblée sur le vrai compteur de
                    présences en attente de justification (câblage sur

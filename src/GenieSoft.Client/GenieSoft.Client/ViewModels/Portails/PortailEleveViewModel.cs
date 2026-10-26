@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -120,6 +121,8 @@ public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavig
             await Task.WhenAll(tacheInscriptions, tacheClasses, tacheNotes, tacheEvaluations, tacheMatieres, tachePresences);
 
             ClasseAffichee = CalculsPortail.ResoudreClasseAffichee(tacheInscriptions.Result, tacheClasses.Result, _eleve.Id);
+            _classeId = tacheInscriptions.Result.LastOrDefault(i => i.EleveId == _eleve.Id)?.ClasseId;
+            VoirEmploiDuTempsCommand.NotifyCanExecuteChanged();
 
             Notes.Clear();
             foreach (var ligne in CalculsPortail.ConstruireNotes(tacheNotes.Result, tacheEvaluations.Result, tacheMatieres.Result, _eleve.Id))
@@ -149,6 +152,21 @@ public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavig
     /// <summary>"Retour à la fiche" : transmet l'objet EleveLigne reçu TEL
     /// QUEL (jamais reconstruit — leçon retenue du défaut C2 de la revue
     /// finale du Tableau de bord Enseignant, voir la spec).</summary>
+    /// <summary>Classe de l'élève (dernière inscription), connue après le chargement : cible des raccourcis d'emploi du temps.</summary>
+    private Guid? _classeId;
+
+    /// <summary>« Emploi du temps complet » et « Semaine complète » : inertes tant que l'écran emploi du temps n'existait pas,
+    /// branchés le 2026-10-27 sur l'emploi du temps de la classe.</summary>
+    [RelayCommand(CanExecute = nameof(PeutVoirEmploiDuTemps))]
+    private void VoirEmploiDuTemps()
+    {
+        if (_classeId is not { } classeId) return;
+        ContexteEmploiDuTempsClasse.Prochain = (classeId, ClasseAffichee);
+        NavigationDemandee?.Invoke(this, "classes-emploi-du-temps");
+    }
+
+    private bool PeutVoirEmploiDuTemps() => _classeId is not null;
+
     [RelayCommand]
     private void RetourFiche()
     {

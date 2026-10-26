@@ -51,10 +51,10 @@
                      ConverterParameter="Space6" />
           </Grid.Margin>
 
-          <!-- Bouton retour (:85) : cible classes.html, hors périmètre
-               (navigation réelle différée) — inerte, même patron que les
-               fiches Élèves/Enseignants. -->
-          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
+          <!-- Bouton retour (:85) : longtemps inerte (navigation « différée » jamais branchée), branché le 2026-10-27 sur
+               l'écran d'origine (liste des classes, ou tableau de bord enseignant). -->
+          <Button Grid.Column="0" Classes="ghost icon" Command="{Binding RetourCommand}"
+                  ToolTip.Tip="{Binding LibelleRetour}" AutomationProperties.Name="{Binding LibelleRetour}">
             <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
           </Button>
 

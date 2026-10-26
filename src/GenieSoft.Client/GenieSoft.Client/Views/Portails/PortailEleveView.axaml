@@ -117,8 +117,8 @@
               <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}">
                 <!-- Raccourci « Bulletin du Trimestre 1 — Encouragements » retiré (RAPPORT.md §114, H1) : texte figé et
                      bouton inerte. Il reviendra, branché, au lot qui publiera réellement les bulletins aux familles. -->
-                <!-- Cible emploi-du-temps.html, pas encore construit — inerte. -->
-                <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="portal-shortcut">
+                <!-- Emploi du temps de la classe (inerte tant que l'écran n'existait pas ; branché le 2026-10-27). -->
+                <Button Grid.Column="0" Grid.ColumnSpan="2" Classes="portal-shortcut" Command="{Binding VoirEmploiDuTempsCommand}">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
                     <Border Grid.Column="0" Width="36" Height="36"
                             CornerRadius="{DynamicResource RadiusControl}"
@@ -350,7 +350,7 @@
                     <TextBlock Classes="xs" Text="Aujourd'hui · lundi" Margin="0,2,0,0" />
                   </StackPanel>
                   <!-- Cible emploi-du-temps.html, pas encore construit — inerte. -->
-                  <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center" Command="{Binding VoirEmploiDuTempsCommand}" />
                 </Grid>
 
                 <!-- .today-schedule-list (:149-166, margin-top:space-3). -->

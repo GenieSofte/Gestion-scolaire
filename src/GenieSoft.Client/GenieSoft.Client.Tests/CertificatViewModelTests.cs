@@ -190,6 +190,9 @@ public class CertificatViewModelTests
         vm.RetourFicheCommand.Execute(null);
 
         Assert.Equal("eleves-fiche", destination);
+        // La fiche doit recevoir l'élève : sans lui, elle s'ouvrait vide (« Élève », « ? », « — »), signalé le 2026-10-27.
+        Assert.Equal("Aminata Souleymane", ContexteFicheEleve.Prochain?.Nom);
+        ContexteFicheEleve.Prochain = null;
     });
 
     [AvaloniaFact]

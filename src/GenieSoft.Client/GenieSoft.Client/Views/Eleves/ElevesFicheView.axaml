@@ -111,7 +111,7 @@
         <Border Classes="card card-pad" IsVisible="{Binding AErreurIdentite}">
           <StackPanel Spacing="{DynamicResource Space4}">
             <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding ErreurIdentite}" />
-            <Button Classes="secondary" HorizontalAlignment="Left" Content="Retour à la liste des élèves" Command="{Binding RetourCommand}" />
+            <Button Classes="secondary" HorizontalAlignment="Left" Content="{Binding LibelleRetour}" Command="{Binding RetourCommand}" />
           </StackPanel>
         </Border>
 
@@ -120,7 +120,7 @@
           <!-- En-tête -->
           <Grid Classes="entete" Classes.compact="{Binding EstCompact}" ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto"
                 ColumnSpacing="{DynamicResource Space4}">
-            <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste" Command="{Binding RetourCommand}" VerticalAlignment="Center">
+            <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="{Binding LibelleRetour}" AutomationProperties.Name="{Binding LibelleRetour}" Command="{Binding RetourCommand}" VerticalAlignment="Center">
               <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
             </Button>
 

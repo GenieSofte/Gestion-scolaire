@@ -471,7 +471,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
         switch (ligne.Type)
         {
             case TypeDocument.Recu when ligne.RecuId is { } recuId:
-                ContexteRecu.Prochain = recuId;
+                ContexteRecu.Ouvrir(recuId, new OrigineNavigation("documents", "Documents"));
                 NavigationDemandee?.Invoke(this, "recu");
                 break;
             case TypeDocument.Bulletin when ligne.BulletinId is { } bulletinId:

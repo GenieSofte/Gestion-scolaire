@@ -43,9 +43,9 @@
           </controls:Breadcrumb.Margin>
         </controls:Breadcrumb>
 
-        <!-- .page-header : eyebrow réel ("Reçu émis le …"), « Retour » vers la liste des élèves (même limite assumée que
-             BulletinViewModel.Retour : ContexteFicheEleve attend un EleveLigne complet que cet écran n'a aucune raison de
-             reconstruire), « Exporter » (PDF ou Word) et « Imprimer » (le PDF s'ouvre dans le lecteur du système). -->
+        <!-- .page-header : eyebrow réel ("Reçu émis le …"), « Retour » vers l'écran d'où le reçu a été ouvert (Documents,
+             Finances ou fiche élève ; liste des élèves sinon), « Exporter » (PDF ou Word) et « Imprimer » (le PDF s'ouvre dans
+             le lecteur du système). -->
         <controls:PageHeader Title="Reçu de paiement">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -55,7 +55,7 @@
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
             <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
-              <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" />
+              <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" ToolTip.Tip="{Binding LibelleRetour}" />
               <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" ToolTip.Tip="Enregistrer ce reçu en PDF ou en Word">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />

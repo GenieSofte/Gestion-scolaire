@@ -365,4 +365,42 @@ public class ClassesFicheViewModelTests
             ContextePresencesClasse.Prochain = null;
         }
     }
+
+    // ---------- Bouton retour (2026-10-27 : il était inerte, sans commande) ----------
+
+    private static ClassesFicheViewModel CreerFicheClasse() => new(
+        new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+        new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+        new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository(), new FakePresenceRepository(), new DepotCreneauxFixe());
+
+    [Fact]
+    public void Le_bouton_retour_ramene_a_la_liste_des_classes_par_defaut()
+    {
+        ContexteFicheClasse.Origine = null;
+        var vm = CreerFicheClasse();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.RetourCommand.Execute(null);
+
+        Assert.Equal("classes", destination);
+        Assert.Equal("Retour à la liste des classes", vm.LibelleRetour);
+    }
+
+    [Fact]
+    public void Ouverte_depuis_le_tableau_de_bord_enseignant_la_fiche_y_ramene()
+    {
+        var contexteRepose = false;
+        ContexteFicheClasse.Origine = new OrigineNavigation("enseignants-tableau-de-bord", "Tableau de bord enseignant", () => contexteRepose = true);
+        var vm = CreerFicheClasse();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.RetourCommand.Execute(null);
+
+        Assert.Equal("enseignants-tableau-de-bord", destination);
+        Assert.True(contexteRepose);
+        Assert.Equal("Tableau de bord enseignant", vm.FilAriane[0].Texte);
+        Assert.Null(ContexteFicheClasse.Origine);
+    }
 }

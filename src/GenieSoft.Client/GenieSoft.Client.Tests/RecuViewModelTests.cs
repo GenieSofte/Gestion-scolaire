@@ -294,4 +294,51 @@ public class RecuViewModelTests
 
         Assert.NotNull(vm);
     }
+
+    // ---------- Retour vers l'écran d'origine (2026-10-27 : il ramenait toujours à la liste des élèves) ----------
+
+    [Fact]
+    public void Retour_ramene_a_l_ecran_d_ou_le_recu_a_ete_ouvert()
+    {
+        ContexteRecu.Ouvrir(IdRecu, new OrigineNavigation("finances", "Finances"));
+        var vm = CreerViewModel();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.RetourCommand.Execute(null);
+
+        Assert.Equal("finances", destination);
+        Assert.Equal("Retour à Finances", vm.LibelleRetour);
+        Assert.Equal("Finances", vm.FilAriane[0].Texte);
+        Assert.Null(ContexteRecu.Origine); // lu une seule fois
+    }
+
+    [Fact]
+    public void Depuis_la_fiche_eleve_le_retour_rouvre_la_fiche_du_meme_eleve()
+    {
+        var eleveRepris = false;
+        ContexteRecu.Ouvrir(IdRecu, new OrigineNavigation("eleves-fiche", "Fiche élève", () => eleveRepris = true));
+        var vm = CreerViewModel();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.RetourCommand.Execute(null);
+
+        Assert.Equal("eleves-fiche", destination);
+        Assert.True(eleveRepris);
+    }
+
+    [Fact]
+    public void Sans_origine_le_retour_reste_la_liste_des_eleves()
+    {
+        ContexteRecu.Ouvrir(IdRecu, origine: null);
+        var vm = CreerViewModel();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.RetourCommand.Execute(null);
+
+        Assert.Equal("eleves", destination);
+        Assert.Equal("Retour à la liste des élèves", vm.LibelleRetour);
+    }
 }

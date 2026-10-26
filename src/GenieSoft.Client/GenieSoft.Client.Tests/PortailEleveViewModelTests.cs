@@ -192,4 +192,52 @@ public class PortailEleveViewModelTests
             ContextePortailEleve.Prochain = null;
         }
     }
+
+    // ---------- Raccourcis « Emploi du temps complet » / « Semaine complète » (inertes jusqu'au 2026-10-27) ----------
+
+    [Fact]
+    public async Task Les_raccourcis_emploi_du_temps_ouvrent_celui_de_la_classe_de_l_eleve()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var eleve = new EleveLigne(EleveId, "Aminata", "Souleymane", "NE-LSA-2026-0107", true);
+            var inscriptions = new[] { new InscriptionApiDto(Guid.NewGuid(), EleveId, AnneeScolaireId, ClasseId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive) };
+            var classes = new[] { new ClasseApiDto(ClasseId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
+            var vm = CreerViewModel(eleve, inscriptions, classes);
+            await AttendreChargementAsync(vm);
+            string? destination = null;
+            vm.NavigationDemandee += (_, cible) => destination = cible;
+
+            Assert.True(vm.VoirEmploiDuTempsCommand.CanExecute(null));
+            vm.VoirEmploiDuTempsCommand.Execute(null);
+
+            Assert.Equal("classes-emploi-du-temps", destination);
+            Assert.Equal((ClasseId, "3ème A"), ContexteEmploiDuTempsClasse.Prochain);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContextePortailEleve.Prochain = null;
+            ContexteEmploiDuTempsClasse.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Sans_classe_connue_les_raccourcis_emploi_du_temps_restent_desactives()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel(new EleveLigne(EleveId, "Aminata", "Souleymane", "NE-LSA-2026-0107", true));
+            await AttendreChargementAsync(vm);
+
+            Assert.False(vm.VoirEmploiDuTempsCommand.CanExecute(null));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContextePortailEleve.Prochain = null;
+        }
+    }
 }

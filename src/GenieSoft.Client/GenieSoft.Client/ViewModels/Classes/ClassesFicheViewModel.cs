@@ -196,6 +196,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
 
         _classe = ContexteFicheClasse.Prochain;
         ContexteFicheClasse.Prochain = null;
+        _origine = ContexteFicheClasse.Origine;
+        ContexteFicheClasse.Origine = null;
 
         NomAffiche = _classe?.Nom ?? "3ème A";
         TypeAffiche = _classe?.TypeEnseignementLibelle ?? "Général";
@@ -209,7 +211,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
 
         FilAriane =
         [
-            new("Classes", false),
+            new(_origine?.Libelle ?? "Classes", false),
             new(NomAffiche, true),
         ];
 
@@ -363,6 +365,19 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     /// filtrés, Emploi du temps) sans passer par la liste — même contrat
     /// qu'IDemandeNavigation partout ailleurs dans ce projet.</summary>
     public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>Écran d'où la fiche a été ouverte (tableau de bord enseignant…) ; null = liste des classes.</summary>
+    private readonly OrigineNavigation? _origine;
+
+    public string LibelleRetour => _origine?.LibelleRetour ?? "Retour à la liste des classes";
+
+    /// <summary>Bouton retour de l'en-tête : il était inerte (aucune commande) jusqu'au 2026-10-27.</summary>
+    [RelayCommand]
+    private void Retour()
+    {
+        _origine?.PreparerRetour?.Invoke();
+        NavigationDemandee?.Invoke(this, _origine?.Route ?? "classes");
+    }
 
     /// <summary>"Voir les élèves" (menu "…") et "Voir tous les élèves" (carte
     /// "Élèves de la classe") : même navigation filtrée que
