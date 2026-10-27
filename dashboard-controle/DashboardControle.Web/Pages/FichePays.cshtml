@@ -10,7 +10,7 @@
         var id = $"Saisie_{nom}";
         <div class="champ @(erreur is null ? null : "champ-en-erreur")">
             <label for="@id">@libelle@(obligatoire ? " *" : null)</label>
-            <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="@max" placeholder="@exemple"
+            <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="@max" placeholder="@(exemple is null ? null : $"ex. {exemple}")"
                    aria-invalid="@(erreur is null ? "false" : "true")" aria-describedby="@(id)_note" />
             @if (erreur is not null)
             {
@@ -32,7 +32,9 @@
             <label for="@id">@libelle</label>
             <div class="champ-couleur">
                 <span class="pastille-couleur" style="@(valide ? $"background:{valeur!.Trim()}" : null)" aria-hidden="true"></span>
-                <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="7" placeholder="#RRGGBB"
+                <input type="color" class="selecteur-couleur" value="@(valide ? valeur!.Trim().ToLowerInvariant() : "#ffffff")"
+                       aria-label="Choisir la couleur : @libelle.ToLowerInvariant()" data-cible="@id" hidden />
+                <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="7" placeholder="ex. #0D7A3E" class="code-couleur"
                        aria-invalid="@(erreur is null ? "false" : "true")" aria-describedby="@(id)_note" />
             </div>
             @if (erreur is not null)
@@ -119,8 +121,8 @@ else
                             var erreurRegions = Model.Erreur("Regions");
                         }
                         <div class="champ champ-large @(erreurRegions is null ? null : "champ-en-erreur")">
-                            <label for="Saisie_Regions">Régions (@saisie.ListeRegions.Count / @ReglesFichePays.NombreRegionsMax)</label>
-                            <textarea id="Saisie_Regions" name="Saisie.Regions" rows="8" placeholder="Une région par ligne"
+                            <label for="Saisie_Regions">Régions (<span id="compte-regions">@saisie.ListeRegions.Count</span> / @ReglesFichePays.NombreRegionsMax)</label>
+                            <textarea id="Saisie_Regions" name="Saisie.Regions" rows="5" placeholder="ex. Agadez&#10;Diffa&#10;Dosso"
                                       aria-invalid="@(erreurRegions is null ? "false" : "true")" aria-describedby="Saisie_Regions_note">@saisie.Regions</textarea>
                             @if (erreurRegions is not null)
                             {
@@ -139,24 +141,18 @@ else
                 <h2 class="carte-entete">Aperçu de l'en-tête</h2>
                 <div class="carte-corps">
                     <div class="apercu-entete">
-                        <div class="apercu-filet" aria-hidden="true">
+                        <div class="apercu-filet" id="apercu-filet" aria-hidden="true">
                             @foreach (var couleur in Model.CouleursApercu)
                             {
                                 <span style="background:@couleur"></span>
                             }
                         </div>
-                        <p class="apercu-etat">@(string.IsNullOrWhiteSpace(saisie.IntituleEtat) ? "INTITULÉ DE L'ÉTAT" : saisie.IntituleEtat.Trim().ToUpperInvariant())</p>
-                        @if (!string.IsNullOrWhiteSpace(saisie.DeviseNationale))
-                        {
-                            <p class="apercu-devise">@saisie.DeviseNationale</p>
-                        }
-                        <p class="apercu-ministere">@(string.IsNullOrWhiteSpace(saisie.MinistereEducation) ? "Ministère de l'enseignement général" : saisie.MinistereEducation)</p>
-                        @if (!string.IsNullOrWhiteSpace(saisie.LibelleDirectionRegionale))
-                        {
-                            <p class="apercu-direction">@saisie.LibelleDirectionRegionale.Trim() / @(saisie.ListeRegions.FirstOrDefault() ?? "Région")</p>
-                        }
+                        <p class="apercu-etat" id="apercu-etat">@(string.IsNullOrWhiteSpace(saisie.IntituleEtat) ? "INTITULÉ DE L'ÉTAT" : saisie.IntituleEtat.Trim().ToUpperInvariant())</p>
+                        <p class="apercu-devise" id="apercu-devise" hidden="@string.IsNullOrWhiteSpace(saisie.DeviseNationale)">@saisie.DeviseNationale</p>
+                        <p class="apercu-ministere" id="apercu-ministere">@(string.IsNullOrWhiteSpace(saisie.MinistereEducation) ? "Ministère de l'enseignement général" : saisie.MinistereEducation)</p>
+                        <p class="apercu-direction" id="apercu-direction" hidden="@string.IsNullOrWhiteSpace(saisie.LibelleDirectionRegionale)">@(saisie.LibelleDirectionRegionale?.Trim()) / @(saisie.ListeRegions.FirstOrDefault() ?? "Région")</p>
                     </div>
-                    <p class="aide-champ">Aperçu mis à jour à l'enregistrement. Chaque école peut ensuite ajuster ses propres mentions dans Paramètres › Identité.</p>
+                    <p class="aide-champ">L'aperçu suit la saisie. Chaque école peut ensuite ajuster ses propres mentions dans Paramètres › Identité.</p>
                 </div>
             </aside>
         </div>
@@ -166,4 +162,49 @@ else
             <button type="submit" class="bouton-primaire">@(Model.EstModification ? "Enregistrer la fiche" : "Ajouter le pays")</button>
         </div>
     </form>
+}
+
+@section Scripts {
+    <script>
+        // Aperçu vivant et sélecteurs de couleur. Sans script, la page reste complète : saisie du code couleur, aperçu à l'enregistrement.
+        // Le texte saisi n'est jamais injecté comme HTML (textContent) ; une couleur n'entre dans un style qu'au format #RRGGBB.
+        (() => {
+            const formulaire = document.querySelector("form.fiche-pays");
+            if (!formulaire) return;
+            const valeur = nom => (document.getElementById("Saisie_" + nom)?.value ?? "").trim();
+            const couleurValide = c => /^#[0-9A-Fa-f]{6}$/.test(c);
+
+            for (const selecteur of formulaire.querySelectorAll(".selecteur-couleur")) {
+                const code = document.getElementById(selecteur.dataset.cible);
+                selecteur.previousElementSibling.hidden = true;
+                selecteur.hidden = false;
+                selecteur.addEventListener("input", () => { code.value = selecteur.value.toUpperCase(); actualiser(); });
+                code.addEventListener("input", () => { if (couleurValide(code.value.trim())) selecteur.value = code.value.trim().toLowerCase(); });
+            }
+
+            const texte = (id, contenu, masquer) => {
+                const element = document.getElementById(id);
+                element.textContent = contenu;
+                if (masquer !== undefined) element.hidden = masquer;
+            };
+
+            function actualiser() {
+                texte("apercu-etat", (valeur("IntituleEtat") || "Intitulé de l'État").toLocaleUpperCase("fr-FR"));
+                texte("apercu-devise", valeur("DeviseNationale"), !valeur("DeviseNationale"));
+                texte("apercu-ministere", valeur("MinistereEducation") || "Ministère de l'enseignement général");
+                const regions = valeur("Regions").split("\n").map(r => r.trim()).filter(r => r);
+                const region = regions[0] || "Région";
+                document.getElementById("compte-regions").textContent = regions.length;
+                texte("apercu-direction", valeur("LibelleDirectionRegionale") + " / " + region, !valeur("LibelleDirectionRegionale"));
+                const filet = document.getElementById("apercu-filet");
+                filet.replaceChildren(...["Couleur1", "Couleur2", "Couleur3"].map(valeur).filter(couleurValide).map(c => {
+                    const bande = document.createElement("span");
+                    bande.style.background = c;
+                    return bande;
+                }));
+            }
+
+            formulaire.addEventListener("input", actualiser);
+        })();
+    </script>
 }

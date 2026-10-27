@@ -679,6 +679,14 @@ h2.carte-entete {
     line-height: 1.5;
 }
 
+/* Les exemples ne doivent jamais passer pour des valeurs saisies : plus pâles, en italique, préfixés « ex. ». */
+.champ input::placeholder,
+.champ textarea::placeholder {
+    color: #94a3b8;
+    font-style: italic;
+    opacity: 1;
+}
+
 .champ input:focus,
 .champ textarea:focus {
     outline: none;
@@ -719,6 +727,31 @@ h2.carte-entete {
     border-radius: 8px;
     border: 1px solid var(--couleur-bordure);
     background: repeating-linear-gradient(45deg, #f1f5f9 0 6px, #ffffff 6px 12px);
+}
+
+/* Sélecteur de couleur natif, révélé par le script : un carré cliquable de la taille de la pastille. */
+.champ .selecteur-couleur {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    padding: 3px;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.champ .selecteur-couleur::-webkit-color-swatch-wrapper { padding: 0; }
+.champ .selecteur-couleur::-webkit-color-swatch { border: none; border-radius: 5px; }
+.champ .selecteur-couleur::-moz-color-swatch { border: none; border-radius: 5px; }
+
+.champ .code-couleur {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    text-transform: uppercase;
+}
+
+.champ .code-couleur::placeholder {
+    text-transform: none;
 }
 
 .apercu-entete {
@@ -771,11 +804,19 @@ h2.carte-entete {
     color: var(--couleur-accent);
 }
 
+/* Toujours visible en bas de l'écran : la fiche est longue, le bouton d'enregistrement ne doit pas se chercher. */
 .barre-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     flex-wrap: wrap;
+    margin-top: 24px;
+    padding: 14px 0 16px;
+    border-top: 1px solid var(--couleur-bordure);
+    background: #f1f5f9; /* même fond que la page (body) */
 }
 
 .barre-actions .bouton-primaire {
@@ -811,9 +852,9 @@ h2.carte-entete {
         grid-template-columns: minmax(0, 1fr);
     }
 
+    /* Sur un écran étroit, l'aperçu vient après la saisie : avant, il ne montrerait que des textes génériques. */
     .fiche-pays-apercu {
         position: static;
-        order: -1;
     }
 }
 
