@@ -46,6 +46,18 @@ public sealed class ChangementSortant
 
     public DateTime? DateQuarantaine { get; private set; }
 
+    /// <summary>Rejet qui ne dit rien de la donnée (serveur pas encore à jour, jeton d'une autre personne — voir
+    /// MotifsRejetSynchronisation) : le motif est gardé pour le diagnostic, sans compter de tentative ni mettre en quarantaine.</summary>
+    public void EnregistrerRefusTemporaire(string motif) => DerniereErreur = motif;
+
+    /// <summary>Remet en file une ligne mise en quarantaine pour un rejet temporaire, avant que ce cas soit reconnu (2026-10-27).</summary>
+    public void RemettreEnFile()
+    {
+        NbTentatives = 0;
+        EnQuarantaine = false;
+        DateQuarantaine = null;
+    }
+
     /// <summary>
     /// Enregistre un rejet ; à <paramref name="maxTentatives"/> tentatives
     /// (ou plus), le changement passe en quarantaine.

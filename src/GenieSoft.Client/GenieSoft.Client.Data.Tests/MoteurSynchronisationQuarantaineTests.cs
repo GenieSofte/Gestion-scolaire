@@ -441,6 +441,75 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         Assert.Single(serveur.Pushes);
     }
 
+    // Anomalies signalées le 2026-10-27 : photos et cartes rejetées par un serveur pas encore redéployé, et acceptations des conditions
+    // poussées avec le jeton d'une autre personne — toutes parties en quarantaine pour de bon alors que la donnée était juste.
+
+    private static ChangementSortant Acceptation(Guid utilisateurId) =>
+        new("acceptationconditions", Guid.NewGuid(), "Creation", $$"""{"UtilisateurId":"{{utilisateurId}}"}""", "{}", DateTime.UtcNow);
+
+    [Fact]
+    public async Task L_acceptation_d_une_autre_personne_attend_que_son_titulaire_synchronise()
+    {
+        var contexte = CreerBase();
+        var connecte = Guid.NewGuid();
+        var sienne = Acceptation(connecte);
+        var celleDUnCollegue = Acceptation(Guid.NewGuid());
+        contexte.ChangementsSortants.AddRange(sienne, celleDUnCollegue);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(
+            Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken, utilisateurConnecte: connecte);
+
+        Assert.Equal([sienne.Id], serveur.Pushes.Single().Changements.Select(c => c.IdChangementClient));
+        var enAttente = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == celleDUnCollegue.Id, TestContext.Current.CancellationToken);
+        Assert.False(enAttente.EstEnvoye);
+        Assert.Equal(0, enAttente.NbTentatives);
+    }
+
+    [Fact]
+    public async Task Une_table_que_le_serveur_ne_connait_pas_encore_ne_met_jamais_la_ligne_en_quarantaine()
+    {
+        var contexte = CreerBase();
+        var photo = new ChangementSortant("photoeleve", Guid.NewGuid(), "Creation", "{}", "{}", DateTime.UtcNow);
+        contexte.ChangementsSortants.Add(photo);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((photo.Id, "Rejete", "Synchronisation de la table 'photoeleve' non supportée.")) };
+        var moteur = new MoteurSynchronisation(contexte);
+
+        for (var i = 0; i < MoteurSynchronisation.MaxTentatives + 1; i++)
+            await moteur.SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == photo.Id, TestContext.Current.CancellationToken);
+        Assert.False(relue.EnQuarantaine);
+        Assert.False(relue.EstEnvoye);
+        Assert.Equal("Synchronisation de la table 'photoeleve' non supportée.", relue.DerniereErreur);
+        Assert.Equal(MoteurSynchronisation.MaxTentatives + 1, serveur.Pushes.Count);
+    }
+
+    [Theory]
+    [InlineData("Synchronisation de la table 'cartescolaire' non supportée.")]
+    [InlineData("Chacun ne peut enregistrer que sa propre acceptation des conditions d'utilisation.")]
+    public async Task Une_ligne_deja_en_quarantaine_pour_un_rejet_temporaire_repart_au_cycle_suivant(string motif)
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        for (var i = 0; i < MoteurSynchronisation.MaxTentatives; i++) ligne.EnregistrerRejet(motif, MoteurSynchronisation.MaxTentatives);
+        var vraieErreur = Ligne();
+        for (var i = 0; i < MoteurSynchronisation.MaxTentatives; i++) vraieErreur.EnregistrerRejet("doublon", MoteurSynchronisation.MaxTentatives);
+        contexte.ChangementsSortants.AddRange(ligne, vraieErreur);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal([ligne.Id], serveur.Pushes.Single().Changements.Select(c => c.IdChangementClient));
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.True(relue.EstEnvoye);
+        Assert.False(relue.EnQuarantaine);
+        Assert.True((await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == vraieErreur.Id, TestContext.Current.CancellationToken)).EnQuarantaine);
+    }
+
     private sealed class ServeurFactice403BookkeepingSeulement : HttpMessageHandler
     {
         public List<PousserChangementsRequeteDto> Pushes { get; } = new();

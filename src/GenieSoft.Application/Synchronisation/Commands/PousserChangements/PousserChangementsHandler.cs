@@ -390,7 +390,7 @@ public sealed class PousserChangementsHandler
         PousserChangementsCommand request, ChangementEntrantDto changement, CancellationToken ct)
     {
         var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
-            ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
+            ?? throw new NotSupportedException(MotifsRejetSynchronisation.TableNonSupportee(changement.NomTable));
 
         // Corrige C1 résiduel (2e revue finale du 2026-10-13) : la table appareil est
         // gérée à 100% par le serveur (identité ET licence), via les seuls handlers dédiés
@@ -555,7 +555,7 @@ public sealed class PousserChangementsHandler
             || !elementUtilisateur.TryGetGuid(out var utilisateurLigne)
             || utilisateurLigne != utilisateurQuiPousse)
         {
-            throw new DomainException("Chacun ne peut enregistrer que sa propre acceptation des conditions d'utilisation.");
+            throw new DomainException(MotifsRejetSynchronisation.AcceptationDUnAutreUtilisateur);
         }
 
         var document = LireTexte(changement.Champs, nameof(AcceptationConditions.Document));

@@ -20,4 +20,11 @@ public sealed class GestionnaireSessionLocale
 
     public Task<SessionAuthentificationLocale?> ObtenirAsync(CancellationToken ct) =>
         _contexte.SessionsAuthentificationLocale.SingleOrDefaultAsync(ct);
+
+    /// <summary>Retire le jeton gardé (déconnexion) : la synchronisation ne doit jamais repartir avec le jeton d'un compte qui n'est plus là.</summary>
+    public void Effacer()
+    {
+        _contexte.SessionsAuthentificationLocale.RemoveRange(_contexte.SessionsAuthentificationLocale.ToList());
+        _contexte.SaveChanges();
+    }
 }

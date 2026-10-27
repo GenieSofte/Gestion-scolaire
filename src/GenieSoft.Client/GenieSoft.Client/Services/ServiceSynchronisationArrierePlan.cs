@@ -41,6 +41,13 @@ public sealed class ServiceSynchronisationArrierePlan
     /// de proposer une action "Se reconnecter" plutôt qu'un diagnostic réseau trompeur.</summary>
     public bool DerniereErreurEstSessionExpiree { get; private set; }
 
+    public const string MessageConnexionHorsLigne =
+        "Vous êtes connecté hors ligne : reconnectez-vous avec le serveur joignable pour envoyer vos modifications.";
+
+    /// <summary>Vrai si le jeton gardé sur ce poste est celui de la personne connectée — seule condition pour synchroniser avec lui.</summary>
+    public static bool JetonAppartientAuConnecte(Guid titulaireDuJeton, Guid? utilisateurConnecte) =>
+        utilisateurConnecte is { } connecte && connecte == titulaireDuJeton;
+
     public ServiceSynchronisationArrierePlan(TimeSpan intervalle)
     {
         _intervalle = intervalle;
@@ -129,6 +136,17 @@ public sealed class ServiceSynchronisationArrierePlan
                 return;
             }
 
+            if (!JetonAppartientAuConnecte(session.UtilisateurId, SessionUtilisateur.UtilisateurId))
+            {
+                // Connexion hors ligne (2026-10-27) : elle ne renouvelle pas le jeton gardé, qui peut être celui du compte précédent sur
+                // ce poste. Synchroniser avec lui enverrait les changements de la personne connectée sous l'identité et les droits d'une
+                // autre — d'où les acceptations des conditions refusées par le serveur. On attend une connexion en ligne.
+                DerniereErreur = MessageConnexionHorsLigne;
+                DerniereErreurEstSessionExpiree = true;
+                EtatSynchronisation.EnregistrerEchec();
+                return;
+            }
+
             using var client = new HttpClient { BaseAddress = new Uri(ConfigurationClient.Actuelle.ApiBaseUrl) };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Jeton);
 
@@ -138,7 +156,7 @@ public sealed class ServiceSynchronisationArrierePlan
             }
 
             var moteur = new MoteurSynchronisation(contexte);
-            var resultat = await moteur.SynchroniserAsync(_appareilId, client, _curseurActuel, ct);
+            var resultat = await moteur.SynchroniserAsync(_appareilId, client, _curseurActuel, ct, session.UtilisateurId);
             await StockageCurseur.EcrireAsync(contexte, resultat.NouveauCurseur, ct);
             _curseurActuel = Math.Max(_curseurActuel, resultat.NouveauCurseur);
             DernierResultat = resultat;

@@ -96,11 +96,31 @@ public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
         {
             var resultat = await reponse.Content.ReadFromJsonAsync<ChangerMotDePasseResultat>(cancellationToken: ct);
             if (resultat is { Token.Length: > 0 })
+            {
                 SessionUtilisateur.RemplacerJeton(resultat.Token);
+                await MettreAJourJetonGardeAsync(resultat.Token, ct);
+            }
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException)
         {
             // Corps illisible : le mot de passe est bien changé (réponse de succès), seul le nouveau jeton manque.
+        }
+    }
+
+    /// <summary>La synchronisation lit le jeton gardé dans la base locale, pas celui de la session : sans cette copie (2026-10-27), elle
+    /// continuait avec l'ancien jeton, révoqué par le changement de mot de passe, et échouait jusqu'à la connexion suivante.</summary>
+    private static async Task MettreAJourJetonGardeAsync(string jeton, CancellationToken ct)
+    {
+        if (SessionUtilisateur.UtilisateurId is not { } utilisateurId) return;
+        try
+        {
+            await using var contexte = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            await new GenieSoft.Client.Data.GestionnaireSessionLocale(contexte)
+                .EnregistrerAsync(jeton, Configuration.ConfigurationClient.Actuelle.EtablissementId, utilisateurId, ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Même règle qu'à la connexion : le mot de passe est changé, la synchronisation reprendra à la prochaine connexion en ligne.
         }
     }
 

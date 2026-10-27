@@ -22,7 +22,7 @@ public static class ServiceDeconnexion
             texteConfirmer: "Se déconnecter",
             destructif: true);
 
-    /// <summary>Arrête la synchronisation, efface la session mémorisée sur le disque puis la session en mémoire. Sans confirmation.</summary>
+    /// <summary>Arrête la synchronisation, efface le jeton gardé pour elle, la session mémorisée sur le disque puis la session en mémoire. Sans confirmation.</summary>
     public static void Nettoyer()
     {
         try
@@ -33,6 +33,16 @@ public static class ServiceDeconnexion
         catch
         {
             // DI parfois indisponible (galerie de démonstration) : la déconnexion elle-même ne doit jamais en dépendre.
+        }
+
+        try
+        {
+            using var contexte = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            new GenieSoft.Client.Data.GestionnaireSessionLocale(contexte).Effacer();
+        }
+        catch
+        {
+            // Base locale indisponible : la synchronisation refuse de toute façon un jeton qui n'est pas celui de la personne connectée.
         }
 
         new ServiceSessionPersistante().Effacer();

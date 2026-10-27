@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,10 @@ public sealed class MoteurSynchronisation
         _registre = new RegistreEntitesSynchronisablesEf(contexte);
     }
 
-    public async Task<ResultatSynchronisation> SynchroniserAsync(Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct)
+    /// <param name="utilisateurConnecte">Titulaire du jeton de <paramref name="client"/> : une acceptation des conditions d'une autre personne
+    /// reste en file jusqu'à ce que celle-ci synchronise (le serveur la refuserait). Null : aucun filtre.</param>
+    public async Task<ResultatSynchronisation> SynchroniserAsync(
+        Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct, Guid? utilisateurConnecte = null)
     {
         // Bookkeeping pour le dashboard de contrôle séparé (RAPPORT.md §84/85) : enregistrement de
         // l'appareil (idempotent côté serveur, voir CreerAppareilHandler) et ouverture d'un journal
@@ -52,7 +56,7 @@ public sealed class MoteurSynchronisation
             // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
             try
             {
-                (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
+                (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, utilisateurConnecte, ct);
             }
             catch (HttpRequestException ex)
             {
@@ -173,8 +177,18 @@ public sealed class MoteurSynchronisation
         }
     }
 
-    private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(
+        Guid appareilId, HttpClient client, Guid? utilisateurConnecte, CancellationToken ct)
     {
+        // Avant le 2026-10-27, un rejet temporaire (serveur pas encore redéployé, jeton d'une autre personne) comptait comme une erreur
+        // de la donnée : ces lignes sont parties en quarantaine pour de bon. Elles repartent ; les nouvelles n'y vont plus.
+        var bloqueesATort = await _contexte.ChangementsSortants
+            .Where(c => c.EnQuarantaine && !c.EstEnvoye && c.DerniereErreur != null)
+            .ToListAsync(ct);
+        var aRemettre = bloqueesATort.Where(c => MotifsRejetSynchronisation.EstTemporaire(c.DerniereErreur)).ToList();
+        foreach (var ligne in aRemettre) ligne.RemettreEnFile();
+        if (aRemettre.Count > 0) await _contexte.SaveChangesAsync(ct);
+
         // Tri en deux passes : d'abord chronologique (date d'enregistrement), puis par
         // ordre de dépendance entre tables (EntitesSynchronisables.ObtenirOrdre) — un tri
         // stable préserve l'ordre chronologique au sein d'une même table. Nécessaire car
@@ -186,6 +200,7 @@ public sealed class MoteurSynchronisation
             .OrderBy(c => c.DateEnregistrement)
             .ToListAsync(ct))
             .OrderBy(c => EntitesSynchronisables.ObtenirOrdre(c.NomTable))
+            .Where(c => utilisateurConnecte is null || !EstAcceptationDUnAutre(c, utilisateurConnecte.Value))
             .ToList();
         var envoyesAvecSucces = 0;
         var conflits = 0;
@@ -215,6 +230,13 @@ public sealed class MoteurSynchronisation
             var rejet = groupe.FirstOrDefault(r => r.Statut == "Rejete");
             var resultat = rejet ?? groupe.First();
 
+            if (rejet is not null && MotifsRejetSynchronisation.EstTemporaire(rejet.Motif))
+            {
+                ligne.EnregistrerRefusTemporaire(rejet.Motif!);
+                rejetes++;
+                continue;
+            }
+
             if (rejet is not null)
             {
                 ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
@@ -228,6 +250,25 @@ public sealed class MoteurSynchronisation
 
         await _contexte.SaveChangesAsync(ct);
         return (envoyesAvecSucces, conflits, rejetes);
+    }
+
+    private const string TableAcceptationConditions = "acceptationconditions";
+
+    private static bool EstAcceptationDUnAutre(ChangementSortant ligne, Guid utilisateurConnecte)
+    {
+        if (ligne.NomTable != TableAcceptationConditions) return false;
+        try
+        {
+            using var champs = JsonDocument.Parse(ligne.ChampsJson);
+            return !(champs.RootElement.TryGetProperty(nameof(AcceptationConditions.UtilisateurId), out var auteur)
+                     && auteur.ValueKind == JsonValueKind.String
+                     && auteur.TryGetGuid(out var id)
+                     && id == utilisateurConnecte);
+        }
+        catch (JsonException)
+        {
+            return false;   // illisible : envoyée telle quelle, le serveur tranchera
+        }
     }
 
     /// <summary>Applique les changements reçus en un lot ; si le lot échoue, reprend élément par élément et ignore les éléments fautifs.</summary>

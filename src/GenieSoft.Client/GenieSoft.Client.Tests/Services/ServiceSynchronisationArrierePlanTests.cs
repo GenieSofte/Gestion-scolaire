@@ -112,4 +112,27 @@ public class ServiceSynchronisationArrierePlanTests
             EtatSynchronisation.Reinitialiser();
         }
     }
+
+    // La synchronisation ne part qu'avec le jeton de la personne connectée (2026-10-27) : après une connexion hors ligne, le jeton gardé
+    // sur le poste pouvait être celui du compte précédent, et les changements partaient sous son identité.
+
+    [Fact]
+    public void Le_jeton_de_la_personne_connectee_sert_a_synchroniser()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(ServiceSynchronisationArrierePlan.JetonAppartientAuConnecte(id, id));
+    }
+
+    [Fact]
+    public void Le_jeton_d_un_autre_compte_ne_sert_pas()
+    {
+        Assert.False(ServiceSynchronisationArrierePlan.JetonAppartientAuConnecte(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Sans_personne_connectee_aucun_jeton_ne_sert()
+    {
+        Assert.False(ServiceSynchronisationArrierePlan.JetonAppartientAuConnecte(Guid.NewGuid(), null));
+    }
 }

@@ -67,6 +67,28 @@ public class GestionnaireSessionLocaleTests
         }
     }
 
+    /// <summary>La déconnexion efface le jeton gardé (2026-10-27) : sinon la personne suivante, connectée hors ligne, synchronisait ses
+    /// changements avec le jeton du compte précédent.</summary>
+    [Fact]
+    public async Task Effacer_retire_la_session_mise_en_cache()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var gestionnaire = new GestionnaireSessionLocale(contexte);
+            await gestionnaire.EnregistrerAsync(JetonDeTest, Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+            gestionnaire.Effacer();
+
+            Assert.Null(await gestionnaire.ObtenirAsync(TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
     [Fact]
     public async Task ObtenirAsync_retourne_null_si_aucune_session_en_cache()
     {
