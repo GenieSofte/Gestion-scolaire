@@ -9,7 +9,9 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Enums;
 
 using GenieSoft.Client.Composition;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,17 +32,13 @@ public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 /// Bulletins publiés (GET /api/bulletins, filtrés sur Statut == Publie — un
 /// brouillon n'est pas encore un document), et Documents générés
 /// (GET /api/documents-generes, nouveau ServiceDocumentsGeneres) pour les
-/// certificats/cartes scolaires. "Générer un document" ouvre une
-/// modale qui enregistre réellement l'évènement (POST /api/documents-generes)
-/// puis, comme l'endpoint ne produit aucun fichier (CheminFichier n'est
-/// jamais renseigné côté serveur), "Télécharger" reconstruit un vrai fichier
-/// texte à la demande à partir des données réelles de l'élève — même
-/// séparation StorageProvider que FinancesView (voir le code-behind).
+/// certificats. "Générer un document" ouvre une modale qui enregistre
+/// réellement l'évènement (POST /api/documents-generes) ; le certificat
+/// s'exporte en PDF ou en Word, ou s'imprime (RAPPORT.md §124).
 ///
-/// "Voir" (Bulletin/Reçu) navigue vers les écrans de consultation réels déjà
-/// branchés ; aucun bouton "Imprimer" nulle part (aucune capacité PDF/
-/// impression réelle n'existe dans ce projet, même politique que partout
-/// ailleurs dans ce chantier).
+/// Le registre des cartes scolaires (RAPPORT.md §127.6-D, lot 3) y figure
+/// aussi, filtre « Cartes scolaires » : chaque carte, valable, remplacée ou
+/// perdue. "Voir" (Bulletin, Reçu, Carte) navigue vers l'écran réel.
 /// </summary>
 public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISuiviExportBulletins
 {
@@ -58,6 +56,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IDocumentGenereRepository _serviceDocumentsGeneres;
     private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IServiceCartesScolaires _serviceCartes;
 
     private static readonly Dictionary<string, TypeDocument> _typesGeneresConnus = new()
     {
@@ -77,6 +76,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
     private Dictionary<Guid, PeriodeNotationApiDto> _periodesParId = [];
     private Dictionary<Guid, AnneeScolaireApiDto> _anneesParId = [];
     private IReadOnlyList<DocumentGenereApiDto> _documentsGeneres = [];
+    private IReadOnlyList<CarteScolaireLigne> _cartes = [];
     private List<DocumentLigne> _lignesCompletes = [];
 
     private string _colonneTri = "date";
@@ -194,7 +194,8 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>())
     {
     }
 
@@ -202,7 +203,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
         IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
         IRecuRepository serviceRecus, IBulletinRepository serviceBulletins, IPeriodeNotationRepository servicePeriodes,
         IAnneeScolaireRepository serviceAnneesScolaires, IDocumentGenereRepository serviceDocumentsGeneres,
-        IEtablissementRepository serviceEtablissement)
+        IEtablissementRepository serviceEtablissement, IServiceCartesScolaires serviceCartes)
     {
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
@@ -213,6 +214,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceDocumentsGeneres = serviceDocumentsGeneres;
         _serviceEtablissement = serviceEtablissement;
+        _serviceCartes = serviceCartes;
 
         _ = ChargerDonneesInitialesAsync();
     }
@@ -242,9 +244,10 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
             var tachePeriodes = _servicePeriodes.ObtenirPeriodesNotationAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tacheDocumentsGeneres = _serviceDocumentsGeneres.ObtenirDocumentsGeneresAsync(ct);
+            var tacheCartes = _serviceCartes.ObtenirCartesAsync(ct);
             await Task.WhenAll(
                 tacheEleves, tacheClasses, tacheInscriptions, tacheRecus, tacheBulletins,
-                tachePeriodes, tacheAnnees, tacheDocumentsGeneres);
+                tachePeriodes, tacheAnnees, tacheDocumentsGeneres, tacheCartes);
 
             _eleves = tacheEleves.Result;
             _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
@@ -254,6 +257,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
             _periodesParId = tachePeriodes.Result.ToDictionary(p => p.Id);
             _anneesParId = tacheAnnees.Result.ToDictionary(a => a.Id);
             _documentsGeneres = tacheDocumentsGeneres.Result;
+            _cartes = tacheCartes.Result;
 
             RafraichirLignes();
         }
@@ -313,6 +317,24 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
             lignes.Add(new DocumentLigne(
                 document.Id, document.EleveId, null, null, titre, initiales, type,
                 nomEleve, matricule, classe, document.GenereLe, FormaterDate(document.GenereLe)));
+        }
+
+        // Le registre des cartes scolaires (RAPPORT.md §127.6-D, lot 3) : chaque carte, valable ou non, avec la classe de son année.
+        foreach (var carte in _cartes)
+        {
+            var (nomEleve, matricule, _) = ResoudreEleve(carte.EleveId);
+            var inscription = _inscriptions.FirstOrDefault(i => i.EleveId == carte.EleveId && i.AnneeScolaireId == carte.AnneeScolaireId);
+            var classe = inscription is not null ? _classesParId.GetValueOrDefault(inscription.ClasseId)?.Nom ?? "—" : "—";
+            var statut = carte.Statut switch
+            {
+                StatutCarteScolaire.Valable => "Valable",
+                StatutCarteScolaire.Perdue => "Perdue",
+                _ => "Remplacée",
+            };
+            lignes.Add(new DocumentLigne(
+                carte.Id, carte.EleveId, null, null, $"Carte n° {carte.Numero} · {statut}", "CA", TypeDocument.CarteScolaire,
+                nomEleve, matricule, classe, carte.EmiseLe, FormaterDate(carte.EmiseLe.ToLocalTime()),
+                carte.EmisePar is { } par ? $"Établie par {par}" : null, estRegistreCarte: true));
         }
 
         foreach (var ligne in lignes)
@@ -462,9 +484,8 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
         }
     }
 
-    /// <summary>"Voir" (Bulletin/Reçu uniquement, voir DocumentLigne.EstConsultable) :
-    /// pose le contexte de navigation attendu par RecuViewModel/BulletinViewModel
-    /// puis navigue.</summary>
+    /// <summary>"Voir" (voir DocumentLigne.EstConsultable) : pose le contexte de navigation attendu par RecuViewModel, BulletinViewModel ou
+    /// CarteScolaireViewModel, puis navigue.</summary>
     [RelayCommand]
     private void Voir(DocumentLigne ligne)
     {
@@ -478,30 +499,14 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
                 ContexteBulletin.Ouvrir((bulletinId, ligne.EleveId), new OrigineBulletin("documents", "Documents"));
                 NavigationDemandee?.Invoke(this, "bulletin");
                 break;
+            case TypeDocument.CarteScolaire when _eleves.FirstOrDefault(e => e.Id == ligne.EleveId) is { } e:
+                // La carte de l'élève (lot 2) : l'imprimer à nouveau, la remplacer ou la déclarer perdue s'y fait.
+                ContexteDocumentEleve.Prochain = new EleveLigne(
+                    e.Id, e.Prenom, e.Nom, e.NumeroMatricule, e.Actif, e.DateNaissance ?? default, e.Sexe, e.LieuNaissance, e.EtablissementPrecedent,
+                    e.PhotoNomFichier, e.Adresse);
+                NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+                break;
         }
-    }
-
-    /// <summary>"Télécharger" d'une ligne CarteScolaire (le certificat de scolarité
-    /// s'exporte en PDF ou en Word, voir <see cref="PreparerExportCertificatAsync"/>) :
-    /// reconstruit un vrai fichier texte à partir des données réelles de
-    /// l'élève — aucun fichier n'est stocké côté serveur (CheminFichier n'est
-    /// jamais renseigné), donc rien à récupérer, tout à reconstruire ici. Le
-    /// code-behind se charge du sélecteur de fichiers du système (même
-    /// séparation que FinancesViewModel.ConstruireExportCsv).</summary>
-    public (string NomFichier, byte[] Contenu) ConstruireDocumentTexte(DocumentLigne ligne)
-    {
-        var corps = $"Carte scolaire délivrée à :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}";
-
-        var builder = new StringBuilder();
-        builder.AppendLine(ligne.TypeLibelle.ToUpperInvariant());
-        builder.AppendLine(new string('-', ligne.TypeLibelle.Length));
-        builder.AppendLine();
-        builder.AppendLine(corps);
-        builder.AppendLine();
-        builder.AppendLine($"Document généré le {ligne.Date}.");
-
-        var nomFichier = $"{Slugifier(ligne.TypeLibelle)}-{Slugifier(ligne.NomEleve)}.txt";
-        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 
     /// <summary>« Télécharger » (PDF ou Word) ou « Imprimer » d'une ligne Certificat (Point 14.4, RAPPORT.md §124) : écrit le certificat de scolarité
@@ -583,17 +588,4 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
     };
 
     private static string FormaterDate(DateTime date) => date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
-
-    private static string Slugifier(string texte)
-    {
-        var builder = new StringBuilder();
-        foreach (var caractere in texte.ToLowerInvariant())
-        {
-            if (char.IsLetterOrDigit(caractere)) builder.Append(caractere);
-            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
-        }
-
-        var resultat = builder.ToString().Trim('-');
-        return resultat.Length > 0 ? resultat : "document";
-    }
 }

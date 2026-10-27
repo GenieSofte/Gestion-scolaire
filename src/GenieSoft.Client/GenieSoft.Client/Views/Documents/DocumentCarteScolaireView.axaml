@@ -1,0 +1,194 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Documents.DocumentCarteScolaireView"
+             x:DataType="vm:DocumentCarteScolaire"
+             Width="323.53" Height="204.09" UseLayoutRounding="False">
+  <!-- Carte d'identité scolaire, une face, format CR80 (RAPPORT.md §127.6, lot 2) : 85,6 × 54 mm, soit 323,53 × 204,09 px à 96 ppp
+       (1 mm = 3,7795 px). Dessinée exactement comme PLAN/carte-scolaire/maquette-carte-recommandee.png : chaque cote ci-dessous est celle de la
+       maquette, relevée au pixel puis convertie (corps en points × 4/3). Fond blanc et encre fixes quel que soit le thème ; une seule couleur
+       d'accent, celle de l'école. L'aperçu, le PDF et l'image sont ce même dessin.
+       Emplacements gardés vides à leur place exacte : ZoneQr (code de vérification, lot 6), ZoneCachet et ZoneSignature (signature et cachet
+       numériques, lot 4 : la carte se signe et se tamponne à la main). -->
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="Encre" Color="#181F1C" />
+    <SolidColorBrush x:Key="Gris" Color="#68726E" />
+    <SolidColorBrush x:Key="FondPhoto" Color="#E2E6E4" />
+    <SolidColorBrush x:Key="Silhouette" Color="#BEC5C2" />
+    <SolidColorBrush x:Key="BordPhoto" Color="#C9CFCC" />
+
+    <!-- Une donnée : l'étiquette discrète (4,4 pt, grise), puis la valeur (6,9 pt, foncée ; le nom en gras), ligne de base 2,77 mm plus bas. Une
+         valeur un peu plus large que prévu est réduite, jamais coupée. -->
+    <DataTemplate x:Key="Champ" DataType="vm:ChampCarte">
+      <StackPanel>
+        <TextBlock Text="{Binding Etiquette}" FontSize="5.87" Foreground="{StaticResource Gris}" />
+        <Rectangle Height="{Binding DecalageValeur}" />
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+          <TextBlock Classes="valeur" Classes.gras="{Binding Gras}" FontSize="{Binding Taille}">
+            <Run Text="{Binding Valeur.Avant, Mode=OneWay}" /><Run Text="{Binding Valeur.Nombre, Mode=OneWay}" /><Run Text="{Binding Valeur.Exposant, Mode=OneWay}" FontSize="{Binding TailleExposant}" BaselineAlignment="Superscript" /><Run Text="{Binding EspaceApresExposant, Mode=OneWay}" /><Run Text="{Binding Valeur.Apres, Mode=OneWay}" />
+          </TextBlock>
+        </Viewbox>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- Sans crénage, comme la maquette : la largeur d'un texte est alors exactement celle que calcule le constructeur (ChassePublicSans). -->
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource FontUi}" />
+      <Setter Property="Foreground" Value="{StaticResource Encre}" />
+      <Setter Property="FontFeatures" Value="-kern" />
+    </Style>
+    <!-- Valeurs en demi-gras, le nom en gras (graisses relevées sur la maquette). -->
+    <Style Selector="TextBlock.valeur">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.valeur.gras">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Viewbox.ligne">
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="StretchDirection" Value="DownOnly" />
+      <Setter Property="MaxWidth" Value="253" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border CornerRadius="12.02" ClipToBounds="True" Background="White">
+    <Grid>
+
+      <!-- ① Filet aux couleurs du pays : 0,93 mm, en parts égales (orange, blanc, vert pour le Niger). -->
+      <ItemsControl ItemsSource="{Binding Drapeau}" Height="3.51" VerticalAlignment="Top">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Border Background="{Binding, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- ② Logo : pastille ronde de 10,6 mm à la couleur de la carte, aux initiales de l'école, cerclée de blanc ; ou le logo de l'école. -->
+      <Panel x:Name="ZoneLogo" Width="40.06" Height="40.06" Margin="11.94,12.47,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Panel IsVisible="{Binding !AUnLogo}">
+          <Ellipse Fill="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+          <Ellipse Margin="3.25" Stroke="White" StrokeThickness="0.8" />
+          <TextBlock Text="{Binding Initiales}" FontSize="10" FontWeight="Bold" Foreground="White"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Panel>
+        <Image Stretch="Uniform" IsVisible="{Binding AUnLogo}"
+               Source="{Binding Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
+      </Panel>
+
+      <!-- ③ En-tête officiel, centré entre la pastille et la marge droite (15,46 à 82,4 mm), de 2,84 à 17,45 mm. Une ligne vide disparaît et le bloc
+           reste centré ; un texte trop long est réduit, jamais coupé (le ministère passe sur deux lignes). -->
+      <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Width="253" Height="55.4" Margin="58.43,10.64,0,0"
+               HorizontalAlignment="Left" VerticalAlignment="Top">
+        <StackPanel Width="253" VerticalAlignment="Center">
+          <Viewbox Classes="ligne">
+            <TextBlock Text="{Binding IntituleEtat}" FontSize="9.2" FontWeight="Bold" LetterSpacing="0.55" />
+          </Viewbox>
+          <Viewbox Classes="ligne" Margin="0,-0.16,0,0" IsVisible="{Binding Devise, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Devise}" FontSize="5.6" Foreground="{StaticResource Gris}" />
+          </Viewbox>
+          <TextBlock Text="{Binding Ministere}" FontSize="6.97" Margin="0,1.17,0,0" MaxWidth="253" TextWrapping="Wrap"
+                     TextAlignment="Center" HorizontalAlignment="Center" />
+          <Viewbox Classes="ligne" Margin="0,0.64,0,0" IsVisible="{Binding DirectionRegionale, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding DirectionRegionale}" FontSize="7.07" FontWeight="Medium"
+                       Foreground="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+          </Viewbox>
+          <Viewbox Classes="ligne" Margin="0,1.74,0,0">
+            <TextBlock Text="{Binding NomEcole}" FontSize="8.84" FontWeight="Bold" LetterSpacing="0.24" />
+          </Viewbox>
+          <Viewbox Classes="ligne" Margin="0,0.64,0,0" IsVisible="{Binding Coordonnees, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Coordonnees}" FontSize="6" Foreground="{StaticResource Gris}" />
+          </Viewbox>
+        </StackPanel>
+      </Viewbox>
+
+      <!-- ④ Bandeau à la couleur de la carte : 17,94 à 23,75 mm, d'un bord à l'autre ; titre à gauche, année à droite, marges de 3,2 mm. -->
+      <Border Height="21.96" Margin="0,67.8,0,0" VerticalAlignment="Top" Padding="12.09,0"
+              Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <TextBlock Grid.Column="0" Text="{Binding Titre}" FontSize="9.73" FontWeight="Bold" LetterSpacing="0.81" Foreground="White" />
+          <TextBlock Grid.Column="1" Text="{Binding AnneeScolaire}" FontSize="8.93" FontWeight="Medium" Foreground="White"
+                     Margin="0,0.49,0,0" />
+        </Grid>
+      </Border>
+
+      <!-- ⑤ Photo d'identité 3:4 (17,6 × 23,4 mm, à 3,2 mm du bord, 25,6 mm du haut) ; sans photo, une silhouette, pour une photo à coller. -->
+      <Border x:Name="ZonePhoto" Width="66.52" Height="88.44" Margin="12.09,96.76,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+              Background="{StaticResource FondPhoto}" BorderBrush="{StaticResource BordPhoto}" BorderThickness="0.6" ClipToBounds="True">
+        <Panel>
+          <Panel IsVisible="{Binding !AUnePhoto}">
+            <Ellipse Width="35.15" Height="37.83" Margin="0,15.92,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                     Fill="{StaticResource Silhouette}" />
+            <Ellipse Width="61.2" Height="60.47" Margin="0,58.32,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                     Fill="{StaticResource Silhouette}" />
+          </Panel>
+          <Image Stretch="UniformToFill" IsVisible="{Binding AUnePhoto}"
+                 Source="{Binding Photo, Converter={x:Static conv:CheminFichierEnBitmapConverter.Instance}}" />
+        </Panel>
+      </Border>
+
+      <!-- Numéro de la carte, centré sous la photo (axe à 12 mm), sur 20 mm au plus. -->
+      <Panel Width="75.59" Margin="7.56,189.77,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Numero}" FontSize="5.87" Foreground="{StaticResource Gris}" />
+        </Viewbox>
+      </Panel>
+
+      <!-- ⑥ Données, à 23,6 mm du bord : une ligne tous les 5,26 mm ; la seconde valeur d'une ligne double commence 17,5 mm plus loin. -->
+      <ItemsControl ItemsSource="{Binding Lignes}" Margin="89.2,96.68,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="1.77" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:LigneCarte">
+            <Panel Width="{Binding Largeur}" MinHeight="18.11" HorizontalAlignment="Left">
+              <ContentControl Content="{Binding Premier}" ContentTemplate="{StaticResource Champ}" IsVisible="{Binding EstSimple}" />
+              <Grid ColumnDefinitions="66.14,*" IsVisible="{Binding EstDouble}">
+                <ContentControl Grid.Column="0" Content="{Binding Premier}" ContentTemplate="{StaticResource Champ}" />
+                <ContentControl Grid.Column="1" Content="{Binding Second}" ContentTemplate="{StaticResource Champ}" />
+              </Grid>
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- ⑦ Code de vérification (RAPPORT.md §127.7, lot 6) : le QR (11,83 mm, marge blanche comprise) en haut à droite du corps, le code imprimé
+           dessous pour la saisie à la main. Sans clé de l'école sur ce poste, la zone reste vide. -->
+      <Panel x:Name="ZoneQr" Width="44.71" Height="44.71" Margin="0,96.64,12.09,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <Image IsVisible="{Binding AUnQr}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+               Source="{Binding Qr, Converter={x:Static conv:CheminFichierEnBitmapConverter.Instance}}" />
+      </Panel>
+      <TextBlock x:Name="CodeVerification" Text="{Binding CodeVerification}" IsVisible="{Binding AUnQr}" FontSize="5"
+                 Foreground="{StaticResource Gris}" Width="44.71" TextAlignment="Center" Margin="0,141.4,12.09,0"
+                 HorizontalAlignment="Right" VerticalAlignment="Top" />
+
+      <!-- ⑧ Signature et cachet, en bas à droite : la fonction, la zone de signature et de cachet (le cachet chevauche le trait de signature),
+           le nom du signataire. -->
+      <TextBlock Text="{Binding Fonction}" FontSize="5.87" Foreground="{StaticResource Gris}" Margin="0,148.31,12.09,0"
+                 HorizontalAlignment="Right" VerticalAlignment="Top" />
+      <!-- Signature et cachet numériques (RAPPORT.md §127.5, lot 4), sinon zones vides, à signer et tamponner à la main. Le cachet est posé comme
+           une encre (mode produit : le blanc ne couvre rien, le trait de signature reste visible dessous) et tourné de 8° : il paraît tamponné. -->
+      <Panel x:Name="ZoneSignature" Width="50" Height="22" Margin="0,156,12.09,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <Image Stretch="Uniform" IsVisible="{Binding AUneSignature}"
+               Source="{Binding Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
+      </Panel>
+      <Panel x:Name="ZoneCachet" Width="40.44" Height="40.44" Margin="219.78,150.99,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Image Stretch="Uniform" IsVisible="{Binding AUnCachet}" Opacity="0.92" RenderOptions.BitmapBlendingMode="Multiply"
+               RenderTransformOrigin="50%,50%" Source="{Binding Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}">
+          <Image.RenderTransform>
+            <RotateTransform Angle="-8" />
+          </Image.RenderTransform>
+        </Image>
+      </Panel>
+      <TextBlock Text="{Binding NomSignataire}" FontSize="6.8" FontWeight="SemiBold" Margin="0,182.14,12.09,0"
+                 HorizontalAlignment="Right" VerticalAlignment="Top"
+                 IsVisible="{Binding NomSignataire, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Grid>
+  </Border>
+</UserControl>

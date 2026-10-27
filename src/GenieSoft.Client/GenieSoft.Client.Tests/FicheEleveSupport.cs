@@ -153,11 +153,7 @@ internal sealed class FauxPresenceRepositoryFiche : IPresenceRepository
     public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotSupportedException();
 }
 
-internal sealed class FausseServicePhotoFiche : IServicePhotoEleve
-{
-    public Task<string> EnregistrerAsync(Stream contenu, string nomFichierOriginal, CancellationToken ct) => Task.FromResult("photo.jpg");
-    public string? ResoudreChemin(string? nomFichier) => nomFichier is null ? null : $"/photos/{nomFichier}";
-}
+internal sealed class FausseServicePhotoFiche() : FauxServicePhotos(_ => "/photos/awa.jpg");
 
 internal static class FicheEleveFabrique
 {

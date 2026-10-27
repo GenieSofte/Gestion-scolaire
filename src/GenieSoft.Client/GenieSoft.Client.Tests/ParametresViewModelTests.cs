@@ -34,7 +34,9 @@ public class ParametresViewModelTests
     {
         public EtablissementApiDto Etablissement { get; set; } = new(
             Guid.NewGuid(), "Complexe Scolaire Le Sahel", SecteurApi.Prive, "Niamey", null, "+22790000000", "contact@sahel.ne",
-            null, "Amadou Sahel", "Directeur", "AG-2026-001", 10m, 5, 60, true, true);
+            null, "Amadou Sahel", "Directeur", "AG-2026-001", 10m, 5, 60, true, true,
+            // Comme après les migrations du référentiel des pays (RAPPORT.md §128) : l'intitulé de l'État est obligatoire.
+            NomPays: "Niger", IntituleEtat: "République du Niger", DirectionRegionale: "D.R.E.S");
 
         public ModifierIdentiteEtablissementApiRequest? DerniereModification { get; private set; }
         public ModifierParametresAcademiquesEtablissementApiRequest? DerniereModificationAcademique { get; private set; }

@@ -43,6 +43,7 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
                 TypeEnseignementDejaActifException td => (StatusCodes.Status409Conflict, td.Message, false),
                 GrilleTarifaireDejaExistanteException gt => (StatusCodes.Status409Conflict, gt.Message, false),
                 InscriptionDejaExistanteException id => (StatusCodes.Status409Conflict, id.Message, false),
+                PaysDejaExistantException pd => (StatusCodes.Status409Conflict, pd.Message, false),
                 RessourceReferenceeIntrouvableException rr => (StatusCodes.Status404NotFound, rr.Message, false),
                 DomainException => (StatusCodes.Status400BadRequest, "La requête ne respecte pas une règle métier.", false),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }

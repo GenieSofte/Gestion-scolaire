@@ -54,15 +54,25 @@ public sealed record LigneDocumentBulletin(
     public bool MoyenneNonClassee => Moyenne == NonClasse;
 }
 
-/// <summary>En-tête de la page. <paramref name="LignesEntete"/> : les lignes du modèle (organisme de tutelle, type d'établissement…), écrites au-dessus du nom de
-/// l'école dans la mise en page « Formation professionnelle » ; <paramref name="LigneAgrement"/> : « Agrément n° … ».</summary>
+/// <summary>En-tête de la page. <paramref name="LignePays"/> : l'intitulé de l'État en majuscules (mentions officielles de l'école,
+/// RAPPORT.md §127.10), vide s'il n'est pas renseigné ; <paramref name="LigneDevise"/> : la devise nationale ; <paramref name="LigneTutelle"/> :
+/// « ministère · direction régionale ». <paramref name="LignesEntete"/> : les lignes du modèle (organisme de tutelle, type d'établissement…),
+/// écrites au-dessus du nom de l'école dans la mise en page « Formation professionnelle » — à défaut, <paramref name="LignesOfficielles"/>
+/// (intitulé, ministère de l'enseignement professionnel, direction régionale) ; <paramref name="LigneAgrement"/> : « Agrément n° … ».</summary>
 public sealed record EnteteDocumentBulletin(
     string? Logo, string LignePays, string LigneDetails, string NomEcole, string AnneeScolaire,
-    IReadOnlyList<string>? LignesEntete = null, string LigneAgrement = "")
+    IReadOnlyList<string>? LignesEntete = null, string LigneAgrement = "",
+    string LigneDevise = "", string LigneTutelle = "", IReadOnlyList<string>? LignesOfficielles = null)
 {
-    public IReadOnlyList<string> Lignes => LignesEntete ?? [];
+    public IReadOnlyList<string> Lignes => LignesEntete is { Count: > 0 } ? LignesEntete : LignesOfficielles ?? [];
 
     public bool AUneLigneAgrement => LigneAgrement.Length > 0;
+
+    public bool AUneLignePays => LignePays.Length > 0;
+
+    public bool AUneLigneDevise => LigneDevise.Length > 0;
+
+    public bool AUneLigneTutelle => LigneTutelle.Length > 0;
 }
 
 public sealed record IdentiteDocumentBulletin(

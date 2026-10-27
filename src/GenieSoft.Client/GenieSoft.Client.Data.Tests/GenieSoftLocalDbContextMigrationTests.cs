@@ -119,8 +119,12 @@ public class GenieSoftLocalDbContextMigrationTests
             // matières, modèle par niveau, définition et version des modèles de bulletin)
             // + AjoutNeutralisationEtAnnulation (lot 5 du §114, RAPPORT.md §120 : note neutralisée, évaluation annulée)
             // + AjoutConseilDeClasse (lot 4 du §114, RAPPORT.md §121 : appréciations de matière, décisions du conseil)
+            // + AjoutReferentielPaysEtMentionsOfficielles (RAPPORT.md §127.10 : copie du pays, mentions officielles)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(26, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(31, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "intitule_etat"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "regions_pays"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "direction_regionale"));
             Assert.Equal(1, CompterColonne(chemin, "note", "neutralisee"));
             Assert.Equal(1, CompterColonne(chemin, "note", "motif_neutralisation"));
             Assert.Equal(1, CompterColonne(chemin, "evaluation", "annulee"));
@@ -134,6 +138,47 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "niveau_classe", "modele_bulletin_id"));
             Assert.Equal(1, CompterColonne(chemin, "gabarit_bulletin", "definition"));
             Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE definition IS NOT NULL AND version = 1"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>RAPPORT.md §127.10 : un établissement déjà présent sur le poste avant la migration du référentiel des pays reçoit
+    /// la fiche du Niger et des mentions officielles préremplies (direction régionale d'après sa région), sans rien perdre.</summary>
+    [Fact]
+    public void Etablissement_existant_recoit_la_fiche_du_pays_et_ses_mentions()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.GetService<IMigrator>().Migrate("20261023004158_AjoutConseilDeClasse");
+            }
+
+            const string colonnes = "etablissement_id, pays_id, nom, secteur, region, actif, seuil_moyenne_passage, delai_justification_absence_jours, "
+                + "capacite_max_classe, blocage_bulletin_si_impaye, generation_matricule_automatique, version, date_creation";
+            // Comme le poste réel (GenieSoftLocalDbContext.CreerOptions : ForeignKeys = false) : la table Pays du poste est vide.
+            ExecuterBrut(chemin, $"PRAGMA foreign_keys = OFF; INSERT INTO etablissement ({colonnes}) VALUES ('11111111-1111-1111-1111-111111111111', "
+                + "'00000000-0000-0000-0001-000000000001', 'CS Babari', 'Prive', 'Tahoua', 1, 10, 5, 60, 1, 1, 1, '2026-01-01 00:00:00')");
+            ExecuterBrut(chemin, $"PRAGMA foreign_keys = OFF; INSERT INTO etablissement ({colonnes}) VALUES ('22222222-2222-2222-2222-222222222222', "
+                + "'00000000-0000-0000-0001-000000000001', 'École sans région', 'Public', NULL, 1, 10, 5, 60, 1, 1, 1, '2026-01-01 00:00:00')");
+
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                GenieSoftLocalDbContext.MigrerOuCreer(contexte);
+            }
+
+            const string avecRegion = "FROM etablissement WHERE etablissement_id = '11111111-1111-1111-1111-111111111111'";
+            Assert.Equal("CS Babari", Scalaire<string>(chemin, $"SELECT nom {avecRegion}"));
+            Assert.Equal("Niger", Scalaire<string>(chemin, $"SELECT nom_pays {avecRegion}"));
+            Assert.Equal("République du Niger", Scalaire<string>(chemin, $"SELECT intitule_etat {avecRegion}"));
+            Assert.Equal("Fraternité – Travail – Progrès", Scalaire<string>(chemin, $"SELECT devise_nationale {avecRegion}"));
+            Assert.Equal("Ministère de l'Éducation Nationale", Scalaire<string>(chemin, $"SELECT ministere_general {avecRegion}"));
+            Assert.Equal("D.R.E.S / Tahoua", Scalaire<string>(chemin, $"SELECT direction_regionale {avecRegion}"));
+            Assert.Equal("#E05206;#FFFFFF;#0DB02B", Scalaire<string>(chemin, $"SELECT couleurs_drapeau {avecRegion}"));
+            Assert.Equal(8, Pays.DecouperRegions(Scalaire<string>(chemin, $"SELECT regions_pays {avecRegion}")).Count);
+            Assert.Equal("D.R.E.S", Scalaire<string>(chemin,
+                "SELECT direction_regionale FROM etablissement WHERE etablissement_id = '22222222-2222-2222-2222-222222222222'"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -161,7 +206,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(26, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(31, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -369,7 +414,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(26, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(31, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -415,7 +460,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(26, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(31, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:enums="using:GenieSoft.Domain.Enums"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresSignatureView"
+             x:DataType="vm:ParametresSignatureViewModel">
+  <!-- Paramètres › Identité, carte « Signature et cachet » (RAPPORT.md §127.5, lot 4). DataContext : ParametresSignatureViewModel.
+       Chaque action s'enregistre aussitôt (pas la barre « Enregistrer ») : dépôt, remplacement et retrait sont confirmés par le mot de passe,
+       après un aperçu sur une carte d'exemple. -->
+  <UserControl.Resources>
+    <conv:DataUriEnBitmapConverter x:Key="DataUriEnBitmapConverter" />
+  </UserControl.Resources>
+
+  <Border Classes="card card-pad">
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <StackPanel Spacing="{DynamicResource Space1}">
+        <TextBlock Classes="card-title" Text="Signature et cachet des cartes scolaires" />
+        <TextBlock Classes="xs" TextWrapping="Wrap"
+                   Text="Photographiez ou scannez la signature et le cachet sur une feuille blanche : le fond est retiré automatiquement. Chaque changement est confirmé par votre mot de passe." />
+      </StackPanel>
+
+      <controls:Banner Classes="info" IsVisible="{Binding !PeutGerer}" Icon="{DynamicResource IconLock}"
+                       Title="Réservé à la direction" Text="{Binding TexteDroit}" />
+
+      <controls:Banner Classes="success" IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconCheck}" Title="C'est fait" Text="{Binding MessageConfirmation}" />
+      <controls:Banner Classes="danger" IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}" Title="Rien n'a été modifié" Text="{Binding MessageErreur}" />
+
+      <!-- Ce que portent les cartes. -->
+      <StackPanel Spacing="{DynamicResource Space2}">
+        <TextBlock Classes="sm" FontWeight="SemiBold" Text="Sur les cartes" />
+        <RadioButton GroupName="ChoixSignature" Content="Signature et cachet numériques"
+                     IsChecked="{Binding SignatureNumerique, Mode=OneWay}" IsEnabled="{Binding PeutGerer}"
+                     Command="{Binding ChoisirNumeriqueCommand}" CommandParameter="{x:True}" />
+        <RadioButton GroupName="ChoixSignature" Content="Zone vide, signée et tamponnée à la main"
+                     IsChecked="{Binding EstZoneManuelle, Mode=OneWay}" IsEnabled="{Binding PeutGerer}"
+                     Command="{Binding ChoisirNumeriqueCommand}" CommandParameter="{x:False}" />
+      </StackPanel>
+
+      <WrapPanel ItemSpacing="16" LineSpacing="16">
+        <!-- Signature -->
+        <Border Classes="card card-pad" Width="300">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <TextBlock Classes="sm" FontWeight="SemiBold" Text="Signature" />
+            <Border Height="80" Background="White" CornerRadius="4">
+              <Image Source="{Binding Signature, Converter={StaticResource DataUriEnBitmapConverter}}" Stretch="Uniform" Margin="8" />
+            </Border>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding EtatSignature}" />
+            <WrapPanel ItemSpacing="8" IsVisible="{Binding PeutGerer}">
+              <Button Classes="secondary sm" Content="Choisir une image…" Tag="{x:Static enums:TypeVisuelOfficiel.Signature}"
+                      Click="SurClicChoisirImage" />
+              <Button Classes="ghost sm" Content="Retirer" IsVisible="{Binding ASignature}"
+                      Command="{Binding DemanderRetraitCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Signature}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Cachet -->
+        <Border Classes="card card-pad" Width="300">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <TextBlock Classes="sm" FontWeight="SemiBold" Text="Cachet" />
+            <Border Height="80" Background="White" CornerRadius="4">
+              <Image Source="{Binding Cachet, Converter={StaticResource DataUriEnBitmapConverter}}" Stretch="Uniform" Margin="8" />
+            </Border>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding EtatCachet}" />
+            <WrapPanel ItemSpacing="8" IsVisible="{Binding PeutGerer}">
+              <Button Classes="secondary sm" Content="Choisir une image…" Tag="{x:Static enums:TypeVisuelOfficiel.Cachet}"
+                      Click="SurClicChoisirImage" />
+              <Button Classes="ghost sm" Content="Retirer" IsVisible="{Binding ACachet}"
+                      Command="{Binding DemanderRetraitCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Cachet}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Aperçu sur une carte d'exemple -->
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="sm" FontWeight="SemiBold" Text="Aperçu sur une carte d'exemple" />
+          <Panel IsVisible="{Binding AfficherApercu}">
+            <docs:DocumentCarteScolaireView DataContext="{Binding ApercuCarte}" />
+          </Panel>
+          <TextBlock Classes="xs" TextWrapping="Wrap" MaxWidth="340" Text="{Binding RefusApercu}"
+                     IsVisible="{Binding RefusApercu, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Confirmation par mot de passe -->
+      <Border Classes="card card-pad" IsVisible="{Binding EstConfirmationOuverte}">
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <TextBlock Classes="card-title" Text="{Binding TitreConfirmation}" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding TexteAideConfirmation}" />
+          <controls:Field Label="Votre mot de passe" Error="{Binding MessageMotDePasse}" MaxWidth="360" HorizontalAlignment="Left">
+            <TextBox Text="{Binding MotDePasse}" PasswordChar="•" AutomationProperties.Name="Votre mot de passe" />
+          </controls:Field>
+          <WrapPanel ItemSpacing="8">
+            <Button Classes="primary sm" Content="{Binding TexteConfirmer}" Command="{Binding ConfirmerCommand}" IsDefault="True" />
+            <Button Classes="ghost sm" Content="Annuler" Command="{Binding AnnulerConfirmationCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</UserControl>

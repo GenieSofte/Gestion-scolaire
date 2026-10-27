@@ -37,13 +37,7 @@ public class ModifierEleveViewModelTests
         }
     }
 
-    private sealed class FakeServicePhotoEleve : IServicePhotoEleve
-    {
-        public Task<string> EnregistrerAsync(Stream contenu, string nomFichierOriginal, CancellationToken ct)
-            => Task.FromResult("nouvelle-photo.jpg");
-
-        public string? ResoudreChemin(string? nomFichier) => nomFichier is null ? null : $"/photos/{nomFichier}";
-    }
+    private sealed class FakeServicePhotoEleve() : FauxServicePhotos(_ => "/photos/ancienne-photo.jpg");
 
     private static EleveLigne CreerEleveLigne() =>
         new(Guid.NewGuid(), "Fatima", "Souley", "MAT-001", actif: true,
@@ -224,13 +218,19 @@ public class ModifierEleveViewModelTests
     }
 
     [Fact]
-    public async Task DefinirPhotoAsync_met_a_jour_le_nom_de_fichier_et_lapercu()
+    public async Task DefinirPhotoAsync_montre_la_photo_normalisee_puis_l_enregistre_avec_la_fiche()
     {
-        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+        var photos = new FakeServicePhotoEleve();
+        var ligne = CreerEleveLigne();
+        var vm = new ModifierEleveViewModel(ligne, new FakeEleveRepository(), photos);
 
         await vm.DefinirPhotoAsync("photo.jpg", [0xFF, 0xD8, 0xFF]);
 
-        Assert.Equal("nouvelle-photo.jpg", vm.PhotoNomFichier);
-        Assert.Equal("/photos/nouvelle-photo.jpg", vm.PhotoCheminApercu);
+        Assert.Equal(ServicePhotoEleve.DataUri(FauxServicePhotos.Preparee), vm.PhotoCheminApercu);
+        Assert.Empty(photos.Enregistrements); // rien n'est enregistré avant « Enregistrer »
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal((ligne.Id, FauxServicePhotos.Preparee), Assert.Single(photos.Enregistrements));
     }
 }

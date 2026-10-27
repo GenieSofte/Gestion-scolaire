@@ -17,13 +17,22 @@ public static class InscriptionDocument
         IEnumerable<AnneeScolaireApiDto> annees)
     {
         var anneesParId = annees.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.First());
-        var inscription = inscriptions
-            .Where(i => i.EleveId == eleveId)
-            .OrderByDescending(i => anneesParId.TryGetValue(i.AnneeScolaireId, out var annee) ? annee.DateDebut : DateTime.MinValue)
-            .ThenByDescending(i => i.DateCreation ?? DateTime.MinValue)
-            .FirstOrDefault();
+        var inscription = InscriptionRecente(eleveId, inscriptions, anneesParId.Values);
         if (inscription is null) return (null, null);
 
         return (classes.FirstOrDefault(c => c.Id == inscription.ClasseId), anneesParId.GetValueOrDefault(inscription.AnneeScolaireId));
+    }
+
+    /// <summary>L'inscription elle-même, dans le même ordre que <see cref="Recente"/> : la carte scolaire (RAPPORT.md §127.6-D) la désigne par
+    /// son identifiant. Null quand l'élève n'a aucune inscription.</summary>
+    public static InscriptionApiDto? InscriptionRecente(
+        Guid eleveId, IEnumerable<InscriptionApiDto> inscriptions, IEnumerable<AnneeScolaireApiDto> annees)
+    {
+        var debuts = annees.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.First().DateDebut);
+        return inscriptions
+            .Where(i => i.EleveId == eleveId)
+            .OrderByDescending(i => debuts.TryGetValue(i.AnneeScolaireId, out var debut) ? debut : DateTime.MinValue)
+            .ThenByDescending(i => i.DateCreation ?? DateTime.MinValue)
+            .FirstOrDefault();
     }
 }

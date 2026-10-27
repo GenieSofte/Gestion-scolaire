@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.ImporterPhotosView"
+             x:DataType="vm:ImporterPhotosViewModel">
+  <!-- Modale « Importer des photos » (RAPPORT.md §127.6, lot 5), même gabarit qu'ImporterElevesView. Trois temps : choisir les fichiers (nommés
+       par matricule), voir ce qui va se passer pour chacun, importer puis lire le rapport. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="Importer des photos" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+
+      <!-- 1. Choisir -->
+      <StackPanel IsVisible="{Binding EstChoix}" Spacing="{DynamicResource Space3}">
+        <TextBlock Classes="small" TextWrapping="Wrap"
+                   Text="Chaque fichier doit porter le matricule de l'élève (par exemple « CSB-0042.jpg »). Les photos sont recadrées au format d'identité et réduites automatiquement. 500 fichiers au plus à la fois." />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <Button Classes="primary" Click="SurClicChoisirFichiers" IsEnabled="{Binding !EstEnCours}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Choisir les photos" />
+            </StackPanel>
+          </Button>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding EstEnCours}" VerticalAlignment="Center">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Préparation des photos…" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <controls:Banner Classes="danger"
+                       IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding MessageErreur}" />
+
+      <!-- 2. Ce qui va se passer, puis 3. le rapport -->
+      <StackPanel IsVisible="{Binding !EstChoix}" Spacing="{DynamicResource Space3}">
+        <controls:Banner Classes.info="{Binding !EstTermine}" Classes.success="{Binding EstTermine}"
+                         Icon="{DynamicResource IconCheck}" Text="{Binding TexteResume}" />
+        <ScrollViewer MaxHeight="320">
+          <ItemsControl ItemsSource="{Binding Lignes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:LigneImportPhoto">
+                <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,2,0,2">
+                  <controls:Icon Grid.Column="0" IsVisible="{Binding EstImportable}"
+                                 Data="{DynamicResource IconCheck}" Foreground="{DynamicResource SuccessBrush}" Size="{DynamicResource IconSm}" />
+                  <controls:Icon Grid.Column="0" IsVisible="{Binding !EstImportable}"
+                                 Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource WarnBrush}" Size="{DynamicResource IconSm}" />
+                  <StackPanel Grid.Column="1" Margin="4,0,8,0" Width="200">
+                    <TextBlock Classes="small" Text="{Binding NomFichier}" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="xs" Text="{Binding NomEleve}" IsVisible="{Binding NomEleve, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="small" Text="{Binding Message}" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnCours}"
+                IsVisible="{Binding !EstTermine}" IsCancel="True" />
+        <Button Content="Choisir d'autres photos" Classes="secondary" Command="{Binding RecommencerCommand}"
+                IsVisible="{Binding EstAnalyse}" IsEnabled="{Binding !EstEnCours}" />
+        <Button Content="{Binding TexteImporter}" Classes="primary" Command="{Binding ImporterCommand}"
+                IsVisible="{Binding EstAnalyse}" />
+        <Button Content="Fermer" Classes="primary" Command="{Binding TerminerCommand}" IsVisible="{Binding EstTermine}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

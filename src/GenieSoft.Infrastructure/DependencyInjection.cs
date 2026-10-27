@@ -23,7 +23,9 @@ public static class DependencyInjection
             .AddInterceptors(new HorodatageChampsInterceptor(), new JournalisationServeurInterceptor()));
 
         services.AddScoped<IPaysRepository, EfPaysRepository>();
-        services.AddScoped<IEtablissementRepository, EfEtablissementRepository>();
+        services.AddScoped<EfEtablissementRepository>();
+        services.AddScoped<IEtablissementRepository>(sp => sp.GetRequiredService<EfEtablissementRepository>());
+        services.AddScoped<IEtablissementsParPaysRepository>(sp => sp.GetRequiredService<EfEtablissementRepository>());
         services.AddScoped<IUtilisateurRepository, EfUtilisateurRepository>();
         services.AddScoped<ICodeSecoursRepository, EfCodeSecoursRepository>();
         services.AddScoped<IRoleRepository, EfRoleRepository>();
@@ -93,6 +95,9 @@ public static class DependencyInjection
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
         services.AddScoped<IStageRepository, EfStageRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
+        services.AddScoped<ICartesScolairesRepository, EfCarteScolaireRepository>();
+        services.AddScoped<IVisuelsOfficielsRepository, EfVisuelOfficielRepository>();
+        services.AddScoped<IPhotosElevesRepository, EfPhotoEleveRepository>();
         services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
         services.AddScoped<IRegistreEntitesSynchronisables>(sp => new RegistreEntitesSynchronisablesEf(sp.GetRequiredService<GenieSoftDbContext>()));
 

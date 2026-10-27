@@ -158,6 +158,20 @@
                           <TextBlock Text="Importer" />
                         </StackPanel>
                       </Button>
+                      <!-- Contrôler une carte présentée par un élève (RAPPORT.md §127.7, lot 6). -->
+                      <Button Classes="dropdown-item" Command="{Binding VerifierCarteCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconQrcode}" />
+                          <TextBlock Text="Vérifier une carte" />
+                        </StackPanel>
+                      </Button>
+                      <!-- Photos d'une classe nommées par matricule (RAPPORT.md §127.6, lot 5). -->
+                      <Button Classes="dropdown-item" Command="{Binding ImporterPhotosCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" />
+                          <TextBlock Text="Importer des photos" />
+                        </StackPanel>
+                      </Button>
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
@@ -620,11 +634,7 @@
                   <TextBlock Text="Exporter" />
                 </StackPanel>
               </Button>
-              <!-- Générer les cartes : réel depuis le 2026-10-02, mais
-                   seulement avec exactement 1 élève coché — voir
-                   ElevesListeViewModel.PeutGenererCarte/TexteInfoBulleCarte
-                   (aucune capacité d'impression par lot n'existe nulle part
-                   dans ce projet, pas de simulacre ici). -->
+              <!-- Générer les cartes : la carte de l'élève coché, ou les cartes de la sélection en un fichier (RAPPORT.md §127.6-C, lot 3). -->
               <Button Classes="sm" Command="{Binding GenererCarteCommand}" ToolTip.Tip="{Binding TexteInfoBulleCarte}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />

@@ -30,9 +30,6 @@ public sealed record EntreeDocumentBulletin(
 /// fonction pure, tous les nombres viennent du moteur du Domaine (<see cref="MoteurBulletin"/>), arrondis seulement ici.</summary>
 public static class ConstructeurDocumentBulletin
 {
-    /// <summary>Le Niger est aujourd'hui le seul pays proposé à la création d'un établissement (<c>AmorcageViewModel</c>).</summary>
-    public const string LignePays = "RÉPUBLIQUE DU NIGER";
-
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
 
     private static readonly string[] Ordinaux = ["Premier", "Deuxième", "Troisième", "Quatrième", "Cinquième", "Sixième"];

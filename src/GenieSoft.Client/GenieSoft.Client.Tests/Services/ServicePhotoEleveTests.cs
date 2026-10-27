@@ -1,181 +1,155 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using GenieSoft.Client.Data;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Utilitaires;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
+using SkiaSharp;
 using Xunit;
 
 namespace GenieSoft.Client.Tests.Services;
 
-public class ServicePhotoEleveTests
+/// <summary>Photos des élèves dans la base chiffrée du poste (RAPPORT.md §127.6, lot 5) : préparer sans enregistrer, poser, remplacer (même ligne,
+/// droit de modifier la fiche), retirer, lire en data URI, et reprendre les anciennes photos en clair du dossier « photos ».</summary>
+[Collection("État applicatif statique séquentiel")]
+public class ServicePhotoEleveTests : IDisposable
 {
-    // Signatures binaires réelles (magic bytes) — pas de vraie image décodable
-    // nécessaire, EnregistrerAsync ne lit jamais le pixel, seulement l'entête.
-    private static readonly byte[] EnteteJpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46];
-    private static readonly byte[] EntetePng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00];
+    private readonly string _dossier = Path.Combine(Path.GetTempPath(), $"geniesoft-photos-{Guid.NewGuid():N}");
 
-    private static string CreerDossierTemporaire()
+    public ServicePhotoEleveTests() => SessionUtilisateur.Fermer();
+
+    public void Dispose()
     {
-        var dossier = Path.Combine(Path.GetTempPath(), $"geniesoft-photos-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dossier);
-        return dossier;
+        SessionUtilisateur.Fermer();
+        if (Directory.Exists(_dossier)) Directory.Delete(_dossier, recursive: true);
+    }
+
+    private static byte[] Photo(int largeur = 900, int hauteur = 1200, SKColor? couleur = null)
+    {
+        using var bitmap = new SKBitmap(largeur, hauteur);
+        using (var toile = new SKCanvas(bitmap)) toile.Clear(couleur ?? new SKColor(180, 140, 120));
+        using var image = SKImage.FromBitmap(bitmap);
+        using var donnees = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        return donnees.ToArray();
+    }
+
+    private static byte[] Normalisee(SKColor? couleur = null) => TraitementPhotoEleve.Traiter(Photo(couleur: couleur)).Jpeg!;
+
+    /// <summary>Un établissement et un élève dans la base de test ; la session porte <paramref name="permissions"/>.</summary>
+    private static async Task<(Guid EtablissementId, Eleve Eleve)> PreparerAsync(string? photoNomFichier = null, params string[] permissions)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Babari", Secteur.Prive);
+        var statut = new StatutEleve($"A{Guid.NewGuid():N}"[..10], "Actif", false, etablissement.Id, true);
+        var eleve = new Eleve(etablissement.Id, $"M{Guid.NewGuid():N}"[..10], "Awa", "Kader", new DateTime(2012, 4, 9), statut.Id,
+            photoNomFichier: photoNomFichier);
+        contexte.Etablissements.Add(etablissement);
+        contexte.StatutsEleves.Add(statut);
+        contexte.Eleves.Add(eleve);
+        await contexte.SaveChangesAsync(ct);
+
+        ConfigurationClientDeTest.DefinirEtablissement(etablissement.Id);
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", permissions);
+        return (etablissement.Id, eleve);
     }
 
     [Fact]
-    public async Task EnregistrerAsync_un_jpeg_valide_cree_un_fichier_jpg_sur_disque()
+    public async Task Preparer_normalise_sans_rien_enregistrer()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
-            using var contenu = new MemoryStream(EnteteJpeg);
+        using var flux = new MemoryStream(Photo(3000, 4000));
 
-            var nomFichier = await service.EnregistrerAsync(contenu, "photo.jpg", TestContext.Current.CancellationToken);
+        var jpeg = await new ServicePhotoEleve(_dossier).PreparerAsync(flux, "IMG_0042.jpg", TestContext.Current.CancellationToken);
 
-            Assert.EndsWith(".jpg", nomFichier);
-            Assert.True(File.Exists(Path.Combine(dossier, "photos", nomFichier)));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        Assert.Equal((600, 800), PhotoEleve.Verifier(jpeg));
     }
 
     [Fact]
-    public async Task EnregistrerAsync_un_png_valide_cree_un_fichier_png_sur_disque()
+    public async Task Preparer_refuse_un_fichier_qui_n_est_pas_une_photo_en_le_nommant()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
-            using var contenu = new MemoryStream(EntetePng);
+        using var flux = new MemoryStream("pas une image"u8.ToArray());
 
-            var nomFichier = await service.EnregistrerAsync(contenu, "photo.png", TestContext.Current.CancellationToken);
+        var erreur = await Assert.ThrowsAsync<PhotoInvalideException>(() =>
+            new ServicePhotoEleve(_dossier).PreparerAsync(flux, "devoir.pdf", TestContext.Current.CancellationToken));
 
-            Assert.EndsWith(".png", nomFichier);
-            Assert.True(File.Exists(Path.Combine(dossier, "photos", nomFichier)));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        Assert.Equal("« devoir.pdf » n'est pas une photo JPEG ou PNG : choisissez la photo de l'élève.", erreur.Message);
     }
 
     [Fact]
-    public async Task EnregistrerAsync_refuse_un_format_qui_n_est_ni_jpg_ni_png()
+    public async Task Enregistrer_puis_remplacer_garde_une_seule_photo_lue_en_data_uri()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
-            using var contenu = new MemoryStream("ceci n'est pas une image"u8.ToArray());
+        var ct = TestContext.Current.CancellationToken;
+        var (etablissementId, eleve) = await PreparerAsync(null, CodesPermission.EleveModifier);
+        var service = new ServicePhotoEleve(_dossier);
+        var seconde = Normalisee(SKColors.DarkBlue);
 
-            var exception = await Assert.ThrowsAsync<PhotoInvalideException>(
-                () => service.EnregistrerAsync(contenu, "document.pdf", TestContext.Current.CancellationToken));
+        await service.EnregistrerAsync(eleve.Id, Normalisee(), ct);
+        await service.EnregistrerAsync(eleve.Id, seconde, ct);
 
-            Assert.Contains("document.pdf", exception.Message);
-            Assert.Contains("JPG ou PNG", exception.Message);
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        Assert.Equal(ServicePhotoEleve.DataUri(seconde), await service.ObtenirAsync(eleve.Id, ct));
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        Assert.Single(await contexte.PhotosEleves.Where(p => p.EtablissementId == etablissementId).ToListAsync(ct));
     }
 
     [Fact]
-    public async Task EnregistrerAsync_refuse_une_photo_de_plus_de_5_mo()
+    public async Task Sans_le_droit_de_modifier_la_fiche_la_photo_existante_ne_change_pas()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
-            var octetsTropGros = new byte[5 * 1024 * 1024 + 1];
-            EnteteJpeg.CopyTo(octetsTropGros, 0);
-            using var contenu = new MemoryStream(octetsTropGros);
+        var ct = TestContext.Current.CancellationToken;
+        var (_, eleve) = await PreparerAsync();
+        var service = new ServicePhotoEleve(_dossier);
+        var premiere = Normalisee();
+        await service.EnregistrerAsync(eleve.Id, premiere, ct); // la première photo vient avec l'élève : aucun droit requis
 
-            var exception = await Assert.ThrowsAsync<PhotoInvalideException>(
-                () => service.EnregistrerAsync(contenu, "grande-photo.jpg", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<DomainException>(() => service.EnregistrerAsync(eleve.Id, Normalisee(SKColors.DarkBlue), ct));
+        await Assert.ThrowsAsync<DomainException>(() => service.RetirerAsync(eleve.Id, ct));
 
-            Assert.Contains("5 Mo", exception.Message);
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        Assert.Equal(ServicePhotoEleve.DataUri(premiere), await service.ObtenirAsync(eleve.Id, ct));
     }
 
     [Fact]
-    public void ResoudreChemin_sans_nom_de_fichier_retourne_null()
+    public async Task Retirer_rend_l_eleve_sans_photo()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
+        var ct = TestContext.Current.CancellationToken;
+        var (_, eleve) = await PreparerAsync(null, CodesPermission.EleveModifier);
+        var service = new ServicePhotoEleve(_dossier);
+        await service.EnregistrerAsync(eleve.Id, Normalisee(), ct);
 
-            Assert.Null(service.ResoudreChemin(null));
-            Assert.Null(service.ResoudreChemin(""));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        await service.RetirerAsync(eleve.Id, ct);
+
+        Assert.Null(await service.ObtenirAsync(eleve.Id, ct));
+        Assert.Empty(await service.ObtenirPlusieursAsync([eleve.Id], ct));
     }
 
     [Fact]
-    public void ResoudreChemin_pour_un_fichier_jamais_enregistre_retourne_null_sans_lever()
+    public async Task Les_anciennes_photos_en_clair_sont_reprises_dans_la_base_puis_effacees()
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
+        var ct = TestContext.Current.CancellationToken;
+        var (_, eleve) = await PreparerAsync("ancienne.jpg");
+        Directory.CreateDirectory(Path.Combine(_dossier, "photos"));
+        var fichier = Path.Combine(_dossier, "photos", "ancienne.jpg");
+        await File.WriteAllBytesAsync(fichier, Photo(), ct);
+        var service = new ServicePhotoEleve(_dossier);
 
-            Assert.Null(service.ResoudreChemin("inexistant.jpg"));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        var reprises = await service.ReprendreFichiersAsync(ct);
+
+        Assert.Equal(1, reprises);
+        Assert.False(File.Exists(fichier));
+        Assert.StartsWith("data:image/jpeg;base64,", await service.ObtenirAsync(eleve.Id, ct));
+        Assert.Equal(0, await service.ReprendreFichiersAsync(ct)); // une seconde fois : rien à faire
     }
 
-    /// <summary>RAPPORT.md §39.13 (défense en profondeur) : PhotoNomFichier
-    /// arrive aussi par synchronisation depuis un autre poste — un nom
-    /// falsifié contenant un séparateur de chemin ou ".." ne doit jamais
-    /// atteindre Path.Combine, même si aucun chemin connu ne l'exploite
-    /// aujourd'hui (EnregistrerAsync ne génère que des Guid.NewGuid()).</summary>
     [Theory]
     [InlineData("../../.ssh/id_rsa")]
-    [InlineData("..\\..\\config.json")]
-    [InlineData("sous-dossier/photo.jpg")]
-    [InlineData("sous-dossier\\photo.jpg")]
-    public void ResoudreChemin_rejette_un_nom_de_fichier_contenant_un_separateur_de_chemin(string nomFichierFalsifie)
+    [InlineData("..\\secret.jpg")]
+    public async Task Un_nom_de_fichier_falsifie_n_est_jamais_lu(string nomFalsifie)
     {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
+        await PreparerAsync(nomFalsifie);
 
-            Assert.Null(service.ResoudreChemin(nomFichierFalsifie));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task ResoudreChemin_apres_enregistrement_retourne_le_chemin_reel()
-    {
-        var dossier = CreerDossierTemporaire();
-        try
-        {
-            var service = new ServicePhotoEleve(dossier);
-            using var contenu = new MemoryStream(EnteteJpeg);
-            var nomFichier = await service.EnregistrerAsync(contenu, "photo.jpg", TestContext.Current.CancellationToken);
-
-            var chemin = service.ResoudreChemin(nomFichier);
-
-            Assert.NotNull(chemin);
-            Assert.True(File.Exists(chemin));
-        }
-        finally
-        {
-            Directory.Delete(dossier, recursive: true);
-        }
+        Assert.Equal(0, await new ServicePhotoEleve(_dossier).ReprendreFichiersAsync(TestContext.Current.CancellationToken));
     }
 }

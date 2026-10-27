@@ -124,14 +124,14 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
     // ---------- Photo (eleves-nouveau.html:92-99) ----------
 
-    /// <summary>Nom du fichier déjà enregistré par IServicePhotoEleve — ce qui
-    /// part réellement dans CreerEleveApiRequest.PhotoNomFichier.</summary>
+    /// <summary>Plus utilisé pour les nouvelles photos (RAPPORT.md §127.6, lot 5 : la photo est dans la base) ; reste null.</summary>
     [ObservableProperty]
     public partial string? PhotoNomFichier { get; set; }
 
-    /// <summary>Chemin local complet pour l'aperçu (CheminFichierEnBitmapConverter,
-    /// ElevesNouveauView.axaml) — distinct de PhotoNomFichier : jamais stocké
-    /// nulle part, recalculé à chaque capture.</summary>
+    /// <summary>La photo normalisée, enregistrée dans la base juste après la création de l'élève.</summary>
+    private byte[]? _photoEnAttente;
+
+    /// <summary>Aperçu de la photo en attente (data URI, CheminFichierEnBitmapConverter).</summary>
     [ObservableProperty]
     public partial string? PhotoCheminApercu { get; set; }
 
@@ -583,9 +583,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             using var flux = new MemoryStream(contenu);
-            var nomFichier = await _servicePhoto.EnregistrerAsync(flux, nomFichierOriginal, CancellationToken.None);
-            PhotoNomFichier = nomFichier;
-            PhotoCheminApercu = _servicePhoto.ResoudreChemin(nomFichier);
+            _photoEnAttente = await _servicePhoto.PreparerAsync(flux, nomFichierOriginal, CancellationToken.None);
+            PhotoCheminApercu = ServicePhotoEleve.DataUri(_photoEnAttente);
             MarquerModifie();
         }
         catch (PhotoInvalideException ex)
@@ -715,6 +714,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         var classeChoisie = ClasseSelectionnee;
         var nomComplet = $"{Prenom} {Nom}";
         _matriculesExistants.Add(Matricule.Trim());
+        var photo = _photoEnAttente;
+        _photoEnAttente = null;
 
         Matricule = string.Empty;
         Prenom = string.Empty;
@@ -749,6 +750,18 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         MatriculeAvertissement = null;
 
         var avertissements = new List<string>();
+
+        if (photo is not null)
+        {
+            try
+            {
+                await _servicePhoto.EnregistrerAsync(eleveId, photo, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                avertissements.Add($"La photo n'a pas pu être enregistrée : {TraducteurErreurs.VersMessageHumain(ex)} — ajoutez-la depuis la fiche de l'élève.");
+            }
+        }
 
         if (classeChoisie is not null)
         {

@@ -177,35 +177,38 @@ public class ElevesListeViewModelOperationsTests
     // ---------- Générer les cartes ----------
 
     [Fact]
-    public void GenererCarteNestDisponibleQuAvecExactement1LigneCochee()
+    public void GenererCarte_ouvre_la_carte_d_un_eleve_ou_les_cartes_de_la_selection()
     {
         SessionUtilisateur.Fermer();
         ContexteDocumentEleve.Prochain = null;
+        ContexteCartesClasse.Prochain = null;
         try
         {
             var eleves = new FakeEleveRepository { Eleves = [Eleve("Amina", "A"), Eleve("Moussa", "M")] };
             var vm = CreerViewModelConnecte(eleves);
+            string? routeDemandee = null;
+            vm.NavigationDemandee += (_, route) => routeDemandee = route;
 
             Assert.False(vm.GenererCarteCommand.CanExecute(null));
-            Assert.Contains("Sélectionnez un seul élève", vm.TexteInfoBulleCarte);
 
             vm.Lignes[0].EstSelectionne = true;
             Assert.True(vm.GenererCarteCommand.CanExecute(null));
             Assert.Equal("Générer la carte scolaire de cet élève.", vm.TexteInfoBulleCarte);
-
-            string? routeDemandee = null;
-            vm.NavigationDemandee += (_, route) => routeDemandee = route;
             vm.GenererCarteCommand.Execute(null);
-
             Assert.Equal("eleves-carte-scolaire", routeDemandee);
             Assert.Same(vm.Lignes[0], ContexteDocumentEleve.Prochain);
 
             vm.Lignes[1].EstSelectionne = true;
-            Assert.False(vm.GenererCarteCommand.CanExecute(null));
+            Assert.True(vm.GenererCarteCommand.CanExecute(null));
+            Assert.Equal("Générer les cartes scolaires des 2 élèves sélectionnés, en un fichier.", vm.TexteInfoBulleCarte);
+            vm.GenererCarteCommand.Execute(null);
+            Assert.Equal("eleves-cartes-classe", routeDemandee);
+            Assert.Equal([vm.Lignes[0].Id, vm.Lignes[1].Id], ContexteCartesClasse.Prochain!.Eleves);
         }
         finally
         {
             ContexteDocumentEleve.Prochain = null;
+            ContexteCartesClasse.Prochain = null;
             SessionUtilisateur.Fermer();
         }
     }

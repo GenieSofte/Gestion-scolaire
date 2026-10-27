@@ -37,10 +37,35 @@ public class AmorcerEtablissementHandlerTests
             utilisateurRoles.Object, hasher.Object, uow.Object);
     }
 
+    private static Pays Niger() =>
+        new("NE", new FichePays("Niger", "République du Niger", "Fraternité – Travail – Progrès", "#E05206;#FFFFFF;#0DB02B",
+            "Ministère de l'Éducation Nationale", "Ministère de l'Enseignement Professionnel et Technique", "D.R.E.S",
+            ["Maradi", "Niamey"], "XOF", "Français", "OBEECS"));
+
+    [Fact]
+    public async Task Handle_copie_la_fiche_du_pays_et_preremplit_les_mentions_officielles()
+    {
+        var roleAdministrateur = new Role("ADMINISTRATEUR", "Administrateur", systeme: true, etablissementId: null);
+        var handler = CreerHandler(Niger(), roleAdministrateur, out var etablissements, out _, out _, out _);
+        Etablissement? cree = null;
+        etablissements.Setup(r => r.Ajouter(It.IsAny<Etablissement>())).Callback<Etablissement>(e => cree = e);
+
+        await handler.Handle(new AmorcerEtablissementCommand("NE", "Complexe Scolaire Le Sahel", Secteur.Prive, "admin.sahel",
+            "MotDePasseSolide123!", "Aminata Souleymane"), CancellationToken.None);
+
+        Assert.NotNull(cree);
+        Assert.Equal("Niger", cree.NomPays);
+        Assert.Equal(["Maradi", "Niamey"], cree.ListeRegionsPays);
+        Assert.Equal("République du Niger", cree.IntituleEtat);
+        Assert.Equal("Ministère de l'Éducation Nationale", cree.MinistereGeneral);
+        Assert.Equal("Ministère de l'Enseignement Professionnel et Technique", cree.MinistereProfessionnel);
+        Assert.Equal("D.R.E.S", cree.DirectionRegionale);
+    }
+
     [Fact]
     public async Task Handle_cree_letablissement_lutilisateur_admin_et_leur_liaison_de_role()
     {
-        var pays = new Pays("NE", "Niger", "Ministère de l'Éducation Nationale", "XOF", "Français");
+        var pays = Niger();
         var roleAdministrateur = new Role("ADMINISTRATEUR", "Administrateur", systeme: true, etablissementId: null);
         var handler = CreerHandler(pays, roleAdministrateur, out var etablissements, out var utilisateurs, out var utilisateurRoles, out var uow);
 
@@ -68,7 +93,7 @@ public class AmorcerEtablissementHandlerTests
     [Fact]
     public async Task Handle_leve_une_exception_si_le_role_administrateur_systeme_nest_pas_seede()
     {
-        var pays = new Pays("NE", "Niger", "Ministère de l'Éducation Nationale", "XOF", "Français");
+        var pays = Niger();
         var handler = CreerHandler(pays, roleAdministrateur: null, out _, out _, out _, out _);
         var commande = new AmorcerEtablissementCommand("NE", "Complexe Scolaire Le Sahel", Secteur.Prive, "admin.sahel", "MotDePasseSolide123!", "Aminata Souleymane");
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -207,6 +208,11 @@ public partial class MainViewModel : ViewModelBase
         // menu dédié — d'où NavActif="eleves", même convention que
         // "Bulletin"/G2, "Reçu"/G3 et "Certificat"/G4 ci-dessus.
         new("Carte scolaire", () => new AppShell { NavActif = "eleves", Content = new CarteScolaireView() }),
+        // Lot 3 de la carte scolaire (RAPPORT.md §127.6-C) : les cartes d'une classe ou des élèves cochés dans la liste, ouvert depuis la liste des
+        // élèves (« Générer les cartes ») ou la carte d'un élève (« Cartes de la classe ») ; contexte : ContexteCartesClasse.
+        new("Cartes de la classe", () => new AppShell { NavActif = "eleves", Content = new CartesClasseView() }),
+        // Lot 6 de la carte scolaire (RAPPORT.md §127.7) : vérifier une carte présentée par un élève (douchette ou saisie), depuis la liste des élèves.
+        new("Vérifier une carte", () => new AppShell { NavActif = "eleves", Content = new VerificationCarteView() }),
         // Tâche H1 (Phase H, dernier écran de tout le portage, PREMIER lot
         // des 4 dispatchables H1-H4) : "parametres" est déjà un item de nav
         // dédié (AppShell.GroupesParDefaut, groupe "Système") — contrairement
@@ -344,6 +350,8 @@ public partial class MainViewModel : ViewModelBase
             ["eleves-inscription"] = TrouverEcran("Nouvelle inscription"),
             ["eleves-fiche"] = TrouverEcran("Fiche élève"),
             ["eleves-carte-scolaire"] = TrouverEcran("Carte scolaire"),
+            ["eleves-cartes-classe"] = TrouverEcran("Cartes de la classe"),
+            ["eleves-verifier-carte"] = TrouverEcran("Vérifier une carte"),
             ["eleves-certificat"] = TrouverEcran("Certificat"),
             ["enseignants-nouveau"] = TrouverEcran("Nouvel enseignant"),
             ["enseignants-fiche"] = TrouverEcran("Fiche enseignant"),
@@ -545,6 +553,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _synchronisationArrierePlan.Demarrer();
+        _ = ReprendrePhotosAsync();
 
         if (SessionUtilisateur.DoitChangerMotDePasse)
         {
@@ -554,6 +563,20 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _ = AllerApresConnexionAsync();
+    }
+
+    /// <summary>Photos laissées en clair dans le dossier « photos » (avant RAPPORT.md §127.6, lot 5) : reprises dans la base chiffrée, puis effacées.
+    /// En arrière-plan et sans message : un échec laisse les fichiers en place, repris à la connexion suivante.</summary>
+    private static async Task ReprendrePhotosAsync()
+    {
+        try
+        {
+            if (ConteneurApplication.Fournisseur.GetService<IServicePhotoEleve>() is { } photos)
+                await photos.ReprendreFichiersAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private readonly IServiceConditionsUtilisation _conditionsUtilisation =

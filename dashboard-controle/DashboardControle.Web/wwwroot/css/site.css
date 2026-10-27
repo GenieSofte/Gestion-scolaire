@@ -582,3 +582,252 @@ body {
     color: #15803d;
     font-size: 0.875rem;
 }
+
+/* ---------- Référentiel des pays (RAPPORT.md §127.10) ---------- */
+
+h2.carte-entete {
+    margin: 0;
+}
+
+.sous-titre-page {
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+    color: var(--couleur-texte-attenue);
+    max-width: 640px;
+}
+
+.texte-attenue {
+    color: var(--couleur-texte-attenue);
+}
+
+.tableau-defilant {
+    overflow-x: auto;
+}
+
+.drapeau {
+    display: inline-flex;
+    width: 36px;
+    height: 22px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--couleur-bordure);
+    vertical-align: middle;
+}
+
+.drapeau span {
+    flex: 1;
+}
+
+.badge-code {
+    align-self: flex-start;
+    font-size: 0.875rem;
+    letter-spacing: 0.06em;
+}
+
+.fiche-pays-colonnes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+    align-items: start;
+}
+
+.fiche-pays-apercu {
+    position: sticky;
+    top: 24px;
+}
+
+.grille-champs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 20px;
+}
+
+.champ {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.champ-large {
+    grid-column: 1 / -1;
+}
+
+.champ label,
+.champ-libelle {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--couleur-texte-attenue);
+}
+
+.champ input,
+.champ textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 0.9375rem;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: var(--couleur-texte);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.champ textarea {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.champ input:focus,
+.champ textarea:focus {
+    outline: none;
+    border-color: var(--couleur-accent);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    background: #ffffff;
+}
+
+.champ-en-erreur input,
+.champ-en-erreur select,
+.champ-en-erreur textarea {
+    border-color: var(--couleur-erreur-texte);
+    background: var(--couleur-erreur-fond);
+}
+
+.erreur-champ {
+    font-size: 0.8125rem;
+    color: var(--couleur-erreur-texte);
+}
+
+.aide-champ {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--couleur-texte-attenue);
+}
+
+.champ-couleur {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pastille-couleur {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--couleur-bordure);
+    background: repeating-linear-gradient(45deg, #f1f5f9 0 6px, #ffffff 6px 12px);
+}
+
+.apercu-entete {
+    position: relative;
+    padding: 18px 16px 16px;
+    margin-bottom: 14px;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 10px;
+    text-align: center;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.apercu-filet {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: flex;
+    height: 5px;
+}
+
+.apercu-filet span {
+    flex: 1;
+}
+
+.apercu-entete p {
+    margin: 2px 0;
+}
+
+.apercu-etat {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--couleur-texte);
+}
+
+.apercu-devise {
+    font-size: 0.75rem;
+    color: var(--couleur-texte-attenue);
+}
+
+.apercu-ministere {
+    margin-top: 6px !important;
+    font-size: 0.8125rem;
+    color: var(--couleur-texte);
+}
+
+.apercu-direction {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--couleur-accent);
+}
+
+.barre-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.barre-actions .bouton-primaire {
+    padding: 11px 20px;
+    font-size: 0.9375rem;
+}
+
+.bouton-secondaire {
+    display: inline-flex;
+    align-items: center;
+    padding: 11px 20px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--couleur-texte);
+    background: #ffffff;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.bouton-secondaire:hover {
+    border-color: var(--couleur-texte-attenue);
+}
+
+.formulaire-standard button:disabled,
+.formulaire-standard select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .fiche-pays-colonnes {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fiche-pays-apercu {
+        position: static;
+        order: -1;
+    }
+}
+
+@media (max-width: 600px) {
+    .conteneur-page {
+        padding: 20px 16px 48px;
+    }
+
+    .grille-champs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .barre-actions > * {
+        flex: 1;
+        justify-content: center;
+    }
+}

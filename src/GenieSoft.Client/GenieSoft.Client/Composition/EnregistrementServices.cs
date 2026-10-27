@@ -27,6 +27,8 @@ public static class EnregistrementServices
         // Pages A4 d'une classe entière pour l'export PDF / Word (RAPPORT.md §117) : sans état, lit les mêmes services locaux.
         services.AddSingleton<IServiceDocumentsBulletin, ServiceDocumentsBulletin>();
         services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
+        services.AddSingleton<IServiceCartesScolaires, ServiceCartesScolairesLocal>();
+        services.AddSingleton<IServiceVisuelsOfficiels, ServiceVisuelsOfficielsLocal>();
         services.AddSingleton<ICategorieDepenseRepository, ServiceCategoriesDepenseLocal>();
         services.AddSingleton<ICoefficientMatiereRepository, ServiceCoefficientsMatiereLocal>();
         services.AddSingleton<IChangementsSortantsRepository, ServiceChangementsSortantsLocal>();

@@ -1,0 +1,169 @@
+@page "{code?}"
+@model DashboardControle.Web.Pages.FichePaysModel
+@using DashboardControle.Web.Services
+@{
+    var saisie = Model.Saisie;
+
+    void Champ(string nom, string libelle, string? valeur, int max, bool obligatoire = false, string? aide = null, string? exemple = null)
+    {
+        var erreur = Model.Erreur(nom);
+        var id = $"Saisie_{nom}";
+        <div class="champ @(erreur is null ? null : "champ-en-erreur")">
+            <label for="@id">@libelle@(obligatoire ? " *" : null)</label>
+            <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="@max" placeholder="@exemple"
+                   aria-invalid="@(erreur is null ? "false" : "true")" aria-describedby="@(id)_note" />
+            @if (erreur is not null)
+            {
+                <span class="erreur-champ" id="@(id)_note">@erreur</span>
+            }
+            else if (aide is not null)
+            {
+                <span class="aide-champ" id="@(id)_note">@aide</span>
+            }
+        </div>
+    }
+
+    void Couleur(string nom, string libelle, string? valeur)
+    {
+        var erreur = Model.Erreur(nom);
+        var id = $"Saisie_{nom}";
+        var valide = valeur is not null && System.Text.RegularExpressions.Regex.IsMatch(valeur.Trim(), "^#[0-9A-Fa-f]{6}$");
+        <div class="champ @(erreur is null ? null : "champ-en-erreur")">
+            <label for="@id">@libelle</label>
+            <div class="champ-couleur">
+                <span class="pastille-couleur" style="@(valide ? $"background:{valeur!.Trim()}" : null)" aria-hidden="true"></span>
+                <input id="@id" name="Saisie.@nom" value="@valeur" maxlength="7" placeholder="#RRGGBB"
+                       aria-invalid="@(erreur is null ? "false" : "true")" aria-describedby="@(id)_note" />
+            </div>
+            @if (erreur is not null)
+            {
+                <span class="erreur-champ" id="@(id)_note">@erreur</span>
+            }
+        </div>
+    }
+}
+<a class="lien-retour" asp-page="/Pays">← Retour aux pays</a>
+<div class="entete-page">
+    <div>
+        <h1>@(Model.EstModification ? $"Fiche du pays {Model.CodeModifie}" : "Nouveau pays")</h1>
+        @if (Model.EstModification && !Model.PaysIntrouvable)
+        {
+            <p class="sous-titre-page">
+                Recopiée dans @Model.NombreEtablissements établissement@(Model.NombreEtablissements > 1 ? "s" : null) à l'enregistrement.
+                Les mentions officielles que chaque école a choisies ne changent pas.
+            </p>
+        }
+    </div>
+</div>
+@if (Model.MessageErreur is not null)
+{
+    <p class="message-erreur" role="alert">@Model.MessageErreur</p>
+}
+@if (Model.PaysIntrouvable)
+{
+    <div class="carte">
+        <p class="carte-vide">Ce pays n'existe pas dans le référentiel. <a asp-page="/Pays">Revenir à la liste des pays</a>.</p>
+    </div>
+}
+else
+{
+    <form method="post" class="fiche-pays" novalidate>
+        <div class="fiche-pays-colonnes">
+            <div class="fiche-pays-saisie">
+                <section class="carte">
+                    <h2 class="carte-entete">Identité du pays</h2>
+                    <div class="carte-corps grille-champs">
+                        @if (Model.EstModification)
+                        {
+                            <div class="champ">
+                                <span class="champ-libelle">Code ISO</span>
+                                <span class="badge badge-neutre badge-code">@Model.CodeModifie</span>
+                                <span class="aide-champ">Le code ne change jamais : les établissements y sont rattachés.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            Champ("Code", "Code ISO", saisie.Code, 3, obligatoire: true, aide: "Deux ou trois lettres.", exemple: "ML");
+                        }
+                        @{ Champ("Nom", "Nom du pays", saisie.Nom, ReglesFichePays.LongueurNom, obligatoire: true, exemple: "Mali"); }
+                        @{ Champ("Devise", "Monnaie", saisie.Devise, ReglesFichePays.LongueurDevise, obligatoire: true, exemple: "XOF"); }
+                        @{ Champ("LangueOfficielle", "Langue officielle", saisie.LangueOfficielle, ReglesFichePays.LongueurLangueOfficielle, obligatoire: true, exemple: "Français"); }
+                        @{ Champ("OrganismeExamens", "Organisme des examens", saisie.OrganismeExamens, ReglesFichePays.LongueurOrganismeExamens, exemple: "Office du Bac"); }
+                    </div>
+                </section>
+
+                <section class="carte">
+                    <h2 class="carte-entete">En-tête officiel des documents</h2>
+                    <div class="carte-corps grille-champs">
+                        @{ Champ("IntituleEtat", "Intitulé de l'État", saisie.IntituleEtat, ReglesFichePays.LongueurIntituleEtat, obligatoire: true,
+                               aide: "Imprimé en majuscules en tête des cartes, bulletins et certificats.", exemple: "République du Mali"); }
+                        @{ Champ("DeviseNationale", "Devise nationale", saisie.DeviseNationale, ReglesFichePays.LongueurDeviseNationale,
+                               exemple: "Un peuple – Un but – Une foi"); }
+                        @{ Champ("MinistereEducation", "Ministère de l'enseignement général", saisie.MinistereEducation, ReglesFichePays.LongueurMinistere,
+                               obligatoire: true, exemple: "Ministère de l'Éducation nationale"); }
+                        @{ Champ("MinistereEnseignementProfessionnel", "Ministère de l'enseignement professionnel", saisie.MinistereEnseignementProfessionnel,
+                               ReglesFichePays.LongueurMinistere, aide: "Vide si le même ministère couvre les deux."); }
+                        @{ Champ("LibelleDirectionRegionale", "Sigle de la direction régionale", saisie.LibelleDirectionRegionale,
+                               ReglesFichePays.LongueurLibelleDirectionRegionale, aide: "Suivi de la région de l'école : « D.R.E.S / Tahoua ».", exemple: "D.R.E.S"); }
+                    </div>
+                </section>
+
+                <section class="carte">
+                    <h2 class="carte-entete">Drapeau et régions</h2>
+                    <div class="carte-corps grille-champs">
+                        @{ Couleur("Couleur1", "Première couleur", saisie.Couleur1); }
+                        @{ Couleur("Couleur2", "Deuxième couleur", saisie.Couleur2); }
+                        @{ Couleur("Couleur3", "Troisième couleur", saisie.Couleur3); }
+                        <p class="aide-champ champ-large">Les couleurs forment le filet en haut des cartes scolaires. Laissez vide celles qui ne servent pas.</p>
+                        @{
+                            var erreurRegions = Model.Erreur("Regions");
+                        }
+                        <div class="champ champ-large @(erreurRegions is null ? null : "champ-en-erreur")">
+                            <label for="Saisie_Regions">Régions (@saisie.ListeRegions.Count / @ReglesFichePays.NombreRegionsMax)</label>
+                            <textarea id="Saisie_Regions" name="Saisie.Regions" rows="8" placeholder="Une région par ligne"
+                                      aria-invalid="@(erreurRegions is null ? "false" : "true")" aria-describedby="Saisie_Regions_note">@saisie.Regions</textarea>
+                            @if (erreurRegions is not null)
+                            {
+                                <span class="erreur-champ" id="Saisie_Regions_note">@erreurRegions</span>
+                            }
+                            else
+                            {
+                                <span class="aide-champ" id="Saisie_Regions_note">Une région par ligne. Chaque école choisit la sienne dans cette liste.</span>
+                            }
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="carte fiche-pays-apercu" aria-label="Aperçu de l'en-tête">
+                <h2 class="carte-entete">Aperçu de l'en-tête</h2>
+                <div class="carte-corps">
+                    <div class="apercu-entete">
+                        <div class="apercu-filet" aria-hidden="true">
+                            @foreach (var couleur in Model.CouleursApercu)
+                            {
+                                <span style="background:@couleur"></span>
+                            }
+                        </div>
+                        <p class="apercu-etat">@(string.IsNullOrWhiteSpace(saisie.IntituleEtat) ? "INTITULÉ DE L'ÉTAT" : saisie.IntituleEtat.Trim().ToUpperInvariant())</p>
+                        @if (!string.IsNullOrWhiteSpace(saisie.DeviseNationale))
+                        {
+                            <p class="apercu-devise">@saisie.DeviseNationale</p>
+                        }
+                        <p class="apercu-ministere">@(string.IsNullOrWhiteSpace(saisie.MinistereEducation) ? "Ministère de l'enseignement général" : saisie.MinistereEducation)</p>
+                        @if (!string.IsNullOrWhiteSpace(saisie.LibelleDirectionRegionale))
+                        {
+                            <p class="apercu-direction">@saisie.LibelleDirectionRegionale.Trim() / @(saisie.ListeRegions.FirstOrDefault() ?? "Région")</p>
+                        }
+                    </div>
+                    <p class="aide-champ">Aperçu mis à jour à l'enregistrement. Chaque école peut ensuite ajuster ses propres mentions dans Paramètres › Identité.</p>
+                </div>
+            </aside>
+        </div>
+
+        <div class="barre-actions">
+            <a class="bouton-secondaire" asp-page="/Pays">Annuler</a>
+            <button type="submit" class="bouton-primaire">@(Model.EstModification ? "Enregistrer la fiche" : "Ajouter le pays")</button>
+        </div>
+    </form>
+}

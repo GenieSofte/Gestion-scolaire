@@ -218,7 +218,13 @@
                  IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Panel>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1.5">
-          <TextBlock Text="{Binding Entete.LignePays}" FontSize="12" FontWeight="Bold" LetterSpacing="1.2" />
+          <TextBlock Text="{Binding Entete.LignePays}" FontSize="12" FontWeight="Bold" LetterSpacing="1.2"
+                     IsVisible="{Binding Entete.AUneLignePays}" />
+          <!-- Mentions officielles de l'école (RAPPORT.md §127.10) : devise, puis « ministère · direction régionale ». -->
+          <TextBlock Text="{Binding Entete.LigneDevise}" FontSize="9.5" Foreground="{StaticResource EncrePale}"
+                     IsVisible="{Binding Entete.AUneLigneDevise}" />
+          <TextBlock Text="{Binding Entete.LigneTutelle}" FontSize="10.5" Foreground="{StaticResource EncreDouce}" TextWrapping="Wrap"
+                     IsVisible="{Binding Entete.AUneLigneTutelle}" />
           <TextBlock Text="{Binding Entete.LigneDetails}" FontSize="11.33" LetterSpacing="0.23" Foreground="{StaticResource EncreDouce}"
                      TextWrapping="Wrap"
                      IsVisible="{Binding Entete.LigneDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -168,8 +168,25 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         EtablissementPrecedent = eleve.EtablissementPrecedent ?? string.Empty;
         Adresse = eleve.Adresse ?? string.Empty;
         PhotoNomFichier = eleve.PhotoNomFichier;
-        PhotoCheminApercu = servicePhoto.ResoudreChemin(eleve.PhotoNomFichier);
+        _ = ChargerPhotoAsync();
     }
+
+    /// <summary>La photo de la base (RAPPORT.md §127.6, lot 5), sauf si une nouvelle a déjà été choisie entre-temps.</summary>
+    private async Task ChargerPhotoAsync()
+    {
+        try
+        {
+            var photo = await _servicePhoto.ObtenirAsync(_eleve.Id, CancellationToken.None);
+            if (_photoEnAttente is null) PhotoCheminApercu = photo;
+        }
+        catch (Exception)
+        {
+            // Aperçu seulement : sans photo lisible, l'avatar reste affiché.
+        }
+    }
+
+    /// <summary>La nouvelle photo normalisée, enregistrée avec le reste de la fiche.</summary>
+    private byte[]? _photoEnAttente;
 
     /// <summary>Appelé par le code-behind de la vue après que l'utilisateur a
     /// choisi un fichier — même séparation que ElevesNouveauViewModel.DefinirPhotoAsync
@@ -180,9 +197,8 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         try
         {
             using var flux = new MemoryStream(contenu);
-            var nomFichier = await _servicePhoto.EnregistrerAsync(flux, nomFichierOriginal, CancellationToken.None);
-            PhotoNomFichier = nomFichier;
-            PhotoCheminApercu = _servicePhoto.ResoudreChemin(nomFichier);
+            _photoEnAttente = await _servicePhoto.PreparerAsync(flux, nomFichierOriginal, CancellationToken.None);
+            PhotoCheminApercu = ServicePhotoEleve.DataUri(_photoEnAttente);
         }
         catch (PhotoInvalideException ex)
         {
@@ -227,6 +243,11 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
                     PhotoNomFichier,
                     string.IsNullOrWhiteSpace(Adresse) ? null : Adresse.Trim()),
                 CancellationToken.None);
+            if (_photoEnAttente is { } photo)
+            {
+                await _servicePhoto.EnregistrerAsync(_eleve.Id, photo, CancellationToken.None);
+                _photoEnAttente = null;
+            }
 
             Fermer(true);
         }

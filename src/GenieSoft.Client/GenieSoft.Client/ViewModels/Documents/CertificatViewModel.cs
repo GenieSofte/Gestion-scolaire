@@ -60,7 +60,8 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
-    /// <summary>"Retour à la fiche" : réel depuis le 2026-09-21, navigue vers la fiche du même élève.</summary>
+    /// <summary>"Retour à la fiche" : la fiche du même élève. Pose <see cref="ContexteFicheEleve"/> avant de naviguer (B3 du RAPPORT.md §127.3 :
+    /// sans lui, la fiche s'ouvrait vide).</summary>
     [RelayCommand]
     private void RetourFiche()
     {

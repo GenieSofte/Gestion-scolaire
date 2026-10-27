@@ -11,9 +11,14 @@ namespace GenieSoft.Client.Tests.Parametres;
 /// <summary>Faux dépôts et doubles partagés par les tests de l'onglet Identité (RAPPORT.md §93).</summary>
 internal sealed class FauxEtablissement : IEtablissementRepository
 {
+    /// <summary>Régions de la fiche du Niger (référentiel des pays, RAPPORT.md §127.10).</summary>
+    public static readonly IReadOnlyList<string> RegionsNiger = ["Agadez", "Diffa", "Dosso", "Maradi", "Niamey", "Tahoua", "Tillabéri", "Zinder"];
+
     public EtablissementApiDto Etablissement { get; set; } = new(
         Guid.NewGuid(), "Complexe Scolaire Le Sahel", SecteurApi.Prive, "Niamey", "Niamey", "+22790000000", "contact@sahel.ne",
-        null, "Amadou Sahel", "Directeur", null, 10m, 5, 60, true, true);
+        null, "Amadou Sahel", "Directeur", null, 10m, 5, 60, true, true,
+        "Niger", RegionsNiger, "#E05206;#FFFFFF;#0DB02B", "D.R.E.S", "République du Niger", "Fraternité – Travail – Progrès",
+        "Ministère de l'Éducation Nationale", "Ministère de l'Enseignement Professionnel et Technique", "D.R.E.S / Niamey");
 
     /// <summary>Si renseigné, la lecture échoue avec cette exception.</summary>
     public Exception? EchecLecture { get; set; }
@@ -47,6 +52,20 @@ internal sealed class FauxEtablissement : IEtablissementRepository
             LogoUrl = requete.LogoUrl, NomSignataire = requete.NomSignataire, FonctionSignataire = requete.FonctionSignataire,
             NumeroAgrement = requete.NumeroAgrement,
         };
+        if (requete.CouleurCarte is { } couleur)
+        {
+            Etablissement = Etablissement with { CouleurCarte = couleur };
+        }
+
+        if (requete.Mentions is { } mentions)
+        {
+            Etablissement = Etablissement with
+            {
+                IntituleEtat = mentions.IntituleEtat, DeviseNationale = mentions.DeviseNationale, MinistereGeneral = mentions.MinistereGeneral,
+                MinistereProfessionnel = mentions.MinistereProfessionnel, DirectionRegionale = mentions.DirectionRegionale,
+            };
+        }
+
         return Task.CompletedTask;
     }
 

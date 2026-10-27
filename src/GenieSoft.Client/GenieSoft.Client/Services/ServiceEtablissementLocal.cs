@@ -32,7 +32,11 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
             etablissement.Telephone, etablissement.Email, etablissement.LogoUrl, etablissement.NomSignataire,
             etablissement.FonctionSignataire, etablissement.NumeroAgrement, etablissement.SeuilMoyennePassage,
             etablissement.DelaiJustificationAbsenceJours, etablissement.CapaciteMaxClasse,
-            etablissement.BlocageBulletinSiImpaye, etablissement.GenerationMatriculeAutomatique);
+            etablissement.BlocageBulletinSiImpaye, etablissement.GenerationMatriculeAutomatique,
+            etablissement.NomPays, etablissement.ListeRegionsPays, etablissement.CouleursDrapeau,
+            etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
+            etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
+            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.CleVerificationCarte);
     }
 
     public async Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct)
@@ -52,6 +56,13 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
 
         etablissement.ModifierIdentite(requete.Nom, requete.Ville, requete.Region, requete.Telephone, requete.Email,
             requete.LogoUrl, requete.NomSignataire, requete.FonctionSignataire, requete.NumeroAgrement, DateTime.UtcNow);
+
+        if (requete.Mentions is { } mentions)
+            etablissement.ModifierMentionsOfficielles(mentions.IntituleEtat, mentions.DeviseNationale, mentions.MinistereGeneral,
+                mentions.MinistereProfessionnel, mentions.DirectionRegionale, DateTime.UtcNow);
+
+        if (requete.CouleurCarte is { } couleur)
+            etablissement.ModifierCouleurCarte(couleur, DateTime.UtcNow);
 
         if (agrementEtaitVide && !string.IsNullOrWhiteSpace(requete.NumeroAgrement))
         {

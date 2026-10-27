@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.Etablissements.Commands.ModifierIdentiteEtablissement;
 using GenieSoft.Application.Etablissements.Queries.ObtenirEtablissement;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Domain.Enums;
@@ -64,6 +65,41 @@ public class EtablissementControllerTests
         Assert.Equal("CS Le Sahel — Site Niamey", dto!.Nom);
         Assert.Equal("AG-2026-001", dto.NumeroAgrement);
         Assert.Equal(Secteur.Prive, dto.Secteur);
+    }
+
+    [Fact]
+    public async Task Amorcage_puis_modification_des_mentions_officielles()
+    {
+        var client = await ObtenirClientAuthentifieAsync("etabmentions");
+
+        var initial = await client.GetFromJsonAsync<EtablissementDto>("/api/etablissement");
+        Assert.Equal("Niger", initial!.NomPays);
+        Assert.Contains("Tahoua", initial.RegionsPays!);
+        Assert.Equal("République du Niger", initial.IntituleEtat);
+        Assert.Equal("D.R.E.S", initial.DirectionRegionale);
+
+        var reponse = await client.PutAsJsonAsync("/api/etablissement/identite", new ModifierIdentiteEtablissementRequeteApi(
+            "CS Le Sahel", "Tahoua", "Tahoua", null, null, null, null, null, null,
+            new MentionsOfficiellesEtablissement("République du Niger", "Fraternité – Travail – Progrès",
+                "Ministère de l'Éducation Nationale", null, "D.R.E.S / Tahoua")));
+        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+
+        var dto = await client.GetFromJsonAsync<EtablissementDto>("/api/etablissement");
+        Assert.Equal("D.R.E.S / Tahoua", dto!.DirectionRegionale);
+        Assert.Null(dto.MinistereProfessionnel);
+    }
+
+    [Fact]
+    public async Task ModifierIdentite_refuse_des_mentions_sans_intitule_de_l_etat_avec_un_message_clair()
+    {
+        var client = await ObtenirClientAuthentifieAsync("etabmentionsvides");
+
+        var reponse = await client.PutAsJsonAsync("/api/etablissement/identite", new ModifierIdentiteEtablissementRequeteApi(
+            "CS Le Sahel", null, null, null, null, null, null, null, null,
+            new MentionsOfficiellesEtablissement(" ", null, null, null, null)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Contains("L'intitulé officiel de l'État est obligatoire", await reponse.Content.ReadAsStringAsync());
     }
 
     [Fact]

@@ -170,6 +170,13 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdDepenseAnnuler = Guid.Parse("00000000-0000-0000-0003-000000000160");
     public static readonly Guid IdDocumentGenereSupprimer = Guid.Parse("00000000-0000-0000-0003-000000000161");
     public static readonly Guid IdRoleConsulter = Guid.Parse("00000000-0000-0000-0003-000000000162");
+
+    // Carte scolaire (RAPPORT.md §127.6-E, lot 2) : établir, exporter et imprimer ; remplacer ou déclarer perdue.
+    public static readonly Guid IdCarteScolaireEmettre = Guid.Parse("00000000-0000-0000-0003-000000000166");
+    public static readonly Guid IdCarteScolaireRemplacer = Guid.Parse("00000000-0000-0000-0003-000000000167");
+
+    // Signature et cachet de l'établissement (RAPPORT.md §127.5, lot 4) : déposer, remplacer, retirer — rôle de direction seulement.
+    public static readonly Guid IdEtablissementSignatureGerer = Guid.Parse("00000000-0000-0000-0003-000000000168");
     public static readonly Guid IdEcheancierModifier = Guid.Parse("00000000-0000-0000-0003-000000000163");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -352,7 +359,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdDepenseCreer, "depense", "creer"),
             Seed(IdDepenseAnnuler, "depense", "annuler"),
             Seed(IdDocumentGenereSupprimer, "document_genere", "supprimer"),
-            Seed(IdRoleConsulter, "role", "consulter"));
+            Seed(IdRoleConsulter, "role", "consulter"),
+            Seed(IdCarteScolaireEmettre, "carte_scolaire", "emettre"),
+            Seed(IdCarteScolaireRemplacer, "carte_scolaire", "remplacer"),
+            Seed(IdEtablissementSignatureGerer, "etablissement", "signature_gerer"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

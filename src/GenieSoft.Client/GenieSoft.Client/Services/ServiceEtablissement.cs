@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
@@ -22,12 +23,28 @@ public sealed record EtablissementApiDto(
     Guid Id, string Nom, SecteurApi Secteur, string? Ville, string? Region, string? Telephone, string? Email,
     string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement,
     decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
-    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique);
+    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique,
+    // Copie de la fiche du pays (lecture seule ici) et mentions officielles de l'école (RAPPORT.md §127.10).
+    string? NomPays = null, IReadOnlyList<string>? RegionsPays = null, string? CouleursDrapeau = null,
+    string? LibelleDirectionRegionalePays = null, string? IntituleEtat = null, string? DeviseNationale = null,
+    string? MinistereGeneral = null, string? MinistereProfessionnel = null, string? DirectionRegionale = null,
+    // Couleur d'accent de la carte scolaire, l'une des six teintes de CouleursCarteScolaire (RAPPORT.md §127.6-B).
+    string? CouleurCarte = null,
+    // Signature et cachet numériques sur la carte, ou zone vide à signer à la main (RAPPORT.md §127.5, lot 4).
+    bool SignatureNumeriqueCarte = false,
+    // Clé du code de contrôle des cartes (RAPPORT.md §127.7, lot 6) : jamais affichée ; null tant que le poste ne l'a pas reçue du serveur.
+    string? CleVerificationCarte = null);
 
-/// <summary>Corps de la requête PUT /api/etablissement/identite.</summary>
+/// <summary>Corps de la requête PUT /api/etablissement/identite. Sans <paramref name="Mentions"/>, les mentions officielles
+/// restent inchangées ; sans <paramref name="CouleurCarte"/>, la couleur de la carte scolaire aussi.</summary>
 public sealed record ModifierIdentiteEtablissementApiRequest(
     string Nom, string? Ville, string? Region, string? Telephone, string? Email,
-    string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement);
+    string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement,
+    MentionsOfficiellesApi? Mentions = null, string? CouleurCarte = null);
+
+/// <summary>En-tête officiel des documents de l'école : intitulé de l'État, devise, ministères et direction régionale.</summary>
+public sealed record MentionsOfficiellesApi(
+    string IntituleEtat, string? DeviseNationale, string? MinistereGeneral, string? MinistereProfessionnel, string? DirectionRegionale);
 
 /// <summary>Corps de la requête PUT /api/etablissement/parametres-academiques.</summary>
 public sealed record ModifierParametresAcademiquesEtablissementApiRequest(

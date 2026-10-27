@@ -4,6 +4,7 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Auth.AmorcageView"
              x:DataType="vm:AmorcageViewModel">
   <!-- Outil de provisionnement interne GénieSchool (pas une auto-inscription
@@ -105,10 +106,20 @@
 
             <TextBlock Classes="xs muted" Text="ÉTABLISSEMENT" FontWeight="{DynamicResource WeightMedium}" />
 
-            <controls:Field Label="Pays">
-              <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
-                <ComboBoxItem Content="Niger" />
-              </ComboBox>
+            <!-- Pays du référentiel (RAPPORT.md §127.10), lu avec la clé d'amorçage : plus aucun pays écrit en dur. -->
+            <controls:Field Label="Pays" IsRequired="True" Error="{Binding PaysErreur}" Help="{Binding PaysAide}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <ComboBox ItemsSource="{Binding Pays}" SelectedItem="{Binding PaysSelectionne}"
+                          PlaceholderText="Choisir le pays" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="services:PaysAmorcageApiDto">
+                      <TextBlock Text="{Binding Nom}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Classes="secondary" Content="Charger les pays"
+                        Command="{Binding ChargerPaysCommand}" IsEnabled="{Binding !ChargementPays}" />
+              </Grid>
             </controls:Field>
 
             <controls:Field Label="Nom de l'établissement" IsRequired="True" Error="{Binding NomEtablissementErreur}">

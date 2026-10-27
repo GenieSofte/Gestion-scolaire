@@ -243,6 +243,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     /// 2026-09-28 (découpage progressif, voir RAPPORT.md).</summary>
     public ParametresApparenceViewModel Apparence { get; } = new();
 
+    /// <summary>Onglet « Identité », carte « Signature et cachet » (RAPPORT.md §127.5, lot 4).</summary>
+    public ParametresSignatureViewModel Signature { get; }
+
     public ParametresViewModel()
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementCycleActifRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
@@ -256,7 +259,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             ConteneurApplication.Fournisseur.GetRequiredService<IServiceMonCompte>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IGabaritBulletinRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IModelesBulletinRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IModelesBulletinRepository>(),
+            ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
     {
     }
 
@@ -271,10 +275,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants,
         IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null,
         IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null,
-        IGabaritBulletinRepository? gabaritsBulletin = null, IModelesBulletinRepository? modelesBulletin = null)
+        IGabaritBulletinRepository? gabaritsBulletin = null, IModelesBulletinRepository? modelesBulletin = null,
+        IServiceVisuelsOfficiels? visuelsOfficiels = null)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement);
         General.PropertyChanged += SurChangementGeneral;
+        Signature = new ParametresSignatureViewModel(serviceEtablissement, visuelsOfficiels, reverification ?? new ServiceReverificationMotDePasse());
         Structure = new ParametresStructureViewModel(
             serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs, reverification ?? new ServiceReverificationMotDePasse());
         Academique = new ParametresAcademiqueViewModel(

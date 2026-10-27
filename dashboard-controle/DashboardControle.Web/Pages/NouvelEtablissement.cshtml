@@ -1,5 +1,23 @@
 @page
 @model DashboardControle.Web.Pages.NouvelEtablissementModel
+@{
+    // Un message propre à chaque champ (ReglesNouvelEtablissement), sinon son aide.
+    void Note(string champ, string? aide = null)
+    {
+        var erreur = Model.Erreur(champ);
+        if (erreur is not null)
+        {
+            <span class="erreur-champ" id="@(champ)_note">@erreur</span>
+        }
+        else if (aide is not null)
+        {
+            <small class="aide-champ" id="@(champ)_note">@aide</small>
+        }
+    }
+
+    string? Classe(string champ) => Model.Erreur(champ) is null ? null : "champ-en-erreur";
+    string Invalide(string champ) => Model.Erreur(champ) is null ? "false" : "true";
+}
 <a class="lien-retour" asp-page="/Index">← Retour aux établissements</a>
 <div class="entete-page">
     <h1>Nouvel établissement</h1>
@@ -10,39 +28,58 @@
 }
 @if (Model.EtablissementIdCree is not null)
 {
-    <p class="message-succes">Établissement créé : @Model.EtablissementIdCree</p>
+    <p class="message-succes" role="status">
+        Établissement « @Model.NomEtablissementCree » créé : l'administrateur peut se connecter depuis l'application.
+        <a asp-page="/Etablissement" asp-route-id="@Model.EtablissementIdCree">Voir sa fiche →</a>
+    </p>
 }
 <div class="carte">
     <div class="carte-corps">
-        <form method="post" class="formulaire-standard">
-            <label>
-                <span>Code pays</span>
-                <input asp-for="CodePays" />
+        <form method="post" class="formulaire-standard" novalidate>
+            <label class="@Classe("CodePays")">
+                <span>Pays</span>
+                <select asp-for="CodePays" disabled="@(Model.Pays.Count == 0)"
+                        aria-invalid="@Invalide("CodePays")" aria-describedby="CodePays_note">
+                    @if (Model.Pays.Count > 1)
+                    {
+                        <option value="">— Choisir le pays —</option>
+                    }
+                    @foreach (var pays in Model.Pays)
+                    {
+                        <option value="@pays.Code">@pays.Nom (@pays.Code)</option>
+                    }
+                </select>
+                @{ Note("CodePays", "L'en-tête officiel des documents de l'école est prérempli d'après la fiche de ce pays."); }
             </label>
-            <label>
+            <label class="@Classe("NomEtablissement")">
                 <span>Nom de l'établissement</span>
-                <input asp-for="NomEtablissement" />
+                <input asp-for="NomEtablissement" maxlength="200" aria-invalid="@Invalide("NomEtablissement")" aria-describedby="NomEtablissement_note" />
+                @{ Note("NomEtablissement"); }
             </label>
-            <label>
+            <label class="@Classe("Secteur")">
                 <span>Secteur</span>
-                <select asp-for="Secteur">
+                <select asp-for="Secteur" aria-invalid="@Invalide("Secteur")" aria-describedby="Secteur_note">
                     <option value="0">Public</option>
                     <option value="1">Privé</option>
                 </select>
+                @{ Note("Secteur", "Définitif : il ne pourra plus être modifié après la création."); }
             </label>
-            <label>
+            <label class="@Classe("NomUtilisateurAdmin")">
                 <span>Nom d'utilisateur admin</span>
-                <input asp-for="NomUtilisateurAdmin" />
+                <input asp-for="NomUtilisateurAdmin" maxlength="100" aria-invalid="@Invalide("NomUtilisateurAdmin")" aria-describedby="NomUtilisateurAdmin_note" />
+                @{ Note("NomUtilisateurAdmin"); }
             </label>
-            <label>
+            <label class="@Classe("MotDePasseAdmin")">
                 <span>Mot de passe admin</span>
-                <input asp-for="MotDePasseAdmin" type="password" />
+                <input asp-for="MotDePasseAdmin" type="password" aria-invalid="@Invalide("MotDePasseAdmin")" aria-describedby="MotDePasseAdmin_note" />
+                @{ Note("MotDePasseAdmin", "12 caractères minimum."); }
             </label>
-            <label>
+            <label class="@Classe("NomCompletAdmin")">
                 <span>Nom complet admin</span>
-                <input asp-for="NomCompletAdmin" />
+                <input asp-for="NomCompletAdmin" maxlength="200" aria-invalid="@Invalide("NomCompletAdmin")" aria-describedby="NomCompletAdmin_note" />
+                @{ Note("NomCompletAdmin"); }
             </label>
-            <button type="submit">Créer l'établissement</button>
+            <button type="submit" disabled="@(Model.Pays.Count == 0)">Créer l'établissement</button>
         </form>
     </div>
 </div>

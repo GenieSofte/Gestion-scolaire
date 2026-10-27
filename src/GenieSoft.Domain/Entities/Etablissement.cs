@@ -1,6 +1,7 @@
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Domain.Entities;
 
@@ -38,6 +39,34 @@ public sealed class Etablissement : EntiteBase
     public string? MotifSuspension { get; private set; }
     public DateTime? DateSuspension { get; private set; }
 
+    // ---------- Pays et mentions officielles (RAPPORT.md §127.10) ----------
+    // Copie de la fiche du pays : faite par le serveur seul (AppliquerPays), jamais poussable par un poste.
+    public string? NomPays { get; private set; }
+    public string? CouleursDrapeau { get; private set; }
+    public string? RegionsPays { get; private set; }
+    public string? LibelleDirectionRegionalePays { get; private set; }
+
+    // Mentions officielles imprimées en tête des documents : préremplies d'après le pays, saisies et corrigées par l'école.
+    public const int LongueurDirectionRegionale = 100;
+    public string? IntituleEtat { get; private set; }
+    public string? DeviseNationale { get; private set; }
+    public string? MinistereGeneral { get; private set; }
+    public string? MinistereProfessionnel { get; private set; }
+    public string? DirectionRegionale { get; private set; }
+
+    /// <summary>Teinte d'accent de la carte scolaire : une des <see cref="CouleursCarteScolaire.Toutes"/> (RAPPORT.md §127.6-B).</summary>
+    public string CouleurCarte { get; private set; } = CouleursCarteScolaire.ParDefaut;
+
+    /// <summary>Sur les cartes : la signature et le cachet numériques (vrai) ou la zone vide, signée et tamponnée à la main (faux, par défaut ;
+    /// RAPPORT.md §127.5, lot 4). Sans image enregistrée, la zone vide s'impose d'elle-même.</summary>
+    public bool SignatureNumeriqueCarte { get; private set; }
+
+    /// <summary>Clé secrète du code de contrôle des cartes (RAPPORT.md §127.7, lot 6), 32 octets en hexadécimal. Créée par le serveur, synchronisée vers
+    /// les postes, jamais modifiable depuis un poste ni affichée. Null sur un poste qui ne l'a pas encore reçue.</summary>
+    public string? CleVerificationCarte { get; private set; }
+
+    public IReadOnlyList<string> ListeRegionsPays => Pays.DecouperRegions(RegionsPays);
+
     private Etablissement()
     {
     }
@@ -57,6 +86,7 @@ public sealed class Etablissement : EntiteBase
         Actif = true;
         Version = 1;
         DateCreation = DateTime.UtcNow;
+        CleVerificationCarte = CodeVerificationCarte.NouvelleCle();
     }
 
     public void ModifierIdentite(string nom, string? ville, string? region, string? telephone, string? email,
@@ -74,10 +104,11 @@ public sealed class Etablissement : EntiteBase
         Garde.Longueur(numeroAgrement, 100, "Le numéro d'agrément");
         if (!string.IsNullOrWhiteSpace(NumeroAgrement) && numeroAgrement != NumeroAgrement)
             throw new DomainException("Le numéro d'agrément est déjà défini et ne peut plus être modifié.");
+        var regionRetenue = RegionDuPays(region);
 
         Nom = nom;
         Ville = ville;
-        Region = region;
+        Region = regionRetenue;
         Telephone = telephone;
         Email = email;
         LogoUrl = logoUrl;
@@ -86,6 +117,114 @@ public sealed class Etablissement : EntiteBase
         NumeroAgrement = numeroAgrement;
         Version++;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Copie la fiche du pays de l'établissement (nom, couleurs, régions, sigle de la direction régionale). Avec
+    /// <paramref name="initialiserMentions"/>, prérempli aussi les mentions officielles : à la création de l'établissement
+    /// seulement, car ensuite elles appartiennent à l'école et une mise à jour de la fiche du pays ne doit pas les écraser.</summary>
+    public void AppliquerPays(Pays pays, bool initialiserMentions, DateTime maintenant)
+    {
+        if (pays.Id != PaysId)
+            throw new DomainException("Ce pays n'est pas celui de l'établissement.");
+
+        NomPays = pays.Nom;
+        CouleursDrapeau = pays.CouleursDrapeau;
+        RegionsPays = pays.Regions;
+        LibelleDirectionRegionalePays = pays.LibelleDirectionRegionale;
+
+        if (initialiserMentions)
+        {
+            IntituleEtat = pays.IntituleEtat;
+            DeviseNationale = pays.DeviseNationale;
+            MinistereGeneral = pays.MinistereEducation;
+            MinistereProfessionnel = pays.MinistereEnseignementProfessionnel;
+            DirectionRegionale = ProposerDirectionRegionale(pays.LibelleDirectionRegionale, Region);
+        }
+
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Enregistre les mentions officielles saisies par l'école. L'intitulé de l'État est obligatoire : il ouvre l'en-tête
+    /// de tous les documents officiels.</summary>
+    public void ModifierMentionsOfficielles(string? intituleEtat, string? deviseNationale, string? ministereGeneral,
+        string? ministereProfessionnel, string? directionRegionale, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(intituleEtat))
+            throw new DomainException("L'intitulé officiel de l'État est obligatoire (ex. « République du Niger ») : il figure en tête des documents officiels.");
+
+        var intitule = intituleEtat.Trim();
+        var devise = Rogner(deviseNationale);
+        var ministere = Rogner(ministereGeneral);
+        var ministerePro = Rogner(ministereProfessionnel);
+        var direction = Rogner(directionRegionale);
+        Garde.Longueur(intitule, Pays.LongueurIntituleEtat, "L'intitulé officiel de l'État");
+        Garde.Longueur(devise, Pays.LongueurDeviseNationale, "La devise nationale");
+        Garde.Longueur(ministere, Pays.LongueurMinistere, "Le ministère de l'enseignement général");
+        Garde.Longueur(ministerePro, Pays.LongueurMinistere, "Le ministère de l'enseignement professionnel");
+        Garde.Longueur(direction, LongueurDirectionRegionale, "La direction régionale");
+
+        IntituleEtat = intitule;
+        DeviseNationale = devise;
+        MinistereGeneral = ministere;
+        MinistereProfessionnel = ministerePro;
+        DirectionRegionale = direction;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Donne une clé de vérification des cartes à un établissement créé avant le lot 6 (RAPPORT.md §127.7) ; ne remplace jamais une clé
+    /// existante, sans quoi toutes les cartes déjà imprimées deviendraient « fausses ». Rend vrai si une clé a été attribuée.</summary>
+    public bool AttribuerCleVerificationCarte(DateTime maintenant)
+    {
+        if (!string.IsNullOrEmpty(CleVerificationCarte)) return false;
+        CleVerificationCarte = CodeVerificationCarte.NouvelleCle();
+        Version++;
+        MarquerModifie(maintenant);
+        return true;
+    }
+
+    /// <summary>Signature et cachet numériques sur les cartes, ou zone vide à signer et tamponner à la main.</summary>
+    public void ModifierSignatureNumeriqueCarte(bool numerique, DateTime maintenant)
+    {
+        SignatureNumeriqueCarte = numerique;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Choisit la teinte de la carte scolaire parmi les six ; sans valeur, la carte redevient verte.</summary>
+    public void ModifierCouleurCarte(string? couleur, DateTime maintenant)
+    {
+        var code = string.IsNullOrWhiteSpace(couleur) ? CouleursCarteScolaire.ParDefaut : CouleursCarteScolaire.Reconnaitre(couleur)
+            ?? throw new DomainException(
+                "La couleur de la carte doit être l'une des six teintes proposées (vert, bleu nuit, bordeaux, terre, ardoise, indigo).");
+
+        CouleurCarte = code;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>« D.R.E.S / Maradi » d'après le sigle du pays et la région ; le sigle seul sans région ; rien sans sigle.</summary>
+    public static string? ProposerDirectionRegionale(string? libelle, string? region)
+    {
+        if (string.IsNullOrWhiteSpace(libelle))
+            return null;
+
+        return string.IsNullOrWhiteSpace(region) ? libelle.Trim() : $"{libelle.Trim()} / {region.Trim()}";
+    }
+
+    private static string? Rogner(string? valeur) => string.IsNullOrWhiteSpace(valeur) ? null : valeur.Trim();
+
+    /// <summary>La liste des régions du pays n'est qu'une suggestion (RAPPORT.md §127.10, validé) : une région qui y figure prend
+    /// l'orthographe de la liste (elle compose la direction régionale des documents), une autre est gardée telle quelle.</summary>
+    private string? RegionDuPays(string? region)
+    {
+        var regions = ListeRegionsPays;
+        if (string.IsNullOrWhiteSpace(region) || regions.Count == 0)
+            return region;
+
+        var saisie = region.Trim();
+        return regions.FirstOrDefault(r => string.Equals(r, saisie, StringComparison.CurrentCultureIgnoreCase)) ?? saisie;
     }
 
     public void ModifierParametresAcademiques(

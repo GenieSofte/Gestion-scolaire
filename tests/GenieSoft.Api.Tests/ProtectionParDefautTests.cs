@@ -18,11 +18,16 @@ public class ProtectionParDefautTests
     private static readonly string[] PortesAnonymesAutorisees =
     [
         "AmorcageController.AmorcerEtablissement",
+        // Le référentiel des pays pour l'écran d'amorçage (RAPPORT.md §128) : même clé d'amorçage et même limite de débit.
+        "AmorcageController.ObtenirPays",
         "AppareilsLicenceController.ChangerStatutLicence",
         "AuthController.SeConnecter",
         "AuthController.RecupererCompte",
         "EtablissementsSuspensionController.ChangerSuspension",
         "RecuperationAssisteeController.Reinitialiser",
+        // Écriture du référentiel des pays par le dashboard (RAPPORT.md §128) : clé du dashboard comparée en temps constant, limite de débit.
+        "ReferentielPaysController.Creer",
+        "ReferentielPaysController.Modifier",
     ];
 
     private readonly GenieSoftApiFactory _fabrique;

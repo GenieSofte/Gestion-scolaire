@@ -88,6 +88,43 @@ public class ParametresIdentiteVuesTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task La_vue_Identite_montre_le_pays_la_liste_des_regions_et_l_apercu_des_mentions_officielles()
+    {
+        var vm = new ParametresGeneralViewModel(new FauxEtablissement());
+        await AttendreAsync(() => !vm.EstEnCoursChargementIdentite);
+        var vue = new ParametresIdentiteView { DataContext = vm };
+        var fenetre = Realiser(vue);
+        try
+        {
+            var textes = vue.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            Assert.Contains("Mentions officielles", textes);
+            Assert.Contains("RÉPUBLIQUE DU NIGER", textes);
+            Assert.Contains("D.R.E.S / Niamey", textes);
+
+            var region = Assert.Single(vue.GetVisualDescendants().OfType<AutoCompleteBox>());
+            Assert.Equal("Niamey", region.Text);
+            Assert.Equal(FauxEtablissement.RegionsNiger, region.ItemsSource!.Cast<string>());
+
+            var libelles = vue.GetVisualDescendants().OfType<GenieSoft.Client.Controls.Field>().Select(f => f.Label).ToList();
+            Assert.Contains("Pays", libelles);
+            Assert.Contains("Intitulé de l'État", libelles);
+            Assert.Contains("Direction régionale", libelles);
+
+            // L'aperçu suit la saisie avant l'enregistrement.
+            vm.IntituleEtat = "République du Mali";
+            Remesurer(fenetre);
+            textes = vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.Contains("RÉPUBLIQUE DU MALI", textes);
+
+            // Écran étroit : la vue se replie sans erreur et garde la carte des mentions.
+            fenetre.Width = 420;
+            Remesurer(fenetre);
+            Assert.Contains("Mentions officielles", vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task Les_champs_passent_en_lecture_seule_quand_le_chargement_a_echoue_et_le_bouton_Reessayer_est_relie()
     {
         var etab = new FauxEtablissement { EchecLecture = new GenieSoft.Domain.Exceptions.DomainException("Établissement introuvable en local — synchronisez d'abord.") };
@@ -97,7 +134,7 @@ public class ParametresIdentiteVuesTests : IDisposable
         var fenetre = Realiser(vue);
         try
         {
-            Assert.All(vue.GetVisualDescendants().OfType<TextBox>(), t => Assert.True(t.IsReadOnly));
+            Assert.All(vue.GetVisualDescendants().OfType<TextBox>(), t => Assert.True(t.IsReadOnly || !t.IsEffectivelyEnabled)); // région : AutoCompleteBox désactivée
 
             var reessayer = vue.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Réessayer");
             Assert.True(reessayer.IsEffectivelyVisible);
@@ -130,7 +167,7 @@ public class ParametresIdentiteVuesTests : IDisposable
         try
         {
             Assert.Contains(vue2.GetVisualDescendants().OfType<GenieSoft.Client.Controls.Banner>(), b => b.IsEffectivelyVisible && b.Title == "Lecture seule");
-            Assert.All(vue2.GetVisualDescendants().OfType<TextBox>(), t => Assert.True(t.IsReadOnly));
+            Assert.All(vue2.GetVisualDescendants().OfType<TextBox>(), t => Assert.True(t.IsReadOnly || !t.IsEffectivelyEnabled)); // région : AutoCompleteBox désactivée
         }
         finally { fenetre2.Close(); }
     }

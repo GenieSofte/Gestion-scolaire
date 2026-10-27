@@ -50,6 +50,34 @@ public interface ILectureAdministrateurs
     Task<EtablissementLecture?> ObtenirEtablissementAsync(Guid etablissementId, CancellationToken ct);
 }
 
+/// <summary>Fiche d'un pays du référentiel (RAPPORT.md §127.10) et nombre d'établissements qui en gardent une copie.</summary>
+public sealed record PaysLecture(
+    string Code,
+    string Nom,
+    string IntituleEtat,
+    string? DeviseNationale,
+    string? CouleursDrapeau,
+    string MinistereEducation,
+    string? MinistereEnseignementProfessionnel,
+    string? LibelleDirectionRegionale,
+    IReadOnlyList<string> Regions,
+    string Devise,
+    string LangueOfficielle,
+    string? OrganismeExamens,
+    int NombreEtablissements)
+{
+    private static readonly System.Text.RegularExpressions.Regex FormatCouleur = new("^#[0-9A-Fa-f]{6}$");
+
+    /// <summary>Couleurs du drapeau, dans l'ordre (« #RRGGBB »). Toute autre valeur est écartée : ces couleurs sont injectées
+    /// dans un attribut style, et l'API n'est pas la seule à pouvoir écrire en base.</summary>
+    public IReadOnlyList<string> Couleurs =>
+        string.IsNullOrWhiteSpace(CouleursDrapeau)
+            ? []
+            : CouleursDrapeau.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(c => FormatCouleur.IsMatch(c))
+                .ToList();
+}
+
 /// <summary>Lit directement la base Postgres de production via le rôle restreint
 /// dashboard_lecture (jamais l'API) — voir docs/superpowers/specs/
 /// 2026-10-11-dashboard-controle-design.md. Connexion ouverte/fermée à chaque appel plutôt
@@ -145,6 +173,53 @@ public sealed class ServiceLectureDashboard : ILectureAdministrateurs
                 lecteur.IsDBNull(7) ? null : lecteur.GetString(7)));
         }
         return resultats;
+    }
+
+    private const string RequetePays =
+        """
+        SELECT p.code, p.nom, p.intitule_etat, p.devise_nationale, p.couleurs_drapeau, p.ministere_education,
+               p.ministere_enseignement_professionnel, p.libelle_direction_regionale, p.regions, p.devise,
+               p.langue_officielle, p.organisme_examens,
+               (SELECT COUNT(*) FROM etablissement e WHERE e.pays_id = p.pays_id AND NOT e.est_supprime)::int
+        FROM pays p
+        """;
+
+    /// <summary>Tout le référentiel des pays, trié par nom.</summary>
+    public async Task<IReadOnlyList<PaysLecture>> ObtenirPaysAsync(CancellationToken ct)
+    {
+        await using var connexion = new NpgsqlConnection(_chaineConnexion);
+        await connexion.OpenAsync(ct);
+        await using var commande = new NpgsqlCommand(RequetePays + " ORDER BY p.nom", connexion);
+        await using var lecteur = await commande.ExecuteReaderAsync(ct);
+
+        var resultats = new List<PaysLecture>();
+        while (await lecteur.ReadAsync(ct))
+            resultats.Add(LirePays(lecteur));
+        return resultats;
+    }
+
+    /// <summary>La fiche du pays <paramref name="code"/> (code ISO, sans tenir compte de la casse), ou null.</summary>
+    public async Task<PaysLecture?> ObtenirPaysParCodeAsync(string code, CancellationToken ct)
+    {
+        await using var connexion = new NpgsqlConnection(_chaineConnexion);
+        await connexion.OpenAsync(ct);
+        await using var commande = new NpgsqlCommand(RequetePays + " WHERE p.code = @code", connexion);
+        commande.Parameters.AddWithValue("code", (code ?? string.Empty).Trim().ToUpperInvariant());
+        await using var lecteur = await commande.ExecuteReaderAsync(ct);
+
+        return await lecteur.ReadAsync(ct) ? LirePays(lecteur) : null;
+    }
+
+    private static PaysLecture LirePays(NpgsqlDataReader lecteur)
+    {
+        string? Texte(int i) => lecteur.IsDBNull(i) ? null : lecteur.GetString(i);
+        var regions = Texte(8);
+
+        return new PaysLecture(
+            lecteur.GetString(0), lecteur.GetString(1), lecteur.GetString(2), Texte(3), Texte(4), lecteur.GetString(5),
+            Texte(6), Texte(7),
+            string.IsNullOrWhiteSpace(regions) ? [] : regions.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            lecteur.GetString(9), lecteur.GetString(10), Texte(11), lecteur.GetInt32(12));
     }
 
     public async Task<IReadOnlyList<SynchronisationLecture>> ObtenirHistoriqueSyncAsync(Guid etablissementId, CancellationToken ct)

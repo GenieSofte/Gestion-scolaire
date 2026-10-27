@@ -87,6 +87,9 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
     public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
     public DbSet<AppreciationMatiere> AppreciationsMatiere => Set<AppreciationMatiere>();
     public DbSet<DecisionConseilClasse> DecisionsConseilClasse => Set<DecisionConseilClasse>();
+    public DbSet<CarteScolaire> CartesScolaires => Set<CarteScolaire>();
+    public DbSet<VisuelOfficiel> VisuelsOfficiels => Set<VisuelOfficiel>();
+    public DbSet<PhotoEleve> PhotosEleves => Set<PhotoEleve>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
     public DbSet<SessionExamen> SessionsExamen => Set<SessionExamen>();
     public DbSet<CandidatExamen> CandidatsExamen => Set<CandidatExamen>();

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.ReferentielPays.Queries.ObtenirReferentielPays;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -72,5 +73,30 @@ public sealed class AmorcageController : ControllerBase
             resultat.EtablissementId, commande.NomEtablissement, resultat.UtilisateurId);
 
         return Ok(resultat);
+    }
+
+    /// <summary>Pays du référentiel, pour choisir celui de l'établissement à amorcer (RAPPORT.md §127.10). Même clé et même
+    /// limite de débit que l'amorçage : 401 si la clé est invalide ou manquante, 429 si la limite est atteinte.</summary>
+    /// <param name="cleAmorcage">Clé d'amorçage fournie via le header X-Cle-Amorcage.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpGet("pays")]
+    [AllowAnonymous]
+    [EnableRateLimiting("amorcage")]
+    public async Task<ActionResult<IReadOnlyList<PaysDto>>> ObtenirPays(
+        [FromHeader(Name = "X-Cle-Amorcage")] string? cleAmorcage,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(_options.CleSecrete) || cleAmorcage is null ||
+            !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(cleAmorcage),
+                Encoding.UTF8.GetBytes(_options.CleSecrete)))
+        {
+            _logger.LogWarning(
+                "Lecture des pays d'amorçage avec clé invalide ou manquante depuis {AdresseIp}",
+                HttpContext.Connection.RemoteIpAddress);
+            return Unauthorized();
+        }
+
+        return Ok(await _mediateur.Send(new ObtenirReferentielPaysQuery(), ct));
     }
 }

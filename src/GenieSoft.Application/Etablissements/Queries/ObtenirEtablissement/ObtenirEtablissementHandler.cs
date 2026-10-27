@@ -21,6 +21,10 @@ public sealed class ObtenirEtablissementHandler : IRequestHandler<ObtenirEtablis
             etablissement.Telephone, etablissement.Email, etablissement.LogoUrl, etablissement.NomSignataire,
             etablissement.FonctionSignataire, etablissement.NumeroAgrement,
             etablissement.SeuilMoyennePassage, etablissement.DelaiJustificationAbsenceJours, etablissement.CapaciteMaxClasse,
-            etablissement.BlocageBulletinSiImpaye, etablissement.GenerationMatriculeAutomatique);
+            etablissement.BlocageBulletinSiImpaye, etablissement.GenerationMatriculeAutomatique,
+            etablissement.NomPays, etablissement.ListeRegionsPays, etablissement.CouleursDrapeau,
+            etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
+            etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
+            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte);
     }
 }

@@ -53,13 +53,8 @@ public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
 ///   même séparation ViewModel/code-behind que FinancesViewModel/FinancesView
 ///   (voir <see cref="ConstruireExportCsv"/>) — durci par rapport à ce patron
 ///   (champs échappés si ';'/'"'/retour à la ligne).
-/// - "Générer les cartes" : réutilise l'écran "Carte scolaire" déjà réel
-///   (même <see cref="VoirCarteScolaireCommand"/> que le menu de ligne), mais
-///   seulement si exactement 1 élève est coché — aucune capacité
-///   d'impression par lot n'existe nulle part dans ce projet (même constat
-///   que Bulletin/Reçu/CarteScolaireViewModel), donc pas de simulacre :
-///   bouton désactivé sinon, avec une infobulle qui l'explique
-///   (<see cref="TexteInfoBulleCarte"/>).
+/// - "Générer les cartes" : la carte de l'élève coché, ou l'écran des cartes
+///   d'une sélection si plusieurs le sont (RAPPORT.md §127.6-C, lot 3).
 /// - "Importer" (menu "…") : nouvelle modale <see cref="ImporterElevesViewModel"/>,
 ///   qui rejoue réellement POST /api/eleves ligne par ligne (aucun endpoint
 ///   de lot n'existe, inutile d'en créer un) avec un rapport personnalisé
@@ -500,22 +495,25 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
     }
 
-    /// <summary>"Générer les cartes" (barre de sélection groupée, 2026-10-02,
-    /// RAPPORT.md §39.17) : réutilise le même écran réel que
-    /// <see cref="VoirCarteScolaireCommand"/>, mais seulement avec exactement
-    /// 1 élève coché — aucune capacité d'impression par lot n'existe nulle
-    /// part dans ce projet (même constat que Bulletin/Reçu), inutile de la
-    /// simuler. Voir <see cref="PeutGenererCarte"/>/<see cref="TexteInfoBulleCarte"/>.</summary>
+    /// <summary>"Générer les cartes" (barre de sélection groupée) : un élève coché ouvre sa carte (CarteScolaireViewModel) ; plusieurs ouvrent
+    /// l'écran des cartes d'une sélection (CartesClasseViewModel, RAPPORT.md §127.6-C, lot 3), qui les exporte ou les imprime en un fichier.</summary>
     [RelayCommand(CanExecute = nameof(PeutGenererCarte))]
     private void GenererCarte()
     {
-        var ligne = Lignes.FirstOrDefault(l => l.EstSelectionne);
-        if (ligne is null) return;
-        ContexteDocumentEleve.Prochain = ligne;
-        NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        if (selection.Count == 0) return;
+        if (selection.Count == 1)
+        {
+            ContexteDocumentEleve.Prochain = selection[0];
+            NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+            return;
+        }
+
+        ContexteCartesClasse.Prochain = new ContexteCartesClasse([.. selection.Select(l => l.Id)], null);
+        NavigationDemandee?.Invoke(this, "eleves-cartes-classe");
     }
 
-    private bool PeutGenererCarte() => NombreSelectionnes == 1;
+    private bool PeutGenererCarte() => NombreSelectionnes >= 1;
 
     /// <summary>"Importer" (menu "…" de l'en-tête, 2026-10-02, RAPPORT.md
     /// §39.17) : ouvre la modale réelle d'import CSV (voir
@@ -535,6 +533,16 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             await ChargerElevesAsync();
         }
     }
+
+    /// <summary>« Vérifier une carte » (menu « … », RAPPORT.md §127.7, lot 6).</summary>
+    [RelayCommand]
+    private void VerifierCarte() => NavigationDemandee?.Invoke(this, "eleves-verifier-carte");
+
+    /// <summary>« Importer des photos » (menu « … », RAPPORT.md §127.6, lot 5) : photos nommées par matricule.</summary>
+    [RelayCommand]
+    private async Task ImporterPhotosAsync() =>
+        await ServiceModal.Instance.OuvrirAsync(new ImporterPhotosViewModel(
+            _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>()));
 
     /// <summary>"Exporter" (barre de sélection groupée, 2026-10-02,
     /// RAPPORT.md §39.17) : construit un vrai CSV des lignes cochées — même
@@ -615,13 +623,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     public string TexteSelection => $"{NombreSelectionnes} élève(s) sélectionné(s)";
 
-    /// <summary>Infobulle du bouton "Générer les cartes" (2026-10-02,
-    /// RAPPORT.md §39.17) : explique pourquoi le bouton est désactivé quand
-    /// ce n'est pas exactement 1 élève coché, plutôt que de laisser un
-    /// bouton muet.</summary>
+    /// <summary>Infobulle du bouton "Générer les cartes" : ce qu'il ouvre selon le nombre d'élèves cochés.</summary>
     public string TexteInfoBulleCarte => NombreSelectionnes == 1
         ? "Générer la carte scolaire de cet élève."
-        : "Sélectionnez un seul élève pour générer sa carte — l'impression par lot n'existe pas encore.";
+        : $"Générer les cartes scolaires des {NombreSelectionnes} élèves sélectionnés, en un fichier.";
 
     [ObservableProperty]
     public partial string TexteEnTete { get; set; } = "Chargement…";

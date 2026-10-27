@@ -9,13 +9,30 @@ namespace GenieSoft.Client.ViewModels.Documents;
 public abstract record ExportDocument(FormatExportBulletin Format, string NomFichier, string Titre, string Sujet)
 {
     /// <summary>Extension du fichier, sans le point.</summary>
-    public string Extension => Format == FormatExportBulletin.Pdf ? "pdf" : "docx";
+    public string Extension => Format switch
+    {
+        FormatExportBulletin.Pdf => "pdf",
+        FormatExportBulletin.Image => "png",
+        _ => "docx",
+    };
 
     /// <summary>« Le reçu n° REC-… est enregistré : recu-….pdf. »</summary>
-    public string MessageConfirmation(string nomFichier) => $"{Sujet} est enregistré : {nomFichier}.";
+    public virtual string MessageConfirmation(string nomFichier) => $"{Sujet} est enregistré : {nomFichier}.";
 
     /// <summary>« Le reçu n° REC-… est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P). »</summary>
-    public string MessageImpression() => $"{Sujet} est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P).";
+    public virtual string MessageImpression() => $"{Sujet} est ouvert dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P).";
+}
+
+/// <summary>L'export d'une carte scolaire (RAPPORT.md §127.6-F) : PDF au format de la carte ou image PNG ; messages accordés à « la carte ».</summary>
+public sealed record ExportCarteScolaire(FormatExportBulletin Format, DocumentCarteScolaire Document, string NomFichier, string Titre, string Sujet)
+    : ExportDocument(Format, NomFichier, Titre, Sujet)
+{
+    /// <summary>« La carte de Aïchatou MAHAMADOU est enregistrée : carte-scolaire-….pdf. »</summary>
+    public override string MessageConfirmation(string nomFichier) => $"{Sujet} est enregistrée : {nomFichier}.";
+
+    /// <summary>L'impression d'une carte demande l'échelle exacte : une carte réduite à la page n'aurait plus le format CR80.</summary>
+    public override string MessageImpression() =>
+        $"{Sujet} est ouverte dans votre lecteur PDF : imprimez à 100 %, sans « Ajuster à la page ».";
 }
 
 /// <summary>L'export d'un reçu de paiement.</summary>
@@ -41,6 +58,13 @@ public static class ExportDocuments
         ConstructeurDocumentCertificat.NomFichier(certificat, format == FormatExportBulletin.Pdf ? "pdf" : "docx"),
         $"Certificat de scolarité — {certificat.NomEleve}",
         $"Le certificat de scolarité de {certificat.NomEleve}");
+
+    public static ExportCarteScolaire PourCarte(FormatExportBulletin format, DocumentCarteScolaire carte) => new(
+        format,
+        carte,
+        ConstructeurCarteScolaire.NomFichier(carte, format == FormatExportBulletin.Image ? "png" : "pdf"),
+        $"Carte d'identité scolaire {carte.Numero} — {carte.NomEleve}",
+        $"La carte de {carte.NomEleve}");
 
     /// <summary>Nom de fichier sans accent ni espace (même convention que les autres exports de l'application), accepté par tous les
     /// systèmes et les messageries : « bulletin-souley-ibrahim.pdf ». Un texte sans lettre ni chiffre donne « bulletins ».</summary>

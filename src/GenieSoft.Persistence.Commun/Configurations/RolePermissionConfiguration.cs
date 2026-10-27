@@ -201,7 +201,12 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             // Classe n'avait jusqu'ici aucune commande Archiver/Réactiver du tout. Même permission
             // pour les deux actions (ArchiverClasseCommand/ReactiverClasseCommand) — voir leur
             // commentaire. Toujours en dernier, pour la même raison que ci-dessus.
-            PermissionConfiguration.IdClasseArchiver
+            PermissionConfiguration.IdClasseArchiver,
+            // Carte scolaire (RAPPORT.md §127.6-E, lot 2), toujours en dernier.
+            PermissionConfiguration.IdCarteScolaireEmettre,
+            PermissionConfiguration.IdCarteScolaireRemplacer,
+            // Signature et cachet (RAPPORT.md §127.5, lot 4) : la direction seule, toujours en dernier.
+            PermissionConfiguration.IdEtablissementSignatureGerer
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -237,6 +242,11 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleSecretariat, [.. PermissionsSecretariat, .. PermissionsSocleSynchronisation], 20000));
         builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleComptable, [.. PermissionsComptable, .. PermissionsSocleSynchronisation], 30000));
         builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleVieScolaire, [.. PermissionsVieScolaire, .. PermissionsSocleSynchronisation], 40000));
+
+        // Carte scolaire (RAPPORT.md §127.6-E, lot 2) : le secrétariat établit et remplace les cartes. Tranche à part (20500) : ajouter ces
+        // droits à PermissionsSecretariat décalerait l'index, donc l'identifiant, de toutes les lignes du socle qui le suivent.
+        builder.HasData(ConstruireAttributions(
+            RoleConfiguration.IdRoleSecretariat, [PermissionConfiguration.IdCarteScolaireEmettre, PermissionConfiguration.IdCarteScolaireRemplacer], 20500));
     }
 
     /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>

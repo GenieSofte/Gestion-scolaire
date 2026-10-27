@@ -46,4 +46,14 @@ public static class ActionsAudit
     /// via l'ajout manuel d'une classe ou la détection automatique de nouvelles inscriptions
     /// (distingués dans NouvellesValeurs, pas par une constante séparée).</summary>
     public const string AjoutCandidats = "ajout_candidats";
+
+    /// <summary>Une carte scolaire imprimée ou exportée à nouveau, sous le même numéro (RAPPORT.md §127.6-C) : l'émission et le remplacement sont
+    /// gardés par la carte elle-même, la réimpression seulement par ce journal.</summary>
+    public const string Reimpression = "reimpression";
+
+    /// <summary>Signature ou cachet de l'établissement (RAPPORT.md §127.5, lot 4) : déposé, remplacé, retiré. Le journal garde le type et l'empreinte,
+    /// jamais l'image.</summary>
+    public const string DepotVisuelOfficiel = "depot_visuel_officiel";
+    public const string RemplacementVisuelOfficiel = "remplacement_visuel_officiel";
+    public const string RetraitVisuelOfficiel = "retrait_visuel_officiel";
 }

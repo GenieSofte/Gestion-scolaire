@@ -407,8 +407,21 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         LieuNaissanceAffiche = string.IsNullOrWhiteSpace(e.LieuNaissance) ? "—" : e.LieuNaissance!;
         EtablissementPrecedentAffiche = string.IsNullOrWhiteSpace(e.EtablissementPrecedent) ? "—" : e.EtablissementPrecedent!;
         AdresseAffichee = string.IsNullOrWhiteSpace(e.Adresse) ? "—" : e.Adresse!;
-        PhotoChemin = _photos.ResoudreChemin(e.PhotoNomFichier);
+        _ = ChargerPhotoAsync(e.Id);
         FilAriane = ConstruireFilAriane();
+    }
+
+    /// <summary>La photo de la base (RAPPORT.md §127.6, lot 5) ; sans photo lisible, les initiales restent affichées.</summary>
+    private async Task ChargerPhotoAsync(Guid eleveId)
+    {
+        try
+        {
+            PhotoChemin = await _photos.ObtenirAsync(eleveId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            PhotoChemin = null;
+        }
     }
 
     private async Task ChargerPeriodesAsync()

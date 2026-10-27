@@ -57,11 +57,12 @@ public class GenererDocumentViewModelTests
     }
 
     [Fact]
-    public void Plus_aucune_attestation_n_est_proposee()
+    public void Seul_le_certificat_est_propose_la_carte_s_etablit_depuis_son_ecran()
     {
         var vm = new GenererDocumentViewModel([Eleve], new FakeDocumentGenereRepository());
 
-        Assert.Equal(["certificat_scolarite", "carte_scolaire"], vm.TypesDisponibles.Select(t => t.CodeServeur));
+        // Plus d'attestation (§124), plus de carte « générée » sans numéro : la carte s'établit dans son registre (RAPPORT.md §127.6-D, lot 3).
+        Assert.Equal(["certificat_scolarite"], vm.TypesDisponibles.Select(t => t.CodeServeur));
         Assert.Equal("certificat_scolarite", vm.TypeSelectionne.CodeServeur);
     }
 
@@ -72,11 +73,11 @@ public class GenererDocumentViewModelTests
         var vm = new GenererDocumentViewModel([Eleve], documents)
         {
             EleveSelectionne = Eleve,
-            TypeSelectionne = new OptionTypeDocumentGenere("Carte scolaire", "carte_scolaire"),
+            TypeSelectionne = new OptionTypeDocumentGenere("Certificat de scolarité", "certificat_scolarite"),
         };
 
         await vm.GenererCommand.ExecuteAsync(null);
 
-        Assert.Equal("carte_scolaire", documents.DernierDocument!.TypeDocument);
+        Assert.Equal("certificat_scolarite", documents.DernierDocument!.TypeDocument);
     }
 }

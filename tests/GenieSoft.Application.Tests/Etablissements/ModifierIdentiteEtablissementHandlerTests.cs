@@ -68,4 +68,47 @@ public class ModifierIdentiteEtablissementHandlerTests
             new ModifierIdentiteEtablissementCommand(Guid.NewGuid(), "Nom", null, null, null, null, null, null, null, null),
             CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Handle_enregistre_aussi_les_mentions_officielles_quand_elles_sont_fournies()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);
+        var repo = new Mock<IEtablissementRepository>();
+        repo.Setup(r => r.ObtenirParIdAsync(etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.SetupGet(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var uow = new Mock<IUnitOfWork>();
+        var handler = new ModifierIdentiteEtablissementHandler(repo.Object, horloge.Object, uow.Object);
+
+        await handler.Handle(
+            new ModifierIdentiteEtablissementCommand(
+                etablissement.Id, "CS Le Sahel", "Tahoua", "Tahoua", null, null, null, null, null, null,
+                new MentionsOfficiellesEtablissement("République du Niger", "Fraternité – Travail – Progrès",
+                    "Ministère de l'Éducation nationale", null, "D.R.E.S / Tahoua")),
+            CancellationToken.None);
+
+        Assert.Equal("République du Niger", etablissement.IntituleEtat);
+        Assert.Equal("D.R.E.S / Tahoua", etablissement.DirectionRegionale);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(" Bordeaux ", "bordeaux")]
+    [InlineData(null, "vert")]
+    public async Task Handle_change_la_couleur_de_la_carte_seulement_quand_elle_est_fournie(string? couleur, string attendue)
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);
+        var repo = new Mock<IEtablissementRepository>();
+        repo.Setup(r => r.ObtenirParIdAsync(etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.SetupGet(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new ModifierIdentiteEtablissementHandler(repo.Object, horloge.Object, new Mock<IUnitOfWork>().Object);
+
+        await handler.Handle(
+            new ModifierIdentiteEtablissementCommand(
+                etablissement.Id, "CS Le Sahel", null, null, null, null, null, null, null, null, CouleurCarte: couleur),
+            CancellationToken.None);
+
+        Assert.Equal(attendue, etablissement.CouleurCarte);
+    }
 }

@@ -14,5 +14,8 @@ public sealed class EfPaysRepository : IPaysRepository
     public Task<Pays?> ObtenirParCodeAsync(string code, CancellationToken ct) =>
         _contexte.Pays.SingleOrDefaultAsync(p => p.Code == code, ct);
 
+    public async Task<IReadOnlyList<Pays>> ObtenirTousAsync(CancellationToken ct) =>
+        await _contexte.Pays.OrderBy(p => p.Nom).ToListAsync(ct);
+
     public void Ajouter(Pays pays) => _contexte.Pays.Add(pays);
 }

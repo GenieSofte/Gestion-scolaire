@@ -2,161 +2,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.CarteScolaireView"
              x:DataType="vm:CarteScolaireViewModel">
-  <!-- Transcrit carte-scolaire.html (319 lignes, main.main-content) : fil
-       d'Ariane, en-tête de page (avec sous-titre, comme StatistiquesView),
-       2 onglets — "Carte individuelle" (:103-156, recto+verso d'Aminata
-       Souleymane) et "Planche de classe" (:158-248, grille de 10 cartes
-       compactes). La sidebar (lignes 16-69) est hors périmètre : cette vue
-       est faite pour être enveloppée dans un AppShell NavActif="eleves" (voir
-       MainViewModel.Ecrans), jamais affichée seule — même convention que
-       Bulletin/Reçu/Certificat. Tâche G5 (Phase G, documents imprimables,
-       DERNIER écran de la phase).
+  <!-- La carte d'identité scolaire d'un élève (RAPPORT.md §127.6, lot 2). Faite pour être enveloppée dans un AppShell NavActif="eleves" (voir
+       MainViewModel.Ecrans), comme les autres écrans de fiche.
 
-       Écran le plus visuellement distinct de toute la Phase G :
-       carte-scolaire.css:1-5 le dit lui-même — "premier document au format
-       carte (~CR80, 85.6x54mm) du site ; tout le reste (bulletin, reçu,
-       emploi du temps) est pensé .doc-sheet au format A4." N'utilise donc
-       PAS DocSheet (Phase F1/G2) : .id-card* est un patron ENTIÈREMENT
-       NOUVEAU, page-scoped comme le dit le CSS source lui-même ("un seul
-       écran consommateur à ce jour, même logique que .stat-bars/
-       .stats-row-2col dans statistiques.css — promotion seulement au 2e
-       vrai usage") — construit directement ci-dessous, PAS en contrôle
-       partagé.
+       La carte est la page DocumentCarteScolaireView (85,6 × 54 mm, dessinée exactement comme PLAN/carte-scolaire/maquette-carte-recommandee.png),
+       la même à l'écran, dans le PDF au format de la carte et dans l'image PNG. L'aperçu la montre toujours à ses proportions exactes (Viewbox,
+       jamais une largeur en pixels) ; « Taille réelle » la montre à sa taille d'impression. À côté : l'état de la carte, « Remplacer » et
+       « Déclarer perdue » (droit de remplacement), et le registre des cartes de l'élève.
 
-       Dimensions de carte FIXES (Width/Height littéraux : 320x200 pour la
-       carte individuelle, 280x175 pour la planche de classe) plutôt que
-       l'aspect-ratio CSS (aspect-ratio: 320/200, carte-scolaire.css:17) :
-       ce ratio ne sert, côté web, qu'à faire rétrécir la carte proprement
-       sur mobile (jamais de défilement horizontal) — non pertinent dans une
-       fenêtre de bureau Avalonia à taille fixe. Une carte imprimable au
-       format ~CR80 a une taille physique fixe dans la vraie vie ; fixer sa
-       taille à l'écran ici est une simplification assumée du portage
-       desktop, pas une perte d'information. -->
+       Disposition (RAPPORT.md §127.6-C), posée par le code-behind d'après la largeur : 1 100 px et plus, aperçu à gauche et panneau à droite ;
+       en dessous, panneau au-dessus et aperçu dessous ; les actions passent à la ligne. -->
   <UserControl.DataContext>
     <vm:CarteScolaireViewModel />
   </UserControl.DataContext>
 
-  <UserControl.Resources>
-    <!-- Gabarit d'une carte de la "Planche de classe"
-         (carte-scolaire.html:166-245, un seul DataTemplate partagé entre
-         les 10 cartes de l'ItemsControl ci-dessous — même principe que
-         GabaritCarteClasse (ClassesListeView.axaml) et GabaritLigneBarre
-         (StatistiquesView.axaml) : les 10 cartes sont visuellement
-         identiques, seules Initiales/Nom/Matricule changent (voir
-         EleveCarteLigne.cs pour la raison de ne PAS modéliser Classe/Annee,
-         constantes sur les 10 lignes).
+  <UserControl.Styles>
+    <!-- Aperçu agrandi à la largeur disponible (jusqu'au double de la taille réelle) ; « Taille réelle » : la carte à 323,53 px de large, soit
+         85,6 mm sur un écran à 96 ppp, réduite seulement si l'écran est plus étroit. -->
+    <Style Selector="Viewbox#Apercu">
+      <Setter Property="MaxWidth" Value="647" />
+      <Setter Property="StretchDirection" Value="Both" />
+    </Style>
+    <Style Selector="Viewbox#Apercu.reelle">
+      <Setter Property="MaxWidth" Value="323.53" />
+      <Setter Property="StretchDirection" Value="DownOnly" />
+    </Style>
 
-         MÊME structure que le recto de la carte individuelle ci-dessous,
-         mais compacte (carte-scolaire.css:39-41, sélecteurs .id-card-grid
-         .id-card-name/.id-card-photo/.id-card) : Width/Height 280x175 (ratio
-         ~8:5 conservé, max-width:280px, :41), id-card-photo 52x64/TextSm
-         (:40, contre 68x84/TextMd sur le recto), id-card-name TextXs (:39,
-         contre TextSm sur le recto), et PAS de 2e ligne id-card-meta "Née
-         le…" (une seule ligne de méta ici, "3ème A" — carte-scolaire.html
-         ne répète "Née le…" que sur la carte individuelle). -->
-    <DataTemplate x:Key="GabaritCarteEleve" DataType="vm:EleveCarteLigne">
-      <Border Width="280" Height="175"
-              CornerRadius="{DynamicResource RadiusCard}"
-              BorderBrush="{DynamicResource LineBrush}"
-              BorderThickness="1"
-              Background="{DynamicResource SurfaceBrush}"
-              BoxShadow="{DynamicResource ShadowFloat}"
-              ClipToBounds="True">
-        <!-- .id-card (carte-scolaire.css:16-20) : colonne flex, bande fixe en
-             haut (.id-card-band, 8px) + face qui prend le reste
-             (.id-card-face, flex:1) -> DockPanel Dock="Top" pour la bande,
-             la face est le dernier enfant (LastChildFill par défaut). -->
-        <DockPanel>
-          <Border DockPanel.Dock="Top" Height="8" Background="{DynamicResource Sage600Brush}" />
+    <!-- Barre d'actions, même placement que l'écran Bulletin (RAPPORT.md §117), par STYLE (une valeur locale l'emporterait sur le style
+         étroit) : à droite de « Retour à la fiche », ou dessous sous 760 px. -->
+    <Style Selector="Grid.barre > WrapPanel.actions">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.barre.etroit > WrapPanel.actions">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+  </UserControl.Styles>
 
-          <!-- .id-card-face (:22) : padding space-3(vertical) space-4
-               (horizontal) -> même paramètre "Space4,Space3" que les
-               cellules de tableau de RecuView (horizontal,vertical). -->
-          <Border>
-            <Border.Padding>
-              <Binding RelativeSource="{RelativeSource Self}"
-                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                       ConverterParameter="Space4,Space3" />
-            </Border.Padding>
-
-            <!-- 3 enfants directs de id-card-face, gap:space-2 entre chacun
-                 (:22) : etab (Dock=Top, marge basse Space2), footer
-                 (Dock=Bottom, marge haute Space2), body (dernier enfant,
-                 fill + VerticalAlignment=Center -> reproduit à la fois
-                 flex:1 ET align-items:center de .id-card-body, :27). -->
-            <DockPanel>
-              <!-- .id-card-etab (:24) : majuscules + letter-spacing .03em —
-                   Avalonia TextBlock n'a pas d'équivalent de
-                   text-transform:uppercase (Resources/Utilitaires.axaml:
-                   331-337), donc texte en majuscules écrit directement ;
-                   LetterSpacing = 0.03 x 12(TextXs) = 0.36, même calcul que
-                   .doc-title/.stat-bar-group-title. -->
-              <TextBlock DockPanel.Dock="Top"
-                         Text="COMPLEXE SCOLAIRE LE SAHEL"
-                         FontSize="{DynamicResource TextXs}"
-                         FontWeight="{DynamicResource WeightSemibold}"
-                         Foreground="{DynamicResource InkMutedBrush}"
-                         LetterSpacing="0.36">
-                <TextBlock.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeBasse}"
-                           ConverterParameter="Space2" />
-                </TextBlock.Margin>
-              </TextBlock>
-
-              <!-- .id-card-footer (:37) : Grid 2 colonnes,
-                   justify-content:space-between, font-variant-numeric:
-                   tabular-nums non reproduit (aucun équivalent direct en
-                   Avalonia et sans effet visuel notable sur ces courtes
-                   chaînes). "2026-2027" constant sur les 10 cartes, écrit en
-                   littéral (voir EleveCarteLigne.cs). -->
-              <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto">
-                <Grid.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space2" />
-                </Grid.Margin>
-                <TextBlock Grid.Column="0" Text="{Binding Matricule}"
-                           FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                <TextBlock Grid.Column="1" Text="2026-2027"
-                           FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
-              </Grid>
-
-              <!-- .id-card-body (:27) : Grid Auto,* ColumnSpacing=Space3
-                   (gap:space-3). -->
-              <Grid VerticalAlignment="Center" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                <!-- .id-card-grid .id-card-photo (:40) : 52x64, TextSm. -->
-                <Border Grid.Column="0" Width="52" Height="64"
-                        CornerRadius="{DynamicResource RadiusControl}"
-                        Background="{DynamicResource SageTintBrush}">
-                  <TextBlock Text="{Binding Initiales}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                             FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
-                             Foreground="{DynamicResource Sage700Brush}" />
-                </Border>
-                <!-- .id-card-info (:33) : display:grid, gap:3px littéral
-                     (aucun jeton d'espacement à 3px). PAS de 2e id-card-meta
-                     ici (voir commentaire de tête de ce DataTemplate). -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" MinWidth="0">
-                  <!-- .id-card-grid .id-card-name (:39) : TextXs (contre
-                       TextSm sur le recto). -->
-                  <TextBlock Classes="truncate" Text="{Binding Nom}"
-                             FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" />
-                  <TextBlock Text="3ème A" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                </StackPanel>
-              </Grid>
-            </DockPanel>
-          </Border>
-        </DockPanel>
-      </Border>
-    </DataTemplate>
-  </UserControl.Resources>
-
-  <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même idiome que les autres
-         documents imprimables de la Phase G. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Stretch">
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -164,7 +55,6 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .breadcrumb (:79-85). -->
         <controls:Breadcrumb Items="{Binding FilAriane}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -173,314 +63,232 @@
           </controls:Breadcrumb.Margin>
         </controls:Breadcrumb>
 
-        <!-- .page-header (:87-96) : PAS d'eyebrow ici (contrairement à
-             Bulletin/Reçu/Certificat) — titre "Carte scolaire" + sous-titre
-             text-small "3ème A · Année scolaire 2026-2027" (:90), porté par
-             le slot PageHeader.Subtitle (refonte Paramètres, 2026-09-21) au
-             lieu du TextBlock séparé d'origine. -->
-        <!-- "Imprimer" retiré le 2026-09-21 (refonte Élèves validée) :
-             aucune capacité PDF/impression réelle n'existe dans ce projet
-             (même raisonnement que Bulletin/Reçu). "Retour à la fiche"
-             câblé pour de vrai. -->
         <controls:PageHeader Title="Carte scolaire">
-          <controls:PageHeader.Subtitle>
-            <TextBlock Classes="small" Text="Année scolaire 2026-2027" />
-          </controls:PageHeader.Subtitle>
-          <controls:PageHeader.Actions>
-            <Button Classes="ghost" Content="Retour à la fiche" Command="{Binding RetourFicheCommand}" />
-          </controls:PageHeader.Actions>
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Carte d'identité scolaire" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
 
-        <!-- .tabs (:98-101), même patron TabControl que PresencesView/
-             ElevesFicheView (ControlTheme x:Type TabControl déjà construit,
-             Resources/Controls/Onglets.axaml). -->
-        <TabControl>
-
-          <!-- data-tab-panel="individuelle" (:103-156). -->
-          <TabItem Header="Carte individuelle">
-            <!-- section.card.card-pad (:104). -->
-            <Border Classes="card card-pad">
-              <StackPanel>
-
-                <!-- :105. -->
-                <TextBlock Classes="card-title" Text="{Binding NomAffiche}" />
-
-                <!-- :106, text-xs settings-hint — settings-hint (parametres.
-                     css:29) ne pose que des marges, ici court-circuitées par
-                     le style inline margin-bottom:space-4 de la maquette. -->
-                <TextBlock Classes="xs" Text="Générée depuis la fiche de l'élève. Recto à gauche, verso à droite.">
-                  <TextBlock.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeBasse}"
-                             ConverterParameter="Space4" />
-                  </TextBlock.Margin>
-                </TextBlock>
-
-                <!-- .checkbox-row (:108-111, id="qr-toggle" checked). SEULE
-                     vraie interactivité de cet écran : pilote IsVisible du
-                     bloc id-card-qr du verso ci-dessous, voir
-                     CarteScolaireViewModel.InclureQrCode. -->
-                <CheckBox IsChecked="{Binding InclureQrCode}"
-                          Content="Inclure un QR code de vérification (optionnel — UC-008)"
-                          FontSize="{DynamicResource TextSm}">
-                  <CheckBox.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeBasse}"
-                             ConverterParameter="Space4" />
-                  </CheckBox.Margin>
-                </CheckBox>
-
-                <!-- .id-card-pair (:113-149, carte-scolaire.css:9-10) : flex,
-                     gap:space-6 -> StackPanel horizontal, 2 cartes côte à
-                     côte. -->
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-
-                  <!-- Recto (:115-132). -->
-                  <Border Width="320" Height="200"
-                          CornerRadius="{DynamicResource RadiusCard}"
-                          BorderBrush="{DynamicResource LineBrush}"
-                          BorderThickness="1"
-                          Background="{DynamicResource SurfaceBrush}"
-                          BoxShadow="{DynamicResource ShadowFloat}"
-                          ClipToBounds="True">
-                    <DockPanel>
-                      <Border DockPanel.Dock="Top" Height="8" Background="{DynamicResource Sage600Brush}" />
-                      <Border>
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}"
-                                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                                   ConverterParameter="Space4,Space3" />
-                        </Border.Padding>
-                        <DockPanel>
-                          <!-- .id-card-etab (:118). -->
-                          <TextBlock DockPanel.Dock="Top"
-                                     Text="COMPLEXE SCOLAIRE LE SAHEL"
-                                     FontSize="{DynamicResource TextXs}"
-                                     FontWeight="{DynamicResource WeightSemibold}"
-                                     Foreground="{DynamicResource InkMutedBrush}"
-                                     LetterSpacing="0.36">
-                            <TextBlock.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}"
-                                       Converter="{StaticResource RessourceEnMargeBasse}"
-                                       ConverterParameter="Space2" />
-                            </TextBlock.Margin>
-                          </TextBlock>
-
-                          <!-- .id-card-footer (:127-130). -->
-                          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto">
-                            <Grid.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}"
-                                       Converter="{StaticResource RessourceEnMargeHaute}"
-                                       ConverterParameter="Space2" />
-                            </Grid.Margin>
-                            <TextBlock Grid.Column="0" Text="{Binding MatriculeAffiche, StringFormat='N° {0}'}"
-                                       FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                            <TextBlock Grid.Column="1" Text="2026-2027"
-                                       FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                          </Grid>
-
-                          <!-- .id-card-body (:119-126) : flex:1 +
-                               align-items:center -> Grid, dernier enfant du
-                               DockPanel (fill) + VerticalAlignment=Center. -->
-                          <Grid VerticalAlignment="Center" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                            <!-- .id-card-photo (:120) : 68x84, TextMd. -->
-                            <Border Grid.Column="0" Width="68" Height="84"
-                                    CornerRadius="{DynamicResource RadiusControl}"
-                                    Background="{DynamicResource SageTintBrush}">
-                              <TextBlock Text="{Binding InitialesAffichees}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}"
-                                         Foreground="{DynamicResource Sage700Brush}" />
-                            </Border>
-                            <!-- .id-card-info (:121-125) : gap:3px littéral.
-                                 "3ème A" (classe) retiré le 2026-09-21 :
-                                 résoudre la classe demanderait de dupliquer
-                                 la résolution par inscription
-                                 d'ElevesFicheViewModel pour un document qui
-                                 ne la montre qu'à titre décoratif (voir le
-                                 commentaire de tête du ViewModel) — "Née
-                                 le…" masqué si la date de naissance n'est
-                                 pas connue (élève de secours). -->
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" MinWidth="0">
-                              <TextBlock Classes="truncate" Text="{Binding NomAffiche}"
-                                         FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" />
-                              <TextBlock Text="{Binding DateNaissanceAffichee}" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}"
-                                         IsVisible="{Binding DateNaissanceAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            </StackPanel>
-                          </Grid>
-                        </DockPanel>
-                      </Border>
-                    </DockPanel>
-                  </Border>
-
-                  <!-- Verso (:134-150, id="id-card-verso"). Même bande/chrome
-                       que le recto, id-card-face différent. -->
-                  <Border Width="320" Height="200"
-                          CornerRadius="{DynamicResource RadiusCard}"
-                          BorderBrush="{DynamicResource LineBrush}"
-                          BorderThickness="1"
-                          Background="{DynamicResource SurfaceBrush}"
-                          BoxShadow="{DynamicResource ShadowFloat}"
-                          ClipToBounds="True">
-                    <DockPanel>
-                      <Border DockPanel.Dock="Top" Height="8" Background="{DynamicResource Sage600Brush}" />
-                      <Border>
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}"
-                                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                                   ConverterParameter="Space4,Space3" />
-                        </Border.Padding>
-
-                        <!-- .id-card-signature (:46) : margin-top:auto pousse
-                             ce bloc en bas de la carte. Reproduit par un
-                             DockPanel où le groupe etab-code+verso-line est
-                             Dock="Top" (marge basse Space2 = le gap avant le
-                             bloc suivant) et le bloc signature est le DERNIER
-                             enfant du DockPanel (fill) avec
-                             VerticalAlignment="Bottom" : le fill reçoit tout
-                             l'espace restant de la carte, et
-                             VerticalAlignment="Bottom" pousse son contenu au
-                             bas de cet espace — équivalent exact de
-                             margin-top:auto en layout Avalonia (un
-                             StackPanel vertical, lui, ignore
-                             VerticalAlignment de ses enfants sur son axe
-                             principal, donc DockPanel+fill est la
-                             construction qui reproduit fidèlement ce
-                             comportement). -->
-                        <DockPanel>
-                          <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space2}">
-                            <StackPanel.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}"
-                                       Converter="{StaticResource RessourceEnMargeBasse}"
-                                       ConverterParameter="Space2" />
-                            </StackPanel.Margin>
-
-                            <!-- .id-card-etab-code (:138) : PAS de majuscules
-                                 (contrairement à .id-card-etab). -->
-                            <TextBlock Text="Niamey, Niger · Code établissement NE-NIA-00214"
-                                       FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
-
-                            <!-- .id-card-verso-line (:139, carte-scolaire.
-                                 css:44-45). ATTENTION, à la différence des
-                                 &lt;strong&gt; nus des tâches G3/G4 (gras par
-                                 défaut du navigateur, WeightBold) : ici
-                                 carte-scolaire.css:45 pose EXPLICITEMENT une
-                                 règle "strong" qui fixe color sur le jeton
-                                 ink ET font-weight sur le jeton
-                                 weight-medium — donc WeightMedium + InkBrush
-                                 sur ce Run, PAS WeightBold. Le reste du
-                                 texte hérite de la ligne (TextXs/
-                                 InkMutedBrush, :44). -->
-                            <TextBlock FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}"
-                                       TextWrapping="Wrap">
-                              <Run Text="Valable" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
-                              <Run Text=" pour l'année scolaire 2026-2027 uniquement." />
-                            </TextBlock>
-                          </StackPanel>
-
-                          <!-- .id-card-signature (:140-148) : Grid *,Auto,
-                               gap:space-3, dernier enfant du DockPanel
-                               (fill) + VerticalAlignment="Bottom" (voir
-                               commentaire ci-dessus). -->
-                          <Grid VerticalAlignment="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                            <!-- .id-card-signature-block (:141-144) : gap:2px
-                                 EN PLUS du margin-bottom:2px du filet
-                                 (carte-scolaire.css:47-48) — les deux
-                                 s'additionnent en CSS pur (4px de fait), mais
-                                 la différence n'est pas perceptible sur un
-                                 filet de 1px de haut ; reproduit ici par la
-                                 seule marge basse 2px littérale du filet
-                                 (Spacing=0 sur la StackPanel), simplification
-                                 assumée du portage. -->
-                            <StackPanel Grid.Column="0" Spacing="0">
-                              <Border Width="96" Height="1" Background="{DynamicResource LineStrongBrush}" Margin="0,0,0,2" />
-                              <TextBlock Text="Amadou Souley, Directeur" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            </StackPanel>
-
-                            <!-- .id-card-qr (:145-147, carte-scolaire.css:
-                                 49-53) : visibilité pilotée par
-                                 InclureQrCode (case à cocher ci-dessus). -->
-                            <Border Grid.Column="1" Width="52" Height="52"
-                                    BorderThickness="1" BorderBrush="{DynamicResource LineStrongBrush}"
-                                    CornerRadius="{DynamicResource RadiusXs}"
-                                    IsVisible="{Binding InclureQrCode}">
-                              <controls:Icon Data="{DynamicResource IconQrcode}" Size="32"
-                                             Foreground="{DynamicResource InkMutedBrush}"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                          </Grid>
-                        </DockPanel>
-                      </Border>
-                    </DockPanel>
-                  </Border>
-
-                </StackPanel>
-
-                <!-- .id-card-emission (:153, carte-scolaire.css:55). -->
+        <!-- « Retour à la fiche » à gauche ; « Exporter » (PDF au format carte, image PNG) et « Imprimer » à droite, ou dessous sur un écran
+             étroit (classe « etroit », posée par le code-behind). -->
+        <Grid x:Name="BarreActions" Classes="barre" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Grid.Margin>
+          <Button Grid.Column="0" Classes="ghost" Command="{Binding RetourFicheCommand}" VerticalAlignment="Center" MinHeight="44"
+                  AutomationProperties.Name="Retour à la fiche de l'élève">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Retour à la fiche" />
+            </StackPanel>
+          </Button>
+          <WrapPanel Classes="actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="secondary" MinHeight="44" IsEnabled="{Binding PeutExporter}" IsVisible="{Binding PeutEtablir}"
+                      ToolTip.Tip="Enregistrer la carte en PDF (format carte) ou en image PNG"
+                      AutomationProperties.Name="Exporter la carte">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <StackPanel.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </StackPanel.Margin>
-                  <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" Foreground="{DynamicResource InkMutedBrush}" />
-                  <TextBlock Text="Émise le 1er septembre 2026 · 1ère émission"
-                             FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
                 </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="260">
+                      <Button Classes="dropdown-item" Click="SurClicExporterPdf" AutomationProperties.Name="Exporter la carte en PDF">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="En PDF (85,6 × 54 mm)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporterImage" AutomationProperties.Name="Exporter la carte en image PNG">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconIdCard}" />
+                          <TextBlock Text="En image PNG (300 ppp)" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="primary" MinHeight="44" IsEnabled="{Binding PeutExporter}" IsVisible="{Binding PeutEtablir}" Click="SurClicImprimer"
+                      ToolTip.Tip="Ouvrir la carte dans votre lecteur PDF pour l'imprimer à 100 %"
+                      AutomationProperties.Name="Imprimer la carte">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+          </WrapPanel>
+        </Grid>
 
-                <!-- :154. -->
-                <TextBlock Text="En cas de perte ou détérioration, une réémission incrémente ce compteur — non simulé ici."
-                           FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap">
-                  <TextBlock.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space1" />
-                  </TextBlock.Margin>
-                </TextBlock>
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top"
+                    AutomationProperties.Name="Fermer le message">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
 
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageErreur, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top"
+                    AutomationProperties.Name="Fermer le message">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement de la carte…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible d'établir la carte"
+                                Text="{Binding ErreurChargement}" />
+
+          <!-- Corps : l'aperçu (ou la raison du refus) et le panneau de la carte. Colonnes et rangées posées par le code-behind. -->
+          <Grid x:Name="Corps" IsVisible="{Binding AfficherCorps}" ColumnSpacing="{DynamicResource Space6}" RowSpacing="{DynamicResource Space6}">
+
+            <Border x:Name="ZoneApercu" Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                         ConverterParameter="Space4,Space4,Space6" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AvertissementPhoto}"
+                                 IsVisible="{Binding AvertissementPhoto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" IsVisible="{Binding AfficherDocument}">
+                  <TextBlock Grid.Column="0" Classes="card-title" Text="Aperçu" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="secondary sm" Command="{Binding BasculerTailleReelleCommand}" MinHeight="44"
+                          ToolTip.Tip="Basculer entre l'aperçu agrandi et la taille d'impression (85,6 × 54 mm)"
+                          AutomationProperties.Name="{Binding TexteTaille}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="{Binding TexteTaille}" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+
+                <Viewbox x:Name="Apercu" Stretch="Uniform" HorizontalAlignment="Center" Classes.reelle="{Binding TailleReelle}"
+                         IsVisible="{Binding AfficherDocument}">
+                  <Border CornerRadius="12.02" BoxShadow="0 2 10 0 #33000000">
+                    <docs:DocumentCarteScolaireView DataContext="{Binding Document}" />
+                  </Border>
+                </Viewbox>
+
+                <!-- La carte ne peut pas être établie : la raison, et le bouton qui mène là où elle se corrige. -->
+                <StackPanel IsVisible="{Binding AfficherRefus}" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center" MaxWidth="560">
+                  <controls:EmptyState Icon="{DynamicResource IconAlertTriangle}" Title="La carte ne peut pas être établie" Text="{Binding RefusCarte}" />
+                  <Button Classes="primary" HorizontalAlignment="Center" MinHeight="44" Content="Compléter la fiche"
+                          Command="{Binding RetourFicheCommand}" IsVisible="{Binding !RefusVersParametres}"
+                          AutomationProperties.Name="Compléter la fiche de l'élève" />
+                  <Button Classes="primary" HorizontalAlignment="Center" MinHeight="44" Content="Ouvrir Paramètres › Identité"
+                          Command="{Binding OuvrirParametresCommand}" IsVisible="{Binding RefusVersParametres}"
+                          AutomationProperties.Name="Ouvrir l'onglet Identité des paramètres" />
+                </StackPanel>
               </StackPanel>
             </Border>
-          </TabItem>
 
-          <!-- data-tab-panel="planche" (:158-248). -->
-          <TabItem Header="Planche de classe">
-            <!-- section.card.card-pad (:159), enveloppe TOOLBAR + GRILLE. -->
-            <Border Classes="card card-pad">
-              <StackPanel>
-
-                <!-- .id-card-toolbar (:160-163, carte-scolaire.css:7). -->
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <StackPanel.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeBasse}"
-                             ConverterParameter="Space6" />
-                  </StackPanel.Margin>
-                  <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="3ème A · Affichage de 1 à 10 sur 40 élèves" FontSize="{DynamicResource TextSm}" VerticalAlignment="Center" />
+            <Border x:Name="Panneau" Classes="card card-pad" VerticalAlignment="Top">
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <StackPanel Spacing="{DynamicResource Space2}">
+                  <TextBlock Classes="card-title" Text="Carte de l'élève" />
+                  <TextBlock Classes="small" Text="{Binding EtatCarte}" TextWrapping="Wrap" />
+                  <Button Classes="ghost sm" MinHeight="44" HorizontalAlignment="Left" Command="{Binding OuvrirCartesClasseCommand}"
+                          ToolTip.Tip="Exporter ou imprimer les cartes de toute la classe de l'élève en un fichier"
+                          AutomationProperties.Name="Cartes de toute la classe">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Cartes de toute la classe" />
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
 
-                <!-- .id-card-grid (:165, carte-scolaire.css:11) : le CSS
-                     source utilise
-                     grid-template-columns:repeat(auto-fill,minmax(200px,280px))
-                     — un flux auto-adaptatif. 10 cartes FIXES (verrou D2 non
-                     pertinent ici, même raisonnement que ClassesListeView) :
-                     ItemsControl + WrapPanel avec des cartes de largeur fixe
-                     est l'équivalent Avalonia le plus direct d'un flux
-                     auto-fill qui s'enroule ; ItemSpacing/LineSpacing (déjà
-                     utilisées pour le chip-group de MatieresFicheView)
-                     reproduisent gap:space-4 sur les deux axes. -->
-                <ItemsControl ItemsSource="{Binding CartesClasse}" ItemTemplate="{StaticResource GabaritCarteEleve}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space4}" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                <WrapPanel IsVisible="{Binding AfficherRemplacement}" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                  <Button Classes="secondary" MinHeight="44" Content="Remplacer la carte…" Command="{Binding DemanderRemplacementCommand}"
+                          IsEnabled="{Binding PeutRemplacer}" ToolTip.Tip="Carte abîmée ou erronée : la remplacer par une nouvelle, au rang suivant"
+                          AutomationProperties.Name="Remplacer la carte" />
+                  <Button Classes="ghost" MinHeight="44" Content="Déclarer perdue…" Command="{Binding DemanderPerteCommand}"
+                          IsEnabled="{Binding PeutRemplacer}" ToolTip.Tip="La carte n'est plus valable ; la suivante prendra le rang suivant"
+                          AutomationProperties.Name="Déclarer la carte perdue" />
+                </WrapPanel>
 
+                <!-- Motif du remplacement (obligatoire) ou circonstances de la perte (facultatif). -->
+                <Border IsVisible="{Binding EstSaisieOuverte}" Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusControl}">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                             ConverterParameter="Space4,Space4,Space4" />
+                  </Border.Padding>
+                  <StackPanel Spacing="{DynamicResource Space3}">
+                    <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding TitreSaisie}" />
+                    <controls:Field Label="{Binding EtiquetteMotif}" Error="{Binding ErreurSaisie}" IsRequired="{Binding EstSaisieRemplacement}">
+                      <TextBox Text="{Binding Motif}" AcceptsReturn="True" TextWrapping="Wrap" Height="72" MaxLength="{Binding LongueurMotifMax}"
+                               AutomationProperties.Name="{Binding EtiquetteMotif}" />
+                    </controls:Field>
+                    <WrapPanel HorizontalAlignment="Right" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                      <Button Classes="ghost" MinHeight="44" Content="Annuler" Command="{Binding AnnulerSaisieCommand}" IsCancel="True"
+                              AutomationProperties.Name="Annuler" />
+                      <Button Classes="destructive" MinHeight="44" Content="{Binding TexteConfirmerSaisie}" Command="{Binding ConfirmerSaisieCommand}"
+                              AutomationProperties.Name="{Binding TexteConfirmerSaisie}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+
+                <Border Height="1" Background="{DynamicResource LineBrush}" />
+
+                <StackPanel Spacing="{DynamicResource Space3}">
+                  <TextBlock Classes="card-title" Text="Registre des cartes" />
+                  <TextBlock Classes="small muted" Text="Aucune carte établie pour cet élève." IsVisible="{Binding RegistreVide}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding Registre}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space3}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CarteRegistreAffichee">
+                        <StackPanel Spacing="{DynamicResource Space1}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                            <TextBlock Grid.Column="0" Classes="body" FontWeight="SemiBold" Text="{Binding Numero, StringFormat='N° {0}'}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <controls:Badge Grid.Column="1" Classes.success="{Binding EstValable}" Classes.neutral="{Binding !EstValable}"
+                                            Content="{Binding Statut}" VerticalAlignment="Center" />
+                          </Grid>
+                          <TextBlock Classes="small muted" Text="{Binding Emission}" TextWrapping="Wrap" />
+                          <TextBlock Classes="small muted" Text="{Binding FinValidite}" TextWrapping="Wrap"
+                                     IsVisible="{Binding FinValidite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </StackPanel>
             </Border>
-          </TabItem>
+          </Grid>
+        </StackPanel>
 
-        </TabControl>
+        <!-- Hôte des exports (RAPPORT.md §117) : la page à exporter y est mise en page le temps de son dessin. 0 × 0 et rogné : rien
+             n'apparaît à l'écran. -->
+        <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
 
       </StackPanel>
     </Border>

@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:sys="using:System"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresIdentiteView"
              x:DataType="vm:ParametresGeneralViewModel">
   <!-- Onglet « Identité » de Paramètres, extrait de ParametresView.axaml (RAPPORT.md §93).
@@ -111,23 +112,50 @@
                             Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
           </controls:Field>
 
-          <controls:Field Grid.Column="0" Grid.Row="1" Label="Ville" Error="{Binding VilleErreur}">
+          <!-- Pays : fixé par GénieSchool à la création (référentiel des pays, RAPPORT.md §127.10) ; il fournit la liste
+               des régions et l'en-tête officiel proposé. Lecture seule ici. -->
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Pays"
+                          Help="Défini par GénieSchool à la création de l'établissement : il fournit les régions et l'en-tête officiel proposé.">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Border Width="24" Height="16" CornerRadius="3" ClipToBounds="True" VerticalAlignment="Center"
+                      BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                      IsVisible="{Binding ADrapeau}">
+                <ItemsControl ItemsSource="{Binding CouleursDrapeau}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sys:String">
+                      <Border Background="{Binding Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <controls:Badge Content="{Binding PaysLibelle}" HorizontalAlignment="Left"
+                              Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
+            </StackPanel>
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="1" Label="Région" Error="{Binding RegionErreur}" Help="{Binding AideRegion}">
+            <AutoCompleteBox Text="{Binding Region, Mode=TwoWay}" ItemsSource="{Binding RegionsPays}"
+                             FilterMode="Contains" MinimumPrefixLength="0" MaxDropDownHeight="260"
+                             PlaceholderText="Choisir ou taper une région" HorizontalAlignment="Stretch"
+                             IsEnabled="{Binding EstFormulaireModifiable}"
+                             AutomationProperties.Name="Région" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="2" Label="Ville" Error="{Binding VilleErreur}">
             <TextBox Text="{Binding Ville}" MaxLength="100"
                      IsReadOnly="{Binding !EstFormulaireModifiable}"
                      AutomationProperties.Name="Ville" />
           </controls:Field>
-          <controls:Field Grid.Column="1" Grid.Row="1" Label="Région" Error="{Binding RegionErreur}">
-            <TextBox Text="{Binding Region}" MaxLength="100"
-                     IsReadOnly="{Binding !EstFormulaireModifiable}"
-                     AutomationProperties.Name="Région" />
-          </controls:Field>
-
-          <controls:Field Grid.Column="0" Grid.Row="2" Label="Téléphone" Error="{Binding TelephoneErreur}">
+          <controls:Field Grid.Column="1" Grid.Row="2" Label="Téléphone" Error="{Binding TelephoneErreur}">
             <TextBox Text="{Binding Telephone}" MaxLength="30" PlaceholderText="ex. +227 90 00 00 00"
                      IsReadOnly="{Binding !EstFormulaireModifiable}"
                      AutomationProperties.Name="Téléphone" />
           </controls:Field>
-          <controls:Field Grid.Column="1" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}">
+          <controls:Field Grid.Column="0" Grid.Row="3" Label="Email" Error="{Binding EmailErreur}">
             <TextBox Text="{Binding Email}" MaxLength="200" PlaceholderText="ex. contact@ecole.ne"
                      IsReadOnly="{Binding !EstFormulaireModifiable}"
                      AutomationProperties.Name="Adresse email" />
@@ -136,7 +164,136 @@
       </StackPanel>
     </Border>
 
-    <!-- ===================== Carte 2 : Documents officiels ===================== -->
+    <!-- ===================== Carte 2 : Mentions officielles (RAPPORT.md §127.10) =====================
+         En-tête des cartes scolaires, bulletins et certificats. Préremplies d'après la fiche du pays à la création de
+         l'établissement ; elles appartiennent ensuite à l'école (une mise à jour de la fiche du pays ne les écrase pas).
+         L'aperçu suit la saisie, avant même l'enregistrement. -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Mentions officielles" />
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="L'en-tête des cartes scolaires, bulletins et certificats. Elles sont proposées d'après la fiche du pays : adaptez-les si votre tutelle diffère." />
+        </StackPanel>
+
+        <Grid Classes="form-grid">
+          <!-- Aperçu de l'en-tête, pleine largeur : filet aux couleurs du drapeau, puis les mentions dans l'ordre d'impression. -->
+          <Border Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="2"
+                  Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusControl}" ClipToBounds="True"
+                  AutomationProperties.Name="Aperçu de l'en-tête officiel">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding CouleursDrapeau}" Height="4" IsVisible="{Binding ADrapeau}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="sys:String">
+                    <Border Background="{Binding Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="2" HorizontalAlignment="Center">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                           ConverterParameter="Space4,Space4" />
+                </StackPanel.Margin>
+                <TextBlock Text="{Binding ApercuIntitule}" FontWeight="Bold" LetterSpacing="1.2"
+                           TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" />
+                <TextBlock Classes="xs" Text="{Binding DeviseNationale}" TextAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{DynamicResource InkMutedBrush}"
+                           IsVisible="{Binding DeviseNationale, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="small" Text="{Binding ApercuMinistere}" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{DynamicResource InkBrush}" />
+                <TextBlock Classes="small" Text="{Binding DirectionRegionale}" TextAlignment="Center" TextWrapping="Wrap"
+                           FontWeight="SemiBold" Foreground="{DynamicResource Sage700Brush}"
+                           IsVisible="{Binding DirectionRegionale, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Text="{Binding ApercuEcole}" Margin="0,4,0,0" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{DynamicResource InkBrush}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Intitulé de l'État" IsRequired="True" Error="{Binding IntituleEtatErreur}"
+                          Help="Imprimé en majuscules en tête des documents.">
+            <TextBox Text="{Binding IntituleEtat}" MaxLength="100" PlaceholderText="ex. République du Niger"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Intitulé de l'État" />
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="1" Label="Devise nationale" Error="{Binding DeviseNationaleErreur}">
+            <TextBox Text="{Binding DeviseNationale}" MaxLength="100" PlaceholderText="ex. Fraternité – Travail – Progrès"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Devise nationale" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Label="Ministère de l'enseignement général"
+                          Error="{Binding MinistereGeneralErreur}"
+                          Help="Tutelle des classes de l'enseignement général.">
+            <TextBox Text="{Binding MinistereGeneral}" MaxLength="250"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Ministère de l'enseignement général" />
+          </controls:Field>
+          <controls:Field Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Label="Ministère de l'enseignement professionnel"
+                          Error="{Binding MinistereProfessionnelErreur}"
+                          Help="Tutelle des sections professionnelles. Laissez vide si le même ministère couvre les deux.">
+            <TextBox Text="{Binding MinistereProfessionnel}" MaxLength="250"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Ministère de l'enseignement professionnel" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="4" Label="Direction régionale" Error="{Binding DirectionRegionaleErreur}"
+                          Help="Proposée d'après la région ; modifiable si votre direction porte un autre nom.">
+            <TextBox Text="{Binding DirectionRegionale}" MaxLength="100" PlaceholderText="ex. D.R.E.S / Tahoua"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Direction régionale" />
+          </controls:Field>
+
+          <!-- Couleur de la carte scolaire (RAPPORT.md §127.6-B) : six teintes au contraste vérifié avec le blanc, pas de nuancier libre.
+               Pastilles de 44 px (cible tactile), la teinte choisie cerclée et cochée. -->
+          <controls:Field Grid.Column="1" Grid.Row="4" Label="Couleur de la carte scolaire"
+                          Help="{Binding TeinteCarteLibelle, StringFormat='{}{0} : le bandeau, la pastille et la direction régionale de la carte.'}">
+            <ItemsControl x:Name="ChoixTeintes" ItemsSource="{Binding ChoixTeintes}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="{DynamicResource Space1}" LineSpacing="{DynamicResource Space1}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChoixTeinteCarte">
+                  <Button Classes="ghost icon" Width="44" Height="44" Padding="0"
+                          Command="{Binding ((vm:ParametresGeneralViewModel)DataContext).ChoisirTeinteCommand, ElementName=ChoixTeintes}"
+                          CommandParameter="{Binding Code}"
+                          IsEnabled="{Binding ((vm:ParametresGeneralViewModel)DataContext).EstFormulaireModifiable, ElementName=ChoixTeintes}"
+                          ToolTip.Tip="{Binding Libelle}"
+                          AutomationProperties.Name="{Binding Libelle, StringFormat='Couleur de la carte : {0}'}">
+                    <Border Classes="pastille" Width="34" Height="34" CornerRadius="17" BorderThickness="2" Padding="2"
+                            Classes.choisie="{Binding EstChoisie}" Background="Transparent">
+                      <Border.Styles>
+                        <Style Selector="Border.pastille">
+                          <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                        <Style Selector="Border.pastille.choisie">
+                          <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+                        </Style>
+                      </Border.Styles>
+                      <Border CornerRadius="13" Background="{Binding Couleur, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EstChoisie}" />
+                      </Border>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:Field>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- ===================== Carte 3 : Documents officiels ===================== -->
     <Border Classes="card card-pad">
       <StackPanel Spacing="{DynamicResource Space4}">
         <StackPanel Spacing="{DynamicResource Space1}">

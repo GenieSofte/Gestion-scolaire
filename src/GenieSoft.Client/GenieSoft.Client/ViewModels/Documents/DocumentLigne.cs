@@ -88,27 +88,34 @@ public partial class DocumentLigne : ObservableObject
 
     public string Date { get; }
 
-    /// <summary>Bulletin/Reçu ont un écran de consultation réel dans ce
-    /// projet -> "Voir" navigue vers lui. Certificat/CarteScolaire
-    /// n'en ont pas (aucune capacité PDF/impression n'existe dans ce projet) ->
-    /// "Télécharger" reconstruit un document texte réel à la place.</summary>
-    public bool EstConsultable => Type is TypeDocument.Bulletin or TypeDocument.Recu;
+    /// <summary>Précision sous le nom (« Établie par Moussa Garba » pour une carte du registre) ; null sinon.</summary>
+    public string? Detail { get; }
 
-    public bool EstTelechargeable => !EstConsultable;
+    public bool AUnDetail => Detail is not null;
+
+    /// <summary>Une carte du registre des cartes scolaires (RAPPORT.md §127.6-D, lot 3), et non un document généré.</summary>
+    public bool EstRegistreCarte { get; }
+
+    /// <summary>"Voir" navigue vers l'écran réel du document : le bulletin, le reçu, ou la carte de l'élève (lot 3), où elle s'imprime à nouveau,
+    /// se remplace ou se déclare perdue.</summary>
+    public bool EstConsultable => Type is TypeDocument.Bulletin or TypeDocument.Recu or TypeDocument.CarteScolaire;
+
+    /// <summary>"Supprimer" : seulement un document généré par cet écran (certificat, ou ancienne carte générée sans numéro). Une carte du
+    /// registre ne se supprime jamais : elle se remplace ou se déclare perdue.</summary>
+    public bool EstTelechargeable => Type == TypeDocument.Certificat || (Type == TypeDocument.CarteScolaire && !EstRegistreCarte);
 
     /// <summary>Certificat de scolarité : « Télécharger » propose le PDF, le Word et l'impression (Point 14.4, RAPPORT.md §124).</summary>
     public bool EstCertificat => Type == TypeDocument.Certificat;
-
-    /// <summary>Carte scolaire : « Télécharger » reste le fichier texte.</summary>
-    public bool EstCarteScolaire => Type == TypeDocument.CarteScolaire;
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public DocumentLigne(
         Guid id, Guid eleveId, Guid? bulletinId, Guid? recuId, string nom, string initiales, TypeDocument type,
-        string nomEleve, string matricule, string classe, DateTime dateValeur, string date)
+        string nomEleve, string matricule, string classe, DateTime dateValeur, string date, string? detail = null, bool estRegistreCarte = false)
     {
+        Detail = detail;
+        EstRegistreCarte = estRegistreCarte;
         Id = id;
         EleveId = eleveId;
         BulletinId = bulletinId;

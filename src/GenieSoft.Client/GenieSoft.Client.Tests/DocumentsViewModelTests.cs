@@ -81,6 +81,18 @@ public class DocumentsViewModelTests
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    /// <summary>Le registre des cartes scolaires (lot 3) : lu par Documents, jamais écrit.</summary>
+    private sealed class FauxRegistreCartes(IReadOnlyList<CarteScolaireLigne> cartes) : IServiceCartesScolaires
+    {
+        public Task<IReadOnlyList<CarteScolaireLigne>> ObtenirCartesEleveAsync(Guid eleveId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CarteScolaireLigne>>(cartes.Where(c => c.EleveId == eleveId).ToList());
+        public Task<IReadOnlyList<CarteScolaireLigne>> ObtenirCartesAsync(CancellationToken ct) => Task.FromResult(cartes);
+        public Task<CarteScolaireLigne> EmettreAsync(Guid eleveId, Guid inscriptionId, Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<CarteScolaireLigne> RemplacerAsync(Guid carteId, string? motif, CancellationToken ct) => throw new NotSupportedException();
+        public Task DeclarerPerdueAsync(Guid carteId, string? motif, CancellationToken ct) => throw new NotSupportedException();
+        public Task ConsignerReimpressionAsync(Guid carteId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private sealed class FakeDocumentGenereRepository(List<DocumentGenereApiDto> documents) : IDocumentGenereRepository
     {
         public Guid? DernierSupprime { get; private set; }
@@ -101,13 +113,13 @@ public class DocumentsViewModelTests
     private static DocumentsViewModel CreerViewModel(
         IReadOnlyList<RecuApiDto>? recus = null, IReadOnlyList<BulletinApiDto>? bulletins = null,
         IReadOnlyList<DocumentGenereApiDto>? documentsGeneres = null, FakeDocumentGenereRepository? repositoryDocumentsGeneres = null,
-        FauxEtablissement? etablissement = null)
+        FauxEtablissement? etablissement = null, IReadOnlyList<CarteScolaireLigne>? cartes = null)
         => new(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(),
             new FakeRecuRepository(recus ?? []), new FakeBulletinRepository(bulletins ?? []),
             new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
             repositoryDocumentsGeneres ?? new FakeDocumentGenereRepository((documentsGeneres ?? []).ToList()),
-            etablissement ?? new FauxEtablissement());
+            etablissement ?? new FauxEtablissement(), new FauxRegistreCartes(cartes ?? []));
 
     private static async Task AttendreChargementAsync(DocumentsViewModel vm)
     {
@@ -213,24 +225,19 @@ public class DocumentsViewModelTests
     // =====================================================================================================
 
     [Fact]
-    public async Task Une_ligne_certificat_s_exporte_en_PDF_ou_en_Word_la_carte_scolaire_reste_en_texte()
+    public async Task Une_ligne_certificat_s_exporte_en_PDF_ou_en_Word()
     {
         SessionUtilisateur.Fermer();
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
-            var carte = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "carte_scolaire", null, new DateTime(2026, 9, 2), null);
-            var vm = CreerViewModel(documentsGeneres: [certificat, carte]);
+            var vm = CreerViewModel(documentsGeneres: [certificat]);
             await AttendreChargementAsync(vm);
 
             var ligneCertificat = vm.Lignes.Single(l => l.Type == TypeDocument.Certificat);
-            var ligneCarte = vm.Lignes.Single(l => l.Type == TypeDocument.CarteScolaire);
             Assert.True(ligneCertificat.EstCertificat);
-            Assert.False(ligneCertificat.EstCarteScolaire);
             Assert.True(ligneCertificat.EstTelechargeable); // « Supprimer » reste proposé
-            Assert.True(ligneCarte.EstCarteScolaire);
-            Assert.False(ligneCarte.EstCertificat);
 
             var pdf = await vm.PreparerExportCertificatAsync(ligneCertificat, FormatExportBulletin.Pdf);
             var word = await vm.PreparerExportCertificatAsync(ligneCertificat, FormatExportBulletin.Word);
@@ -259,7 +266,7 @@ public class DocumentsViewModelTests
             var vm = new DocumentsViewModel(
                 new FakeEleveRepository(), new FakeClasseRepository(), new SansInscriptionRepository(), new FakeRecuRepository([]),
                 new FakeBulletinRepository([]), new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
-                new FakeDocumentGenereRepository([certificat]), new FauxEtablissement());
+                new FakeDocumentGenereRepository([certificat]), new FauxEtablissement(), new FauxRegistreCartes([]));
             await AttendreChargementAsync(vm);
 
             var export = await vm.PreparerExportCertificatAsync(vm.Lignes.Single(), FormatExportBulletin.Pdf);
@@ -333,28 +340,69 @@ public class DocumentsViewModelTests
         public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    // =====================================================================================================
+    // Lot 3 de la carte scolaire (RAPPORT.md §127.6-C) : le registre des cartes dans Documents
+    // =====================================================================================================
+
     [Fact]
-    public async Task ConstruireDocumentTexte_contient_les_donnees_reelles_de_leleve()
+    public async Task Le_filtre_Cartes_scolaires_montre_le_registre_et_Voir_ouvre_la_carte_de_l_eleve()
     {
         SessionUtilisateur.Fermer();
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "carte_scolaire", null, new DateTime(2026, 9, 1), null);
-            var vm = CreerViewModel(documentsGeneres: [documentGenere]);
+            var remplacee = new CarteScolaireLigne(Guid.NewGuid(), IdEleve, IdAnnee, 1, "NE-0107 · 26 · 1", GenieSoft.Domain.Enums.StatutCarteScolaire.Remplacee,
+                new DateTime(2026, 9, 3, 8, 0, 0, DateTimeKind.Utc), "Moussa Garba", "Abîmée", new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc));
+            var valable = new CarteScolaireLigne(Guid.NewGuid(), IdEleve, IdAnnee, 2, "NE-0107 · 26 · 2", GenieSoft.Domain.Enums.StatutCarteScolaire.Valable,
+                new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc), "Moussa Garba", null, null);
+            var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
+            var vm = CreerViewModel(documentsGeneres: [certificat], cartes: [remplacee, valable]);
             await AttendreChargementAsync(vm);
 
-            var ligne = Assert.Single(vm.Lignes);
-            var (nomFichier, contenu) = vm.ConstruireDocumentTexte(ligne);
-            var texte = System.Text.Encoding.UTF8.GetString(contenu);
+            vm.OptionFiltreTypeSelectionnee = vm.OptionsFiltreType.Single(o => o.Valeur == TypeDocument.CarteScolaire);
 
-            Assert.EndsWith(".txt", nomFichier);
-            Assert.Contains("Aminata Souleymane", texte);
-            Assert.Contains("NE-0107", texte);
-            Assert.Contains("3ème A", texte);
+            Assert.Equal(["Carte n° NE-0107 · 26 · 2 · Valable", "Carte n° NE-0107 · 26 · 1 · Remplacée"], vm.Lignes.Select(l => l.Nom));
+            var ligne = vm.Lignes[0];
+            Assert.Equal("Aminata Souleymane · 3ème A", ligne.Eleve);
+            Assert.True(ligne.EstConsultable);
+            Assert.False(ligne.EstTelechargeable); // une carte du registre ne se supprime pas d'ici
+            Assert.Equal("Établie par Moussa Garba", ligne.Detail);
+
+            string? route = null;
+            vm.NavigationDemandee += (_, r) => route = r;
+            vm.VoirCommand.Execute(ligne);
+
+            Assert.Equal("eleves-carte-scolaire", route);
+            Assert.Equal(IdEleve, ContexteDocumentEleve.Prochain!.Id);
         }
         finally
         {
+            ContexteDocumentEleve.Prochain = null;
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Une_ancienne_carte_generee_sans_numero_ouvre_aussi_la_vraie_carte()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var ancienne = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "carte_scolaire", null, new DateTime(2026, 9, 1), null);
+            var vm = CreerViewModel(documentsGeneres: [ancienne]);
+            await AttendreChargementAsync(vm);
+
+            var ligne = Assert.Single(vm.Lignes);
+            Assert.True(ligne.EstConsultable);
+            Assert.True(ligne.EstTelechargeable); // « Supprimer » reste proposé pour ce document généré
+
+            vm.VoirCommand.Execute(ligne);
+            Assert.Equal(IdEleve, ContexteDocumentEleve.Prochain!.Id);
+        }
+        finally
+        {
+            ContexteDocumentEleve.Prochain = null;
             SessionUtilisateur.Fermer();
         }
     }

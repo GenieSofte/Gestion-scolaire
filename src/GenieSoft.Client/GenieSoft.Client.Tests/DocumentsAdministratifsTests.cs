@@ -19,7 +19,9 @@ public class DocumentsAdministratifsTests
     internal static EtablissementApiDto Etablissement(
         string? ville = "Niamey", string? signataire = "Amadou Sahel", string? fonction = "Directeur", string? logo = null) => new(
         Guid.NewGuid(), "Complexe Scolaire Le Sahel", SecteurApi.Prive, ville, "Niamey", "+22790000000", "contact@sahel.ne",
-        logo, signataire, fonction, "AGR-2020-14", 10m, 5, 60, true, true);
+        logo, signataire, fonction, "AGR-2020-14", 10m, 5, 60, true, true,
+        IntituleEtat: "République du Niger", DeviseNationale: "Fraternité – Travail – Progrès",
+        MinistereGeneral: "Ministère de l'Éducation Nationale", DirectionRegionale: "D.R.E.S / Niamey");
 
     internal static readonly EleveApiDto Aminata = new(
         IdEleve, "NE-0107", "Aminata", "Souleymane", Guid.NewGuid(), true, "F", new DateTime(2012, 3, 15), "Niamey");

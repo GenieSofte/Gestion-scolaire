@@ -27,6 +27,14 @@ public sealed class ModifierIdentiteEtablissementHandler : IRequestHandler<Modif
             request.Nom, request.Ville, request.Region, request.Telephone, request.Email,
             request.LogoUrl, request.NomSignataire, request.FonctionSignataire, request.NumeroAgrement, _horloge.Maintenant);
 
+        if (request.Mentions is { } mentions)
+            etablissement.ModifierMentionsOfficielles(
+                mentions.IntituleEtat, mentions.DeviseNationale, mentions.MinistereGeneral, mentions.MinistereProfessionnel,
+                mentions.DirectionRegionale, _horloge.Maintenant);
+
+        if (request.CouleurCarte is { } couleur)
+            etablissement.ModifierCouleurCarte(couleur, _horloge.Maintenant);
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

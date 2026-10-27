@@ -10894,3 +10894,647 @@ Le **logo de l'école** sur le reçu, le certificat, le bulletin et Paramètres 
 - **Suite complète du Client** : 2 566 réussis, 1 ignoré, 1 échec : `Il_n_y_a_jamais_deux_modeles_par_defaut_pour_une_ecole` (rejoué seul : échec 2 fois sur 3). **Ce n'était pas un test instable mais un vrai défaut des modèles de bulletin (§119).** L'index unique garantit un seul modèle « par défaut » par école ; `DefinirParDefautAsync` retirait l'ancien et posait le nouveau dans un seul enregistrement, dont l'ordre d'écriture n'est pas garanti : quand le nouveau passait en premier, SQLite refusait (`UNIQUE constraint failed: gabarit_bulletin.etablissement_id`). Même défaut en modifiant un modèle par défaut déjà utilisé par des bulletins (retrait de l'ancienne version, ajout de la suivante).
   - **Correction** (`ServiceModelesBulletinLocal`) : le retrait est enregistré avant la pose, dans une transaction. Le journal de synchronisation reçoit ainsi le retrait avant la pose, dans l'ordre que l'index du serveur (PostgreSQL) exige.
   - `ServiceModelesBulletinLocalTests` rejoué 5 fois de suite : 15 / 15 à chaque fois.
+
+## 127. Audit équipe pluridisciplinaire — Carte scolaire : état réel, analyse des trois cartes réelles, verdict sur les propositions, signature et cachet, recommandation (2026-10-23)
+
+**Statut : en attente de validation, rien implémenté.** Seule une maquette statique a été produite : `PLAN/carte-scolaire/maquette-carte-recommandee.png`. Elle est dessinée au format réel (85,6 × 54 mm, 600 dpi) avec la police de l'application (Public Sans) et des données fictives.
+
+**Demande** : étape 1, citer de façon exhaustive tout ce qui n'est pas dynamique ou pas fonctionnel dans la partie Carte scolaire. Étape 2, la meilleure recommandation pour une carte **à une seule face**, belle, moderne, adaptée à tout type d'école : logo de l'école, zone de signature et de cachet du directeur ou du proviseur, « Classe » (général) ou « Section » (professionnel), « République du [pays] », nom du ministère, « D.R.E.S / [Ville] ». Trois propositions sont à évaluer (pays et ministère dans Paramètres ; « ville / région » → « ville / pays » ; PDF et image, par élève et par classe). Une question est à traiter : comment gérer le cachet et la signature. Contraintes : hors ligne (SQLite + synchronisation), sécurité, validation de tous les champs, message propre à chaque succès et à chaque échec, jamais de texte technique, tous les écrans.
+
+### 127.1 Ce qui a été lu (état réel, vérifié dans le code)
+- Écran : `Views/Documents/CarteScolaireView.axaml` (488 lignes), `ViewModels/Documents/CarteScolaireViewModel.cs`, `EleveCarteLigne.cs`, `Services/ContexteDocumentEleve.cs`.
+- Points d'entrée : `ElevesListeViewModel` (menu de ligne, « Générer les cartes »), `ElevesFicheViewModel` (menu « … »), `DocumentsViewModel` / `DocumentLigne` / `GenererDocumentViewModel` (registre « Documents »), `MainViewModel` (écran `eleves-carte-scolaire`).
+- Données : `Domain/Entities/Etablissement.cs` (dont `PaysId`, `Ville`, `Region`, `LogoUrl`, `NomSignataire`, `FonctionSignataire`), `Pays.cs` + `PaysConfiguration.cs` (Niger : `MinistereEducation`, `MinistereEnseignementProfessionnel`), `Eleve.cs` (`PhotoNomFichier`, `LieuNaissance`, `Sexe`), `Classe.cs` (`TypeEnseignement` Général / Professionnel), `DocumentGenere.cs`, `ServicePhotoEleve.cs`, `ChiffrementBaseLocale.cs` (SQLCipher), `CodesPermission.cs`.
+- Moteur d'export partagé : §117, §122, §124 (`RenduPageBulletin`, `GenerateurPdfBulletins`, `PlanExport`, `EnteteEtablissementDocument`).
+- Les trois photos de cartes réelles de `PLAN/carte-scolaire/`.
+
+### 127.2 Analyse des trois cartes réelles
+Les cartes portent des données personnelles : elles ne sont décrites ici que par leur structure.
+
+| | Carte 1 — université, Dosso, 2025-2026 | Carte 2 — CES, Niamey, 2020-2021 | Carte 3 — CSP, Maradi, 2017-2018 |
+|---|---|---|---|
+| En-tête officiel | République du Niger, ministère | République du Niger, ministère, **D.R.E.S / NIAMEY** | République du Niger, ministère, **D.R.E.S / MARADI** |
+| École | nom, téléphone, e-mail, logo | nom en bas, ville/pays, téléphone | nom + téléphone sous la D.R.E.S |
+| Titre | « Carte d'étudiant » dans un bandeau | « Carte d'identité scolaire » dans un bandeau | « Carte d'identité scolaire » dans un bandeau |
+| N° de carte ≠ matricule | oui | oui | oui (« identifiant » en plus) |
+| Élève | matricule, nom, prénoms, date et lieu de naissance, filière | nom, prénoms, né(e) le … à …, classe, matricule, adresse et téléphone des parents | nom, prénom, né(e) le … à …, classe, matricule, contact élève |
+| Validité | « Validité 2025-2026 » | « Année scolaire 2020-2021 » | « Année académique 2017-2018 » |
+| Signature et cachet | imprimés, **par-dessus la photo** | zone « Signature et cachet » ; le tampon **déborde sur le texte** | tampon **par-dessus la photo et le texte** |
+
+**Ce qu'elles ont toutes** (ce que les agents, surveillants et centres d'examen s'attendent à voir, donc à garder) : en-tête « République / ministère / direction régionale », nom et téléphone de l'école, titre dans un bandeau de couleur, numéro de carte, année scolaire, nom, prénoms, date et lieu de naissance, classe, matricule, photo, signature et cachet.
+
+**Pourquoi elles sont « mauvaises »** (à ne pas reproduire) :
+1. **Bruit visuel** : fonds en dégradé et en image, plus de six couleurs, filigrane publicitaire du fournisseur de cartes (« www.screencheck.com ») en plein milieu.
+2. **Aucune hiérarchie** : tout est en majuscules et en gras, au même niveau ; l'œil ne trouve pas le nom.
+3. **Le cachet cache des données** (photo, matricule, adresse).
+4. **Champs vides imprimés** (« Matricule : », « Contact élève : »).
+5. **Erreurs de saisie** : nom et prénoms inversés, « PRENON », accord « Né (e) » jamais tranché.
+6. **Rien contre la fraude** : aucune vérification possible, une photocopie couleur suffit.
+7. **Lisibilité** : rouge sur bleu, petits corps sur fond chargé.
+
+### 127.3 Étape 1 — Audit : tout ce qui n'est pas dynamique ou pas fonctionnel
+
+**A. Points d'entrée**
+
+| # | Où | Constat |
+|---|---|---|
+| A1 | Liste des élèves › sélection › « Générer les cartes » | Actif **seulement pour 1 élève** ; à 0 ou 2+ élèves, il est grisé avec l'infobulle « l'impression par lot n'existe pas encore ». |
+| A2 | Documents › « Générer un document » › « Carte scolaire » | Enregistre un événement (`DocumentGenere`), **aucune carte, aucun fichier** (`CheminFichier` jamais rempli). |
+| A3 | Documents › ligne « Carte scolaire » › « Télécharger » | Produit un **fichier texte** (« Carte scolaire délivrée à : … »), pas une carte. |
+| A4 | Documents › ligne « Carte scolaire » | Ni « Voir », ni PDF, ni « Imprimer » (le certificat les a depuis le §124). |
+| A5 | Fiche de la classe | Aucune entrée « Cartes de la classe ». |
+
+**B. En-tête de l'écran**
+
+| # | Constat |
+|---|---|
+| B1 | Sous-titre « Année scolaire 2026-2027 » écrit en dur. |
+| B2 | Fil d'Ariane : « Élèves » et le nom de l'élève ont l'aspect d'un lien mais ne font rien au clic. |
+| B3 | **Bug** : « Retour à la fiche » ouvre une **fiche vide** (« Élève », « ? », « — »). `RetourFiche` navigue sans poser `ContexteFicheEleve`. Même bug dans `CertificatViewModel.RetourFiche`. |
+| B4 | Aucun « Exporter », « Imprimer », PDF ni image (« Imprimer » a été retiré le 2026-09-21, faute de moteur ; ce moteur existe depuis le §117). |
+| B5 | **Données inventées présentées comme vraies** : sans élève en contexte, l'écran montre « Aminata Souleymane », « AS » et « NE-LSA-2026-0107 ». |
+| B6 | Aucun message de chargement, de succès ou d'échec sur tout l'écran. |
+
+**C. Onglet « Carte individuelle »**
+
+| # | Élément | Constat |
+|---|---|---|
+| C1 | Texte « Recto à gauche, verso à droite » | Écrit en dur ; contraire à l'exigence d'**une seule face**. |
+| C2 | Case « Inclure un QR code de vérification (optionnel — UC-008) » | N'affiche qu'une **icône** ; aucun QR, aucune vérification ; jargon interne « UC-008 » montré à l'utilisateur. |
+| C3 | Bande verte de 8 px | Décorative, couleur fixe. |
+| C4 | « COMPLEXE SCOLAIRE LE SAHEL » | **Écrit en dur** (pas le nom de l'école). |
+| C5 | Logo | Absent (le logo de Paramètres › Identité existe). |
+| C6 | République, devise, ministère, direction régionale | **Absents**. |
+| C7 | Titre « Carte d'identité scolaire » | Absent. |
+| C8 | Photo | **Initiales seulement** ; la photo de l'élève (`PhotoNomFichier`) n'est jamais lue. |
+| C9 | Nom | Un seul texte « Prénom Nom » : pas de NOM / Prénoms séparés (source de l'inversion vue sur la carte 3). |
+| C10 | « Née le … » | **Toujours au féminin**, même pour un garçon ; lieu de naissance (`LieuNaissance`, disponible) absent. |
+| C11 | Classe | Retirée (« 3ème A » littéral à l'origine) ; ni « Classe » ni « Section ». |
+| C12 | « N° {matricule} » | Confond numéro de carte et matricule. |
+| C13 | « 2026-2027 » (pied du recto) | Écrit en dur. |
+| C14 | Numéro de carte, date d'émission, validité | Absents. |
+| C15 | Contact d'urgence (tuteur) | Absent alors que le tuteur « contact d'urgence » est connu (`EleveTuteur.ContactUrgence`, avec son téléphone). |
+| C16 | Verso entier | À supprimer (une face). |
+| C17 | « Niamey, Niger · Code établissement NE-NIA-00214 » | Écrit en dur. |
+| C18 | « Valable pour l'année scolaire 2026-2027 uniquement. » | Écrit en dur. |
+| C19 | « Amadou Souley, Directeur » | **Écrit en dur** ; ignore `NomSignataire` et `FonctionSignataire`. |
+| C20 | Signature | Un filet de 1 px ; ni image de signature, ni zone de cachet. |
+| C21 | QR du verso | Icône. |
+| C22 | « Émise le 1er septembre 2026 · 1ère émission » | Écrit en dur. |
+| C23 | « …une réémission incrémente ce compteur — non simulé ici. » | **Texte de développeur montré à l'utilisateur.** |
+| C24 | Taille | 320 × 200 px fixes, sans lien avec le format réel (CR80) ; recto et verso côte à côte dans un `StackPanel` horizontal : **déborde sur un écran étroit**. |
+| C25 | Accessibilité | Aucun `AutomationProperties`. |
+
+**D. Onglet « Planche de classe »**
+
+| # | Constat |
+|---|---|
+| D1 | **10 élèves fictifs** fixes (Moussa Abdou…), pas la vraie classe. |
+| D2 | « 3ème A · Affichage de 1 à 10 sur 40 élèves » : texte littéral. |
+| D3 | « COMPLEXE SCOLAIRE LE SAHEL », « 3ème A », « 2026-2027 » en dur dans chaque carte. |
+| D4 | Ni choix de l'année, ni choix de la classe, ni sélection d'élèves, ni recherche. |
+| D5 | Aucun export, aucune impression, aucune mise en page A4. |
+| D6 | Initiales à la place des photos. |
+
+**E. Données, synchronisation, sécurité**
+
+| # | Constat |
+|---|---|
+| E1 | **Aucune entité « carte »** : ni numéro, ni rang d'émission, ni statut (valable, remplacée, déclarée perdue), ni auteur. `DocumentGenere` ne garde que type, date et auteur. |
+| E2 | « RÉPUBLIQUE DU NIGER » est une **constante** (`ConstructeurDocumentBulletin.LignePays`), utilisée par le bulletin, le reçu et le certificat. |
+| E3 | L'entité `Pays` (nom, deux ministères) n'existe **que sur le serveur** : ni dans `EtablissementApiDto`, ni dans la base du poste. Le ministère n'apparaît sur aucun document. |
+| E4 | « D.R.E.S » n'existe nulle part. |
+| E5 | **Photo propre au poste** : seul le nom du fichier se synchronise (§39.5) ; une carte imprimée sur un autre poste n'a pas de photo. |
+| E6 | **Photos des élèves en clair sur le disque** (dossier `photos`), hors de la base chiffrée SQLCipher : des photos de mineurs lisibles par quiconque accède au poste. |
+| E7 | Aucun paramètre « signature » ni « cachet » ; le certificat (§124) a un emplacement de cachet en pointillés. |
+| E8 | Aucun générateur de QR dans l'application (seul `Avalonia.Skia` est référencé). |
+| E9 | Aucun droit propre à la carte (seul `document_genere.creer` existe). |
+| E10 | `Classe.TypeEnseignement` (Général / Professionnel) existe mais n'est lu par aucun document. |
+
+### 127.4 Verdict sur les trois propositions
+
+**Proposition 1 — « République du [pays] » et nom du ministère dans Paramètres : oui, avec deux précisions.**
+- Ces mentions doivent être **modifiables** par l'école, préremplies d'après le pays. La preuve : les trois cartes réelles disent « Ministère des Enseignements Secondaires » ou « … supérieur, de la Recherche et de l'Innovation technologique », alors que le référentiel du serveur dit « Ministère de l'Éducation Nationale ». Les noms de ministères changent avec les gouvernements ; un texte figé dans le code serait faux à la prochaine réorganisation.
+- **Deux ministères, pas un** : le référentiel `Pays` les distingue déjà (`MinistereEducation`, `MinistereEnseignementProfessionnel`). Un élève d'une section professionnelle porte le ministère de l'enseignement professionnel ; un élève d'une classe générale, celui de l'éducation. Le champ « professionnel » n'apparaît que si l'école a activé l'enseignement professionnel.
+- « République du [pays] » ne se **déduit pas** mécaniquement du nom du pays : « République de Côte d'Ivoire », « République togolaise », « Burkina Faso » (sans « République »). D'où un champ « Intitulé officiel de l'État », prérempli « République du Niger ».
+
+**Proposition 2 — « ville / région » → « ville / pays » : non. L'équipe recommande de garder la région, et d'afficher le pays sans le faire ressaisir.**
+- **La région n'est pas une confusion : c'est elle que la carte imprime.** D.R.E.S = Direction **Régionale** des Enseignements Secondaires. Les deux cartes de collège portent « D.R.E.S / NIAMEY » et « D.R.E.S / MARADI » : ce sont des régions. Une école de Mirriah dépend de la « D.R.E.S / Zinder », pas d'une « D.R.E.S / Mirriah ». Remplacer la région par le pays ferait perdre exactement l'information dont la carte a besoin. Il faut donc écrire « D.R.E.S / [Région] » et non « D.R.E.S / [Ville] ».
+- **Le pays est déjà connu** : il est choisi à la création de l'établissement (`Etablissement.PaysId`, Niger seul proposé aujourd'hui). Le faire ressaisir en texte libre créerait des incohérences (« Nigeria », « niger ») avec la monnaie, les ministères et l'organisme d'examens qui en dépendent.
+- Donc : **Ville** (texte), **Région** devient une **liste** des huit régions du Niger (Agadez, Diffa, Dosso, Maradi, Niamey, Tahoua, Tillabéri, Zinder) pour supprimer les fautes de frappe, et **Pays** est affiché en lecture seule (« Niger — choisi à la création de l'établissement »). Une région déjà saisie qui ne figure pas dans la liste est conservée et affichée telle quelle (aucune donnée perdue).
+- La ligne « Direction régionale » est un **champ modifiable**, proposé automatiquement (« D.R.E.S / Tahoua ») d'après la région. Le sigle a déjà changé selon les époques et les ordres d'enseignement (un bulletin réel du §114 porte « DREN/Zinder », « DDEN/Mirriah ») : il ne peut pas être écrit en dur.
+
+**Proposition 3 — PDF et image, par élève et par classe : oui, précisé ainsi.**
+- **PDF « imprimante à cartes »** : une page au format réel CR80 (85,6 × 54 mm) par élève. C'est ce qu'attendent les imprimantes à cartes PVC utilisées par les fournisseurs locaux.
+- **PDF « planche A4 »** : 10 cartes par page (2 × 5) avec traits de coupe, pour une imprimante de bureau puis découpe et plastification.
+- **Image PNG** à 300 dpi (1 011 × 638 px) : une par élève ; pour une classe, **un seul fichier ZIP** contenant une image par élève (`matricule-nom-prenom.png`).
+- **Imprimer** : comme le bulletin (§122), le PDF s'ouvre dans le lecteur, avec le rappel « imprimez à 100 %, sans “Ajuster à la page” », sans quoi la carte ne sort pas au bon format.
+- **Pas de Word** pour la carte : une carte d'identité modifiable dans un traitement de texte est une porte ouverte à la falsification. C'est une décision de sécurité.
+
+### 127.5 La question : signature et cachet du directeur ou du proviseur
+**Recommandation : signature et cachet numériques, apposés automatiquement, avec une zone vide en solution de repli.**
+
+Les deux pratiques coexistent : les cartes 1 et 2 ont la signature et le cachet **imprimés** ; la carte 3 a un tampon apposé à la main. Signer et tamponner 800 cartes à la main prend des heures, et le tampon déborde sur les données (constat 127.2-3). Le numérique règle les deux problèmes, à condition de protéger ces deux images : ce sont les plus sensibles de l'établissement, car elles suffisent à fabriquer un faux document.
+
+**Pour l'utilisateur** (Paramètres › Identité › carte « Documents officiels », sous le signataire et sa fonction) :
+1. **Deux images distinctes**, « Signature » et « Cachet », chacune facultative. Deux images et non une seule, pour pouvoir les placer comme sur papier : le cachet chevauche le début du trait de la signature, **jamais les données ni la photo**.
+2. On photographie ou scanne la signature et le cachet sur une feuille blanche. L'application **retire le fond blanc** (il devient transparent), recadre au contenu et ramène l'image à 600 px au plus. Un aperçu sur une carte d'exemple s'affiche **avant** d'enregistrer.
+3. Le cachet est posé comme une encre (mode « produit ») et légèrement tourné : il paraît tamponné, pas collé (voir la maquette).
+4. Un choix « Sur les cartes : signature et cachet numériques » ou « Zone vide, signée et tamponnée à la main ». Sans image enregistrée, la zone vide s'impose d'elle-même, avec la mention « Signature et cachet ».
+
+**Protection des deux images** :
+- **Droit dédié** `etablissement.signature_gerer`, donné par défaut au seul rôle de direction, et **ré-authentification par mot de passe** à chaque dépôt, remplacement ou retrait (mécanisme du §95, `ServiceReverificationMotDePasse`, hors ligne).
+- **Contenu vérifié et réencodé** : type reconnu d'après les octets (PNG, JPEG), 5 Mo au plus en entrée, image complète vérifiée avant décodage (piège du §95), puis **réencodée** en PNG. Le réencodage élimine les métadonnées (EXIF, position GPS) et tout contenu caché dans le fichier.
+- **Stockage chiffré** : dans une table dédiée de la base SQLCipher du poste (`VisuelOfficiel` : établissement, type, contenu, empreinte SHA-256, auteur, date), synchronisée comme les autres entités et revalidée par le serveur au push (droit et format, comme au §125). Jamais dans un fichier en clair, jamais dans un journal, jamais dans un message d'erreur.
+- **Journal d'audit** à chaque dépôt, remplacement ou retrait (qui, quand, empreinte ; jamais l'image).
+- **Usage limité** : l'image n'est jamais proposée seule au téléchargement ; elle n'existe que dans les cartes émises, chacune enregistrée dans le registre des cartes (127.6-D).
+- **Rendre la falsification détectable** : une copie de la signature ne suffira plus à faire une carte qui passe, grâce au numéro de carte et au code de vérification (lot 6).
+
+Le même paramètre servira ensuite au certificat et au reçu (§124 : emplacement en pointillés aujourd'hui). Ce n'est pas proposé dans ce chantier.
+
+### 127.6 Étape 2 — Recommandation
+
+**A. Contenu de la carte (une face, CR80 paysage, de haut en bas)** — voir `PLAN/carte-scolaire/maquette-carte-recommandee.png`
+
+1. **Filet aux couleurs nationales** sur le bord supérieur (orange, blanc, vert pour le Niger). Ces couleurs viennent du pays de l'établissement, pas du code de la carte.
+2. **En-tête officiel centré** :
+   - logo de l'école à gauche (emplacement vide et discret s'il n'y en a pas) ;
+   - « RÉPUBLIQUE DU NIGER », puis la devise « Fraternité – Travail – Progrès » ;
+   - le ministère de tutelle **de la classe de l'élève** (réduit, sur deux lignes au plus, s'il est long) ;
+   - la direction régionale (« D.R.E.S / Tahoua ») ;
+   - le **nom de l'école**, puis la ville et le téléphone.
+3. **Bandeau** à la couleur de la carte : « CARTE D'IDENTITÉ SCOLAIRE » à gauche, l'année scolaire (« 2026 – 2027 ») à droite.
+4. **Photo** d'identité 3:4 à gauche, avec le **numéro de carte** dessous.
+5. **Données**, l'étiquette discrète au-dessus de la valeur :
+   - Nom en MAJUSCULES, puis Prénoms en minuscules accentuées : la convention qui supprime l'inversion vue sur la carte 3 ;
+   - « Né le » / « Née le » selon le sexe, « Né(e) le » s'il est inconnu, avec le lieu de naissance ;
+   - **« Classe »** si la classe est d'enseignement général, **« Section »** si elle est professionnelle (`Classe.TypeEnseignement`) ;
+   - Matricule ;
+   - Contact d'urgence (téléphone du tuteur désigné « contact d'urgence »), facultatif.
+
+   Deux valeurs partagent une ligne seulement si elles y tiennent ; sinon chacune prend sa ligne (la maquette montre les deux cas).
+6. **Signature et cachet** en bas à droite, avec la fonction (« Le Directeur », « Le Proviseur ») et le nom du signataire.
+7. **Code de vérification (QR)** en haut à droite du corps (lot 6).
+
+**Ce que la carte n'imprime jamais** : un champ vide (la ligne disparaît) ; l'adresse de la famille ; un texte technique ; un nom tronqué. Un nom long est réduit jusqu'à un corps minimal, puis passe sur deux lignes. S'il ne tient toujours pas, la carte est **refusée** avec un message clair, plutôt que d'imprimer un nom coupé.
+
+**Numéro de carte** = matricule · année · rang d'émission (« CSB-0142 · 26 · 1 »). Il est unique sans compteur partagé, puisque le matricule est déjà unique par établissement (index de `EleveConfiguration`). Deux postes hors ligne ne peuvent donc jamais émettre le même numéro. Une carte remplacée (perte, détérioration, erreur) passe au rang 2, et l'ancienne n'est plus valable.
+
+**B. Règles graphiques (graphistes et ergonomes)**
+- **Fond blanc** : aucune image, aucun dégradé, aucun filigrane. Cela donne la lisibilité, une impression propre sur tous les types d'imprimante et l'économie d'encre.
+- **Une seule couleur d'accent**, choisie dans **six teintes** dont le contraste avec le blanc a été vérifié (vert, bleu nuit, bordeaux, terre, ardoise, indigo). Pas de nuancier libre : il produit des cartes illisibles.
+- **Une seule famille**, Public Sans (celle de l'application, intégrée au PDF), en quatre graisses ; le corps de texte n'est jamais sous 4,4 pt.
+- **Hiérarchie** : la valeur (6,9 pt, foncée) prime sur l'étiquette (4,4 pt, grise) ; le nom en gras.
+- **Exposants** (« 4ᵉ B ») : la police n'a pas le caractère « ᵉ » (constaté en dessinant la maquette) ; l'exposant est un petit texte surélevé, comme sur le bulletin (`SegmentsTexte`).
+- **Grille fixe en millimètres** : marges de 3,2 mm, photo de 17,6 × 23,4 mm, coins de 3,18 mm (norme CR80). Aucune zone ne se chevauche, sauf le cachet sur le trait de la signature.
+
+**C. L'écran « Cartes scolaires »** (une seule page, qui remplace les deux onglets)
+- **On y arrive par** :
+  - la fiche élève (« Carte scolaire ») ;
+  - la liste des élèves (sélection de **1 ou plusieurs** élèves, bouton « Générer les cartes (n) ») ;
+  - la fiche de la classe (« Cartes de la classe ») ;
+  - Documents (filtre « Cartes scolaires »).
+- **Panneau de choix** : année scolaire, classe, puis la liste des élèves de la classe, avec cases à cocher, recherche et une pastille d'état par élève (« Prête », « Sans photo », « Date de naissance manquante », « Non inscrit cette année », « Déjà émise : n° … »).
+- **Résumé de préparation** au-dessus des actions : « 38 cartes prêtes · 3 sans photo · 1 incomplète ». Un lien « Compléter » ouvre la fiche de l'élève concerné.
+- **Aperçu** de la carte sélectionnée, toujours aux **proportions exactes** (mise à l'échelle par `Viewbox`, jamais une largeur en pixels), avec un bouton « Taille réelle ».
+- **Actions** :
+  - « Exporter en PDF ▾ » (format carte / planche A4) ;
+  - « Exporter en images » (PNG, ou ZIP pour plusieurs élèves) ;
+  - « Imprimer ».
+
+  Pendant un export, l'avancement s'affiche : « Création des cartes : 12 sur 38… ».
+- **Registre** (Documents, filtre « Cartes scolaires ») : numéro, élève, classe, date d'émission, émise par, statut. Actions :
+  - « Voir » ;
+  - « Imprimer à nouveau » (même numéro, consigné) ;
+  - « Remplacer » (motif obligatoire, nouveau rang, l'ancienne carte devient « Remplacée ») ;
+  - « Déclarer perdue ».
+- **Tous les écrans** :
+  - 1 100 px et plus : aperçu à gauche, panneau à droite ;
+  - de 760 à 1 100 px : panneau au-dessus, aperçu dessous ;
+  - sous 760 px : élèves en cartes empilées, aperçu sur toute la largeur, actions repliées sur plusieurs lignes ;
+  - cibles tactiles de 44 px au moins, `AutomationProperties.Name` sur chaque contrôle, clavier complet.
+
+**D. Données et hors ligne**
+- **Mentions officielles** sur `Etablissement`, chacune bornée (`Garde.Longueur`) et validée côté poste comme côté serveur :
+  - `IntituleEtat` (100 caractères) ;
+  - `Devise` (100) ;
+  - `MinistereGeneral` (250) ;
+  - `MinistereProfessionnel` (250) ;
+  - `DirectionRegionale` (100).
+
+  Elles sont préremplies d'après le pays à la migration et à la création d'un établissement. Elles remplacent la constante `LignePays` sur **tous** les documents (bulletin, reçu, certificat, carte).
+- **`CarteScolaire`** (`EntiteEtablissement`, synchronisée), avec ses règles dans le Domaine :
+  - champs : élève, inscription, année, rang d'émission, numéro, statut, émise le, émise par, motif de remplacement ;
+  - une seule carte valable par élève et par année ;
+  - transitions permises : « Valable » → « Remplacée » ou « Perdue », jamais l'inverse.
+
+  L'émission fonctionne hors ligne, et le serveur revalide au push (droit, unicité).
+- **Photo sur tous les postes** :
+  - la photo d'identité est **normalisée** (3:4, 600 × 800 px, JPEG, 120 Ko au plus) et rangée dans la **base chiffrée** (table `PhotoEleve`, synchronisée), au lieu du dossier en clair ;
+  - cela règle E5 et E6 en une fois ;
+  - recadrage manuel dans la modale ;
+  - **import en lot** des photos d'une classe d'après le matricule dans le nom de fichier (le jour de la photo, le photographe livre un dossier).
+- **Signature et cachet** : table `VisuelOfficiel` (127.5).
+
+**E. Droits** (contrôlés sur le poste et par le serveur à la synchronisation)
+- `carte_scolaire.emettre` : voir, exporter, imprimer.
+- `carte_scolaire.remplacer` : remplacer, déclarer perdue.
+- `etablissement.signature_gerer` : signature et cachet.
+- `etablissement.modifier` : mentions officielles (droit existant).
+
+**F. Messages** (chaque action a son succès et son échec ; aucun texte technique : `TraducteurErreurs` + messages fixes)
+
+| Action | Succès | Échecs (exemples) |
+|---|---|---|
+| Ouvrir la carte d'un élève | — | « La carte de Aïchatou MAHAMADOU ne peut pas être affichée : ses informations n'ont pas pu être lues sur ce poste. Réessayez. » |
+| Élève non inscrit | — | « Aïchatou MAHAMADOU n'est inscrite dans aucune classe pour 2026-2027 : sa carte ne peut pas être établie. Inscrivez d'abord l'élève. » |
+| Donnée obligatoire manquante | — | « La date de naissance de Aïchatou MAHAMADOU manque : complétez sa fiche avant d'établir la carte. » + bouton « Compléter la fiche » |
+| Photo manquante (avertissement) | — | « 3 élèves n'ont pas de photo : leur carte aura un cadre vide, pour une photo collée. Continuer ? » |
+| Mentions officielles absentes | — | « Les mentions officielles (État, ministère, direction régionale) ne sont pas renseignées : complétez-les dans Paramètres › Identité. » + lien |
+| PDF d'un élève | « La carte de Aïchatou MAHAMADOU est enregistrée : carte-scolaire-mahamadou-aichatou-2026-2027.pdf. » | fichier ouvert ailleurs, dossier protégé, disque plein : chacun son message et la marche à suivre |
+| PDF d'une classe | « Les 42 cartes de 4ᵉ B sont enregistrées : cartes-scolaires-4e-b-2026-2027.pdf. 2 élèves n'ont pas de photo (cadre vide). » | idem, plus « Aucun élève sélectionné. » |
+| Images | « 42 images enregistrées dans cartes-4e-b-2026-2027.zip. » | idem |
+| Imprimer | « Les cartes sont ouvertes dans votre lecteur PDF : imprimez à 100 %, sans “Ajuster à la page”. » | « Aucun lecteur PDF n'est installé sur ce poste : enregistrez le PDF puis imprimez-le depuis un autre poste. » |
+| Remplacer | « La carte n° CSB-0142 · 26 · 2 remplace la n° CSB-0142 · 26 · 1, qui n'est plus valable. » | « Indiquez le motif du remplacement. » |
+| Signature ou cachet | « La signature est enregistrée : elle figurera sur les prochaines cartes. » | format non reconnu, image trop lourde, image vide après retrait du fond, mot de passe incorrect, droit manquant |
+| Mentions officielles | « Les mentions officielles sont enregistrées : elles figurent sur les prochains documents. » | champ trop long (avec la limite), intitulé de l'État vide |
+| Hors ligne (toute écriture) | « Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation. » | — |
+
+**G. Architecture et tests (développeurs)**
+- **Une fonction pure** `ConstructeurCarteScolaire` (données → `DocumentCarteScolaire`) : accords, Classe/Section, ministère selon le type, lignes vides retirées, mise en page des lignes. Elle suit le modèle de `ConstructeurDocumentBulletin`.
+- **Une vue** `PageCarteScolaire` au format CR80, rendue par le moteur existant (`RenduPageBulletin`) : l'aperçu, le PDF et l'image sont le même dessin (principe du §114). Le moteur reçoit un format de page en paramètre (CR80, planche A4).
+- **Images** : rendu Skia à 300 dpi, ZIP par `System.IO.Compression` (déjà utilisé pour le Word).
+- **QR** : bibliothèque **QRCoder** (licence MIT, entièrement .NET, version figée et vérifiée). Écrire un encodeur QR à la main (correction d'erreurs Reed-Solomon, masques) serait une source de bugs sans bénéfice.
+- **TDD**, une liste par couche :
+  - Domaine : numéro, unicité, transitions de statut, bornes des mentions ;
+  - validateurs ;
+  - constructeur : accords, Classe/Section, ministère, ligne vide, nom long, nom trop long refusé ;
+  - ViewModel : chaque message de succès et d'échec ;
+  - export : page de 242,6 × 153 pt, N pages, planche de 10 cartes, PNG de 1 011 × 638 px, entrées du ZIP ;
+  - vues réalisées sans écran, à 420, 900 et 1 366 px ;
+  - captures réelles comparées à la maquette.
+
+### 127.7 Découpage proposé
+| Lot | Contenu | Résultat visible |
+|---|---|---|
+| 1 | Mentions officielles + région en liste + pays en lecture seule (Paramètres › Identité), migrations poste et serveur, fin de la constante `LignePays` | La vraie République, le ministère et la D.R.E.S sur le bulletin, le reçu et le certificat |
+| 2 | Carte d'un élève, une face, réelle : constructeur, page CR80, écran refondu, PDF CR80, PNG, imprimer, registre `CarteScolaire` (numéro, émission, remplacement), correctifs B3 et B5 | La carte d'un élève, exportée et imprimée |
+| 3 | Toute une classe ou une sélection : préparation, PDF multipage, planche A4 avec traits de coupe, ZIP d'images, avancement | Les cartes d'une classe en un fichier |
+| 4 | Signature et cachet numériques (127.5) | Cartes signées et tamponnées sans intervention |
+| 5 | Photo dans la base chiffrée et synchronisée, recadrage, import en lot par matricule | La photo sur tous les postes, les photos protégées |
+| 6 | Vérification : QR (numéro + code de contrôle, aucune donnée personnelle en clair), écran « Vérifier une carte » (saisie ou lecture) | Une carte fausse ou remplacée se repère |
+
+Si l'école imprime ses cartes sur un poste autre que celui où les photos sont prises, le lot 5 passe avant le lot 3.
+
+### 127.8 Questions factuelles
+Aucune ne bloque le lot 1. L'intitulé exact actuel des ministères et le sigle exact de la direction régionale sont saisis par chaque école ; les valeurs proposées ne sont que des préremplissages.
+
+### 127.9 Erreurs et constats en cours de route
+- **Bug trouvé, non corrigé** (rien n'est implémenté) : « Retour à la fiche » de la carte **et** du certificat ouvre une fiche vide (B3).
+- **Police** : Public Sans n'a pas le caractère « ᵉ » (exposant) ; la maquette l'a révélé. Contournement connu (`SegmentsTexte`), à appliquer sur la carte.
+- **Sécurité, hors du périmètre de la carte mais révélé par elle** : les photos des élèves sont en clair sur le disque (E6) ; correction proposée au lot 5.
+- Outils absents de ce poste et contournés : ImageMagick (`convert`), absent, remplacé par Pillow pour réduire les photos et dessiner la maquette ; `fontTools`, absent, a empêché de vérifier un glyphe par le code (vérifié au rendu).
+
+### 127.10 Révision après la remarque de l'utilisateur sur le pays et la région (2026-10-23)
+
+**Remarque** : « pour le pays et région on doit le saisir parce que si une école d'un autre pays a besoin de cette application on doit encore toucher le code ».
+
+**Elle est fondée.** Vérification faite : le Niger est aujourd'hui **dans le code** à quatre endroits.
+1. `PaysConfiguration` (`HasData`) : le seul pays existe par une migration ; en ajouter un exige une migration, donc du code.
+2. `ConstructeurDocumentBulletin.LignePays = "RÉPUBLIQUE DU NIGER"`.
+3. `AmorcageViewModel.CodePaysNiger = "NE"`.
+4. Le dashboard de contrôle (`NouvelEtablissement`) : code pays tapé à la main, « NE » par défaut ; un code inconnu échoue (« Pays inconnu »).
+
+La liste des huit régions proposée au 127.4 aurait été un cinquième endroit : **elle est retirée.**
+
+**Recommandation révisée — aucune donnée propre à un pays dans le code :**
+- **Référentiel des pays en données**, géré dans le dashboard de contrôle (nouvelle page « Pays »). Chaque fiche porte :
+  - code ISO, nom, intitulé officiel de l'État, devise nationale ;
+  - couleurs du drapeau (pour le filet de la carte) ;
+  - monnaie, langue officielle, organisme d'examens ;
+  - ministère de l'enseignement général, ministère de l'enseignement professionnel ;
+  - libellé par défaut de la direction régionale (« D.R.E.S ») ;
+  - liste des régions (facultative).
+
+  **Ajouter un pays = remplir une fiche, sans code ni redéploiement.** Le Niger en devient la première fiche.
+- **Création d'un établissement** (dashboard) : pays **choisi dans la liste** des fiches, plus de code tapé.
+- **Paramètres › Identité** (école) :
+  - **Pays** : affiché, non modifiable par l'école. Il fixe la monnaie des paiements déjà enregistrés ; une erreur se corrige depuis le dashboard.
+  - **Région** : **saisie au clavier**, avec des suggestions tirées de la liste du pays quand elle existe ; une valeur hors liste est acceptée.
+  - **Ville** : saisie.
+  - **Mentions officielles** (intitulé de l'État, devise, ministères, direction régionale) : **saisies**, préremplies d'après la fiche du pays, modifiables.
+- **Exemple** : une école du Mali. L'opérateur crée la fiche « Mali » (République du Mali ; « Un peuple – Un but – Une foi » ; vert, or, rouge ; XOF ; ministères ; régions), puis l'établissement. L'école ajuste ses mentions si besoin. Aucune ligne de code.
+
+**Constat lié, hors du périmètre de la carte** : la monnaie est écrite en dur (« FCFA ») dans **20 fichiers** du client, qui ne lit jamais `Pays.Devise`. Une école en Guinée (GNF) ou au Maroc (MAD) verrait des montants en FCFA. Rendre toute l'application multi-pays est un chantier à part. **Statut : en attente de validation, rien implémenté.**
+
+Le **lot 1** du 127.7 devient : référentiel des pays en données (serveur + dashboard), pays choisi à la création, région saisie avec suggestions, mentions officielles saisies et préremplies, fin des trois constantes « Niger » du code.
+
+**Mise à jour du 2026-10-25** : révision validée par l'utilisateur (« oui j'ai validé implemente ça »). Le lot 1 est implémenté : voir §128.
+
+## 128. Carte scolaire — lot 1 : référentiel des pays et mentions officielles (2026-10-23 → 2026-10-25, non commité)
+
+**Demande** : « oui j'ai validé implemente ça et aussi respect exactement la maquette maquette-carte-recommandee.png comme elle est ». La maquette concerne la carte elle-même (lot 2) ; ce lot pose ce dont la carte a besoin : le pays, la région et les mentions officielles saisis comme des données. Plan suivi : `docs/superpowers/plans/2026-10-23-carte-scolaire-lot1-referentiel-pays.md`.
+
+**Résultat** : une école d'un autre pays ne demande plus aucune ligne de code. L'opérateur crée la fiche du pays dans le dashboard, puis l'établissement ; l'école ajuste ses mentions dans Paramètres › Identité.
+
+### 128.1 Ce qui change pour chaque utilisateur
+
+**Dashboard de contrôle (opérateur GénieSchool)**
+- **Nouvelle page « Pays »** : liste (drapeau, code, nom, intitulé de l'État, nombre de régions, nombre d'établissements) et fiche de création ou de modification.
+- **La fiche d'un pays contient** :
+  - le code ISO, le nom, la monnaie, la langue officielle et l'organisme des examens ;
+  - l'intitulé de l'État, la devise nationale, les deux ministères (général et professionnel) et le sigle de la direction régionale ;
+  - de 1 à 3 couleurs du drapeau ;
+  - la liste des régions (facultative, 60 au plus).
+- Un aperçu de l'en-tête des documents accompagne la fiche.
+- **Enregistrer une fiche recopie** ses données dans tous les établissements du pays ; le message de succès en donne le nombre. Les mentions que chaque école a choisies ne changent pas.
+- **« Nouvel établissement »** : le pays se choisit dans la liste. Aucun pays n'est présélectionné, sauf s'il est seul. Chaque champ a son propre message d'erreur (auparavant, un message unique pour tout le formulaire).
+
+**Poste de l'école, Paramètres › Identité**
+- **Pays** : affiché avec son drapeau, non modifiable par l'école.
+- **Région** : saisie libre, avec les régions du pays proposées en suggestions. Une autre valeur est acceptée. Une saisie qui correspond à une région de la liste, sans tenir compte des majuscules, prend l'orthographe de la liste.
+- **Nouvelle carte « Mentions officielles »** : intitulé de l'État (obligatoire), devise nationale, ministère de l'enseignement général, ministère de l'enseignement professionnel et direction régionale. Chaque champ a son message d'erreur, et un aperçu suit la saisie.
+- La direction régionale proposée (« D.R.E.S / Tahoua ») suit la région, tant que l'école ne l'a pas personnalisée.
+
+**Documents (bulletin, reçu, certificat ; à l'écran, en PDF et en Word)**
+- L'en-tête vient des mentions de l'école :
+  - l'intitulé de l'État en majuscules ;
+  - la devise ;
+  - la ligne de tutelle (« ministère · direction régionale »).
+- Plus aucun « RÉPUBLIQUE DU NIGER » écrit en dur. Sans mentions, l'en-tête n'invente aucun pays.
+- Les lignes propres à un modèle de bulletin restent prioritaires.
+
+**Poste, écran « Provisionner un établissement »**
+- Le pays se choisit dans la liste du référentiel, chargée avec le bouton « Charger les pays » (la clé d'amorçage est exigée).
+- Aucun pays n'est présélectionné, sauf s'il est seul.
+- Une coupure réseau ou une clé refusée donne un message clair, au lieu d'une erreur technique.
+
+### 128.2 Fonctionnement
+- **Domaine** :
+  - `Pays` : fiche complète, validée par `Valider`, avec les bornes du plan ;
+  - `Etablissement` : 9 champs, dont 4 copiés du pays et 5 mentions. `AppliquerPays(pays, initialiserMentions, maintenant)` copie la fiche ; `ModifierMentionsOfficielles(...)` enregistre les mentions ; `ProposerDirectionRegionale(libellé, région)` calcule la direction proposée.
+- **Hors ligne** : le poste ne reçoit pas le référentiel des pays ; il lit la copie portée par sa ligne `etablissement`, qui se synchronise.
+  - Les 4 champs copiés du pays font autorité côté serveur (`PousserChangementsHandler`) : un poste ne peut pas les modifier.
+  - Les 5 mentions de l'école se synchronisent normalement.
+- **API** :
+  - `POST api/referentiel-pays` et `PUT api/referentiel-pays/{code}` : clé `X-Cle-Dashboard-Etablissements` comparée à temps constant, limite de débit `dashboard-etablissements`. Un code déjà pris donne une erreur 409 au message clair (`PaysDejaExistantException`).
+  - `GET api/amorcage/pays` : clé d'amorçage.
+  - La requête d'identité accepte les mentions, avec un message par champ (validateur).
+- **Dashboard** :
+  - lecture directe avec le rôle `dashboard_lecture` (la migration accorde `SELECT ON pays`) ;
+  - écriture par relais vers l'API.
+  - Les règles de saisie sont recopiées volontairement : ce projet ne référence pas l'Application (`ReglesFichePays`, `ReglesNouvelEtablissement`).
+- **Migrations** :
+  - serveur `20261023164324_AjoutReferentielPaysEtMentionsOfficielles` : colonnes, fiche du Niger complétée, établissements existants remplis, droit de lecture du dashboard ;
+  - poste `20261023164529_AjoutReferentielPaysEtMentionsOfficielles` : même remplissage pour l'établissement du poste ;
+  - `MigrationsLocales` : étape 6 modifiée et nouvelle étape 18 (voir 128.4).
+
+### 128.3 Vérifications
+- **Base PostgreSQL de développement** : 4 migrations étaient en attente :
+  - `AjoutModelesBulletinEtCategories`, `AjoutNeutralisationEtAnnulation` et `AjoutConseilDeClasse`, des lots précédents ;
+  - celle-ci.
+
+  Toutes ont été relues avant d'être appliquées : uniquement des ajouts, aucune suppression ni renommage, et des `UPDATE` limités aux colonnes nouvelles. Résultat contrôlé : 9 établissements sur 9 ont un intitulé et une direction régionale ; le Niger a sa fiche complète ; `dashboard_lecture` peut lire `pays`.
+- **Captures du dashboard** (Chrome sans affichage, à 1 366 et 400 px, lues image par image) :
+  - liste des pays ;
+  - fiche du Niger, avec l'aperçu de l'en-tête ;
+  - fiche nouvelle avec 7 erreurs ;
+  - « Nouvel établissement » avec 5 erreurs.
+
+  Pas de défilement horizontal de la page. Le tableau des pays défile seul sur un téléphone, comme la liste des établissements.
+- **Captures du poste** : rendu Skia sans affichage de l'onglet Identité et de l'écran de provisionnement, par un test temporaire supprimé ensuite.
+- **Tests** : voir 128.6.
+
+### 128.4 Erreurs et écarts corrigés en cours de route
+- **Région trop stricte (écart à la version validée)** : le domaine et l'écran refusaient une région absente de la liste du pays, alors que le §127.10 validé dit « une valeur hors liste est acceptée ». Corrigé : la liste ne fait que proposer. Les tests qui attendaient un refus vérifient maintenant que la valeur est acceptée et gardée telle quelle (« Mirriah »).
+- **Niger encore préféré dans le dashboard** : « Nouvel établissement » présélectionnait « NE ». Retiré.
+- **Migration du poste qui plantait sur un fichier très ancien** : « no such table: Pays ». `MigrationsLocales` recrée les tables absentes à partir du modèle **actuel**. Sur un vieux fichier, `Pays` manquait, et `etablissement` aurait été recréée avec les nouvelles colonnes, ce qui aurait fait échouer la migration (« colonne en double »). Sur un vrai poste concerné, l'application ne démarrait plus. Corrigé comme l'étape 17 du §119 :
+  - l'étape 6 recrée `etablissement` sans les 9 colonnes ;
+  - une nouvelle étape 18 crée `Pays` si elle manque, sans ses 5 nouvelles colonnes.
+
+  La migration les ajoute ensuite une seule fois.
+- **Tests de migration du poste** : trois tests comptaient encore 23 migrations au lieu de 24 ; corrigés.
+- **Messages d'erreur masqués** : le middleware de l'API remplace le message d'une `DomainException` par un texte générique. Les messages par champ sont donc portés par les validateurs ; le doublon de code pays a sa propre exception (409).
+- **Écran Identité** : une marge écrite `{DynamicResource Space4}` (un nombre, pas une épaisseur) faisait planter le rendu. Remplacée par le convertisseur du projet.
+- **Infrastructure** : Docker a redémarré pendant la série de tests. Les tests de l'API ont échoué sur des délais de connexion dépassés, sans lien avec le code, et ont été relancés (128.6).
+
+### 128.5 Reste à faire et limites connues
+- **Reçu, certificat et bulletin collège/lycée** : ils prennent la tutelle générale (le ministère professionnel seulement si le général est vide). Seul le modèle de bulletin professionnel, quand il n'a pas ses propres lignes d'en-tête, prend le ministère professionnel. Le reçu et le certificat d'un élève d'une section professionnelle ne le font pas encore.
+- **Écrans d'accès** : « Niamey, Niger · Année scolaire 2026–2027 » est écrit en dur dans `PremiereConnexionView` et `MotDePasseOublieView`. C'est hors de ce lot, à rendre dynamique.
+- **Monnaie** : « FCFA » est toujours écrit en dur dans environ 20 fichiers du client (constat du §127.10, chantier séparé).
+- **Table `Pays` du poste** : elle reste vide, par choix : le poste lit la copie portée par l'établissement.
+- **Aperçu de la fiche pays** : il prend la première région pour exemple (« D.R.E.S / Agadez »), alors que l'aide du champ cite « D.R.E.S / Tahoua ». Incohérence purement visuelle.
+- **Non testé dans l'application réelle** : l'amorçage d'un établissement de bout en bout (dashboard → API → poste) n'a pas été rejoué. Chaque maillon est couvert par ses tests.
+- **Lot suivant** : lot 2, la carte d'un élève, en respectant exactement `PLAN/carte-scolaire/maquette-carte-recommandee.png`.
+
+### 128.6 Tests
+**Série complète de fin de lot (T8)**, avant les corrections :
+
+| Projet | Résultat |
+|---|---|
+| Domaine | 1 102 / 1 102 |
+| Application | 666 / 666 |
+| Dashboard | 31 / 31 |
+| Base du poste (`Client.Data`) | 208 / 212 : 4 échecs |
+| Poste (`Client`) | 2 590 / 2 594 : 3 échecs, 1 ignoré |
+| API | échecs en série, Docker ayant redémarré pendant la série |
+
+**Échecs, et ce qui a été fait** :
+- **Base du poste** :
+  - trois tests de migration comptaient 23 migrations au lieu de 24 ;
+  - le quatrième (`Fichier_ancien_en_retard_est_rattrape_puis_adopte`) révélait le vrai défaut « no such table: Pays » sur un fichier très ancien (128.4).
+
+  Après correction, **212 / 212** (1 h 10 min).
+- **Poste, `ParametresViewModelTests`** : deux tests sur la barre d'enregistrement échouaient. L'établissement simulé n'avait pas l'intitulé de l'État, devenu obligatoire : le formulaire restait invalide et la barre ne se comportait pas comme prévu. Le simulateur reçoit maintenant les mentions officielles (Niger, « République du Niger », « D.R.E.S »).
+- **Poste, `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`** : 899 ms pour un seuil de 500 ms. Sans lien avec le lot : ce test ne monte qu'une liste nue. Le seuil n'a pas été relevé (voir 129.8).
+- **API** : des délais de connexion à Docker dépassés, sans lien avec le code.
+
+**Série finale** : les séries du §129.8 portent sur le code des lots 1 et 2 réunis. Elles valent donc aussi pour ce lot, y compris l'API (98 / 98) et l'Infrastructure (57 / 57).
+
+## 129. Carte scolaire — lot 2 : la carte d'un élève, une face, dessinée comme la maquette (2026-10-25 → 2026-10-26, non commité)
+
+**Demande** : « oui j'ai validé implemente ça et aussi respect exactement la maquette maquette-carte-recommandee.png comme elle est ». Plan suivi : `docs/superpowers/plans/2026-10-25-carte-scolaire-lot2-carte-eleve.md` (T1 à T6).
+
+**Résultat** :
+- la carte d'identité scolaire d'un vrai élève, une face, au format CR80 (85,6 × 54 mm), dessinée comme `PLAN/carte-scolaire/maquette-carte-recommandee.png` : l'écart mesuré avec la maquette est de 0,25 mm au plus ;
+- elle s'exporte en PDF au format de la carte et en image PNG à 300 ppp, et s'imprime ;
+- elle est inscrite dans un registre : numéro, rang, remplacement, perte, réimpression consignée ;
+- tout fonctionne hors ligne, et le serveur revalide à la synchronisation ;
+- plus aucun élève inventé à l'écran.
+
+### 129.1 Ce qui change pour chaque utilisateur
+
+**Écran « Carte scolaire »** (fiche élève › « Carte scolaire », ou le menu « … » d'une ligne de la liste des élèves)
+- **L'élève consulté, et lui seul.** Sans élève sélectionné, l'écran le dit au lieu de montrer « Aminata Souleymane » (B5 du §127.3). La planche de dix élèves inventés et les deux onglets ont disparu.
+- **Aperçu** aux proportions exactes de la carte, agrandi à la largeur disponible. Le bouton « Taille réelle » la montre à sa taille d'impression.
+- **Exporter ▾** :
+  - « En PDF (85,6 × 54 mm) » ;
+  - « En image PNG (300 ppp) ».
+- **Imprimer** : le PDF s'ouvre dans le lecteur du système. Le message rappelle d'imprimer à 100 %, sans « Ajuster à la page ».
+- **Panneau « Carte de l'élève »** :
+  - l'état de la carte : « Pas encore établie : la carte n° CSB-0142 · 26 · 1 sera établie à son premier export ou à sa première impression », ou « Carte n° …, établie le … par … » ;
+  - « Remplacer la carte… » (motif obligatoire) et « Déclarer perdue… » (circonstances facultatives), visibles seulement avec le droit de remplacement et pour une carte valable ;
+  - le **registre** de l'élève : numéro, statut (Valable, Remplacée, Perdue), date et auteur de l'émission, date et motif de fin de validité.
+- **Avertissement** si le poste n'a pas la photo : la carte garde un cadre vide, pour une photo à coller.
+- **Refus clairs** : date de naissance manquante, nom trop long même en petits caractères, matricule absent… Un bouton « Compléter la fiche » ouvre la fiche de l'élève. Si ce sont les mentions officielles qui manquent, le bouton « Ouvrir Paramètres › Identité » y mène.
+- **« Retour à la fiche »** rouvre la fiche du même élève, sur la carte comme sur le certificat de scolarité. Auparavant, la fiche s'ouvrait vide (B3 du §127.3).
+- **Tous les écrans** :
+  - à 1 100 px et plus, l'aperçu est à gauche et le panneau à droite ;
+  - en dessous, le panneau passe au-dessus de l'aperçu ;
+  - sous 760 px, « Exporter » et « Imprimer » passent sous « Retour à la fiche » ;
+  - les boutons font 44 px de haut, et chaque contrôle a son nom pour les lecteurs d'écran.
+
+**Paramètres › Identité** (carte « Mentions officielles »)
+- **Couleur de la carte scolaire** : six pastilles (vert, bleu nuit, bordeaux, terre, ardoise, indigo), la teinte choisie est cerclée et cochée.
+- La couleur s'enregistre avec le reste de l'identité ; « Annuler » rétablit la teinte enregistrée.
+- Elle n'est modifiable qu'avec le droit `etablissement.modifier`. Une valeur hors des six est refusée, sur le poste comme sur le serveur.
+
+### 129.2 La carte (dessin)
+- **Une seule vue**, `DocumentCarteScolaireView` (323,53 × 204,09 px à 96 ppp, soit 85,6 × 54 mm), sert à la fois à l'aperçu, au PDF et à l'image (principe du §114).
+- **Chaque cote vient de la maquette**, relevée au pixel puis convertie (1 mm = 3,7795 px ; points × 4/3).
+- **Mise en page en millimètres** : `UseLayoutRounding="False"`, sans quoi la page était arrondie à 324 × 205.
+- **Police** : Public Sans, sans crénage (`FontFeatures="-kern"`), parce que la maquette est dessinée ainsi. Les valeurs sont en demi-gras, le nom en gras.
+- **Mesure du texte** : `ConstructeurCarteScolaire` mesure chaque valeur avec la table de chasses exacte de la police (`ChassePublicSans`, 207 caractères par graisse). Un nom long :
+  - est réduit de 6,9 pt jusqu'à 5,5 pt au plus petit ;
+  - puis passe sur deux lignes ;
+  - et la carte est refusée s'il ne tient toujours pas. Un nom n'est jamais tronqué.
+- **Contenu, comme au §127.6-A** :
+  - le filet aux couleurs du drapeau, puis l'en-tête officiel (ministère général ou professionnel selon la classe) ;
+  - le bandeau à la couleur de la carte ;
+  - « Né le / Née le / Né(e) le » selon le sexe ;
+  - « Classe » (général) ou « Section » (professionnel), avec l'exposant dessiné (« 4ᵉ B ») ;
+  - les prénoms en minuscules accentuées et le nom en majuscules ;
+  - une ligne vide disparaît, et deux valeurs partagent une ligne seulement si elles y tiennent.
+- **Zones gardées vides à leur place exacte** :
+  - le QR de vérification (lot 6) ;
+  - la signature et le cachet, à apposer à la main (lot 4).
+- **Couleur** : la teinte choisie par l'école, le vert de la maquette par défaut.
+
+### 129.3 Registre et hors ligne
+- **Domaine** :
+  - `CarteScolaire` (`EntiteEtablissement`, synchronisée) : élève, inscription, année, rang, numéro, statut, émise le et par, motif et date de fin de validité ;
+  - `Emettre`, `Remplacer(motif)` (motif obligatoire) et `DeclarerPerdue(motif)` ;
+  - un statut « Valable » ne devient que « Remplacée » ou « Perdue », jamais l'inverse ;
+  - `Etablissement.CouleurCarte` : l'une des six teintes, `CouleursCarteScolaire`.
+- **Numéro** : matricule · année sur deux chiffres · rang (« CSB-0142 · 26 · 1 »). Il est unique sans compteur partagé, parce que le matricule l'est déjà dans l'établissement. Le rang suivant compte toutes les cartes de l'élève pour l'année, quel que soit leur statut.
+- **Poste** (`ServiceCartesScolairesLocal`) :
+  - **Établir** : la carte est créée au premier export ou à la première impression, sous le numéro que l'aperçu montrait. Établir à nouveau rend la carte valable existante, sans en créer une autre.
+  - **Remplacer** : deux enregistrements dans une transaction. La fin de validité de l'ancienne carte part ainsi au serveur avant la nouvelle carte ; sinon, le serveur verrait deux cartes valables et refuserait la nouvelle.
+  - **Réimpression** : chaque sortie suivante, sous le même numéro, est consignée au journal d'audit (`ActionsAudit.Reimpression`, module Élève, numéro de la carte).
+  - **Export annulé** : si le sélecteur de fichier est refermé après l'établissement de la carte, sa prochaine sortie n'est pas comptée comme une réimpression.
+- **Droits** (§127.6-E) :
+  - `carte_scolaire.emettre` (voir, exporter, imprimer) ;
+  - `carte_scolaire.remplacer` (remplacer, déclarer perdue).
+
+  Ils sont contrôlés sur le poste (`GardeDroits`) et revalidés par le serveur au push (`PousserChangementsHandler`). Les identifiants des permissions sont `…0003-000000000166` et `…0003-000000000167`.
+- **Serveur** : au push, `PousserChangementsHandler` refuse une carte valable de plus pour la même année. Il refuse aussi qu'une carte qui n'est plus valable change de statut. Le message donne la marche à suivre (« Remplacez la carte existante si une nouvelle carte est nécessaire »).
+- **Migrations** :
+  - serveur `20261025231200_AjoutCarteScolaire` : table et colonne `CouleurCarte`, uniquement des ajouts ;
+  - poste `20261025231731_AjoutCarteScolaire`.
+
+### 129.4 Exports
+- **PDF** :
+  - le moteur du bulletin reçoit maintenant un format de page (`FormatPagePdf` : A4, ou `CarteCR80`) ;
+  - la page du PDF mesure **243 × 153 pt** (`/MediaBox [0 0 243 153]`), parce que Skia arrondit au point entier ; la carte de 242,65 pt y est dessinée à l'échelle 1.
+- **Image** : PNG de **1 011 × 638 px**, 300 ppp déclarés dans le fichier (bloc `pHYs`, 11 811 points par mètre). Le fond est transparent hors des coins arrondis.
+- **Nom de fichier** : « carte-scolaire-mahamadou-ibrahim-aichatou-2026-2027.pdf », le nom de famille d'abord, comme les autres exports.
+- **Messages (§127.6-F)** :
+
+  | Action | Message |
+  |---|---|
+  | Premier export | « La carte de Aïchatou MAHAMADOU IBRAHIM est enregistrée : carte-scolaire-….pdf. La carte n° CSB-0142 · 26 · 1 est établie. Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation. » |
+  | Impression | « La carte de … est ouverte dans votre lecteur PDF : imprimez à 100 %, sans « Ajuster à la page ». » |
+  | Remplacement | « La carte n° … · 2 remplace la n° … · 1, qui n'est plus valable. » suivi de la phrase hors ligne |
+  | Perte | « La carte n° … est déclarée perdue : elle n'est plus valable. La suivante sera établie à son premier export ou à sa première impression. » |
+  | Échec d'écriture après l'établissement | le message de l'échec, suivi de « La carte n° … est établie : elle gardera ce numéro à votre prochain essai. » |
+
+  Une erreur imprévue ne montre jamais de texte technique (`TraducteurErreurs`).
+
+### 129.5 Vérifications
+- **Comparaison à la maquette, mesurée** : les deux cartes (enseignement général « Classe », professionnel « Section ») sont rendues à 599 ppp et comparées zone par zone à la maquette (script de mesure hors dépôt). Zones comparées :
+  - intitulé, devise, ministère, D.R.E.S, nom de l'école, coordonnées ;
+  - pastille, bandeau, année ;
+  - chaque ligne de données ;
+  - numéro de carte.
+
+  L'écart maximal est de **0,25 mm** (le numéro de la carte professionnelle, et le bord droit du nom de la carte générale) ; la plupart des écarts sont sous 0,1 mm.
+- **Captures de l'écran à 1 366, 900 et 420 px** (rendu Skia sans affichage, lues image par image), avec un registre où une carte a été remplacée, et de l'onglet Identité avec la couleur. Elles ont fait corriger deux défauts (129.6).
+- **Tests de vue** à 1 366, 900 et 420 px :
+  - disposition : panneau à droite, au-dessus, puis actions sous « Retour » ;
+  - proportions de l'aperçu, qui ne déborde jamais ;
+  - aperçu de 647 px, puis 323,53 px en « Taille réelle » ;
+  - barre d'actions dans la largeur de l'écran.
+- **Tests du ViewModel** : un message de succès ou d'échec par action, et les règles du registre.
+
+### 129.6 Erreurs et écarts corrigés en cours de route
+- **Permissions en double** : les identifiants 163 et 164 étaient déjà pris (« seed entity Permission same key »). Ils sont passés à 166 et 167 : les identifiants ne se suivent pas dans le fichier, il faut prendre le maximum global.
+- **Table locale absente** : la configuration de `CarteScolaire` n'était pas appliquée au contexte du poste, qui applique ses configurations une par une. La migration du poste a été retirée, la configuration ajoutée, puis la migration régénérée.
+- **Page arrondie** à 324 × 205 : `UseLayoutRounding="False"`.
+- **MediaBox arrondie par Skia** : format `CarteCR80` fixé à 243 × 153 pt et test ajusté (129.4).
+- **Nom qui n'était pas en gras** : une graisse locale écrasait le style. Les graisses passent par les styles `.valeur` et `.valeur.gras`.
+- **Écarts de largeur avec la maquette** : le crénage était actif et les chasses estimées. Le crénage est coupé, la table de chasses est exacte et les corps sont étalonnés ; l'écart passe à 0,25 mm au plus.
+- **En-tête réduit à 0,998** par sa Viewbox : hauteur 55,4 et marge haute 10,64.
+- **Écran à 420 px** (capture) : les actions de l'en-tête recouvraient le titre et « Imprimer » sortait de l'écran. Le composant d'en-tête commun ne passe pas à la ligne. Les actions vont donc dans une barre propre à l'écran, comme sur le bulletin (§117), qui passe sous « Retour » en dessous de 760 px. Un test le vérifie.
+- **Badge « Valable »** affiché en gris (capture) : les classes `neutral` et `success` étaient posées ensemble ; elles sont maintenant exclusives.
+- **Compilation XAML** : erreurs AVLN2000 en cascade sans cause réelle (piège connu). Après `touch App.axaml` et une nouvelle compilation, la DLL du client est vérifiée à 8,26 Mo.
+- **Journal d'audit sans libellé** : la nouvelle action `reimpression` n'avait pas de libellé à l'écran, ce que vérifie `PresentationSecuriteTests`. `LibellesAudit` reçoit :
+  - l'action « Carte réimprimée » (niveau Info) ;
+  - l'entité « Carte scolaire » ;
+  - la clé « Numéro ».
+
+### 129.7 Reste à faire et limites connues
+- **Lot 3** :
+  - les cartes d'une classe ou d'une sélection ;
+  - la planche A4 avec traits de coupe ;
+  - le ZIP d'images ;
+  - le registre dans Documents (filtre « Cartes scolaires »), reporté de ce lot.
+- **Lot 4** : signature et cachet numériques. Les zones sont réservées et vides.
+- **Lot 5** : photo dans la base chiffrée et synchronisée. Aujourd'hui, seule la photo présente sur le poste est utilisée.
+- **Lot 6** : QR de vérification. La zone est réservée et vide.
+- **Année de la carte** : celle de l'inscription la plus récente de l'élève, comme le certificat. L'application n'a pas de notion d'« année en cours » sur ce chemin.
+- **Carte établie puis export annulé** : la carte reste « Valable » dans le registre. Choix assumé : le numéro est fixé dès qu'il est imprimable.
+- **Fil d'Ariane** : à 420 px, son dernier maillon est coupé (« Carte scolai… »). C'est le contrôle commun à 17 écrans, qui ne passe pas à la ligne ; à corriger pour tous à la fois.
+- **Migration serveur `AjoutCarteScolaire`** : appliquée à la base PostgreSQL de développement le 2026-10-26 (plus aucune migration en attente). La migration du poste s'applique d'elle-même au démarrage.
+- **Non testé dans l'application réelle** : l'export par le vrai sélecteur de fichier, l'ouverture dans un lecteur PDF et l'impression sur une imprimante de cartes. Chaque maillon est couvert par ses tests ; la carte réelle reste à imprimer et à mesurer.
+- **`PLAN/carte-scolaire/`** n'est pas suivi par git. Ses photos `*.jpg` sont de vraies cartes avec des données personnelles : à ne pas commiter telles quel- **Branche à jour** : le 2026-10-26, la branche a été avancée sur `origin/main` (c6e59c5, 22 commits), puis le travail non commité des lots 1 et 2 a été réappliqué. Quatre conflits, tous des ajouts des deux côtés, ont été résolus en gardant les deux : `Program.cs` et `ServiceLectureDashboard.cs` du dashboard, ses tests, et le nombre de migrations du poste (28). Les snapshots EF fusionnés correspondent aux modèles (`has-pending-model-changes`). Une copie du travail reste dans `git stash` (« carte-scolaire-lots-1-2 »).sser.
+- **Test de durée en échec** : voir 129.8.
+
+### 129.8 Tests
+**Nouveaux tests** :
+- `CarteScolaireViewModelTests` : 23 tests du ViewModel, avec un registre simulé en mémoire. Ils couvrent :
+  - un message de succès ou d'échec par action ;
+  - les refus et les droits ;
+  - l'établissement au premier export, le remplacement, la perte et la réimpression ;
+  - l'export annulé.
+- Trois tests de vue, à 1 366, 900 et 420 px (129.5).
+- `CertificatViewModelTests.Retour_a_la_fiche_rouvre_la_fiche_du_meme_eleve` (B3).
+- `ParametresGeneralViewModelTests` : trois tests sur la couleur de la carte (choix et enregistrement ; valeur hors des six et annulation ; absence de droit).
+- Établis aux tâches T1 à T4 du plan :
+  - `CarteScolaireTests` (domaine : statuts et numéro) ;
+  - `PousserChangementsCarteScolaireTests` (revalidation au push) ;
+  - `EfCarteScolaireRepositoryTests` (Infrastructure) ;
+  - `ServiceCartesScolairesLocalTests` (registre du poste) ;
+  - `ConstructeurCarteScolaireTests` (mise en page et refus) ;
+  - `PageCarteScolaireTests` (dessin, PDF `CarteCR80` et PNG).
+
+**Série complète finale** (code des lots 1 et 2 réunis) :
+
+| Projet | Résultat |
+|---|---|
+| Domaine | 1 119 / 1 119 |
+| Application | 677 / 677 |
+| Persistence.Commun | 6 / 6 |
+| Base du poste (`Client.Data`) | 212 / 212 (42 min) |
+| Dashboard | 31 / 31 |
+| Infrastructure (Docker) | 57 / 57 |
+| API (Docker) | 98 / 98 |
+| Poste (`Client`) | 2 654 / 2 656 : 1 échec, 1 ignoré |
+
+- **Le seul échec** est `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` : 890, 978 puis 893 ms pour un seuil de 500 ms, y compris lancé seul. Il est sans lien avec la carte :
+  - il échouait déjà au lot 1 (128.6) ;
+  - il ne monte qu'une `ListBox` nue, sans code du lot ;
+  - le test de virtualisation de la même liste passe.
+
+  Le seuil n'a pas été relevé : c'est à examiner à part, sur une machine moins chargée.
+- **Le test ignoré** (`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) est reporté au plan P5 : Avalonia 12.1.2 ne donne pas accès à la préférence système de mouvement réduit. Hors de ce lot.
+- **Échec intermédiaire corrigé** : `PresentationSecuriteTests.Toutes_les_actions_du_catalogue_du_domaine_ont_un_libelle` (129.6).

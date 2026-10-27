@@ -181,7 +181,7 @@ public class CertificatViewModelTests
     });
 
     [Fact]
-    public Task Retour_a_la_fiche_demande_la_navigation() => AvecSessionAsync(async () =>
+    public Task Retour_a_la_fiche_rouvre_la_fiche_du_meme_eleve() => AvecSessionAsync(async () =>
     {
         var vm = await OuvrirAsync();
         string? destination = null;

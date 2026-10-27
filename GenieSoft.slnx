@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/GenieSoft.Api/GenieSoft.Api.csproj" />
     <Project Path="src/GenieSoft.Application/GenieSoft.Application.csproj" />
     <Project Path="src/GenieSoft.Contracts/GenieSoft.Contracts.csproj" />
     <Project Path="src/GenieSoft.Domain/GenieSoft.Domain.csproj" />

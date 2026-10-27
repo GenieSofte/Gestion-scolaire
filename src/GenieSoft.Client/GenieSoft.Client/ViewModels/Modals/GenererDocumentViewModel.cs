@@ -38,8 +38,8 @@ public sealed partial class GenererDocumentViewModel : ModalViewModelBase<bool>
 
     public IReadOnlyList<OptionTypeDocumentGenere> TypesDisponibles { get; } =
     [
+        // La carte scolaire ne se « génère » plus ici : elle s'établit dans son registre, avec un numéro (RAPPORT.md §127.6-D, lot 3).
         new("Certificat de scolarité", "certificat_scolarite"),
-        new("Carte scolaire", "carte_scolaire"),
     ];
 
     [ObservableProperty]

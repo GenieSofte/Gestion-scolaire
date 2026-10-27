@@ -446,4 +446,178 @@ public class ParametresGeneralViewModelTests : IDisposable
         Assert.False(vm.EstEnLectureSeule);
         Assert.True(vm.EstFormulaireModifiable);
     }
+
+    // ---------- Pays et mentions officielles (RAPPORT.md §127.10) ----------
+
+    [Fact]
+    public async Task Le_chargement_affiche_le_pays_ses_regions_et_les_mentions_officielles()
+    {
+        var (vm, _) = await CreerChargeAsync();
+
+        Assert.Equal("Niger", vm.PaysLibelle);
+        Assert.Equal(FauxEtablissement.RegionsNiger, vm.RegionsPays);
+        Assert.Equal(["#E05206", "#FFFFFF", "#0DB02B"], vm.CouleursDrapeau);
+        Assert.Equal("République du Niger", vm.IntituleEtat);
+        Assert.Equal("RÉPUBLIQUE DU NIGER", vm.ApercuIntitule);
+        Assert.Equal("D.R.E.S / Niamey", vm.DirectionRegionale);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Une_region_hors_de_la_liste_du_pays_est_acceptee_telle_quelle()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+
+        vm.Region = " Mirriah ";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.RegionErreur);
+        Assert.Equal("Mirriah", etab.DerniereModification!.Region);
+        Assert.Equal("D.R.E.S / Mirriah", vm.DirectionRegionale);
+    }
+
+    [Fact]
+    public async Task Une_region_saisie_sans_respecter_la_casse_est_enregistree_avec_l_orthographe_de_la_liste()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+
+        vm.Region = "tillabéri";
+        Assert.Null(vm.RegionErreur);
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Equal("Tillabéri", etab.DerniereModification!.Region);
+        Assert.Equal("Tillabéri", vm.Region);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Changer_de_region_met_a_jour_la_direction_regionale_proposee()
+    {
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.Region = "Tahoua";
+
+        Assert.Equal("D.R.E.S / Tahoua", vm.DirectionRegionale);
+    }
+
+    [Fact]
+    public async Task Une_direction_regionale_personnalisee_n_est_jamais_ecrasee_par_un_changement_de_region()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        vm.DirectionRegionale = "DREP / Niamey Commune II";
+
+        vm.Region = "Tahoua";
+
+        Assert.Equal("DREP / Niamey Commune II", vm.DirectionRegionale);
+    }
+
+    [Fact]
+    public async Task L_intitule_de_l_etat_est_obligatoire_et_chaque_mention_a_sa_limite()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+
+        vm.IntituleEtat = "  ";
+        vm.MinistereGeneral = new string('m', 251);
+        vm.DirectionRegionale = new string('d', 101);
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("L'intitulé de l'État est obligatoire", vm.IntituleEtatErreur);
+        Assert.Equal("Le ministère de l'enseignement général ne peut pas dépasser 250 caractères.", vm.MinistereGeneralErreur);
+        Assert.Equal("La direction régionale ne peut pas dépasser 100 caractères.", vm.DirectionRegionaleErreur);
+        Assert.Equal("Corrigez les champs signalés en rouge avant d'enregistrer.", vm.MessageErreurIdentite);
+        Assert.Empty(etab.Modifications);
+    }
+
+    [Fact]
+    public async Task Enregistrer_transmet_les_mentions_officielles_rognees()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.DeviseNationale = "  ";
+        vm.MinistereProfessionnel = " Ministère de la Formation professionnelle ";
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        var mentions = etab.DerniereModification!.Mentions!;
+        Assert.Equal("République du Niger", mentions.IntituleEtat);
+        Assert.Null(mentions.DeviseNationale);
+        Assert.Equal("Ministère de la Formation professionnelle", mentions.MinistereProfessionnel);
+        Assert.Equal("D.R.E.S / Niamey", mentions.DirectionRegionale);
+        Assert.NotNull(vm.MessageSuccesIdentite);
+    }
+
+    [Fact]
+    public async Task Annuler_retablit_aussi_les_mentions_officielles()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        vm.IntituleEtat = string.Empty;
+        vm.Region = "Zinder";
+
+        vm.AnnulerModificationsCommand.Execute(null);
+
+        Assert.Equal("République du Niger", vm.IntituleEtat);
+        Assert.Equal("Niamey", vm.Region);
+        Assert.Equal("D.R.E.S / Niamey", vm.DirectionRegionale);
+        Assert.Null(vm.IntituleEtatErreur);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Sans_liste_de_regions_toute_region_est_acceptee()
+    {
+        var (vm, etab) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { RegionsPays = [] });
+
+        vm.Region = "Région du fleuve";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.RegionErreur);
+        Assert.Equal("Région du fleuve", etab.DerniereModification!.Region);
+    }
+
+    // ---------- Couleur de la carte scolaire (RAPPORT.md §127.6-B) ----------
+
+    [Fact]
+    public async Task La_couleur_de_la_carte_se_choisit_parmi_les_six_teintes_et_s_enregistre_avec_l_identite()
+    {
+        var (vm, etab) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { CouleurCarte = "bleu-nuit" });
+
+        Assert.Equal("bleu-nuit", vm.CouleurCarte);
+        Assert.Equal(["Vert", "Bleu nuit", "Bordeaux", "Terre", "Ardoise", "Indigo"], vm.ChoixTeintes.Select(t => t.Libelle));
+        Assert.Equal("Bleu nuit", Assert.Single(vm.ChoixTeintes, t => t.EstChoisie).Libelle);
+        Assert.False(vm.AChangementsNonEnregistres);
+
+        vm.ChoisirTeinteCommand.Execute("bordeaux");
+        Assert.True(vm.AChangementsNonEnregistres);
+        Assert.Equal("Bordeaux", vm.TeinteCarteLibelle);
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.Equal("bordeaux", etab.DerniereModification!.CouleurCarte);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Une_couleur_hors_des_six_est_ignoree_et_annuler_retablit_la_teinte_enregistree()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        Assert.Equal("vert", vm.CouleurCarte); // Aucune couleur enregistrée : le vert de la maquette.
+
+        vm.ChoisirTeinteCommand.Execute("#FF00FF");
+        Assert.Equal("vert", vm.CouleurCarte);
+        Assert.False(vm.AChangementsNonEnregistres);
+
+        vm.ChoisirTeinteCommand.Execute("indigo");
+        vm.AnnulerModificationsCommand.Execute(null);
+        Assert.Equal("vert", vm.CouleurCarte);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Sans_le_droit_de_modifier_l_identite_la_couleur_ne_change_pas()
+    {
+        ConnecterAvec(CodesPermission.EtablissementConsulter);
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.ChoisirTeinteCommand.Execute("terre");
+
+        Assert.Equal("vert", vm.CouleurCarte);
+    }
 }

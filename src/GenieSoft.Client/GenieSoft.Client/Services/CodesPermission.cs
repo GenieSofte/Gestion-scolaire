@@ -146,6 +146,14 @@ public static class CodesPermission
     public const string AffectationEnseignantCreer = "affectation_enseignant.creer";
     public const string DocumentGenereCreer = "document_genere.creer";
     public const string DocumentGenereSupprimer = "document_genere.supprimer";
+
+    /// <summary>Carte scolaire (RAPPORT.md §127.6-E) : établir, exporter et imprimer la carte d'un élève.</summary>
+    public const string CarteScolaireEmettre = "carte_scolaire.emettre";
+
+    /// <summary>Carte scolaire : remplacer une carte (motif obligatoire) ou la déclarer perdue.</summary>
+    public const string CarteScolaireRemplacer = "carte_scolaire.remplacer";
+    /// <summary>Signature et cachet de l'établissement (RAPPORT.md §127.5, lot 4) : déposer, remplacer, retirer — direction seulement.</summary>
+    public const string EtablissementSignatureGerer = "etablissement.signature_gerer";
     public const string InscriptionCreer = "inscription.creer";
 
     // Sessions d'examen : mêmes codes que les [RequierPermission] de SessionsExamenController.

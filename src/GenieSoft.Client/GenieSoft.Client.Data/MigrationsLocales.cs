@@ -37,6 +37,7 @@ public static class MigrationsLocales
         (15, Etape15),
         (16, Etape16),
         (17, Etape17),
+        (18, Etape18),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -171,8 +172,19 @@ public static class MigrationsLocales
     /// script généré par le modèle courant, colonnes de synchro incluses.</summary>
     private static void Etape6(DbConnection cx, string scriptCreation)
     {
-        CreerTableSiAbsente(cx, scriptCreation, "etablissement");
+        // Sans les colonnes posées par des migrations postérieures : chacune les ajoute elle-même (même raison qu'Etape17, RAPPORT.md §128).
+        CreerTableSiAbsente(cx, scriptCreation, "etablissement", RetirerColonnes(ColonnesPosterieuresEtablissement));
     }
+
+    /// <summary>Colonnes ajoutées à "etablissement" après InitialCreate par une migration qui les pose elle-même :
+    /// AjoutReferentielPaysEtMentionsOfficielles (RAPPORT.md §127.10), AjoutCarteScolaire (couleur de la carte, §129), puis AjoutVisuelOfficiel
+    /// (signature numérique sur la carte, lot 4), AjoutCleVerificationCarte (lot 6).</summary>
+    private static readonly string[] ColonnesPosterieuresEtablissement =
+    [
+        "nom_pays", "couleurs_drapeau", "regions_pays", "libelle_direction_regionale_pays", "intitule_etat", "devise_nationale",
+        "ministere_general", "ministere_professionnel", "direction_regionale", "couleur_carte", "signature_numerique_carte",
+        "cle_verification_carte",
+    ];
 
     /// <summary>SessionExamen et CandidatExamen rejoignent la synchronisation
     /// (Tâche 8, relation maître-détail comme Paiement/Recu) : une base locale
@@ -469,6 +481,16 @@ public static class MigrationsLocales
     {
         CreerTableSiAbsente(cx, scriptCreation, "matiere", RetirerColonnes("ordre_bulletin", "groupe_bulletin", "nature"));
         CreerTableSiAbsente(cx, scriptCreation, "type_evaluation", RetirerColonnes("categorie"));
+    }
+
+    /// <summary>Référentiel des pays (RAPPORT.md §127.10, §128) : la migration AjoutReferentielPaysEtMentionsOfficielles ajoute des
+    /// colonnes à "Pays". Une base très ancienne peut ne pas avoir cette table du tout (« no such table: Pays » à la migration) :
+    /// elle est créée ici SANS ces colonnes, que la migration pose ensuite une seule fois, comme Etape17. La table reste vide sur
+    /// le poste : l'établissement porte sa propre copie de la fiche du pays.</summary>
+    private static void Etape18(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "Pays",
+            RetirerColonnes("CouleursDrapeau", "DeviseNationale", "IntituleEtat", "LibelleDirectionRegionale", "Regions"));
     }
 
     /// <summary>Retire du CREATE TABLE généré depuis le modèle courant les colonnes qu'une migration postérieure à InitialCreate

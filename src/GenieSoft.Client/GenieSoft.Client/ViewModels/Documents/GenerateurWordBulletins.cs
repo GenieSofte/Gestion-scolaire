@@ -237,7 +237,9 @@ public static partial class GenerateurWordBulletins
                         ? Paragraphe(new Para(), Image(logo, 68, 68, contexte.ProchainIdentifiant(), "Logo de l'école"))
                         : Paragraphe(new Para("center"), Texte("LOGO", new Typo(10, Gras: true, Couleur: EncrePale, Espacement: 1.4)))),
                 Cellule(new CaseTableau(grille[1], basDeCase),
-                    Paragraphe(new Para(Apres: 1.5), Texte(entete.LignePays, new Typo(12, Gras: true, Espacement: 1.2))),
+                    entete.AUneLignePays ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LignePays, new Typo(12, Gras: true, Espacement: 1.2))) : null,
+                    entete.AUneLigneDevise ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneDevise, new Typo(9.5, Couleur: EncrePale))) : null,
+                    entete.AUneLigneTutelle ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneTutelle, new Typo(10.5, Couleur: EncreDouce))) : null,
                     string.IsNullOrEmpty(entete.LigneDetails)
                         ? null
                         : Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneDetails, new Typo(11.33, Couleur: EncreDouce, Espacement: 0.23))),
@@ -583,7 +585,10 @@ public static partial class GenerateurWordBulletins
 
         var entete = page.Entete;
         var hauteur = Math.Max(68,
-                          L(12) + 1.5 + Lignes(entete.LigneDetails, 11.33, 497) * L(11.33) + 1.5 + 3
+                          (entete.AUneLignePays ? L(12) + 1.5 : 0)
+                          + (entete.AUneLigneDevise ? Lignes(entete.LigneDevise, 9.5, 497) * L(9.5) + 1.5 : 0)
+                          + (entete.AUneLigneTutelle ? Lignes(entete.LigneTutelle, 10.5, 497) * L(10.5) + 1.5 : 0)
+                          + Lignes(entete.LigneDetails, 11.33, 497) * L(11.33) + 1.5 + 3
                           + Lignes(entete.NomEcole, 18, 497, gras: true) * L(18))
                       + 9.8 + 1.9;
         hauteur += 8.3 + L(18.67) + 2.3 + L(12) + 8.3;

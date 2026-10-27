@@ -538,6 +538,31 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
+    public async Task TraiterChangementAsync_modification_etablissement_ignore_la_cle_de_verification_des_cartes_poussee()
+    {
+        // RAPPORT.md §127.7, lot 6 : un poste qui changerait la clé ferait passer ses propres fausses cartes, et rendrait « fausses » toutes les vraies.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        var cle = etablissement.CleVerificationCarte;
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "etablissement", etablissement.Id, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Etablissement.CleVerificationCarte)] = VersJsonElement(new string('a', 64)),
+            },
+            new Dictionary<string, DateTime> { [nameof(GenieSoft.Domain.Entities.Etablissement.CleVerificationCarte)] = DateTime.UtcNow.AddDays(1) });
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+
+        await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement]), CancellationToken.None);
+
+        Assert.Equal(cle, etablissement.CleVerificationCarte);
+    }
+
+    [Fact]
     public async Task TraiterChangementAsync_modification_etablissement_ignore_reactivation_poussee()
     {
         // Correctif Critique (revue finale du plan, 2026-10-13) : sans ce retrait,
@@ -595,6 +620,45 @@ public class PousserChangementsHandlerTests
         Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.EstSuspendu), horodatagesApres.Keys);
         Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.MotifSuspension), horodatagesApres.Keys);
         Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.DateSuspension), horodatagesApres.Keys);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_etablissement_ignore_la_copie_du_pays_mais_applique_les_mentions()
+    {
+        // RAPPORT.md §127.10 : la copie de la fiche du pays (nom, couleurs, régions, sigle de la direction régionale) vient
+        // du référentiel, géré par le dashboard de contrôle ; un poste ne doit jamais pouvoir la réécrire. Les mentions
+        // officielles, elles, appartiennent à l'école : elles passent.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", etablissement.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var date = new DateTime(2026, 10, 23, 12, 0, 0, DateTimeKind.Utc);
+
+        var champsPays = new[]
+        {
+            nameof(GenieSoft.Domain.Entities.Etablissement.NomPays),
+            nameof(GenieSoft.Domain.Entities.Etablissement.CouleursDrapeau),
+            nameof(GenieSoft.Domain.Entities.Etablissement.RegionsPays),
+            nameof(GenieSoft.Domain.Entities.Etablissement.LibelleDirectionRegionalePays),
+        };
+        var champs = champsPays.ToDictionary(c => c, _ => VersJsonElement("falsifié"));
+        champs[nameof(GenieSoft.Domain.Entities.Etablissement.IntituleEtat)] = VersJsonElement("République du Niger");
+        var horodatages = champs.Keys.ToDictionary(c => c, _ => date);
+
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        var resultats = await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(),
+            [new ChangementEntrantDto(Guid.NewGuid(), "etablissement", etablissement.Id, "Modification", champs, horodatages)]),
+            CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+        Assert.Null(etablissement.NomPays);
+        Assert.Null(etablissement.CouleursDrapeau);
+        Assert.Null(etablissement.RegionsPays);
+        Assert.Null(etablissement.LibelleDirectionRegionalePays);
+        Assert.Equal("République du Niger", etablissement.IntituleEtat);
     }
 
     [Fact]

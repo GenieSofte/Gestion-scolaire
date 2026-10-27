@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Documents.VerificationCarteView"
+             x:DataType="vm:VerificationCarteViewModel">
+  <!-- « Vérifier une carte » (RAPPORT.md §127.7, lot 6), enveloppé dans un AppShell NavActif="eleves". En haut, le champ de la douchette (il garde le
+       focus : scanner, c'est taper le contenu du QR puis Entrée) et, à défaut, le numéro et le code ; dessous, le verdict en grand, et pour une carte du
+       registre la photo et l'identité enregistrées, à comparer avec l'élève. -->
+  <UserControl.DataContext>
+    <vm:VerificationCarteViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Styles>
+    <Style Selector="Border.verdict">
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusFloat}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    </Style>
+    <Style Selector="Border.verdict.valable">
+      <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="Border.verdict.alerte">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Stretch">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+        <controls:PageHeader Title="Vérifier une carte scolaire">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconQrcode}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Contrôle d'une carte présentée par un élève" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <Button Classes="ghost" HorizontalAlignment="Left" Command="{Binding RetourElevesCommand}" MinHeight="44"
+                AutomationProperties.Name="Retour à la liste des élèves">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+            <TextBlock Text="Retour aux élèves" />
+          </StackPanel>
+        </Button>
+
+        <!-- Lecture -->
+        <Border Classes="card card-pad">
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <TextBlock Classes="card-title" Text="Scanner le QR" />
+              <TextBlock Classes="xs" TextWrapping="Wrap"
+                         Text="Visez le QR de la carte avec la douchette : la vérification se fait toute seule. Le champ reste prêt pour la carte suivante." />
+            </StackPanel>
+            <TextBox x:Name="ChampQr" Text="{Binding SaisieQr}" PlaceholderText="Le contenu du QR s'inscrit ici"
+                     AutomationProperties.Name="Contenu du QR lu par la douchette">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding VerifierQrCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <TextBlock Classes="sm" FontWeight="SemiBold" Text="Sans douchette" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Saisissez le numéro (sous la photo) et le code de contrôle (sous le QR)." />
+            </StackPanel>
+            <WrapPanel ItemSpacing="12" LineSpacing="12">
+              <controls:Field Label="Numéro de la carte" Width="260">
+                <TextBox Text="{Binding NumeroSaisi}" PlaceholderText="ex. CSB-0142 · 26 · 1" AutomationProperties.Name="Numéro de la carte" />
+              </controls:Field>
+              <controls:Field Label="Code de contrôle" Width="180">
+                <TextBox Text="{Binding CodeSaisi}" PlaceholderText="ex. K7QM-3XRA" MaxLength="12" AutomationProperties.Name="Code de contrôle">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding VerifierSaisieCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+              </controls:Field>
+              <Button Classes="primary" MinHeight="44" VerticalAlignment="Bottom" Content="Vérifier" Command="{Binding VerifierSaisieCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Verdict -->
+        <Border Classes="verdict" Classes.valable="{Binding Verdict.EstValable, FallbackValue=False}"
+                Classes.alerte="{Binding Verdict.EstAlerte, FallbackValue=False}" IsVisible="{Binding AUnVerdict}"
+                Background="{DynamicResource SurfaceRaisedBrush}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+            <Border Grid.Column="0" Width="120" Height="160" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Top"
+                    Background="{DynamicResource SurfaceSunkenBrush}" IsVisible="{Binding AUnEleve}">
+              <Panel>
+                <TextBlock Classes="xs" Text="Pas de photo enregistrée" TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8"
+                           IsVisible="{Binding Photo, Converter={x:Static ObjectConverters.IsNull}}" />
+                <Image Stretch="UniformToFill" Source="{Binding Photo, Converter={x:Static conv:CheminFichierEnBitmapConverter.Instance}}"
+                       IsVisible="{Binding Photo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </Panel>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="{DynamicResource Space2}">
+              <TextBlock Text="{Binding Verdict.Titre}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Verdict.Message}" TextWrapping="Wrap" />
+              <TextBlock Classes="sm" Text="{Binding Verdict.Numero, StringFormat='Carte n° {0}'}"
+                         IsVisible="{Binding Verdict.Numero, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+              <StackPanel Spacing="2" IsVisible="{Binding AUnEleve}" Margin="0,8,0,0">
+                <TextBlock Classes="xs" Text="Enregistré pour cette carte" />
+                <TextBlock Text="{Binding NomEleve}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Classes="sm" Text="{Binding MatriculeEleve, StringFormat='Matricule {0}'}" />
+                <TextBlock Classes="sm" Text="{Binding Verdict.Classe, StringFormat='Classe : {0}'}"
+                           IsVisible="{Binding Verdict.Classe, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                <TextBlock Classes="sm" Text="{Binding Verdict.Annee, StringFormat='Année scolaire {0}'}"
+                           IsVisible="{Binding Verdict.Annee, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

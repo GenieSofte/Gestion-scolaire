@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -49,6 +50,52 @@ public static class RenduPageBulletin
         {
             hote.Children.Remove(page);
         }
+    }
+
+    /// <summary>La page entière en PNG à <paramref name="ppp"/> points par pouce (la carte scolaire à 300 ppp : 1 011 × 638 px, RAPPORT.md §127.6-G).
+    /// La résolution est inscrite dans le fichier (bloc pHYs) : imprimée à 100 %, l'image garde la taille réelle du document. Ce qui déborde des
+    /// coins arrondis reste transparent.</summary>
+    public static byte[] PageEnPng(UserControl page, SKPicture dessin, int ppp = 300)
+    {
+        var facteur = ppp / 96f;
+        var info = new SKImageInfo(
+            (int)Math.Round(page.Bounds.Width * facteur), (int)Math.Round(page.Bounds.Height * facteur), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var toile = surface.Canvas;
+        toile.Clear(SKColors.Transparent);
+        toile.Scale(facteur);
+        toile.DrawPicture(dessin);
+        using var image = surface.Snapshot();
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return AvecResolution(png.ToArray(), ppp);
+    }
+
+    /// <summary>Insère le bloc pHYs (pixels par mètre) juste après l'en-tête IHDR d'un PNG.</summary>
+    private static byte[] AvecResolution(byte[] png, int ppp)
+    {
+        const int finIhdr = 8 + 4 + 4 + 13 + 4; // signature, longueur, type, données et CRC de l'en-tête
+        var parMetre = (uint)Math.Round(ppp / 0.0254);
+        var bloc = new byte[4 + 4 + 9 + 4];
+        BinaryPrimitives.WriteUInt32BigEndian(bloc, 9);
+        "pHYs"u8.CopyTo(bloc.AsSpan(4));
+        BinaryPrimitives.WriteUInt32BigEndian(bloc.AsSpan(8), parMetre);
+        BinaryPrimitives.WriteUInt32BigEndian(bloc.AsSpan(12), parMetre);
+        bloc[16] = 1; // unité : le mètre
+        BinaryPrimitives.WriteUInt32BigEndian(bloc.AsSpan(17), Crc32(bloc.AsSpan(4, 13)));
+        return [.. png.AsSpan(0, finIhdr), .. bloc, .. png.AsSpan(finIhdr)];
+    }
+
+    /// <summary>CRC-32 du format PNG (polynôme 0xEDB88320).</summary>
+    private static uint Crc32(ReadOnlySpan<byte> donnees)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var octet in donnees)
+        {
+            crc ^= octet;
+            for (var i = 0; i < 8; i++) crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        }
+
+        return ~crc;
     }
 
     /// <summary>Une zone de la page (par son nom dans DocumentBulletinView) en PNG, à <paramref name="facteur"/> fois la

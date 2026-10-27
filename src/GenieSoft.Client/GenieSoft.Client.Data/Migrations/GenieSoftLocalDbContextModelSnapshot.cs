@@ -906,6 +906,106 @@ namespace GenieSoft.Client.Data.Migrations
                     b.ToTable("candidat_examen", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CarteScolaire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("carte_scolaire_id");
+
+                    b.Property<Guid>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<DateTime>("EmiseLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("emise_le");
+
+                    b.Property<Guid?>("EmiseParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("emise_par_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<DateTime?>("FinValiditeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fin_validite_le");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<Guid>("InscriptionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("inscription_id");
+
+                    b.Property<string>("MotifFinValidite")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motif_fin_validite");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("numero");
+
+                    b.Property<int>("Rang")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("rang");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("statut");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_par_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnneeScolaireId");
+
+                    b.HasIndex("EmiseParId");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("InscriptionId");
+
+                    b.HasIndex("EleveId", "AnneeScolaireId");
+
+                    b.ToTable("carte_scolaire", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.CategorieDepense", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2014,6 +2114,24 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("capacite_max_classe");
 
+                    b.Property<string>("CleVerificationCarte")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cle_verification_carte");
+
+                    b.Property<string>("CouleurCarte")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("vert")
+                        .HasColumnName("couleur_carte");
+
+                    b.Property<string>("CouleursDrapeau")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("couleurs_drapeau");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
@@ -2029,6 +2147,16 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<int>("DelaiJustificationAbsenceJours")
                         .HasColumnType("INTEGER")
                         .HasColumnName("delai_justification_absence_jours");
+
+                    b.Property<string>("DeviseNationale")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("devise_nationale");
+
+                    b.Property<string>("DirectionRegionale")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("direction_regionale");
 
                     b.Property<string>("Email")
                         .HasMaxLength(200)
@@ -2063,6 +2191,16 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasDefaultValue("{}")
                         .HasColumnName("horodatages_champs");
 
+                    b.Property<string>("IntituleEtat")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("intitule_etat");
+
+                    b.Property<string>("LibelleDirectionRegionalePays")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("libelle_direction_regionale_pays");
+
                     b.Property<string>("LogoUrl")
                         .HasColumnType("TEXT")
                         .HasColumnName("logo_url");
@@ -2070,6 +2208,16 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<int?>("MaxAppareils")
                         .HasColumnType("INTEGER")
                         .HasColumnName("max_appareils");
+
+                    b.Property<string>("MinistereGeneral")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ministere_general");
+
+                    b.Property<string>("MinistereProfessionnel")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ministere_professionnel");
 
                     b.Property<string>("MotifSuspension")
                         .HasMaxLength(500)
@@ -2081,6 +2229,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
                         .HasColumnName("nom");
+
+                    b.Property<string>("NomPays")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nom_pays");
 
                     b.Property<string>("NomSignataire")
                         .HasMaxLength(200)
@@ -2101,6 +2254,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("region");
 
+                    b.Property<string>("RegionsPays")
+                        .HasMaxLength(6060)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("regions_pays");
+
                     b.Property<string>("Secteur")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2110,6 +2268,12 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<decimal>("SeuilMoyennePassage")
                         .HasColumnType("decimal(4,2)")
                         .HasColumnName("seuil_moyenne_passage");
+
+                    b.Property<bool>("SignatureNumeriqueCarte")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("signature_numerique_carte");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -3985,6 +4149,9 @@ namespace GenieSoft.Client.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CouleursDrapeau")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT");
 
@@ -3995,6 +4162,9 @@ namespace GenieSoft.Client.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DeviseNationale")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("EstSupprime")
                         .HasColumnType("INTEGER");
 
@@ -4002,8 +4172,15 @@ namespace GenieSoft.Client.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("IntituleEtat")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("LangueOfficielle")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LibelleDirectionRegionale")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("MinistereEducation")
@@ -4018,6 +4195,9 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OrganismeExamens")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Regions")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("SupprimeLe")
@@ -5714,7 +5894,116 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "role"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000166"),
+                            Action = "emettre",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "carte_scolaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000167"),
+                            Action = "remplacer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "carte_scolaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000168"),
+                            Action = "signature_gerer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "etablissement"
                         });
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PhotoEleve", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("photo_eleve_id");
+
+                    b.Property<byte[]>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("contenu");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_modification");
+
+                    b.Property<DateTime>("DeposeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("depose_le");
+
+                    b.Property<Guid?>("DeposeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("depose_par_id");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<string>("Empreinte")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("empreinte");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<int>("Hauteur")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("hauteur");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<int>("Largeur")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("largeur");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_par_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeposeParId");
+
+                    b.HasIndex("EleveId");
+
+                    b.HasIndex("EtablissementId", "EleveId");
+
+                    b.ToTable("photo_eleve", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.Presence", b =>
@@ -7572,6 +7861,33 @@ namespace GenieSoft.Client.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0004-000000000166"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000166"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000167"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000167"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000168"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000168"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0004-000000010001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             EstSupprime = false,
@@ -8874,6 +9190,24 @@ namespace GenieSoft.Client.Data.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000105"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020501"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000166"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020502"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000167"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
                         });
                 });
 
@@ -10198,6 +10532,88 @@ namespace GenieSoft.Client.Data.Migrations
                     b.ToTable("utilisateur_role", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.VisuelOfficiel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("visuel_officiel_id");
+
+                    b.Property<byte[]>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("contenu");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_modification");
+
+                    b.Property<DateTime>("DeposeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("depose_le");
+
+                    b.Property<Guid?>("DeposeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("depose_par_id");
+
+                    b.Property<string>("Empreinte")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("empreinte");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<int>("Hauteur")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("hauteur");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<int>("Largeur")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("largeur");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supprime_par_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeposeParId");
+
+                    b.HasIndex("EtablissementId", "Type");
+
+                    b.ToTable("visuel_officiel", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.AffectationEnseignant", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.AnneeScolaire", null)
@@ -10390,6 +10806,38 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.SessionExamen", null)
                         .WithMany()
                         .HasForeignKey("SessionExamenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CarteScolaire", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.AnneeScolaire", null)
+                        .WithMany()
+                        .HasForeignKey("AnneeScolaireId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("EmiseParId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Inscription", null)
+                        .WithMany()
+                        .HasForeignKey("InscriptionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -11144,6 +11592,26 @@ namespace GenieSoft.Client.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PhotoEleve", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("DeposeParId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Presence", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.Classe", null)
@@ -11475,6 +11943,20 @@ namespace GenieSoft.Client.Data.Migrations
                         .WithMany()
                         .HasForeignKey("UtilisateurId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.VisuelOfficiel", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("DeposeParId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

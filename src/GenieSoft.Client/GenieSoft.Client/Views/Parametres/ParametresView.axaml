@@ -292,6 +292,7 @@
                  IsVisible reste ici : OngletEstGeneral n'existe que sur le ViewModel parent. -->
             <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding OngletEstGeneral}">
               <views:ParametresIdentiteView DataContext="{Binding General}" />
+              <views:ParametresSignatureView DataContext="{Binding Signature}" />
               <views:ParametresDecisionsView DataContext="{Binding Structure}" />
             </StackPanel>
 

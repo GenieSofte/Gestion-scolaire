@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,14 +18,13 @@ namespace GenieSoft.Client.ViewModels.Auth;
 /// configuré pour un seul établissement fixe, chargé une seule fois au
 /// démarrage (voir ConfigurationClient) — l'établissement tout juste créé ne
 /// peut donc être utilisable qu'après avoir réécrit "client.settings.json"
-/// et redémarré l'application. Le seul pays disponible aujourd'hui (Niger,
-/// code "NE") est un littéral, exactement comme le ComboBox Pays à une seule
-/// entrée de ParametresView : aucun endpoint ne liste les pays côté client.
+/// et redémarré l'application. Le pays vient du référentiel (RAPPORT.md §127.10),
+/// lu avec la même clé que l'amorçage : aucun pays n'est écrit en dur, et
+/// aucun n'est présélectionné quand il y en a plusieurs, car il fixe les
+/// mentions officielles de l'école.
 /// </summary>
 public partial class AmorcageViewModel : ViewModelBase
 {
-    private const string CodePaysNiger = "NE";
-
     private readonly IAmorcageRepository _serviceAmorcage;
 
     public AmorcageViewModel() : this(new ServiceAmorcage())
@@ -40,6 +41,26 @@ public partial class AmorcageViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string? CleAmorcageErreur { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PaysAmorcageApiDto> Pays { get; set; } = [];
+
+    [ObservableProperty]
+    public partial PaysAmorcageApiDto? PaysSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? PaysErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? PaysAide { get; set; } = "Saisissez la clé d'amorçage, puis chargez la liste des pays.";
+
+    [ObservableProperty]
+    public partial bool ChargementPays { get; set; }
+
+    partial void OnPaysSelectionneChanged(PaysAmorcageApiDto? value)
+    {
+        if (value is not null) PaysErreur = null;
+    }
 
     [ObservableProperty]
     public partial string NomEtablissement { get; set; } = string.Empty;
@@ -99,12 +120,52 @@ public partial class AmorcageViewModel : ViewModelBase
     private void BasculerVisibiliteMotDePasse() => MotDePasseVisible = !MotDePasseVisible;
 
     [RelayCommand]
+    private async Task ChargerPays()
+    {
+        PaysErreur = null;
+        PaysAide = null;
+        if (string.IsNullOrWhiteSpace(CleAmorcage))
+        {
+            CleAmorcageErreur = "Saisissez la clé d'amorçage pour afficher la liste des pays.";
+            return;
+        }
+
+        CleAmorcageErreur = null;
+        ChargementPays = true;
+        try
+        {
+            var liste = await _serviceAmorcage.ObtenirPaysAsync(CleAmorcage, CancellationToken.None);
+            var codeChoisi = PaysSelectionne?.Code;
+            Pays = liste;
+            PaysSelectionne = liste.Count == 1 ? liste[0] : liste.FirstOrDefault(p => p.Code == codeChoisi);
+
+            if (liste.Count == 0)
+                PaysErreur = "Aucun pays n'est encore enregistré dans le référentiel : ajoutez-le depuis le tableau de bord GénieSchool, puis rechargez la liste.";
+            else
+                PaysAide = liste.Count == 1
+                    ? "Un seul pays dans le référentiel : il est choisi d'office."
+                    : $"{liste.Count} pays disponibles : choisissez celui de l'établissement.";
+        }
+        catch (AmorcageEchoueException ex)
+        {
+            PaysErreur = ex.Message;
+        }
+        finally
+        {
+            ChargementPays = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task Amorcer()
     {
         ErreurVisible = false;
         MessageSucces = null;
 
         CleAmorcageErreur = string.IsNullOrWhiteSpace(CleAmorcage) ? "Saisissez la clé d'amorçage." : null;
+        PaysErreur = PaysSelectionne is not null ? null
+            : Pays.Count == 0 ? "Chargez la liste des pays avec la clé d'amorçage, puis choisissez le pays de l'établissement."
+            : "Choisissez le pays de l'établissement dans la liste.";
         NomEtablissementErreur = string.IsNullOrWhiteSpace(NomEtablissement) ? "Saisissez le nom de l'établissement." : null;
         NomCompletAdminErreur = string.IsNullOrWhiteSpace(NomCompletAdmin) ? "Saisissez le nom complet de l'administrateur." : null;
         NomUtilisateurAdminErreur = string.IsNullOrWhiteSpace(NomUtilisateurAdmin) ? "Saisissez un nom d'utilisateur." : null;
@@ -112,21 +173,22 @@ public partial class AmorcageViewModel : ViewModelBase
         MotDePasseAdminErreur = ReglesMotDePasse.Valider(MotDePasseAdmin, null, NomUtilisateurAdmin, "Le mot de passe").Erreur(ReglesMotDePasse.ChampNouveau);
         ConfirmationMotDePasseAdminErreur = ConfirmationMotDePasseAdmin != MotDePasseAdmin ? "Les mots de passe ne correspondent pas." : null;
 
-        if (CleAmorcageErreur is not null || NomEtablissementErreur is not null || NomCompletAdminErreur is not null
+        if (CleAmorcageErreur is not null || PaysErreur is not null || NomEtablissementErreur is not null || NomCompletAdminErreur is not null
             || NomUtilisateurAdminErreur is not null || MotDePasseAdminErreur is not null || ConfirmationMotDePasseAdminErreur is not null)
             return;
 
+        var pays = PaysSelectionne!;
         EnCours = true;
         try
         {
             var secteur = SecteurEstPublic ? SecteurApi.Public : SecteurApi.Prive;
             var resultat = await _serviceAmorcage.AmorcerEtablissementAsync(
                 CleAmorcage,
-                new AmorcerEtablissementApiRequest(CodePaysNiger, NomEtablissement, secteur, NomUtilisateurAdmin, MotDePasseAdmin, NomCompletAdmin),
+                new AmorcerEtablissementApiRequest(pays.Code, NomEtablissement, secteur, NomUtilisateurAdmin, MotDePasseAdmin, NomCompletAdmin),
                 CancellationToken.None);
 
             ConfigurationClient.EcrireEtablissementId(resultat.EtablissementId);
-            MessageSucces = $"Établissement « {NomEtablissement} » créé. Redémarrez l'application pour vous connecter.";
+            MessageSucces = $"Établissement « {NomEtablissement} » ({pays.Nom}) créé. Redémarrez l'application pour vous connecter.";
         }
         catch (AmorcageEchoueException ex)
         {

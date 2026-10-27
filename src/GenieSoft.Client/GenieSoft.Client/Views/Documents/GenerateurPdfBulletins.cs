@@ -17,10 +17,6 @@ namespace GenieSoft.Client.Views.Documents;
 /// </summary>
 public static class GenerateurPdfBulletins
 {
-    /// <summary>A4 en points PDF (210 × 297 mm), arrondi au point comme Skia l'écrit dans le fichier.</summary>
-    private const float LargeurA4 = 595f;
-    private const float HauteurA4 = 842f;
-
     /// <summary>Écrit le PDF dans <paramref name="sortie"/>. <paramref name="hote"/> : panneau attaché à la fenêtre, où chaque
     /// page est mise en page le temps de son dessin. <paramref name="pageEcrite"/> reçoit le nombre de pages déjà écrites.</summary>
     public static Task EcrireAsync(
@@ -28,10 +24,13 @@ public static class GenerateurPdfBulletins
         EcrirePagesAsync(hote, [.. pages.Select(p => (Func<UserControl>)(() => RenduPageBulletin.CreerPage(p)))], sortie, titre, pageEcrite);
 
     /// <summary>Le même PDF pour n'importe quelles pages (reçu, certificat de scolarité : RAPPORT.md §124) : chaque fabrique crée la page
-    /// de l'écran au moment de la dessiner. Une page plus basse qu'une feuille (un reçu) reste en haut de la feuille.</summary>
+    /// de l'écran au moment de la dessiner. Une page plus basse qu'une feuille (un reçu) reste en haut de la feuille.
+    /// <paramref name="format"/> : la feuille, A4 par défaut ; la carte scolaire a la sienne (CR80, RAPPORT.md §127.6-G).</summary>
     public static async Task EcrirePagesAsync(
-        Panel hote, IReadOnlyList<Func<UserControl>> pages, Stream sortie, string titre, Action<int>? pageEcrite = null)
+        Panel hote, IReadOnlyList<Func<UserControl>> pages, Stream sortie, string titre, Action<int>? pageEcrite = null,
+        FormatPagePdf? format = null)
     {
+        var feuille = format ?? FormatPagePdf.A4;
         var maintenant = DateTime.Now;
         using var pdf = SKDocument.CreatePdf(sortie, new SKDocumentPdfMetadata
         {
@@ -48,9 +47,9 @@ public static class GenerateurPdfBulletins
             {
                 var largeur = (float)page.Bounds.Width;
                 var hauteur = (float)page.Bounds.Height;
-                var echelle = Math.Min(LargeurA4 / largeur, HauteurA4 / hauteur);
-                var toile = pdf.BeginPage(LargeurA4, HauteurA4);
-                toile.Translate((LargeurA4 - largeur * echelle) / 2, 0);
+                var echelle = Math.Min(feuille.Largeur / largeur, feuille.Hauteur / hauteur);
+                var toile = pdf.BeginPage(feuille.Largeur, feuille.Hauteur);
+                toile.Translate((feuille.Largeur - largeur * echelle) / 2, 0);
                 toile.Scale(echelle);
                 toile.DrawPicture(dessin);
                 pdf.EndPage();
@@ -65,4 +64,15 @@ public static class GenerateurPdfBulletins
 
         pdf.Close();
     }
+}
+
+/// <summary>Une feuille du PDF, en points (1/72 de pouce).</summary>
+public sealed record FormatPagePdf(float Largeur, float Hauteur)
+{
+    /// <summary>A4 (210 × 297 mm), arrondi au point comme Skia l'écrit dans le fichier.</summary>
+    public static readonly FormatPagePdf A4 = new(595f, 842f);
+
+    /// <summary>Carte CR80 (85,6 × 54 mm, ISO/IEC 7810 ID-1, soit 242,6 × 153,1 pt). Skia arrondit la feuille au point : 243 × 153 pt ; la carte y
+    /// est dessinée à 0,7497 pt par px, 0,04 mm plus petite que le format, ce qui ne se voit pas à l'impression.</summary>
+    public static readonly FormatPagePdf CarteCR80 = new(243f, 153f);
 }

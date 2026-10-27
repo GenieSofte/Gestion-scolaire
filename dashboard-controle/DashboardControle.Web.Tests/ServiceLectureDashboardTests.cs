@@ -146,4 +146,28 @@ public class ServiceLectureDashboardTests
 
         Assert.Equal("42501", erreur.SqlState); // permission refusée
     }
+
+    [Fact]
+    public async Task ObtenirPaysAsync_lit_le_referentiel_avec_le_role_restreint()
+    {
+        await using (var contexte = _fixture.CreerContexteSuperutilisateur())
+        {
+            contexte.Etablissements.Add(new GenieSoft.Domain.Entities.Etablissement(
+                PaysConfiguration.IdNiger, "École pays lecture", GenieSoft.Domain.Enums.Secteur.Public));
+            await contexte.SaveChangesAsync();
+        }
+
+        var service = CreerService();
+        var pays = await service.ObtenirPaysAsync(CancellationToken.None);
+        var niger = await service.ObtenirPaysParCodeAsync(" ne ", CancellationToken.None);
+
+        var resultat = Assert.Single(pays, p => p.Code == "NE");
+        Assert.Equal("République du Niger", resultat.IntituleEtat);
+        Assert.Equal(["#E05206", "#FFFFFF", "#0DB02B"], resultat.Couleurs);
+        Assert.Contains("Tillabéri", resultat.Regions);
+        Assert.True(resultat.NombreEtablissements >= 1);
+        Assert.NotNull(niger);
+        Assert.Equal("Niger", niger.Nom);
+        Assert.Null(await service.ObtenirPaysParCodeAsync("ZZ", CancellationToken.None));
+    }
 }

@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using GenieSoft.Domain.Regles;
@@ -49,6 +50,14 @@ public sealed class PousserChangementsHandler
             nameof(Etablissement.EstSuspendu),
             nameof(Etablissement.MotifSuspension),
             nameof(Etablissement.DateSuspension),
+            // Copie de la fiche du pays (RAPPORT.md §127.10) : seul le référentiel du serveur la fait évoluer ; les mentions
+            // officielles, elles, appartiennent à l'école et restent modifiables depuis le poste.
+            nameof(Etablissement.NomPays),
+            nameof(Etablissement.CouleursDrapeau),
+            nameof(Etablissement.RegionsPays),
+            nameof(Etablissement.LibelleDirectionRegionalePays),
+            // Clé du code de contrôle des cartes (RAPPORT.md §127.7, lot 6) : un poste qui la changerait ferait passer ses propres fausses cartes.
+            nameof(Etablissement.CleVerificationCarte),
         },
     };
 
@@ -112,7 +121,11 @@ public sealed class PousserChangementsHandler
         ["decisionconseilclasse"] = ["bulletin.generer"],
         ["appreciationmatiere"] = ["note.creer"],
         ["gabaritbulletin"] = ["gabarit_bulletin.creer"],
-        // Volontairement absents : eleve et enseignant (CreerEleveAsync, CreerEnseignantAsync et l'import n'ont aucun garde côté client,
+        // Carte scolaire (RAPPORT.md §127.6-E, lot 2) : établir une carte, y compris celle qui en remplace une autre.
+        ["cartescolaire"] = ["carte_scolaire.emettre", "carte_scolaire.remplacer"],
+        // Signature et cachet (RAPPORT.md §127.5, lot 4) : la direction seule les dépose.
+        ["visuelofficiel"] = ["etablissement.signature_gerer"],
+        // Volontairement absents : photoeleve (déposée avec l'élève, même raisonnement que lui), eleve et enseignant (CreerEleveAsync, CreerEnseignantAsync et l'import n'ont aucun garde côté client,
         // il n'existe pas de permission « eleve.creer » ni « enseignant.creer » : aucune permission ne pourrait satisfaire une
         // création légitime), enseignantmatiere (créée par ces mêmes chemins), presence et paiement/recu (aucun garde côté client).
     };
@@ -170,6 +183,12 @@ public sealed class PousserChangementsHandler
         ["decisionconseilclasse"] = ["bulletin.generer"],
         ["appreciationmatiere"] = ["note.creer"],
         ["gabaritbulletin"] = ["gabarit_bulletin.creer"],
+        // Une carte émise ne change que pour être remplacée ou déclarée perdue (RAPPORT.md §127.6-E, lot 2).
+        ["cartescolaire"] = ["carte_scolaire.remplacer"],
+        // Remplacer ou retirer la signature ou le cachet.
+        ["visuelofficiel"] = ["etablissement.signature_gerer"],
+        // Remplacer ou retirer la photo d'un élève : comme la fiche (RAPPORT.md §127.6, lot 5).
+        ["photoeleve"] = ["eleve.modifier"],
         // statuteleve, statutenseignant, typefiliere, tuteur, elevetuteur, etablissementcycleactif, etablissementtypeenseignementactif : absents
         // — aucun service local ne les modifie après création (confirmé par l'audit du lot 7), même raisonnement que ci-dessous.
         // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
@@ -229,6 +248,9 @@ public sealed class PousserChangementsHandler
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _horloge;
     private readonly ILogger<PousserChangementsHandler>? _logger;
+    private readonly ICartesScolairesRepository? _cartesScolaires;
+    private readonly IVisuelsOfficielsRepository? _visuelsOfficiels;
+    private readonly IPhotosElevesRepository? _photosEleves;
 
     public PousserChangementsHandler(
         IRegistreEntitesSynchronisables registre,
@@ -237,7 +259,10 @@ public sealed class PousserChangementsHandler
         IJournalAuditRepository journalAudit,
         IUnitOfWork uow,
         IDateTimeProvider horloge,
-        ILogger<PousserChangementsHandler>? logger = null)
+        ILogger<PousserChangementsHandler>? logger = null,
+        ICartesScolairesRepository? cartesScolaires = null,
+        IVisuelsOfficielsRepository? visuelsOfficiels = null,
+        IPhotosElevesRepository? photosEleves = null)
     {
         _registre = registre;
         _changementsServeur = changementsServeur;
@@ -246,6 +271,9 @@ public sealed class PousserChangementsHandler
         _uow = uow;
         _horloge = horloge;
         _logger = logger;
+        _cartesScolaires = cartesScolaires;
+        _visuelsOfficiels = visuelsOfficiels;
+        _photosEleves = photosEleves;
     }
 
     public async Task<IReadOnlyList<ResultatChangementDto>> Handle(PousserChangementsCommand request, CancellationToken ct)
@@ -306,6 +334,48 @@ public sealed class PousserChangementsHandler
         }
 
         return resultats;
+    }
+
+    /// <summary>Revalide une carte scolaire poussée (RAPPORT.md §127.6-D, lot 2) : une carte qui n'est plus valable ne change plus de statut,
+    /// et un élève n'a qu'une carte valable par année, même quand deux postes hors ligne en ont établi une chacun.</summary>
+    private async Task VerifierCarteScolaireAsync(CarteScolaire carte, StatutCarteScolaire? statutAvant, CancellationToken ct)
+    {
+        if (statutAvant is { } avant && avant != StatutCarteScolaire.Valable && carte.Statut != avant)
+        {
+            throw new DomainException($"La carte n° {carte.Numero} n'est plus valable : elle ne peut plus changer de statut.");
+        }
+
+        if (statutAvant is null && carte.Statut == StatutCarteScolaire.Valable && _cartesScolaires is not null
+            && await _cartesScolaires.ExisteAutreCarteValableAsync(carte.EtablissementId, carte.EleveId, carte.AnneeScolaireId, carte.Id, ct))
+        {
+            throw new DomainException(
+                $"L'élève a déjà une carte valable pour cette année : la carte n° {carte.Numero} est refusée. Remplacez la carte existante si une nouvelle carte est nécessaire.");
+        }
+    }
+
+    /// <summary>Revalide une signature ou un cachet poussés (RAPPORT.md §127.5, lot 4) : un PNG valide et cohérent (dimensions, empreinte), et une seule
+    /// image active de chaque type, même quand deux postes hors ligne en ont déposé une chacun.</summary>
+    private async Task VerifierVisuelOfficielAsync(VisuelOfficiel visuel, bool creation, CancellationToken ct)
+    {
+        visuel.VerifierCoherence();
+        if (creation && !visuel.EstSupprime && _visuelsOfficiels is not null
+            && await _visuelsOfficiels.ExisteAutreActifAsync(visuel.EtablissementId, visuel.Type, visuel.Id, ct))
+        {
+            throw new DomainException(
+                $"L'établissement a déjà {VisuelOfficiel.Designation(visuel.Type)} : remplacez l'image existante plutôt que d'en déposer une seconde.");
+        }
+    }
+
+    /// <summary>Revalide une photo d'élève poussée (RAPPORT.md §127.6, lot 5) : un JPEG 600 × 800 cohérent (dimensions, empreinte), et une seule photo
+    /// active par élève, même quand deux postes hors ligne en ont pris une chacun.</summary>
+    private async Task VerifierPhotoEleveAsync(PhotoEleve photo, bool creation, CancellationToken ct)
+    {
+        photo.VerifierCoherence();
+        if (creation && !photo.EstSupprime && _photosEleves is not null
+            && await _photosEleves.ExisteAutreActiveAsync(photo.EtablissementId, photo.EleveId, photo.Id, ct))
+        {
+            throw new DomainException("L'élève a déjà une photo : remplacez la photo existante plutôt que d'en ajouter une seconde.");
+        }
     }
 
     private static string MotifCourt(Exception ex)
@@ -388,6 +458,9 @@ public sealed class PousserChangementsHandler
 
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
+                if (nouvelleEntite is CarteScolaire carte) await VerifierCarteScolaireAsync(carte, null, ct);
+                if (nouvelleEntite is VisuelOfficiel visuel) await VerifierVisuelOfficielAsync(visuel, creation: true, ct);
+                if (nouvelleEntite is PhotoEleve photo) await VerifierPhotoEleveAsync(photo, creation: true, ct);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
@@ -433,7 +506,11 @@ public sealed class PousserChangementsHandler
             (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
                 changement.NomTable, champsModification, horodatagesModification);
 
+            var statutCarteAvant = (entite as CarteScolaire)?.Statut;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
+            if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
+            if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
+            if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)

@@ -103,12 +103,7 @@ public class ElevesNouveauViewModelTests
         }
     }
 
-    private sealed class FakeServicePhotoEleve : IServicePhotoEleve
-    {
-        public Task<string> EnregistrerAsync(Stream contenu, string nomFichierOriginal, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-        public string? ResoudreChemin(string? nomFichier) => null;
-    }
+    private sealed class FakeServicePhotoEleve() : FauxServicePhotos;
 
     private static async Task<(ElevesNouveauViewModel Vm, FakeEleveRepository Eleves, FakeInscriptionRepository Inscriptions)> CreerViewModelPretAsync(
         Exception? echecInscription = null, params EleveApiDto[] elevesExistants)

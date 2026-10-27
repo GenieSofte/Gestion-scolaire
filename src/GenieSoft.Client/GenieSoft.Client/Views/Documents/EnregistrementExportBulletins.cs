@@ -24,12 +24,18 @@ internal static class EnregistrementExportBulletins
     public static Task EnregistrerAsync(Control vue, Panel hote, ExportDocument export, ISuiviExportBulletins suivi) =>
         EnregistrerAsync(vue, hote, PlanExport.Depuis(export), suivi);
 
+    public static Task EnregistrerAsync(Control vue, Panel hote, ExportCartesScolaires export, ISuiviExportBulletins suivi) =>
+        EnregistrerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
     /// <summary>« Imprimer » (RAPPORT.md §122) : le même PDF que l'export, déposé dans le dossier temporaire puis ouvert dans le lecteur
     /// PDF du système, qui imprime (Ctrl+P). Aucun sélecteur de fichier : rien n'est enregistré à l'endroit de l'utilisateur.</summary>
     public static Task ImprimerAsync(Control vue, Panel hote, ExportBulletins export, ISuiviExportBulletins suivi) =>
         ImprimerAsync(vue, hote, PlanExport.Depuis(export), suivi);
 
     public static Task ImprimerAsync(Control vue, Panel hote, ExportDocument export, ISuiviExportBulletins suivi) =>
+        ImprimerAsync(vue, hote, PlanExport.Depuis(export), suivi);
+
+    public static Task ImprimerAsync(Control vue, Panel hote, ExportCartesScolaires export, ISuiviExportBulletins suivi) =>
         ImprimerAsync(vue, hote, PlanExport.Depuis(export), suivi);
 
     private static async Task EnregistrerAsync(Control vue, Panel hote, PlanExport plan, ISuiviExportBulletins suivi)
@@ -39,37 +45,57 @@ internal static class EnregistrementExportBulletins
 
         try
         {
-            var pdf = plan.Format == FormatExportBulletin.Pdf;
             var fichier = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = pdf ? "Exporter en PDF" : "Exporter en Word",
+                Title = plan.Format switch
+                {
+                    FormatExportBulletin.Pdf => "Exporter en PDF",
+                    FormatExportBulletin.Image => "Exporter en image",
+                    FormatExportBulletin.Archive => "Exporter les images",
+                    _ => "Exporter en Word",
+                },
                 SuggestedFileName = plan.NomFichier,
                 DefaultExtension = plan.Extension,
                 ShowOverwritePrompt = true,
                 FileTypeChoices =
                 [
-                    pdf
-                        ? new FilePickerFileType("Document PDF")
+                    plan.Format switch
+                    {
+                        FormatExportBulletin.Pdf => new FilePickerFileType("Document PDF")
                         {
                             Patterns = ["*.pdf"], MimeTypes = ["application/pdf"], AppleUniformTypeIdentifiers = ["com.adobe.pdf"],
-                        }
-                        : new FilePickerFileType("Document Word")
+                        },
+                        FormatExportBulletin.Image => new FilePickerFileType("Image PNG")
+                        {
+                            Patterns = ["*.png"], MimeTypes = ["image/png"], AppleUniformTypeIdentifiers = ["public.png"],
+                        },
+                        FormatExportBulletin.Archive => new FilePickerFileType("Archive ZIP")
+                        {
+                            Patterns = ["*.zip"], MimeTypes = ["application/zip"], AppleUniformTypeIdentifiers = ["public.zip-archive"],
+                        },
+                        _ => new FilePickerFileType("Document Word")
                         {
                             Patterns = ["*.docx"],
                             MimeTypes = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
                             AppleUniformTypeIdentifiers = ["org.openxmlformats.wordprocessingml.document"],
                         },
+                    },
                 ],
             });
             if (fichier is null) return; // Annulation du sélecteur : pas une erreur.
 
             using var contenu = new MemoryStream();
-            if (pdf)
+            if (plan.Format == FormatExportBulletin.Pdf)
             {
                 var total = plan.NombrePages;
                 suivi.SignalerAvancement(AvancementPdf(0, total));
                 await GenerateurPdfBulletins.EcrirePagesAsync(hote, plan.Pages, contenu, plan.Titre,
-                    faites => suivi.SignalerAvancement(AvancementPdf(faites, total)));
+                    faites => suivi.SignalerAvancement(AvancementPdf(faites, total)), plan.FormatPage);
+            }
+            else if (plan.Format is FormatExportBulletin.Image or FormatExportBulletin.Archive && plan.EcrireImage is { } ecrireImage)
+            {
+                suivi.SignalerAvancement("Création de l'image…");
+                await ecrireImage(hote, contenu, suivi.SignalerAvancement);
             }
             else
             {
@@ -116,7 +142,7 @@ internal static class EnregistrementExportBulletins
             var total = plan.NombrePages;
             suivi.SignalerAvancement(AvancementPdf(0, total));
             await GenerateurPdfBulletins.EcrirePagesAsync(hote, plan.Pages, contenu, plan.Titre,
-                faites => suivi.SignalerAvancement(AvancementPdf(faites, total)));
+                faites => suivi.SignalerAvancement(AvancementPdf(faites, total)), plan.FormatPage);
 
             contenu.Position = 0;
             var nomPdf = Path.ChangeExtension(plan.NomFichier, "pdf");

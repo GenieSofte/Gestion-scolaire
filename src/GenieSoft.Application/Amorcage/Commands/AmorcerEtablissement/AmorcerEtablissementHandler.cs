@@ -42,6 +42,7 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
             ?? throw new DomainException("Le rôle système ADMINISTRATEUR n'est pas initialisé — vérifier les données de référence.");
 
         var etablissement = new Etablissement(pays.Id, request.NomEtablissement, request.Secteur);
+        etablissement.AppliquerPays(pays, initialiserMentions: true, DateTime.UtcNow);
         _etablissements.Ajouter(etablissement);
 
         var utilisateur = new Utilisateur(

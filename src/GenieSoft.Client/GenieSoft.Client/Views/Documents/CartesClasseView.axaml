@@ -1,0 +1,285 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             xmlns:services="using:GenieSoft.Client.Services"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
+             x:Class="GenieSoft.Client.Views.Documents.CartesClasseView"
+             x:DataType="vm:CartesClasseViewModel">
+  <!-- Les cartes d'une classe ou des élèves cochés dans la liste (RAPPORT.md §127.6-C, lot 3), enveloppées dans un AppShell NavActif="eleves".
+       Panneau de choix (année, classe, élèves cochables avec leur état, recherche, résumé de préparation) et aperçu de l'élève choisi, la carte du
+       lot 2 à ses proportions exactes. Exporter : PDF d'une carte par page (imprimante à cartes), planche A4 de dix cartes avec traits de coupe
+       (imprimante de bureau), images PNG dans un ZIP ; Imprimer : la planche ou les cartes, dans le lecteur PDF du système.
+
+       Disposition, posée par le code-behind d'après la largeur : 1 100 px et plus, panneau de choix à gauche et aperçu à droite ; en dessous,
+       panneau au-dessus et aperçu dessous ; sous 760 px, les actions passent sous « Retour aux élèves ». -->
+  <UserControl.DataContext>
+    <vm:CartesClasseViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Styles>
+    <Style Selector="Grid.barre > WrapPanel.actions">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.barre.etroit > WrapPanel.actions">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="ListBox#ListeEleves > ListBoxItem">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinHeight" Value="44" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Stretch">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <controls:PageHeader Title="Cartes scolaires">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Cartes d'une classe ou d'une sélection" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <Grid x:Name="BarreActions" Classes="barre" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Grid.Margin>
+          <Button Grid.Column="0" Classes="ghost" Command="{Binding RetourElevesCommand}" VerticalAlignment="Center" MinHeight="44"
+                  AutomationProperties.Name="Retour à la liste des élèves">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Retour aux élèves" />
+            </StackPanel>
+          </Button>
+          <WrapPanel Classes="actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+            <Button Classes="secondary" MinHeight="44" IsEnabled="{Binding PeutExporter}" IsVisible="{Binding PeutEtablir}"
+                    ToolTip.Tip="Enregistrer les cartes cochées en PDF ou en images"
+                    AutomationProperties.Name="Exporter les cartes">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Exporter" />
+                <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel MinWidth="300">
+                    <Button Classes="dropdown-item" Click="SurClicExporterCartes" AutomationProperties.Name="Exporter en PDF, une carte par page">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconFileText}" />
+                        <TextBlock Text="PDF, une carte par page (85,6 × 54 mm)" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Click="SurClicExporterPlanche" AutomationProperties.Name="Exporter en PDF, planche A4 de dix cartes">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconFileText}" />
+                        <TextBlock Text="PDF, planche A4 de 10 cartes à découper" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Click="SurClicExporterImages" AutomationProperties.Name="Exporter les images PNG dans un ZIP">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconIdCard}" />
+                        <TextBlock Text="Images PNG (300 ppp) dans un ZIP" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="primary" MinHeight="44" IsEnabled="{Binding PeutExporter}" IsVisible="{Binding PeutEtablir}"
+                    ToolTip.Tip="Ouvrir les cartes dans votre lecteur PDF pour les imprimer à 100 %"
+                    AutomationProperties.Name="Imprimer les cartes">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Imprimer" />
+                <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel MinWidth="300">
+                    <Button Classes="dropdown-item" Click="SurClicImprimerPlanche" AutomationProperties.Name="Imprimer sur feuilles A4">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconPrinter}" />
+                        <TextBlock Text="Sur feuilles A4 (planche à découper)" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Click="SurClicImprimerCartes" AutomationProperties.Name="Imprimer sur une imprimante à cartes">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconIdCard}" />
+                        <TextBlock Text="Sur une imprimante à cartes (85,6 × 54 mm)" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </WrapPanel>
+        </Grid>
+
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top"
+                    AutomationProperties.Name="Fermer le message">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
+                IsVisible="{Binding MessageErreur, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top"
+                    AutomationProperties.Name="Fermer le message">
+              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement des élèves…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}" Title="Impossible d'afficher les cartes" Text="{Binding ErreurChargement}" />
+
+          <Grid x:Name="Corps" IsVisible="{Binding AfficherCorps}" ColumnSpacing="{DynamicResource Space6}" RowSpacing="{DynamicResource Space6}">
+
+            <!-- Panneau de choix -->
+            <Border x:Name="Panneau" Classes="card card-pad" VerticalAlignment="Top">
+              <StackPanel Spacing="{DynamicResource Space4}">
+
+                <StackPanel IsVisible="{Binding EstSelectionListe}" Spacing="{DynamicResource Space2}">
+                  <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding TexteSelectionListe}" TextWrapping="Wrap" />
+                  <Button Classes="secondary sm" MinHeight="44" HorizontalAlignment="Left" Content="Choisir une classe à la place"
+                          Command="{Binding ChoisirUneClasseCommand}" AutomationProperties.Name="Choisir une classe à la place de la sélection" />
+                </StackPanel>
+
+                <Grid IsVisible="{Binding EstChoixClasse}" ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}">
+                  <controls:Field Grid.Column="0" Label="Année scolaire">
+                    <ComboBox ItemsSource="{Binding Annees}" SelectedItem="{Binding AnneeChoisie}" HorizontalAlignment="Stretch" MinHeight="44"
+                              AutomationProperties.Name="Année scolaire">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="services:AnneeScolaireApiDto">
+                          <TextBlock Text="{Binding Libelle}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+                  <controls:Field Grid.Column="1" Label="Classe">
+                    <ComboBox ItemsSource="{Binding Classes}" SelectedItem="{Binding ClasseChoisie}" HorizontalAlignment="Stretch" MinHeight="44"
+                              PlaceholderText="Aucune classe" AutomationProperties.Name="Classe">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="services:ClasseApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+                </Grid>
+
+                <Border Classes="card" Background="{DynamicResource SurfaceSunkenBrush}" Padding="12,10">
+                  <StackPanel Spacing="{DynamicResource Space1}">
+                    <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding Resume}" TextWrapping="Wrap" />
+                    <TextBlock Classes="small muted" Text="{Binding TexteCompteur}" />
+                  </StackPanel>
+                </Border>
+
+                <TextBox Text="{Binding Recherche}" PlaceholderText="Rechercher un élève, un matricule…" MinHeight="44"
+                         AutomationProperties.Name="Rechercher un élève" />
+
+                <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                  <Button Classes="ghost sm" MinHeight="44" Content="Tout cocher" Command="{Binding ToutCocherCommand}"
+                          AutomationProperties.Name="Cocher tous les élèves" />
+                  <Button Classes="ghost sm" MinHeight="44" Content="Tout décocher" Command="{Binding ToutDecocherCommand}"
+                          AutomationProperties.Name="Décocher tous les élèves" />
+                </WrapPanel>
+
+                <TextBlock Classes="small muted" IsVisible="{Binding ListeVide}" TextWrapping="Wrap"
+                           Text="Aucun élève inscrit dans cette classe pour cette année." />
+
+                <ListBox x:Name="ListeEleves" ItemsSource="{Binding LignesAffichees}" SelectedItem="{Binding LigneChoisie}" MaxHeight="520"
+                         Background="Transparent" AutomationProperties.Name="Élèves">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LigneCarteClasse">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                        <CheckBox Grid.Column="0" IsChecked="{Binding EstCochee}" VerticalAlignment="Center" MinHeight="44" MinWidth="44"
+                                  AutomationProperties.Name="{Binding NomAccessible}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding Carte.NomEleve}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="small muted" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Carte.Eleve.NumeroMatricule}" /><Run Text=" · " /><Run Text="{Binding Carte.Classe}" />
+                          </TextBlock>
+                        </StackPanel>
+                        <controls:Badge Grid.Column="2" VerticalAlignment="Center" Content="{Binding Carte.LibelleEtat}"
+                                        Classes.success="{Binding EstPrete}" Classes.warn="{Binding EstSansPhoto}" Classes.danger="{Binding EstIncomplete}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+            </Border>
+
+            <!-- Aperçu de l'élève choisi, ou la raison pour laquelle sa carte ne sortira pas. -->
+            <Border x:Name="ZoneApercu" Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}" VerticalAlignment="Top">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                         ConverterParameter="Space4,Space4,Space6" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <StackPanel Spacing="{DynamicResource Space1}">
+                  <TextBlock Classes="card-title" Text="Aperçu" />
+                  <TextBlock Classes="small muted" Text="{Binding EtatApercu}" TextWrapping="Wrap"
+                             IsVisible="{Binding EtatApercu, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+
+                <Viewbox x:Name="Apercu" Stretch="Uniform" StretchDirection="Both" MaxWidth="647" HorizontalAlignment="Center"
+                         IsVisible="{Binding AfficherApercu}">
+                  <Border CornerRadius="12.02" BoxShadow="0 2 10 0 #33000000">
+                    <docs:DocumentCarteScolaireView DataContext="{Binding DocumentApercu}" />
+                  </Border>
+                </Viewbox>
+
+                <StackPanel IsVisible="{Binding AfficherMotif}" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center" MaxWidth="560">
+                  <controls:EmptyState Icon="{DynamicResource IconAlertTriangle}" Title="Cette carte ne sortira pas" Text="{Binding MotifApercu}" />
+                  <Button Classes="primary" HorizontalAlignment="Center" MinHeight="44" Content="Compléter la fiche"
+                          Command="{Binding CompleterFicheCommand}" IsVisible="{Binding AfficherCompleterFiche}"
+                          AutomationProperties.Name="Compléter la fiche de l'élève" />
+                  <Button Classes="primary" HorizontalAlignment="Center" MinHeight="44" Content="Ouvrir Paramètres › Identité"
+                          Command="{Binding OuvrirParametresCommand}" IsVisible="{Binding AfficherOuvrirParametres}"
+                          AutomationProperties.Name="Ouvrir l'onglet Identité des paramètres" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+
+        <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

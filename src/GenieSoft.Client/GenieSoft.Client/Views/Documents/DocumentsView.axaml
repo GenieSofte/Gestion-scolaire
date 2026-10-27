@@ -285,7 +285,10 @@
                           <Border Classes="avatar avatar-sm">
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
-                          <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="small muted truncate" Text="{Binding Detail}" IsVisible="{Binding AUnDetail}" />
+                          </StackPanel>
                         </StackPanel>
                       </Border>
 
@@ -316,19 +319,15 @@
                       <!-- Bulletin/Reçu -> "Voir" (navigue vers l'écran de consultation réel) ; ces deux
                            types sont la source de vérité de leur propre module (Finances/Notes) et ne
                            peuvent donc pas être supprimés depuis cet écran de consultation agrégée.
-                           Certificat/CarteScolaire -> "Télécharger" (fichier texte réel, voir
-                           le code-behind) + "Supprimer" (seuls documents propres à cet écran, voir
-                           DocumentsViewModel.SupprimerAsync, audit 2026-10-07). -->
+                           Carte scolaire -> "Voir" ouvre la carte de l'élève (RAPPORT.md §127.6-D, lot 3).
+                           Certificat -> "Télécharger" (PDF, Word, impression) ; "Supprimer" pour les documents
+                           générés par cet écran (voir DocumentsViewModel.SupprimerAsync, audit 2026-10-07). -->
                       <Border Grid.Column="5" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                           <Button Classes="ghost icon sm" IsVisible="{Binding EstConsultable}" ToolTip.Tip="Voir"
                                   Command="{Binding ((vm:DocumentsViewModel)DataContext).VoirCommand, ElementName=ListeDocuments}"
                                   CommandParameter="{Binding}">
                             <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-                          </Button>
-                          <Button Classes="ghost icon sm" IsVisible="{Binding EstCarteScolaire}" ToolTip.Tip="Télécharger"
-                                  Click="SurClicTelechargerLigne">
-                            <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                           </Button>
                           <!-- Certificat de scolarité (Point 14.4, RAPPORT.md §124) : PDF ou Word, ou impression — refait à la demande par le
                                moteur du bulletin, d'après l'identité de l'établissement et l'inscription la plus récente de l'élève. -->

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -6,12 +8,18 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Documents;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
+/// <summary>Une des six teintes de la carte scolaire, telle que le sélecteur de l'onglet Identité l'affiche (pastille, nom, choisie ou non).</summary>
+public sealed record ChoixTeinteCarte(string Code, string Libelle, string Couleur, bool EstChoisie);
+
 /// <summary>
-/// Onglet « Identité » de Paramètres (code : « Général ») — informations générales de l'établissement et documents
-/// officiels (signataire, fonction). Refonte du 2026-10-14 (RAPPORT.md §93) :
+/// Onglet « Identité » de Paramètres (code : « Général ») — informations générales de l'établissement, mentions officielles
+/// (en-tête des documents) et documents officiels (signataire, fonction). Refonte du 2026-10-14 (RAPPORT.md §93) :
 ///
 /// <list type="bullet">
 /// <item>Les décisions DÉFINITIVES (numéro d'agrément, cycles, types d'enseignement) ont quitté ce ViewModel pour
@@ -25,6 +33,10 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// <item>Suivi des modifications : « Enregistrer » ne s'active que s'il y a quelque chose à enregistrer, « Annuler »
 /// rétablit l'état enregistré, et l'interface peut avertir avant de quitter avec des modifications en attente.</item>
 /// </list>
+///
+/// Référentiel des pays (RAPPORT.md §127.10) : le pays est en lecture seule (fixé par GénieSchool à la création), la région
+/// se choisit dans la liste de ce pays, et les mentions officielles — préremplies d'après la fiche du pays — appartiennent
+/// à l'école. Quand la région change, la direction régionale proposée suit, sauf si l'école l'a personnalisée.
 /// </summary>
 public partial class ParametresGeneralViewModel : ViewModelBase
 {
@@ -53,7 +65,8 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     /// <summary>État enregistré : sert à détecter les modifications en attente et à les annuler.</summary>
     private sealed record EtatEnregistre(string Nom, string Ville, string Region, string Telephone, string Email,
-        string Signataire, string Fonction, string? Logo);
+        string Signataire, string Fonction, string? Logo, string IntituleEtat, string DeviseNationale, string MinistereGeneral,
+        string MinistereProfessionnel, string DirectionRegionale, string CouleurCarte);
 
     private EtatEnregistre? _enregistre;
 
@@ -70,6 +83,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     // ---------- Champs ----------
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApercuEcole))]
     public partial string NomEtablissement { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -125,6 +139,131 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     partial void OnFonctionSignataireChanged(string value) => SurSaisie(nameof(FonctionSignataire));
 
+    // ---------- Pays (lecture seule) ----------
+
+    /// <summary>Nom du pays de l'établissement, fixé par GénieSchool à la création (copie de la fiche du référentiel).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PaysLibelle), nameof(APaysAvecRegions), nameof(AideRegion))]
+    public partial string? NomPays { get; set; }
+
+    /// <summary>Régions du pays, proposées dans le champ « Région ».</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(APaysAvecRegions), nameof(AideRegion))]
+    public partial IReadOnlyList<string> RegionsPays { get; set; } = [];
+
+    /// <summary>Couleurs du drapeau (« #RRGGBB »), pour le filet de l'aperçu.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ADrapeau))]
+    public partial IReadOnlyList<string> CouleursDrapeau { get; set; } = [];
+
+    public bool ADrapeau => CouleursDrapeau.Count > 0;
+
+    private string? _libelleDirectionRegionale;
+
+    public string PaysLibelle => string.IsNullOrWhiteSpace(NomPays) ? "Non renseigné" : NomPays;
+
+    public bool APaysAvecRegions => RegionsPays.Count > 0;
+
+    public string AideRegion => APaysAvecRegions
+        ? $"Suggestions : les {RegionsPays.Count} régions du pays ({PaysLibelle}) ; une autre valeur reste possible. Elle complète la direction régionale des documents."
+        : "Elle complète la direction régionale des documents.";
+
+    // ---------- Mentions officielles (en-tête des documents) ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApercuIntitule))]
+    public partial string IntituleEtat { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? IntituleEtatErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string DeviseNationale { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? DeviseNationaleErreur { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApercuMinistere))]
+    public partial string MinistereGeneral { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? MinistereGeneralErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string MinistereProfessionnel { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? MinistereProfessionnelErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string DirectionRegionale { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? DirectionRegionaleErreur { get; set; }
+
+    partial void OnIntituleEtatChanged(string value) => SurSaisie(nameof(IntituleEtat));
+
+    partial void OnDeviseNationaleChanged(string value) => SurSaisie(nameof(DeviseNationale));
+
+    partial void OnMinistereGeneralChanged(string value) => SurSaisie(nameof(MinistereGeneral));
+
+    partial void OnMinistereProfessionnelChanged(string value) => SurSaisie(nameof(MinistereProfessionnel));
+
+    partial void OnDirectionRegionaleChanged(string value) => SurSaisie(nameof(DirectionRegionale));
+
+    // ---------- Couleur de la carte scolaire (RAPPORT.md §127.6-B) ----------
+
+    /// <summary>La teinte d'accent de la carte scolaire : l'une des six, dont le contraste avec le blanc est vérifié (pas de nuancier libre).
+    /// Enregistrée avec le reste de l'identité.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChoixTeintes), nameof(TeinteCarteLibelle))]
+    public partial string CouleurCarte { get; set; } = CouleursCarteScolaire.Vert;
+
+    public IReadOnlyList<ChoixTeinteCarte> ChoixTeintes =>
+        TeintesCarteScolaire.Toutes.Select(t => new ChoixTeinteCarte(t.Code, t.Libelle, t.Couleur, t.Code == CouleurCarte)).ToList();
+
+    public string TeinteCarteLibelle => TeintesCarteScolaire.Depuis(CouleurCarte).Libelle;
+
+    partial void OnCouleurCarteChanged(string value) => SurSaisie(nameof(CouleurCarte));
+
+    [RelayCommand]
+    private void ChoisirTeinte(string? code)
+    {
+        if (!EstFormulaireModifiable || CouleursCarteScolaire.Reconnaitre(code) is not { } reconnue)
+        {
+            return;
+        }
+
+        CouleurCarte = reconnue;
+    }
+
+    /// <summary>La direction régionale proposée suit la région, tant que l'école ne l'a pas personnalisée (vide, ou encore égale
+    /// à la proposition faite pour l'ancienne région).</summary>
+    partial void OnRegionChanged(string oldValue, string newValue)
+    {
+        if (_application)
+        {
+            return;
+        }
+
+        var ancienneProposition = Etablissement.ProposerDirectionRegionale(_libelleDirectionRegionale, RegionRetenue(oldValue)) ?? string.Empty;
+        if (DirectionRegionale.Trim().Length == 0 || DirectionRegionale.Trim() == ancienneProposition)
+        {
+            DirectionRegionale = Etablissement.ProposerDirectionRegionale(_libelleDirectionRegionale, RegionRetenue(newValue)) ?? string.Empty;
+        }
+    }
+
+    // ---------- Aperçu de l'en-tête ----------
+
+    public string ApercuIntitule => string.IsNullOrWhiteSpace(IntituleEtat)
+        ? "INTITULÉ DE L'ÉTAT"
+        : IntituleEtat.Trim().ToUpper(CultureInfo.GetCultureInfo("fr-FR"));
+
+    public string ApercuMinistere => string.IsNullOrWhiteSpace(MinistereGeneral) ? "Ministère de tutelle" : MinistereGeneral.Trim();
+
+    public string ApercuEcole => string.IsNullOrWhiteSpace(NomEtablissement) ? "Nom de l'établissement" : NomEtablissement.Trim();
+
     // ---------- Chargement ----------
 
     [ObservableProperty]
@@ -165,6 +304,12 @@ public partial class ParametresGeneralViewModel : ViewModelBase
             _application = true;
             try
             {
+                NomPays = etablissement.NomPays;
+                RegionsPays = etablissement.RegionsPays ?? [];
+                CouleursDrapeau = (etablissement.CouleursDrapeau ?? string.Empty)
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                _libelleDirectionRegionale = etablissement.LibelleDirectionRegionalePays;
+
                 NomEtablissement = etablissement.Nom;
                 Ville = etablissement.Ville ?? string.Empty;
                 Region = etablissement.Region ?? string.Empty;
@@ -173,6 +318,12 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 Signataire = etablissement.NomSignataire ?? string.Empty;
                 FonctionSignataire = etablissement.FonctionSignataire ?? string.Empty;
                 LogoUrl = etablissement.LogoUrl;
+                IntituleEtat = etablissement.IntituleEtat ?? string.Empty;
+                DeviseNationale = etablissement.DeviseNationale ?? string.Empty;
+                MinistereGeneral = etablissement.MinistereGeneral ?? string.Empty;
+                MinistereProfessionnel = etablissement.MinistereProfessionnel ?? string.Empty;
+                DirectionRegionale = etablissement.DirectionRegionale ?? string.Empty;
+                CouleurCarte = TeintesCarteScolaire.Depuis(etablissement.CouleurCarte).Code;
                 EffacerErreursChamps();
             }
             finally
@@ -220,7 +371,8 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     private EtatEnregistre InstantaneCourant() => new(
         NomEtablissement.Trim(), Ville.Trim(), Region.Trim(), Telephone.Trim(), Email.Trim(),
-        Signataire.Trim(), FonctionSignataire.Trim(), LogoUrl);
+        Signataire.Trim(), FonctionSignataire.Trim(), LogoUrl, IntituleEtat.Trim(), DeviseNationale.Trim(), MinistereGeneral.Trim(),
+        MinistereProfessionnel.Trim(), DirectionRegionale.Trim(), CouleurCarte);
 
     private void RecalculerEtat()
     {
@@ -250,9 +402,23 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     {
         NomEtablissementErreur = VilleErreur = RegionErreur = TelephoneErreur = EmailErreur = null;
         SignataireErreur = FonctionSignataireErreur = null;
+        IntituleEtatErreur = DeviseNationaleErreur = MinistereGeneralErreur = MinistereProfessionnelErreur = DirectionRegionaleErreur = null;
     }
 
     // ---------- Validation ----------
+
+    /// <summary>La région saisie, rognée, avec l'orthographe de la liste du pays quand elle y figure (la liste n'est qu'une
+    /// suggestion, RAPPORT.md §127.10) ; null si elle est vide.</summary>
+    private string? RegionRetenue(string? region)
+    {
+        var saisie = (region ?? string.Empty).Trim();
+        if (saisie.Length == 0)
+        {
+            return null;
+        }
+
+        return RegionsPays.FirstOrDefault(r => string.Equals(r, saisie, StringComparison.CurrentCultureIgnoreCase)) ?? saisie;
+    }
 
     /// <summary>Valide UN champ avec un message qui lui est propre.</summary>
     private void ValiderChamp(string champ)
@@ -291,6 +457,29 @@ public partial class ParametresGeneralViewModel : ViewModelBase
             case nameof(FonctionSignataire):
                 FonctionSignataireErreur = FonctionSignataire.Trim().Length > LongueurFonction ? $"La fonction du signataire ne peut pas dépasser {LongueurFonction} caractères." : null;
                 break;
+            case nameof(IntituleEtat):
+                IntituleEtatErreur = string.IsNullOrWhiteSpace(IntituleEtat)
+                    ? "L'intitulé de l'État est obligatoire (ex. « République du Niger ») : il ouvre l'en-tête des documents officiels."
+                    : IntituleEtat.Trim().Length > Pays.LongueurIntituleEtat
+                        ? $"L'intitulé de l'État ne peut pas dépasser {Pays.LongueurIntituleEtat} caractères."
+                        : null;
+                break;
+            case nameof(DeviseNationale):
+                DeviseNationaleErreur = DeviseNationale.Trim().Length > Pays.LongueurDeviseNationale
+                    ? $"La devise nationale ne peut pas dépasser {Pays.LongueurDeviseNationale} caractères." : null;
+                break;
+            case nameof(MinistereGeneral):
+                MinistereGeneralErreur = MinistereGeneral.Trim().Length > Pays.LongueurMinistere
+                    ? $"Le ministère de l'enseignement général ne peut pas dépasser {Pays.LongueurMinistere} caractères." : null;
+                break;
+            case nameof(MinistereProfessionnel):
+                MinistereProfessionnelErreur = MinistereProfessionnel.Trim().Length > Pays.LongueurMinistere
+                    ? $"Le ministère de l'enseignement professionnel ne peut pas dépasser {Pays.LongueurMinistere} caractères." : null;
+                break;
+            case nameof(DirectionRegionale):
+                DirectionRegionaleErreur = DirectionRegionale.Trim().Length > Etablissement.LongueurDirectionRegionale
+                    ? $"La direction régionale ne peut pas dépasser {Etablissement.LongueurDirectionRegionale} caractères." : null;
+                break;
         }
     }
 
@@ -300,14 +489,17 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         foreach (var champ in new[]
         {
             nameof(NomEtablissement), nameof(Ville), nameof(Region), nameof(Telephone), nameof(Email),
-            nameof(Signataire), nameof(FonctionSignataire),
+            nameof(Signataire), nameof(FonctionSignataire), nameof(IntituleEtat), nameof(DeviseNationale),
+            nameof(MinistereGeneral), nameof(MinistereProfessionnel), nameof(DirectionRegionale),
         })
         {
             ValiderChamp(champ);
         }
 
         return NomEtablissementErreur is null && VilleErreur is null && RegionErreur is null && TelephoneErreur is null
-            && EmailErreur is null && SignataireErreur is null && FonctionSignataireErreur is null;
+            && EmailErreur is null && SignataireErreur is null && FonctionSignataireErreur is null && IntituleEtatErreur is null
+            && DeviseNationaleErreur is null && MinistereGeneralErreur is null && MinistereProfessionnelErreur is null
+            && DirectionRegionaleErreur is null;
     }
 
     // ---------- Enregistrer / Annuler ----------
@@ -356,11 +548,24 @@ public partial class ParametresGeneralViewModel : ViewModelBase
             // être définie depuis le chargement de l'écran).
             var courant = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
 
-            var instantane = InstantaneCourant();
+            var instantane = InstantaneCourant() with { Region = RegionRetenue(Region) ?? string.Empty };
             await _serviceEtablissement.ModifierIdentiteAsync(new ModifierIdentiteEtablissementApiRequest(
                 instantane.Nom, ValeurOuNull(instantane.Ville), ValeurOuNull(instantane.Region), ValeurOuNull(instantane.Telephone),
                 ValeurOuNull(instantane.Email), instantane.Logo, ValeurOuNull(instantane.Signataire), ValeurOuNull(instantane.Fonction),
-                courant.NumeroAgrement), CancellationToken.None);
+                courant.NumeroAgrement,
+                new MentionsOfficiellesApi(instantane.IntituleEtat, ValeurOuNull(instantane.DeviseNationale),
+                    ValeurOuNull(instantane.MinistereGeneral), ValeurOuNull(instantane.MinistereProfessionnel),
+                    ValeurOuNull(instantane.DirectionRegionale)), instantane.CouleurCarte), CancellationToken.None);
+
+            _application = true;
+            try
+            {
+                Region = instantane.Region;
+            }
+            finally
+            {
+                _application = false;
+            }
 
             _enregistre = instantane;
             NomEtablissementEnregistre = instantane.Nom;
@@ -407,6 +612,12 @@ public partial class ParametresGeneralViewModel : ViewModelBase
             Signataire = etat.Signataire;
             FonctionSignataire = etat.Fonction;
             LogoUrl = etat.Logo;
+            IntituleEtat = etat.IntituleEtat;
+            DeviseNationale = etat.DeviseNationale;
+            MinistereGeneral = etat.MinistereGeneral;
+            MinistereProfessionnel = etat.MinistereProfessionnel;
+            DirectionRegionale = etat.DirectionRegionale;
+            CouleurCarte = etat.CouleurCarte;
             ErreurLogo = null;
             EffacerErreursChamps();
         }

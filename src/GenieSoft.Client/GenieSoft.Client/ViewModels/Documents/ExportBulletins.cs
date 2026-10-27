@@ -11,6 +11,12 @@ public enum FormatExportBulletin
 
     /// <summary>La même page refaite en tableaux Word (.docx) : modifiable avant l'impression.</summary>
     Word,
+
+    /// <summary>La page en image PNG à 300 ppp (carte scolaire, RAPPORT.md §127.6-G) : pour une imprimante à cartes ou un document.</summary>
+    Image,
+
+    /// <summary>Plusieurs images PNG à 300 ppp dans une archive ZIP (cartes d'une classe, RAPPORT.md §127.6-G, lot 3).</summary>
+    Archive,
 }
 
 /// <summary>Un export prêt à écrire (RAPPORT.md §117) : les pages A4 (une par élève), le nom de fichier proposé, le titre rangé

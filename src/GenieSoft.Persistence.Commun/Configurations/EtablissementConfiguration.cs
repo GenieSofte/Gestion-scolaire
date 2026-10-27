@@ -1,4 +1,5 @@
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -6,6 +7,12 @@ namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etablissement>
 {
+    /// <summary>Trois couleurs « #RRGGBB » et leurs deux séparateurs : 23 caractères.</summary>
+    public const int LongueurCouleurs = 30;
+
+    /// <summary>60 régions de 100 caractères au plus, une par ligne.</summary>
+    public const int LongueurRegions = Pays.NombreRegionsMax * (Pays.LongueurRegion + 1);
+
     public void Configure(EntityTypeBuilder<Etablissement> builder)
     {
         builder.ToTable("etablissement");
@@ -33,6 +40,22 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.EstSuspendu).HasColumnName("est_suspendu").IsRequired().HasDefaultValue(false);
         builder.Property(e => e.MotifSuspension).HasColumnName("motif_suspension").HasMaxLength(500);
         builder.Property(e => e.DateSuspension).HasColumnName("date_suspension");
+        builder.Property(e => e.NomPays).HasColumnName("nom_pays").HasMaxLength(Pays.LongueurNom);
+        builder.Property(e => e.CouleursDrapeau).HasColumnName("couleurs_drapeau").HasMaxLength(LongueurCouleurs);
+        builder.Property(e => e.RegionsPays).HasColumnName("regions_pays").HasMaxLength(LongueurRegions);
+        builder.Property(e => e.LibelleDirectionRegionalePays).HasColumnName("libelle_direction_regionale_pays")
+            .HasMaxLength(Pays.LongueurLibelleDirectionRegionale);
+        builder.Property(e => e.IntituleEtat).HasColumnName("intitule_etat").HasMaxLength(Pays.LongueurIntituleEtat);
+        builder.Property(e => e.DeviseNationale).HasColumnName("devise_nationale").HasMaxLength(Pays.LongueurDeviseNationale);
+        builder.Property(e => e.MinistereGeneral).HasColumnName("ministere_general").HasMaxLength(Pays.LongueurMinistere);
+        builder.Property(e => e.MinistereProfessionnel).HasColumnName("ministere_professionnel").HasMaxLength(Pays.LongueurMinistere);
+        builder.Property(e => e.DirectionRegionale).HasColumnName("direction_regionale").HasMaxLength(Etablissement.LongueurDirectionRegionale);
+        // Teinte de la carte scolaire (RAPPORT.md §127.6-B, lot 2) : vert pour les établissements existants.
+        builder.Property(e => e.CouleurCarte).HasColumnName("couleur_carte").HasMaxLength(CouleursCarteScolaire.LongueurMax)
+            .HasDefaultValue(CouleursCarteScolaire.ParDefaut).IsRequired();
+        // Signature et cachet numériques sur les cartes, ou zone vide à signer à la main (RAPPORT.md §127.5, lot 4) : zone vide par défaut.
+        builder.Property(e => e.SignatureNumeriqueCarte).HasColumnName("signature_numerique_carte").HasDefaultValue(false).IsRequired();
+        builder.Property(e => e.CleVerificationCarte).HasColumnName("cle_verification_carte").HasMaxLength(64);
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

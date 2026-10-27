@@ -16,6 +16,8 @@
         <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
 
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <!-- QR de vérification de la carte scolaire (RAPPORT.md §127.6-G, lot 6) : même version que le dashboard de contrôle. -->
+        <PackageVersion Include="QRCoder" Version="1.6.0" />
 
         <!-- Conteneur DI côté client (RAPPORT.md §10.2) : version alignée sur
              net10.0 (TFM de GenieSoft.Client, et de tout le reste de la

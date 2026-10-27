@@ -41,6 +41,10 @@ public static class LibellesAudit
             ["convocation"] = ("Convocation", VarianteBadgeAudit.Info),
             ["enregistrement_resultat"] = ("Résultat enregistré", VarianteBadgeAudit.Success),
             ["ajout_candidats"] = ("Candidats ajoutés", VarianteBadgeAudit.Info),
+            ["reimpression"] = ("Carte réimprimée", VarianteBadgeAudit.Info),
+            ["depot_visuel_officiel"] = ("Signature ou cachet déposé", VarianteBadgeAudit.Warn),
+            ["remplacement_visuel_officiel"] = ("Signature ou cachet remplacé", VarianteBadgeAudit.Warn),
+            ["retrait_visuel_officiel"] = ("Signature ou cachet retiré", VarianteBadgeAudit.Warn),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =
@@ -82,6 +86,8 @@ public static class LibellesAudit
             ["Recu"] = "Reçu",
             ["Depense"] = "Dépense",
             ["Eleve"] = "Élève",
+            ["CarteScolaire"] = "Carte scolaire",
+            ["VisuelOfficiel"] = "Signature ou cachet",
             ["Enseignant"] = "Enseignant",
             ["Evaluation"] = "Évaluation",
             ["CreneauEdt"] = "Créneau d'emploi du temps",
@@ -126,6 +132,9 @@ public static class LibellesAudit
             ["Evaluation"] = "Évaluation",
             ["Bareme"] = "Barème",
             ["Coefficient"] = "Coefficient",
+            ["Numero"] = "Numéro",
+            ["Image"] = "Image",
+            ["Empreinte"] = "Empreinte",
         };
 
     private static readonly IReadOnlyDictionary<string, string> Cycles =

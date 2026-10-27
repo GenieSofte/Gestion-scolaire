@@ -1,0 +1,61 @@
+@page
+@model DashboardControle.Web.Pages.PaysModel
+<div class="entete-page">
+    <div>
+        <h1>Pays</h1>
+        <p class="sous-titre-page">L'en-tête officiel des documents de chaque école vient de la fiche de son pays.</p>
+    </div>
+    <a class="bouton-primaire" asp-page="FichePays">+ Nouveau pays</a>
+</div>
+@if (Model.MessageSucces is not null)
+{
+    <p class="message-succes" role="status">@Model.MessageSucces</p>
+}
+@if (Model.MessageErreur is not null)
+{
+    <p class="message-erreur" role="alert">@Model.MessageErreur</p>
+}
+<div class="carte">
+    @if (Model.Pays.Count == 0 && Model.MessageErreur is null)
+    {
+        <p class="carte-vide">Aucun pays dans le référentiel pour l'instant.</p>
+    }
+    else if (Model.Pays.Count > 0)
+    {
+        <div class="tableau-defilant">
+            <table class="tableau-donnees">
+                <thead>
+                    <tr><th>Drapeau</th><th>Code</th><th>Pays</th><th>Intitulé de l'État</th><th>Régions</th><th>Établissements</th><th></th></tr>
+                </thead>
+                <tbody>
+                @foreach (var pays in Model.Pays)
+                {
+                    <tr>
+                        <td>
+                            @if (pays.Couleurs.Count > 0)
+                            {
+                                <span class="drapeau" aria-hidden="true">
+                                    @foreach (var couleur in pays.Couleurs)
+                                    {
+                                        <span style="background:@couleur"></span>
+                                    }
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="texte-attenue">—</span>
+                            }
+                        </td>
+                        <td><span class="badge badge-neutre">@pays.Code</span></td>
+                        <td>@pays.Nom</td>
+                        <td>@pays.IntituleEtat</td>
+                        <td class="cellule-nombre">@pays.Regions.Count</td>
+                        <td class="cellule-nombre">@pays.NombreEtablissements</td>
+                        <td><a asp-page="FichePays" asp-route-code="@pays.Code">Modifier →</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
