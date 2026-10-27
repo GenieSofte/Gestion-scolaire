@@ -675,6 +675,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-27** (`3ce63d9`) — **anomalies de synchronisation** (signalées par Sidikou : photoeleve/cartescolaire « non supportée »,
+  acceptations « chacun ne peut enregistrer que sa propre… »). `ServiceSynchronisationArrierePlan` ne synchronise plus si le jeton
+  gardé n'est pas celui de la personne connectée (cas d'une connexion hors ligne après un autre compte) ; `ServiceDeconnexion`
+  efface ce jeton ; changement de mot de passe : jeton gardé mis à jour. `MoteurSynchronisation.SynchroniserAsync` a un paramètre
+  optionnel `utilisateurConnecte`. Nouveau `Contracts/Synchronisation/MotifsRejetSynchronisation` : ces deux motifs ne mettent
+  plus en quarantaine, et les lignes déjà bloquées pour eux repartent. **Aucun fichier UI touché.** « Non supportée » = l'Api en
+  ligne est plus ancienne que ton lot carte scolaire : redéployer l'Api.
+
 - **2026-10-27** (`9300aa6`) — **dashboard, fiche pays retouchée** (demandé par Sidikou) : exemples préfixés « ex. » et pâles,
   sélecteur de couleur, aperçu mis à jour pendant la saisie (script en bas de `FichePays.cshtml`, `@section Scripts`), barre
   d'actions collante. `_Layout.cshtml` rend maintenant `@await RenderSectionAsync("Scripts", required: false)`. Aucun changement

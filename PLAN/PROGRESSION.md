@@ -558,3 +558,12 @@ Signalé par l'utilisateur : des boutons « Retour » sans effet ou menant à un
 - **Documents des élèves, justificatifs de dépenses, documents générés** : aucun fichier stocké (liste de pièces fournies, référence en texte, documents recalculés). Si l'on joint un jour de vrais scans : stockage objet privé (Supabase Storage), pas la base.
 - **Documents d'enseignant** : dans la base du serveur uniquement ; ✅ format et nom revérifiés par le serveur (commit `55351dc`).
 
+## Anomalies de synchronisation — ✅ Corrigé (2026-10-27, commit `3ce63d9`)
+
+Signalé : photos et cartes « table non supportée », acceptations des conditions « chacun ne peut enregistrer que sa propre acceptation ».
+
+- **Table non supportée** : l'Api en ligne est plus ancienne que le poste (lot carte scolaire non redéployé). Le poste ne met plus ces lignes en quarantaine : elles attendent, et partent dès que l'Api est redéployée. Celles déjà bloquées repartent seules.
+- **Acceptation d'une autre personne** : une connexion hors ligne ne renouvelait pas le jeton gardé, et la déconnexion ne l'effaçait pas. La synchro envoyait donc les changements d'une personne avec le jeton d'une autre. Désormais la synchro attend une connexion en ligne de la bonne personne, la déconnexion efface le jeton, et une acceptation attend son titulaire.
+- **Même famille** : après un changement de mot de passe, la synchro gardait l'ancien jeton (révoqué) ; corrigé.
+- **Reste** : une ligne de l'outbox ne garde pas son auteur ; les changements laissés par une personne partie sans synchroniser partent avec le jeton de la suivante (et ses droits).
+
