@@ -17,7 +17,7 @@ namespace GenieSoft.Client.ViewModels.Auth;
 /// déclenche PAS de connexion automatique ni de redirection : ce poste est
 /// configuré pour un seul établissement fixe, chargé une seule fois au
 /// démarrage (voir ConfigurationClient) — l'établissement tout juste créé ne
-/// peut donc être utilisable qu'après avoir réécrit "client.settings.json"
+/// peut donc être utilisable qu'après avoir écrit le rattachement du poste (ConfigurationClient)
 /// et redémarré l'application. Le pays vient du référentiel (RAPPORT.md §127.10),
 /// lu avec la même clé que l'amorçage : aucun pays n'est écrit en dur, et
 /// aucun n'est présélectionné quand il y en a plusieurs, car il fixe les
@@ -187,7 +187,7 @@ public partial class AmorcageViewModel : ViewModelBase
                 new AmorcerEtablissementApiRequest(pays.Code, NomEtablissement, secteur, NomUtilisateurAdmin, MotDePasseAdmin, NomCompletAdmin),
                 CancellationToken.None);
 
-            ConfigurationClient.EcrireEtablissementId(resultat.EtablissementId);
+            ConfigurationClient.EnregistrerRattachement(GenieSoft.Client.Data.DossierDonneesLocal.Resoudre(), resultat.EtablissementId);
             MessageSucces = $"Établissement « {NomEtablissement} » ({pays.Nom}) créé. Redémarrez l'application pour vous connecter.";
         }
         catch (AmorcageEchoueException ex)

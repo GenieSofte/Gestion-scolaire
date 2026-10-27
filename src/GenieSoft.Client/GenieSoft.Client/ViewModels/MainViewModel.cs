@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
+using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
@@ -71,6 +72,7 @@ public partial class MainViewModel : ViewModelBase
         new("Connexion", () => new ConnexionView()),
         new("Provisionner un établissement", () => new AmorcageView()),
         new("Mot de passe oublié", () => new MotDePasseOublieView()),
+        new("Rattachement du poste", () => new RattachementPosteView()),
         new("Première connexion", () => new PremiereConnexionView()),
         new("Conditions d'utilisation", () => new ConditionsUtilisationView()),
         new("Coquille (démo)", () => new ShellDemoView()),
@@ -292,6 +294,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>MotDePasseOublieViewModel actuellement affiché, ou null — même cycle de vie que <see cref="_connexionAbonnee"/>.</summary>
     private MotDePasseOublieViewModel? _motDePasseOublieAbonne;
+    private RattachementPosteViewModel? _rattachementAbonne;
 
     /// <summary>Contenu actuellement affiché (le DataContext de AppShell.Content)
     /// qui expose <see cref="IDemandeNavigation"/>, ou null sinon — même
@@ -406,11 +409,26 @@ public partial class MainViewModel : ViewModelBase
 
         // Démarrage toujours sur Connexion (jamais Ecrans[0]/Galerie de
         // tokens) — en Debug comme en Release : c'est le seul point d'entrée
-        // réel de l'appli.
-        EcranSelectionne = TrouverEcran("Connexion");
+        // réel de l'appli. Seule exception (2026-10-28) : un poste tout juste
+        // installé, pas encore rattaché à son école, commence par le rattachement.
+        EcranSelectionne = TrouverEcran(PosteEstRattache() ? "Connexion" : "Rattachement du poste");
     }
 
     private EntreeEcran TrouverEcran(string nom) => Ecrans.First(e => e.Nom == nom);
+
+    /// <summary>Vrai si le poste connaît son école. Une configuration illisible garde l'ancien comportement (écran de connexion, qui dit
+    /// lui-même ce qui manque) plutôt que d'envoyer vers le rattachement un poste dont l'adresse du serveur est inconnue.</summary>
+    private static bool PosteEstRattache()
+    {
+        try
+        {
+            return ConfigurationClient.Actuelle.EstRattache;
+        }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException)
+        {
+            return true;
+        }
+    }
 
     partial void OnEcranSelectionneChanged(EntreeEcran? value)
     {
@@ -483,6 +501,18 @@ public partial class MainViewModel : ViewModelBase
         if (_motDePasseOublieAbonne is not null)
         {
             _motDePasseOublieAbonne.RetourConnexionDemande += SurRetourConnexionDemande;
+        }
+
+        if (_rattachementAbonne is not null)
+        {
+            _rattachementAbonne.PosteRattache -= SurRetourConnexionDemande;
+        }
+
+        _rattachementAbonne = (value as RattachementPosteView)?.DataContext as RattachementPosteViewModel;
+
+        if (_rattachementAbonne is not null)
+        {
+            _rattachementAbonne.PosteRattache += SurRetourConnexionDemande;
         }
 
         if (_premiereConnexionAbonnee is not null)

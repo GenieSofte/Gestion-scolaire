@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             x:Class="GenieSoft.Client.Views.Auth.RattachementPosteView"
+             x:DataType="vm:RattachementPosteViewModel">
+  <!-- Premier lancement d'un poste installé (2026-10-28) : rattachement à son école par le code affiché au tableau de bord GénieSoft.
+       Même écrin que MotDePasseOublieView, sans carte d'établissement (le poste n'en a pas encore) ; sous 760 px, le panneau de marque
+       s'efface (voir le code-behind). -->
+  <UserControl.DataContext>
+    <vm:RattachementPosteViewModel />
+  </UserControl.DataContext>
+
+  <Grid x:Name="Ecrin" ColumnDefinitions="5*,7*" TextElement.FontFamily="{DynamicResource FontUi}">
+
+    <Border x:Name="PanneauMarque" Grid.Column="0"
+            ClipToBounds="True"
+            Background="{DynamicResource AuthBrandBgBrush}"
+            TextElement.Foreground="{DynamicResource AuthBrandFgBrush}">
+      <Grid RowDefinitions="Auto,*">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space8,Space8" />
+        </Grid.Margin>
+
+        <controls:MarqueGenieSchool Grid.RowSpan="2" Variante="Inversee" Taille="400" Opacity="0.07"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-150,-160,0"
+                                    AutomationProperties.AccessibilityView="Raw" />
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <controls:MarqueGenieSchool Variante="Inversee" Taille="44" />
+          <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="Le registre de l'établissement,&#x0a;toujours à jour — même sans réseau."
+                   FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}"
+                   FontWeight="{DynamicResource WeightMedium}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1" Background="{DynamicResource PaperBrush}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{DynamicResource FormW}" Spacing="{DynamicResource Space6}"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space6,Space8" />
+          </StackPanel.Margin>
+
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Rattacher ce poste à votre école" TextWrapping="Wrap" />
+            <TextBlock Classes="small" TextWrapping="Wrap"
+                       Text="À faire une seule fois, au premier lancement. Le code de votre école vous a été communiqué par GénieSoft." />
+          </StackPanel>
+
+          <!-- Étape 1 : le code -->
+          <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding !EstEcoleTrouvee}">
+            <controls:Field Label="Code de l'école" Error="{Binding CodeErreur}"
+                            Help="8 caractères ; le tiret et les espaces sont facultatifs." IsRequired="True">
+              <Grid>
+                <TextBox Text="{Binding Code}" PlaceholderText="K7PM-4XQ2" MaxLength="12">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space8,Space3" />
+                  </TextBox.Padding>
+                </TextBox>
+                <controls:Icon Data="{DynamicResource IconKey}" Foreground="{DynamicResource InkFaintBrush}"
+                               IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <controls:Icon.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space3" />
+                  </controls:Icon.Margin>
+                </controls:Icon>
+              </Grid>
+            </controls:Field>
+
+            <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}"
+                             Text="{Binding MessageErreur}"
+                             IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Button Classes="primary" Content="Rechercher l'école" Command="{Binding RechercherCommand}"
+                    Classes.loading="{Binding EstEnCours}" IsEnabled="{Binding !EstEnCours}" IsDefault="True"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          </StackPanel>
+
+          <!-- Étape 2 : confirmer l'école trouvée -->
+          <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEcoleTrouvee}">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                         ConverterParameter="Space4,Space4" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <TextBlock Classes="xs" Foreground="{DynamicResource InkMutedBrush}" Text="École trouvée" />
+                <TextBlock Text="{Binding DescriptionEcole}" FontSize="{DynamicResource TextLg}"
+                           FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="small" TextWrapping="Wrap"
+                       Text="Ce poste travaillera pour cette école uniquement. Vérifiez le nom avant de confirmer." />
+
+            <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}"
+                             Text="{Binding MessageErreur}"
+                             IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Button Classes="primary" Content="Oui, c'est mon école" Command="{Binding ConfirmerCommand}" IsDefault="True"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <Button Classes="ghost sm" Content="Ce n'est pas mon école — saisir un autre code" Command="{Binding ChangerDeCodeCommand}"
+                    HorizontalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Icon Data="{DynamicResource IconWifiOff}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}" />
+            <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
+                       Text="Cette étape nécessite une connexion Internet." />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

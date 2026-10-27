@@ -1,26 +1,29 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using GenieSoft.Client.Data;
 
 namespace GenieSoft.Client.Configuration;
 
 /// <summary>
-/// Préférences propres à ce poste, lues/écrites depuis "preferences.json" à
-/// côté de l'exécutable — distinct de <see cref="ConfigurationClient"/>
-/// ("client.settings.json"), dont le modèle est "fixé une fois à
-/// l'installation, jamais rechargé" : ces préférences-ci sont au contraire
-/// destinées à changer librement pendant la vie du poste (ex. le thème,
-/// 2026-09-21). Contrairement à ConfigurationClient, l'absence du fichier
-/// n'est jamais une erreur : <see cref="Charger"/> retombe silencieusement
-/// sur les valeurs par défaut (premier lancement du poste).
+/// Préférences propres à ce poste (ex. le thème, 2026-09-21), dans "preferences.json" — distinct de <see cref="ConfigurationClient"/>, dont
+/// l'école est "fixée une fois" : celles-ci changent librement pendant la vie du poste. L'absence du fichier n'est jamais une erreur :
+/// <see cref="Charger()"/> retombe silencieusement sur les valeurs par défaut (premier lancement du poste).
+///
+/// Depuis la préparation de l'installateur (2026-10-28), le fichier vit dans le dossier de données (celui de la base), le dossier du
+/// programme n'étant plus inscriptible une fois installé ; un ancien fichier laissé à côté du programme est encore lu.
 /// </summary>
 public sealed record PreferencesLocales(string Theme = "system")
 {
     private const string NomFichier = "preferences.json";
 
-    public static PreferencesLocales Charger()
+    public static PreferencesLocales Charger() => Charger(AppContext.BaseDirectory, DossierDonneesLocal.Resoudre());
+
+    public static PreferencesLocales Charger(string dossierProgramme, string dossierDonnees)
     {
-        var chemin = Path.Combine(AppContext.BaseDirectory, NomFichier);
+        var chemin = Path.Combine(dossierDonnees, NomFichier);
+        if (!File.Exists(chemin))
+            chemin = Path.Combine(dossierProgramme, NomFichier);
         if (!File.Exists(chemin))
             return new PreferencesLocales();
 
@@ -36,9 +39,11 @@ public sealed record PreferencesLocales(string Theme = "system")
         }
     }
 
-    public void Enregistrer()
+    public void Enregistrer() => Enregistrer(DossierDonneesLocal.Resoudre());
+
+    public void Enregistrer(string dossierDonnees)
     {
-        var chemin = Path.Combine(AppContext.BaseDirectory, NomFichier);
+        var chemin = Path.Combine(dossierDonnees, NomFichier);
         File.WriteAllText(chemin, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
     }
 }
