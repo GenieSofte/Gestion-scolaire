@@ -10,7 +10,12 @@ public sealed record EtablissementLecture(
     int NombreTotal,
     bool EstSuspendu,
     string? MotifSuspension,
-    DateTime? DateSuspension);
+    DateTime? DateSuspension,
+    string? CodeRattachement = null)
+{
+    /// <summary>« K7PM-4XQ2 », tel qu'on le dicte à qui installe les postes (même présentation que ReglesCodeRattachement côté GénieSoft).</summary>
+    public string? CodeRattachementAffiche => CodeRattachement is { Length: 8 } code ? $"{code[..4]}-{code[4..]}" : CodeRattachement;
+}
 
 public sealed record AppareilLecture(
     Guid AppareilId,
@@ -130,9 +135,10 @@ public sealed class ServiceLectureDashboard : ILectureAdministrateurs
         await using var commande = new NpgsqlCommand(
             "SELECT e.etablissement_id, e.nom, e.actif, " +
             "COALESCE(n.nombre_actifs, 0), COALESCE(n.nombre_total, 0), " +
-            "e.est_suspendu, e.motif_suspension, e.date_suspension " +
+            "e.est_suspendu, e.motif_suspension, e.date_suspension, c.code " +
             "FROM etablissement e " +
             "LEFT JOIN dashboard_nombre_eleves n ON n.etablissement_id = e.etablissement_id " +
+            "LEFT JOIN code_rattachement_etablissement c ON c.etablissement_id = e.etablissement_id " +
             "WHERE e.etablissement_id = @id AND NOT e.est_supprime",
             connexion);
         commande.Parameters.AddWithValue("id", etablissementId);
@@ -146,7 +152,8 @@ public sealed class ServiceLectureDashboard : ILectureAdministrateurs
             lecteur.GetInt32(3), lecteur.GetInt32(4),
             lecteur.GetBoolean(5),
             lecteur.IsDBNull(6) ? null : lecteur.GetString(6),
-            lecteur.IsDBNull(7) ? null : lecteur.GetDateTime(7));
+            lecteur.IsDBNull(7) ? null : lecteur.GetDateTime(7),
+            lecteur.IsDBNull(8) ? null : lecteur.GetString(8));
     }
 
     public async Task<IReadOnlyList<AppareilLecture>> ObtenirAppareilsAsync(Guid etablissementId, CancellationToken ct)

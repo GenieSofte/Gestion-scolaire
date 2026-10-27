@@ -50,6 +50,9 @@ public sealed class NouvelEtablissementModel : PageModel
     public Guid? EtablissementIdCree { get; set; }
     public string? NomEtablissementCree { get; set; }
 
+    /// <summary>« K7PM-4XQ2 » : à transmettre à qui installe les postes de l'école (premier lancement de GénieSchool).</summary>
+    public string? CodeRattachementCree { get; set; }
+
     public async Task OnGetAsync(CancellationToken ct)
     {
         await ChargerPaysAsync(ct);
@@ -80,6 +83,7 @@ public sealed class NouvelEtablissementModel : PageModel
                 ct);
             EtablissementIdCree = resultat.EtablissementId;
             NomEtablissementCree = NomEtablissement;
+            CodeRattachementCree = resultat.CodeRattachement is { Length: 8 } code ? $"{code[..4]}-{code[4..]}" : resultat.CodeRattachement;
         }
         catch (HttpRequestException ex)
         {

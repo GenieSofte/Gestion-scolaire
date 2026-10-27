@@ -49,6 +49,26 @@ public class ServiceLectureDashboardTests
         Assert.Equal(1, resultat.NombreTotal);
     }
 
+    /// <summary>Le code que la fiche de l'école affiche pour rattacher ses postes (2026-10-28), lu avec le seul rôle en lecture du tableau de bord.</summary>
+    [Fact]
+    public async Task ObtenirEtablissementAsync_rend_le_code_de_rattachement_des_postes()
+    {
+        GenieSoft.Domain.Entities.CodeRattachementEtablissement code;
+        await using (var contexte = _fixture.CreerContexteSuperutilisateur())
+        {
+            var etablissement = new GenieSoft.Domain.Entities.Etablissement(
+                PaysConfiguration.IdNiger, "École code de rattachement", GenieSoft.Domain.Enums.Secteur.Public);
+            contexte.Etablissements.Add(etablissement);
+            code = new GenieSoft.Domain.Entities.CodeRattachementEtablissement(etablissement.Id, DateTime.UtcNow);
+            contexte.CodesRattachement.Add(code);
+            await contexte.SaveChangesAsync();
+        }
+
+        var resultat = await CreerService().ObtenirEtablissementAsync(code.EtablissementId, CancellationToken.None);
+
+        Assert.Equal(code.Code, resultat!.CodeRattachement);
+    }
+
     [Fact]
     public async Task ObtenirEtablissementsAsync_exclut_un_etablissement_soft_supprime()
     {

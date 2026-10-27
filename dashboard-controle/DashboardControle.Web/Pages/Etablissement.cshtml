@@ -37,6 +37,19 @@
     }
 </div>
 
+<div class="carte code-rattachement">
+    <p class="code-rattachement-libelle">Code de rattachement des postes</p>
+    @if (Model.Etablissement?.CodeRattachementAffiche is { } code)
+    {
+        <p class="code-rattachement-valeur">@code</p>
+        <p class="code-rattachement-aide">À saisir au premier lancement de GénieSchool sur chaque poste de l'école. Il ne donne aucun accès : il faut encore un compte de l'école pour se connecter.</p>
+    }
+    else
+    {
+        <p class="code-rattachement-aide">Pas encore de code : le serveur GénieSchool l'attribuera à son prochain démarrage.</p>
+    }
+</div>
+
 <div class="entete-page">
     <h1>Administrateurs</h1>
 </div>

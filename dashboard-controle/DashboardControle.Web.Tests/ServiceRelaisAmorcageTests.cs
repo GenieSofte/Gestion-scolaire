@@ -23,7 +23,7 @@ public class ServiceRelaisAmorcageTests
             .Callback<HttpRequestMessage, CancellationToken>((requete, _) => requeteCapturee = requete)
             .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new ResultatNouvelEtablissement(etablissementId, utilisateurId)),
+                Content = JsonContent.Create(new ResultatNouvelEtablissement(etablissementId, utilisateurId, "K7PM4XQ2")),
             });
 
         var client = new HttpClient(gestionnaire.Object);
@@ -35,6 +35,7 @@ public class ServiceRelaisAmorcageTests
             CancellationToken.None);
 
         Assert.Equal(etablissementId, resultat.EtablissementId);
+        Assert.Equal("K7PM4XQ2", resultat.CodeRattachement);
         Assert.Equal("secret-de-test", requeteCapturee!.Headers.GetValues("X-Cle-Amorcage").Single());
         Assert.Equal("https://api.exemple.test/api/amorcage/etablissement", requeteCapturee.RequestUri!.ToString());
     }

@@ -32,6 +32,14 @@
         Établissement « @Model.NomEtablissementCree » créé : l'administrateur peut se connecter depuis l'application.
         <a asp-page="/Etablissement" asp-route-id="@Model.EtablissementIdCree">Voir sa fiche →</a>
     </p>
+    @if (Model.CodeRattachementCree is not null)
+    {
+        <div class="carte code-rattachement">
+            <p class="code-rattachement-libelle">Code de rattachement des postes</p>
+            <p class="code-rattachement-valeur">@Model.CodeRattachementCree</p>
+            <p class="code-rattachement-aide">À saisir au premier lancement de GénieSchool sur chaque poste de l'école. Il reste affiché sur la fiche de l'établissement.</p>
+        </div>
+    }
 }
 <div class="carte">
     <div class="carte-corps">

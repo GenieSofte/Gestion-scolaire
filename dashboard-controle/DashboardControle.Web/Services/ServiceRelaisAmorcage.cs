@@ -14,7 +14,8 @@ public sealed record CommandeNouvelEtablissement(
     string MotDePasseAdmin,
     string NomCompletAdmin);
 
-public sealed record ResultatNouvelEtablissement(Guid EtablissementId, Guid UtilisateurId);
+/// <param name="CodeRattachement">Code à saisir au premier lancement sur chaque poste de l'école ; null si l'Api ne le donne pas encore.</param>
+public sealed record ResultatNouvelEtablissement(Guid EtablissementId, Guid UtilisateurId, string? CodeRattachement = null);
 
 /// <summary>Seule écriture autorisée depuis ce dashboard — relais serveur à serveur vers
 /// POST /api/amorcage/etablissement, jamais appelé depuis le navigateur (voir Program.cs :

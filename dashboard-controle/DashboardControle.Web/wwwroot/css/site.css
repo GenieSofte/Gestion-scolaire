@@ -872,3 +872,9 @@ h2.carte-entete {
         justify-content: center;
     }
 }
+
+/* Code de rattachement des postes (fiche de l'école, création) : lisible de loin, facile à dicter. */
+.code-rattachement-libelle { margin: 0; font-size: .85rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+.code-rattachement-valeur { margin: .35rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.9rem; font-weight: 700; letter-spacing: .12em; color: #0f172a; user-select: all; }
+.code-rattachement-aide { margin: 0; color: #475569; font-size: .9rem; }
+
