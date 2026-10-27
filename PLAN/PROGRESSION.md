@@ -567,3 +567,14 @@ Signalé : photos et cartes « table non supportée », acceptations des conditi
 - **Même famille** : après un changement de mot de passe, la synchro gardait l'ancien jeton (révoqué) ; corrigé.
 - **Reste** : une ligne de l'outbox ne garde pas son auteur ; les changements laissés par une personne partie sans synchroniser partent avec le jeton de la suivante (et ses droits).
 
+## Rattachement d'un poste à son école — ✅ Terminé (2026-10-28, commits `76a1ece`, `cdc46c3`, `dc1e2f2`)
+
+Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le poste, sauf écrire son identifiant à la main dans `client.settings.json`.
+
+- **Tableau de bord** : chaque école a un code de rattachement (ex. `K7PM-4XQ2`), affiché sur sa fiche et juste après sa création. Les écoles existantes en reçoivent un au prochain démarrage de l'Api.
+- **Poste** : au premier lancement, s'il ne connaît pas son école, il demande ce code, montre l'école trouvée, puis s'y rattache après confirmation ; la connexion suit sans redémarrer.
+- **Installateur** : `client.settings.json` (livré à côté du programme) ne contient plus que l'adresse de l'Api. L'école (`poste.json`) et les préférences vont dans le dossier de données, avec la base : tout ce qui est propre au poste est au même endroit, ce qui rend la suppression des données à la désinstallation simple.
+- **Sécurité** : le code ne donne que le nom de l'école, jamais un accès ; recherche anonyme limitée à 10 essais par 10 minutes et par IP.
+- **Reste pour l'installateur** : dossier de données propre à chaque compte Windows (`%LOCALAPPDATA%\GenieSoft`), question « supprimer aussi les données ? » à la désinstallation.
+- Captures : `PLAN/RattachementPoste/`.
+

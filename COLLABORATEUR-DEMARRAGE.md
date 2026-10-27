@@ -80,7 +80,7 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
-**EXCEPTION PONCTUELLE EN COURS (2026-10-28, autorisée explicitement par Sidikou) — rattachement d'un poste à son école :**
+**EXCEPTION PONCTUELLE (2026-10-28, autorisée explicitement par Sidikou) — rattachement d'un poste à son école — ✅ terminé (`76a1ece`, `cdc46c3`, `dc1e2f2`) :**
 l'école créée dans le tableau de bord reçoit un **code de rattachement** (ex. `K7PM-4XQ2`), affiché sur sa fiche ; au premier
 lancement, un poste non rattaché demande ce code au lieu d'exiger un `client.settings.json` écrit à la main. Préparation de
 l'installateur : l'établissement et les préférences quittent le dossier du programme pour le dossier de données. **Fichiers UI
@@ -682,6 +682,16 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-28** (`76a1ece`, `cdc46c3`, `dc1e2f2`) — **rattachement d'un poste à son école par code**, préparation de l'installateur.
+  Serveur : table `code_rattachement_etablissement` (propre au serveur, jamais synchronisée), code créé par l'amorçage
+  (`AmorcerEtablissementResult.CodeRattachement`), attribué au démarrage aux écoles existantes (`AttributionCodesRattachement`),
+  `GET api/rattachement/{code}` anonyme et limité par IP (ajouté à `ProtectionParDefautTests`). Tableau de bord : code affiché sur
+  la fiche et après la création. Poste : `ConfigurationClient` lit l'adresse de l'Api dans `client.settings.json` et l'école dans
+  `poste.json` du dossier de données (l'ancien `EtablissementId` reste lu) ; `EstRattache`, `Rattacher(id)` ;
+  `EcrireEtablissementId` **supprimé** (remplacé par `EnregistrerRattachement`) ; `PreferencesLocales` dans le dossier de données.
+  Nouvel écran `Views/Auth/RattachementPosteView` ; `MainViewModel` démarre dessus si le poste n'est pas rattaché.
+  **Migration serveur à appliquer au déploiement.**
 
 - **2026-10-27** (`3ce63d9`) — **anomalies de synchronisation** (signalées par Sidikou : photoeleve/cartescolaire « non supportée »,
   acceptations « chacun ne peut enregistrer que sa propre… »). `ServiceSynchronisationArrierePlan` ne synchronise plus si le jeton
