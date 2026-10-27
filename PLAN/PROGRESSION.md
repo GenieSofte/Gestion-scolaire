@@ -552,3 +552,9 @@ Signalé par l'utilisateur : des boutons « Retour » sans effet ou menant à un
 
 **Signalé, non corrigé** : carte scolaire, même défaut que le certificat (zone du collègue, en cours) ; fiche classe et portail parent affichent encore des valeurs de démonstration figées quand le contexte manque (« 3ème A », « 40 / 45 élèves », « 120 000 / 180 000 ») ; l'écran « États limites » (démonstration, hors navigation réelle) a des boutons inertes.
 
+## Fichiers et documents — point du 2026-10-27
+
+- **Photos d'élèves** : ✅ réglé par le collègue (carte scolaire, lot 5) : dans la base chiffrée, synchronisées, normalisées 600 × 800 sans métadonnées GPS ; anciens fichiers repris puis effacés.
+- **Documents des élèves, justificatifs de dépenses, documents générés** : aucun fichier stocké (liste de pièces fournies, référence en texte, documents recalculés). Si l'on joint un jour de vrais scans : stockage objet privé (Supabase Storage), pas la base.
+- **Documents d'enseignant** : dans la base du serveur uniquement ; ✅ format et nom revérifiés par le serveur (commit `55351dc`).
+

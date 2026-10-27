@@ -675,6 +675,11 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-27** (`55351dc`) — **documents d'enseignant revérifiés par le serveur** : nouvelle règle `Domain/Regles/ReglesDocumentEnseignant`
+  (format reconnu au contenu, extension cohérente, nom nettoyé, 10 Mo). Le constructeur de `DocumentEnseignant` et
+  `DeposerDocumentEnseignantCommand` **n'ont plus de paramètre `TypeContenu`** : il est déduit des octets. Côté poste,
+  `ValidationDocumentEnseignant` applique les mêmes règles ; il pourrait à terme appeler `ReglesDocumentEnseignant` au lieu de les dupliquer.
+
 - **2026-10-27** (`c58b30f`) — **boutons Retour et boutons inertes, dans ta zone** (demandé par Sidikou) : nouveau type
   `Services/OrigineNavigation` (même principe que `OrigineBulletin`) ; `ContexteFicheEleve.Ouvrir(eleve, origine)` remplace
   `ContexteFicheEleve.Prochain = …` pour **entrer** dans la fiche (liste, présences), `ContexteRecu.Ouvrir(id, origine)` pour le reçu,
