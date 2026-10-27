@@ -80,6 +80,14 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-28, autorisée explicitement par Sidikou) — rattachement d'un poste à son école :**
+l'école créée dans le tableau de bord reçoit un **code de rattachement** (ex. `K7PM-4XQ2`), affiché sur sa fiche ; au premier
+lancement, un poste non rattaché demande ce code au lieu d'exiger un `client.settings.json` écrit à la main. Préparation de
+l'installateur : l'établissement et les préférences quittent le dossier du programme pour le dossier de données. **Fichiers UI
+touchés** : nouvel écran `Views/Auth/RattachementPosteView.axaml` (+ ViewModel), `ViewModels/MainViewModel.cs` (écran de
+démarrage seulement), pages `Etablissement` et `NouvelEtablissement` du tableau de bord. Aussi `Configuration/ConfigurationClient.cs`
+et `PreferencesLocales.cs`. Si tu as une branche ouverte sur l'un d'eux, dis-le avant que je fusionne.
+
 **EXCEPTION PONCTUELLE EN COURS (2026-10-19, autorisée explicitement par Sidikou) :**
 Phase 2 de l'audit `PLAN/RECOMMANDATIONS.md` (Point 3.2 — généraliser `GardeDroits`
 aux services locaux qui n'appliquent aucune permission avant d'écrire en SQLite
