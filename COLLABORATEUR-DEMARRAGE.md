@@ -675,6 +675,11 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-27** (`9300aa6`) — **dashboard, fiche pays retouchée** (demandé par Sidikou) : exemples préfixés « ex. » et pâles,
+  sélecteur de couleur, aperçu mis à jour pendant la saisie (script en bas de `FichePays.cshtml`, `@section Scripts`), barre
+  d'actions collante. `_Layout.cshtml` rend maintenant `@await RenderSectionAsync("Scripts", required: false)`. Aucun changement
+  de logique ni de validation côté serveur. Captures : `PLAN/ReferentielPays/`.
+
 - **2026-10-27** (`55351dc`) — **documents d'enseignant revérifiés par le serveur** : nouvelle règle `Domain/Regles/ReglesDocumentEnseignant`
   (format reconnu au contenu, extension cohérente, nom nettoyé, 10 Mo). Le constructeur de `DocumentEnseignant` et
   `DeposerDocumentEnseignantCommand` **n'ont plus de paramètre `TypeContenu`** : il est déduit des octets. Côté poste,
