@@ -1,5 +1,6 @@
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Domain.Entities;
 
@@ -19,25 +20,34 @@ public sealed class DocumentEnseignant : EntiteEtablissement
     {
     }
 
-    public DocumentEnseignant(Guid etablissementId, Guid enseignantId, string type, string nomFichier, string typeContenu, byte[] contenu)
+    /// <summary>Le type de contenu n'est plus fourni par l'appelant : il est déduit des octets (<see cref="ReglesDocumentEnseignant"/>),
+    /// et le nom de fichier est nettoyé.</summary>
+    public DocumentEnseignant(Guid etablissementId, Guid enseignantId, string type, string nomFichier, byte[] contenu)
     {
         if (enseignantId == Guid.Empty)
             throw new DomainException("L'enseignant est obligatoire.");
         if (string.IsNullOrWhiteSpace(type))
             throw new DomainException("Le type de document est obligatoire.");
-        if (string.IsNullOrWhiteSpace(nomFichier))
-            throw new DomainException("Le nom du fichier est obligatoire.");
-        if (string.IsNullOrWhiteSpace(typeContenu))
-            throw new DomainException("Le type de contenu du fichier est obligatoire.");
         if (contenu is null || contenu.Length == 0)
             throw new DomainException("Le contenu du fichier est obligatoire.");
+        if (contenu.Length > ReglesDocumentEnseignant.TailleMaxOctets)
+            throw new DomainException("Le fichier ne doit pas dépasser 10 Mo.");
+
+        var nom = ReglesDocumentEnseignant.NettoyerNom(nomFichier);
+        if (nom.Length == 0)
+            throw new DomainException("Le nom du fichier est obligatoire.");
+
+        var format = ReglesDocumentEnseignant.DetecterFormat(contenu)
+            ?? throw new DomainException($"Le contenu de « {nom} » ne correspond pas à un fichier PDF, JPG ou PNG valide.");
+        if (!ReglesDocumentEnseignant.ExtensionCorrespond(nom, format))
+            throw new DomainException($"L'extension de « {nom} » ne correspond pas à son contenu.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
         EnseignantId = enseignantId;
         Type = type;
-        NomFichier = nomFichier;
-        TypeContenu = typeContenu;
+        NomFichier = nom;
+        TypeContenu = format;
         Contenu = contenu;
         DateCreation = DateTime.UtcNow;
     }

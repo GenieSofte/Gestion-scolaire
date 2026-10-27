@@ -33,7 +33,7 @@ public sealed class DeposerDocumentEnseignantHandler : IRequestHandler<DeposerDo
             _documents.Supprimer(documentExistant);
 
         var document = new DocumentEnseignant(
-            request.EtablissementId, request.EnseignantId, request.Type, request.NomFichier, request.TypeContenu, request.Contenu);
+            request.EtablissementId, request.EnseignantId, request.Type, request.NomFichier, request.Contenu);
         _documents.Ajouter(document);
         await _uow.EnregistrerAsync(ct);
 

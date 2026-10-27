@@ -50,7 +50,7 @@ public sealed class DocumentsEnseignantController : ControllerBase
         await fichier.CopyToAsync(flux, ct);
 
         var commande = new DeposerDocumentEnseignantCommand(
-            _utilisateurCourant.EtablissementId!.Value, enseignantId, type, fichier.FileName, fichier.ContentType, flux.ToArray());
+            _utilisateurCourant.EtablissementId!.Value, enseignantId, type, fichier.FileName, flux.ToArray());
         var documentId = await _mediateur.Send(commande, ct);
         return Ok(documentId);
     }
