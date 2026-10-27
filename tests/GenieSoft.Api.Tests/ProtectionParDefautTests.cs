@@ -25,6 +25,9 @@ public class ProtectionParDefautTests
         "AuthController.RecupererCompte",
         "EtablissementsSuspensionController.ChangerSuspension",
         "RecuperationAssisteeController.Reinitialiser",
+        // Rattachement d'un poste neuf à son école par le code affiché au tableau de bord (2026-10-28) : ne donne que le nom de l'école,
+        // jamais un accès ; limite de débit par IP.
+        "RattachementController.Trouver",
         // Écriture du référentiel des pays par le dashboard (RAPPORT.md §128) : clé du dashboard comparée en temps constant, limite de débit.
         "ReferentielPaysController.Creer",
         "ReferentielPaysController.Modifier",

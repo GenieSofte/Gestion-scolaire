@@ -12,6 +12,7 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IRoleRepository _roles;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
+    private readonly ICodeRattachementRepository _codesRattachement;
     private readonly IPasswordHasher _hasher;
     private readonly IUnitOfWork _uow;
 
@@ -21,6 +22,7 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
         IUtilisateurRepository utilisateurs,
         IRoleRepository roles,
         IUtilisateurRoleRepository utilisateurRoles,
+        ICodeRattachementRepository codesRattachement,
         IPasswordHasher hasher,
         IUnitOfWork uow)
     {
@@ -29,6 +31,7 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
         _utilisateurs = utilisateurs;
         _roles = roles;
         _utilisateurRoles = utilisateurRoles;
+        _codesRattachement = codesRattachement;
         _hasher = hasher;
         _uow = uow;
     }
@@ -55,8 +58,12 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
         var utilisateurRole = new UtilisateurRole(etablissement.Id, utilisateur.Id, roleAdministrateur.Id, rolePrincipal: true, attribuePar: null);
         _utilisateurRoles.Ajouter(utilisateurRole);
 
+        // Code que les postes de l'école saisissent au premier lancement (2026-10-28) : enregistré avec l'école, dans la même transaction.
+        var codeRattachement = new CodeRattachementEtablissement(etablissement.Id, DateTime.UtcNow);
+        _codesRattachement.Ajouter(codeRattachement);
+
         await _uow.EnregistrerAsync(ct);
 
-        return new AmorcerEtablissementResult(etablissement.Id, utilisateur.Id);
+        return new AmorcerEtablissementResult(etablissement.Id, utilisateur.Id, codeRattachement.Code);
     }
 }

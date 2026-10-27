@@ -10,7 +10,9 @@ namespace GenieSoft.Application.Tests.Amorcage;
 
 public class AmorcerEtablissementHandlerTests
 {
-    private static AmorcerEtablissementHandler CreerHandler(
+    private readonly Mock<ICodeRattachementRepository> _codesRattachement = new();
+
+    private AmorcerEtablissementHandler CreerHandler(
         Pays? pays,
         Role? roleAdministrateur,
         out Mock<IEtablissementRepository> etablissements,
@@ -34,7 +36,7 @@ public class AmorcerEtablissementHandlerTests
 
         return new AmorcerEtablissementHandler(
             etablissements.Object, paysRepo.Object, utilisateurs.Object, roles.Object,
-            utilisateurRoles.Object, hasher.Object, uow.Object);
+            utilisateurRoles.Object, _codesRattachement.Object, hasher.Object, uow.Object);
     }
 
     private static Pays Niger() =>
@@ -60,6 +62,23 @@ public class AmorcerEtablissementHandlerTests
         Assert.Equal("Ministère de l'Éducation Nationale", cree.MinistereGeneral);
         Assert.Equal("Ministère de l'Enseignement Professionnel et Technique", cree.MinistereProfessionnel);
         Assert.Equal("D.R.E.S", cree.DirectionRegionale);
+    }
+
+    /// <summary>Le code que le tableau de bord affiche, et que le poste neuf demande au premier lancement (2026-10-28).</summary>
+    [Fact]
+    public async Task Handle_donne_a_l_ecole_son_code_de_rattachement_des_postes()
+    {
+        var roleAdministrateur = new Role("ADMINISTRATEUR", "Administrateur", systeme: true, etablissementId: null);
+        var handler = CreerHandler(Niger(), roleAdministrateur, out _, out _, out _, out _);
+        CodeRattachementEtablissement? code = null;
+        _codesRattachement.Setup(r => r.Ajouter(It.IsAny<CodeRattachementEtablissement>())).Callback<CodeRattachementEtablissement>(c => code = c);
+
+        var resultat = await handler.Handle(new AmorcerEtablissementCommand("NE", "Complexe Scolaire Le Sahel", Secteur.Prive, "admin.sahel",
+            "MotDePasseSolide123!", "Aminata Souleymane"), CancellationToken.None);
+
+        Assert.NotNull(code);
+        Assert.Equal(resultat.EtablissementId, code.EtablissementId);
+        Assert.Equal(code.Code, resultat.CodeRattachement);
     }
 
     [Fact]

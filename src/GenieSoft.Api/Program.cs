@@ -28,6 +28,10 @@ var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("Limitatio
 
 // Connexion : tout le personnel d'une école sort souvent par UNE seule adresse IP (même box) et se connecte à la même heure,
 // d'où un plafond large ; il borne l'essai de mots de passe en masse sur de nombreux comptes, que le verrouillage PAR COMPTE ne voit pas.
+// Rattachement d'un poste par code (2026-10-28) : porte anonyme — une école qui installe ses postes en fait quelques-uns, jamais des centaines ;
+// la limite rend l'essai au hasard des codes (environ mille milliards) sans espoir.
+var limitationRattachementPermitLimit = builder.Configuration.GetValue("LimitationDebit:Rattachement:PermitLimit", 10);
+var limitationRattachementFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Rattachement:FenetreMinutes", 10);
 var limitationConnexionPermitLimit = builder.Configuration.GetValue("LimitationDebit:Connexion:PermitLimit", 30);
 var limitationConnexionFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Connexion:FenetreMinutes", 5);
 
@@ -54,6 +58,15 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationAmorcagePermitLimit,
             Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("rattachement", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationRattachementPermitLimit,
+            Window = TimeSpan.FromMinutes(limitationRattachementFenetreMinutes),
             QueueLimit = 0,
         }));
 
@@ -88,6 +101,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddHostedService<GenieSoft.Api.Services.AttributionClesVerificationCartes>();
+builder.Services.AddHostedService<GenieSoft.Api.Services.AttributionCodesRattachement>();
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwtOptions.CleSecrete))

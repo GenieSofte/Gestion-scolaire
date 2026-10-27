@@ -1121,6 +1121,30 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.ToTable("classe", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CodeRattachementEtablissement", b =>
+                {
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cree_le");
+
+                    b.HasKey("EtablissementId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("code_rattachement_etablissement", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.CodeSecours", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10975,6 +10999,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.NiveauClasse", null)
                         .WithMany()
                         .HasForeignKey("NiveauClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CodeRattachementEtablissement", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithOne()
+                        .HasForeignKey("GenieSoft.Domain.Entities.CodeRattachementEtablissement", "EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

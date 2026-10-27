@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IEtablissementsParPaysRepository>(sp => sp.GetRequiredService<EfEtablissementRepository>());
         services.AddScoped<IUtilisateurRepository, EfUtilisateurRepository>();
         services.AddScoped<ICodeSecoursRepository, EfCodeSecoursRepository>();
+        services.AddScoped<ICodeRattachementRepository, EfCodeRattachementRepository>();
         services.AddScoped<IRoleRepository, EfRoleRepository>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<IUtilisateurRoleRepository, EfUtilisateurRoleRepository>();
