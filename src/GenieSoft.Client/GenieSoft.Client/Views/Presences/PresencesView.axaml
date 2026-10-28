@@ -368,6 +368,7 @@
                            ConverterParameter="Space4" />
                 </StackPanel.Margin>
                 <Button Classes="primary" Command="{Binding EnregistrerAppelCommand}"
+                        IsVisible="{Binding PeutFaireAppel}"
                         IsEnabled="{Binding !EstEnregistrementAppelEnCours}">
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                     <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
@@ -375,6 +376,11 @@
                   </StackPanel>
                 </Button>
               </StackPanel>
+
+              <!-- Sans presence.creer (2026-10-28) : l'appel reste consultable, le bouton d'enregistrement est remplacé par une explication. -->
+              <controls:Banner Classes="info" IsVisible="{Binding !PeutFaireAppel}" Icon="{DynamicResource IconLock}"
+                               Title="Consultation seule"
+                               Text="Vous pouvez consulter l'appel, mais pas l'enregistrer. Demandez à un administrateur de vous en donner le droit." />
 
               <!-- Succès/échec (2026-10-05, §58) : bannières couleur plutôt
                    qu'un texte gris unique indistinguable entre les deux. -->

@@ -152,7 +152,7 @@
                       <!-- Réellement câblé depuis le 2026-10-02 (RAPPORT.md
                            §39.17) : ouvre la modale d'import CSV (voir
                            ImporterElevesViewModel/ImporterCommand). -->
-                      <Button Classes="dropdown-item" Command="{Binding ImporterCommand}">
+                      <Button Classes="dropdown-item" Command="{Binding ImporterCommand}" IsVisible="{Binding PeutCreerEleve}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconUpload}" />
                           <TextBlock Text="Importer" />
@@ -166,7 +166,7 @@
                         </StackPanel>
                       </Button>
                       <!-- Photos d'une classe nommées par matricule (RAPPORT.md §127.6, lot 5). -->
-                      <Button Classes="dropdown-item" Command="{Binding ImporterPhotosCommand}">
+                      <Button Classes="dropdown-item" Command="{Binding ImporterPhotosCommand}" IsVisible="{Binding PeutImporterPhotos}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconUpload}" />
                           <TextBlock Text="Importer des photos" />
@@ -180,13 +180,13 @@
                    est une action aussi importante que "Nouvel élève" (créer sa fiche),
                    pas une action secondaire à chercher — bouton visible au même
                    endroit, "secondary" pour rester en retrait du "primary". -->
-              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
+              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}" IsVisible="{Binding PeutInscrire}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Inscrire un élève" />
                 </StackPanel>
               </Button>
-              <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}">
+              <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}" IsVisible="{Binding PeutCreerEleve}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Nouvel élève" />

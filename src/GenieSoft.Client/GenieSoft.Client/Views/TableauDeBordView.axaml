@@ -47,7 +47,7 @@
                  réellement vers ElevesNouveauView (clé "eleves-nouveau",
                  déjà routée côté MainViewModel) — ce bouton n'avait aucune
                  Command jusqu'ici. -->
-            <Button Classes="primary" Command="{Binding VoirNouvelEleveCommand}">
+            <Button Classes="primary" Command="{Binding VoirNouvelEleveCommand}" IsVisible="{Binding PeutCreerEleve}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Nouvel élève" />

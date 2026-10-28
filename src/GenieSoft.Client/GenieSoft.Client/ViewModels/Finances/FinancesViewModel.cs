@@ -125,6 +125,19 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     public partial string? ErreurChargement { get; set; }
 
     public bool EstPret => !EstChargement && ErreurChargement is null;
+
+    // Actions proposées selon les droits (2026-10-28) : le service local et la synchronisation refusent ces écritures sans eux.
+    /// <summary>« Enregistrer un paiement » : <c>paiement.creer</c>.</summary>
+    public bool PeutEnregistrerPaiement { get; } = GardeDroits.Autorise(CodesPermission.PaiementCreer);
+
+    /// <summary>« Assigner des frais » : <c>echeancier.creer</c>.</summary>
+    public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.EcheancierCreer);
+
+    /// <summary>« Enregistrer une dépense » : <c>depense.creer</c>.</summary>
+    public bool PeutEnregistrerDepense { get; } = GardeDroits.Autorise(CodesPermission.DepenseCreer);
+
+    /// <summary>« Annuler » une dépense : <c>depense.annuler</c>.</summary>
+    public bool PeutAnnulerDepense { get; } = GardeDroits.Autorise(CodesPermission.DepenseAnnuler);
     public bool AErreur => ErreurChargement is not null;
 
     // ---------- Onglets ----------

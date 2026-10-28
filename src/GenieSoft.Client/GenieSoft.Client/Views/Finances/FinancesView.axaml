@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Finances"
              xmlns:local="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Finances.FinancesView"
              x:DataType="vm:FinancesViewModel">
   <!-- Réécriture complète du 2026-09-20 (recommandation UX/UI validée) :
@@ -99,19 +100,37 @@
                  "Assigner des frais"/"Enregistrer un paiement" sur l'onglet
                  Paiements, "Enregistrer une dépense" sur l'onglet Dépenses. -->
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="secondary" Command="{Binding AssignerFraisCommand}" IsVisible="{Binding EstOngletPaiements}">
+              <Button Classes="secondary" Command="{Binding AssignerFraisCommand}">
+                <Button.IsVisible>
+                  <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                    <Binding Path="EstOngletPaiements" />
+                    <Binding Path="PeutAssignerFrais" />
+                  </MultiBinding>
+                </Button.IsVisible>
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Assigner des frais" />
                 </StackPanel>
               </Button>
-              <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}" IsVisible="{Binding EstOngletPaiements}">
+              <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}">
+                <Button.IsVisible>
+                  <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                    <Binding Path="EstOngletPaiements" />
+                    <Binding Path="PeutEnregistrerPaiement" />
+                  </MultiBinding>
+                </Button.IsVisible>
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Enregistrer un paiement" />
                 </StackPanel>
               </Button>
-              <Button Classes="primary" Command="{Binding EnregistrerDepenseCommand}" IsVisible="{Binding EstOngletDepenses}">
+              <Button Classes="primary" Command="{Binding EnregistrerDepenseCommand}">
+                <Button.IsVisible>
+                  <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                    <Binding Path="EstOngletDepenses" />
+                    <Binding Path="PeutEnregistrerDepense" />
+                  </MultiBinding>
+                </Button.IsVisible>
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Enregistrer une dépense" />
@@ -239,7 +258,7 @@
                                 Title="Aucun frais assigné pour le moment"
                                 Text="Assignez des frais à un élève pour lui donner son premier échéancier.">
             <controls:EmptyState.Actions>
-              <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" />
+              <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" IsVisible="{Binding PeutAssignerFrais}" />
             </controls:EmptyState.Actions>
           </controls:EmptyState>
 
@@ -452,6 +471,7 @@
                                   </Button>
                                   <Button Classes="dropdown-item"
                                           Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourLigneCommand, ElementName=ListePaiements}"
+                                          IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutAssignerFrais, ElementName=ListePaiements}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconPlus}" />
@@ -460,6 +480,7 @@
                                   </Button>
                                   <Button Classes="dropdown-item"
                                           Command="{Binding ((vm:FinancesViewModel)DataContext).EnregistrerPaiementPourLigneCommand, ElementName=ListePaiements}"
+                                          IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutEnregistrerPaiement, ElementName=ListePaiements}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconWallet}" />
@@ -583,7 +604,7 @@
                                 Title="Aucune dépense enregistrée"
                                 Text="Enregistrez une dépense (facture d'eau, d'électricité, travaux…) pour commencer à la tracer.">
             <controls:EmptyState.Actions>
-              <Button Classes="primary sm" Content="Enregistrer une dépense" Command="{Binding EnregistrerDepenseCommand}" />
+              <Button Classes="primary sm" Content="Enregistrer une dépense" Command="{Binding EnregistrerDepenseCommand}" IsVisible="{Binding PeutEnregistrerDepense}" />
             </controls:EmptyState.Actions>
           </controls:EmptyState>
 
@@ -757,6 +778,7 @@
                                 <StackPanel>
                                   <Button Classes="dropdown-item"
                                           Command="{Binding ((vm:FinancesViewModel)DataContext).AnnulerDepensePourLigneCommand, ElementName=ListeDepenses}"
+                                          IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutAnnulerDepense, ElementName=ListeDepenses}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -956,6 +978,7 @@
                           </Border.Padding>
                           <Button Classes="ghost sm"
                                   Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourEleveIdCommand, ElementName=ListeAssignations}"
+                                          IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutAssignerFrais, ElementName=ListeAssignations}"
                                   CommandParameter="{Binding EleveId}">
                             <TextBlock Text="Assigner des frais" />
                           </Button>

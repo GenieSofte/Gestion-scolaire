@@ -403,4 +403,22 @@ public class ClassesFicheViewModelTests
         Assert.Equal("Tableau de bord enseignant", vm.FilAriane[0].Texte);
         Assert.Null(ContexteFicheClasse.Origine);
     }
+
+    [Fact]
+    public void Faire_l_appel_n_est_propose_qu_avec_presence_creer()
+    {
+        ClassesFicheViewModel Creer() => new(
+            new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+            new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+            new FakeNiveauClasseRepository([]), new FakeAnneeScolaireRepository([]), new FakePresenceRepository(), new DepotCreneauxFixe());
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            Assert.False(Creer().PeutFaireAppel);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.PresenceCreer]);
+            Assert.True(Creer().PeutFaireAppel);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

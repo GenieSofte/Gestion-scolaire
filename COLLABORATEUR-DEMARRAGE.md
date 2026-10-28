@@ -80,15 +80,23 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-10-28, demandée par Sidikou) — boutons masqués sans le droit — ✅ fait (voir journal) :**
+`ElevesListeView`, `TableauDeBordView`, `EnseignantsListeView`, `FinancesView`, `PresencesView`, `ClassesFicheView` et leurs
+ViewModels (+ tests) : une propriété `PeutX` par droit, sur le modèle de `ElevesFicheViewModel.PeutEnregistrerPaiement`, liée par
+`IsVisible`. Aucune mise en page modifiée. Nouvel élève / Importer (`eleve.creer`), Importer des photos (`eleve.creer` ou
+`eleve.modifier`), Nouvel enseignant (`enseignant.creer`), Enregistrer un paiement (`paiement.creer`), appel (`presence.creer`).
+Ajoutés en cours de route, même défaut : Inscrire un élève (`inscription.creer`), et dans Finances Assigner des frais
+(`echeancier.creer`), Enregistrer une dépense (`depense.creer`), Annuler une dépense (`depense.annuler`). Sur Présences, sans le
+droit, le bouton est remplacé par un bandeau « Consultation seule ». **Règle pour toi :** un nouveau bouton d'écriture reçoit sa
+propriété `PeutX` (même droit que le service local).
+
 **EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée par défaut — ✅ fait (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) :**
 `DroitsPoussee.cs` (nouveau, à côté de `PousserChangementsHandler`), `ServiceElevesLocal`, `ServiceEnseignantsLocal`, `ServicePresencesLocal`,
 `ServicePaiementsLocal`, `CodesPermission`, et deux de tes tests (`ServiceMatriculesLocalTests`, `ServiceInscriptionsLocalCapaciteTests` :
 leur session reçoit `eleve.creer`, rien d'autre ne change). **Règle désormais :** une table synchronisée sans décision écrite dans
 `DroitsPoussee` est refusée à la poussée, et `DroitsPousseeTests.Chaque_table_synchronisee_a_une_decision_ecrite` échoue. **Si tu
 ajoutes une table, ou un nouveau chemin du poste qui en crée ou en modifie une, écris sa décision** (droit de la route du serveur
-pour la même action). **Pour toi, côté écrans :** « Nouvel élève », « Importer », « Nouvel enseignant », « Faire l'appel » et
-« Enregistrer un paiement » (Finances) restent visibles sans le droit ; le service refuse maintenant avec un message clair, mais
-masquer ou désactiver le bouton serait plus propre (seule la fiche élève le fait, `PeutEnregistrerPaiement`, `PeutJustifier`).
+pour la même action). Les boutons concernés sont désormais masqués sans le droit (exception « boutons masqués » ci-dessus).
 
 **EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée aux rôles, lignes système et paiements — ✅ fait (voir journal) :**
 `PousserChangementsHandler.cs` (et ses tests) : tables `role`, `rolepermission`, `permission` refusées à la poussée ; modification
@@ -712,6 +720,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **boutons masqués sans le droit** (fait à la demande de Sidikou, dans ta zone). Une propriété `PeutX` par
+  droit, liée par `IsVisible`, sur le modèle de `ElevesFicheViewModel.PeutEnregistrerPaiement` : liste des élèves (Nouvel élève,
+  Importer, Importer des photos, Inscrire un élève), tableau de bord (Nouvel élève), liste des enseignants (Nouvel enseignant),
+  Finances (paiement, frais, dépense, annulation, en haut et sur chaque ligne), fiche classe (Faire l'appel), Présences (bouton
+  remplacé par un bandeau « Consultation seule »). Aucune mise en page changée. Guide : une phrase sur les boutons selon le rôle,
+  PDF régénéré. 2907 tests du client verts (5 nouveaux). Le bandeau de Présences n'a pas été regardé dans l'application lancée.
 - **2026-10-28** — **Render a trois relais, pas un** : relevé sur le serveur réel avec `GET api/diagnostic/adresse`
   (Cloudflare → répartiteur de Render → relais local du conteneur). `Relais:Nombre` passe à 3 en production ; test reproduisant la
   chaîne réelle. Le diagnostic montre maintenant le réglage lu, l'en-tête brut et l'environnement (administrateur seulement).

@@ -103,7 +103,7 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <Button Classes="primary" Command="{Binding NaviguerVersNouvelEnseignantCommand}">
+            <Button Classes="primary" Command="{Binding NaviguerVersNouvelEnseignantCommand}" IsVisible="{Binding PeutCreer}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Nouvel enseignant" />

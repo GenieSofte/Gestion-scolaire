@@ -139,6 +139,8 @@ Utilisateurs › Nouvel utilisateur : nom complet, nom d'utilisateur, téléphon
 - **Comptable / Finances** : frais, paiements, reçus et dépenses.
 - **Vie scolaire / Surveillance** : présences, absences, autorisations de sortie et discipline.
 
+Chacun voit tous les écrans de consultation, mais seulement les boutons des actions que son rôle permet. Par exemple, un compte Comptable ne voit pas « Nouvel élève », et un compte Secrétariat ne peut pas enregistrer l'appel. Si un bouton attendu manque, demandez à l'administrateur de vérifier le rôle du compte.
+
 À la création, GénieSchool affiche **une seule fois** l'identifiant et un mot de passe temporaire. Transmettez-les à la personne, puis cliquez « J'ai transmis ces informations ». Elle choisira son mot de passe à sa première connexion.
 
 Sur la fiche d'un utilisateur : « Changer de rôle », « Réinitialiser le mot de passe » (un nouveau mot de passe temporaire est affiché), « Désactiver » ou « Réactiver ».

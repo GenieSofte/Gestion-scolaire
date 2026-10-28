@@ -73,6 +73,9 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
 
     public string TypeAffiche { get; }
 
+    /// <summary>« Faire l'appel » : <c>presence.creer</c> (2026-10-28).</summary>
+    public bool PeutFaireAppel { get; } = GardeDroits.Autorise(CodesPermission.PresenceCreer);
+
     [ObservableProperty]
     public partial string EffectifAffiche { get; set; }
 

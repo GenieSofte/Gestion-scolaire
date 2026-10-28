@@ -351,4 +351,21 @@ public class PresencesViewModelTests
         Assert.True(ligneAncienne.EstDelaiDepasse);
         Assert.Equal("Non justifiée", ligneAncienne.JustificationLibelle);
     }
+
+    [Fact]
+    public void L_appel_ne_s_enregistre_qu_avec_presence_creer()
+    {
+        PresencesViewModel Creer() => new(
+            new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), new FakePresenceRepository(),
+            new FakeMotifAbsenceRepository(), new FakeCreneauEdtRepository(), new FakeMatiereRepository());
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            Assert.False(Creer().PeutFaireAppel);
+
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PresenceCreer]);
+            Assert.True(Creer().PeutFaireAppel);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

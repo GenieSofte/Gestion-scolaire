@@ -63,6 +63,9 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     /// chargé, même valeur que l'ancien littéral figé.</summary>
     private int _delaiJustificationJours = 5;
 
+    /// <summary>Raccourci « Nouvel élève » : <c>eleve.creer</c> (2026-10-28).</summary>
+    public bool PeutCreerEleve { get; } = GardeDroits.Autorise(CodesPermission.EleveCreer);
+
     [ObservableProperty]
     public partial string Salutation { get; set; } = "Bonjour";
 

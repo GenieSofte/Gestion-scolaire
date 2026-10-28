@@ -62,11 +62,13 @@ public class EnseignantsListeViewModelStatutTests
         try
         {
             var (sans, _, _, _) = Creer([]);
+            Assert.False(sans.PeutCreer);
             Assert.False(sans.PeutModifier);
             Assert.False(sans.PeutChangerStatut);
             Assert.Single(sans.LignesAffichees);
 
-            var (avec, _, _, _) = Creer([CodesPermission.EnseignantModifier, CodesPermission.EnseignantDesactiver]);
+            var (avec, _, _, _) = Creer([CodesPermission.EnseignantCreer, CodesPermission.EnseignantModifier, CodesPermission.EnseignantDesactiver]);
+            Assert.True(avec.PeutCreer);
             Assert.True(avec.PeutModifier);
             Assert.True(avec.PeutChangerStatut);
         }

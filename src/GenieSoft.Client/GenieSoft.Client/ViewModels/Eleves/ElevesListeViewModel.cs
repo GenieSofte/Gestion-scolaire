@@ -439,6 +439,16 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>Archiver / Réactiver ne sont proposés qu'à qui détient <c>eleve.changer_statut</c> (la consultation, elle, reste ouverte à tous).</summary>
     public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EleveChangerStatut);
 
+    /// <summary>« Nouvel élève » et « Importer » : droit <c>eleve.creer</c> (2026-10-28 ; le service local et la synchronisation refusent
+    /// sans lui, inutile de proposer le bouton).</summary>
+    public bool PeutCreerEleve { get; } = GardeDroits.Autorise(CodesPermission.EleveCreer);
+
+    /// <summary>« Inscrire un élève » : droit <c>inscription.creer</c>.</summary>
+    public bool PeutInscrire { get; } = GardeDroits.Autorise(CodesPermission.InscriptionCreer);
+
+    /// <summary>« Importer des photos » : la photo d'un nouvel élève (<c>eleve.creer</c>) ou celle d'un élève existant (<c>eleve.modifier</c>).</summary>
+    public bool PeutImporterPhotos { get; } = GardeDroits.AutoriseUnDe(CodesPermission.EleveCreer, CodesPermission.EleveModifier);
+
     private ChangementStatutEleve? _changementStatut;
 
     private ChangementStatutEleve ChangementStatut => _changementStatut ??= new ChangementStatutEleve(_serviceEleves, _serviceStatutsEleves, _serviceFiche);

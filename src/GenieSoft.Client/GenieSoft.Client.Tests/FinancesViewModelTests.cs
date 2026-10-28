@@ -560,4 +560,35 @@ public class FinancesViewModelTests
         }
     }
 
+
+    [AvaloniaFact]
+    public void Les_actions_de_finances_ne_sont_proposees_qu_avec_leur_droit()
+    {
+        FinancesViewModel Creer() => new(
+            new RepositoryInterditEleve(), new FakeClasseRepository(), new FakeInscriptionRepository(),
+            new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(),
+            new FakeModePaiementRepository(), new FakeEcheancierRepository(), new FakePaiementRepository(),
+            new FakeRecuRepository(), new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", []);
+            var sans = Creer();
+            Assert.False(sans.PeutEnregistrerPaiement);
+            Assert.False(sans.PeutAssignerFrais);
+            Assert.False(sans.PeutEnregistrerDepense);
+            Assert.False(sans.PeutAnnulerDepense);
+
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test",
+                [CodesPermission.PaiementCreer, CodesPermission.EcheancierCreer, CodesPermission.DepenseCreer, CodesPermission.DepenseAnnuler]);
+            var avec = Creer();
+            Assert.True(avec.PeutEnregistrerPaiement);
+            Assert.True(avec.PeutAssignerFrais);
+            Assert.True(avec.PeutEnregistrerDepense);
+            Assert.True(avec.PeutAnnulerDepense);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
 }

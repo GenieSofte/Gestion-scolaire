@@ -110,6 +110,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 
     // ---------- Onglet "Faire l'appel" ----------
 
+    /// <summary>« Enregistrer l'appel » : <c>presence.creer</c> (2026-10-28). Sans lui, l'appel reste consultable et un bandeau explique
+    /// pourquoi il ne s'enregistre pas.</summary>
+    public bool PeutFaireAppel { get; } = GardeDroits.Autorise(CodesPermission.PresenceCreer);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPretAppel))]
     public partial bool EstChargementAppel { get; set; } = true;

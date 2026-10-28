@@ -422,7 +422,7 @@
                 <!-- "Faire l'appel" (Point 7.1 de l'audit) : navigue désormais vers l'écran
                      Présences réel (Point 11) avec cette classe présélectionnée — était inerte
                      ("cible un écran qui n'existe pas encore"), devenu faux depuis le Point 11. -->
-                <Button Classes="secondary sm" Content="Faire l'appel" HorizontalAlignment="Left" Command="{Binding FaireAppelCommand}" />
+                <Button Classes="secondary sm" Content="Faire l'appel" HorizontalAlignment="Left" Command="{Binding FaireAppelCommand}" IsVisible="{Binding PeutFaireAppel}" />
               </StackPanel>
             </Border>
 

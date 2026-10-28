@@ -286,4 +286,30 @@ public class ElevesListeViewModelReactivationTests
         }
     }
 
+
+    /// <summary>Boutons masqués sans le droit (2026-10-28) : le serveur refuse ces écritures à la synchronisation, et le service local au
+    /// moment d'agir ; les proposer à un compte qui ne peut pas les faire n'apportait qu'un refus.</summary>
+    [Fact]
+    public void Nouvel_eleve_importer_et_inscrire_ne_sont_proposes_qu_avec_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var sans = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
+            Assert.False(sans.PeutCreerEleve);
+            Assert.False(sans.PeutInscrire);
+            Assert.False(sans.PeutImporterPhotos);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveCreer, CodesPermission.InscriptionCreer]);
+            var avec = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
+            Assert.True(avec.PeutCreerEleve);
+            Assert.True(avec.PeutInscrire);
+            Assert.True(avec.PeutImporterPhotos);
+
+            // Les photos se déposent aussi sur la fiche d'un élève existant : eleve.modifier suffit.
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveModifier]);
+            Assert.True(new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve()).PeutImporterPhotos);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

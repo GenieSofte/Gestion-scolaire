@@ -602,6 +602,7 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - ✅ Corrigé : rôles et droits refusés à la synchronisation ; lignes système non modifiables ; paiements, reçus et synthèses financières exigent `paiement.creer` ; paiement et reçu jamais modifiés depuis un poste.
 - ✅ Étape 3 : synchronisation fermée par défaut (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) — une décision écrite par table, imposée par un test ; gardes locales sur élève, enseignant, appel, présence, paiement.
 - ✅ Étape 4 : limite de débit par adresse réelle derrière les relais (`6c7c431`), réglage `Relais:Nombre` = 3 sur Render (relevé sur le serveur réel : Cloudflare, répartiteur, relais local).
+- ✅ Boutons d'écriture masqués sans le droit (6 écrans, 13 boutons) ; Présences : bandeau « Consultation seule ».
 - ✅ Vérifié sur Render le 2026-10-28 (`03915db` déployé) : `GET api/diagnostic/adresse` avec `X-Forwarded-For: 1.2.3.4` renvoie l'adresse publique du poste (égale à `api.ipify.org`), `enTeteRestant` = `1.2.3.4` (ignorée), environnement Production. À refaire à chaque changement d'hébergement.
 
 ## Tour de sécurité des règles académiques — ✅ (2026-10-28)

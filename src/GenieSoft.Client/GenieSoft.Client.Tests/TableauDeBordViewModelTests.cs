@@ -456,4 +456,21 @@ public class TableauDeBordViewModelTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    [Fact]
+    public void Le_raccourci_nouvel_eleve_n_est_propose_qu_avec_eleve_creer()
+    {
+        TableauDeBordViewModel Creer() => new(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
+            new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), new FakeJournalAuditRepository(),
+            new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            Assert.False(Creer().PeutCreerEleve);
+
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.EleveCreer]);
+            Assert.True(Creer().PeutCreerEleve);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }
