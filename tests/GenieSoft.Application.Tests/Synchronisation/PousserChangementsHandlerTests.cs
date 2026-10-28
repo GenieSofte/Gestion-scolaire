@@ -527,7 +527,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], Permissions: ["etablissement.modifier"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
@@ -557,7 +557,7 @@ public class PousserChangementsHandlerTests
         var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
             new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
 
-        await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement]), CancellationToken.None);
+        await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement], Permissions: ["etablissement.modifier"]), CancellationToken.None);
 
         Assert.Equal(cle, etablissement.CleVerificationCarte);
     }
@@ -589,6 +589,117 @@ public class PousserChangementsHandlerTests
             [Changement(nameof(GenieSoft.Domain.Entities.Etablissement.GenerationMatriculeAutomatique), false)], Permissions: ["etablissement.modifier"]),
             CancellationToken.None));
         Assert.Equal(GenieSoft.Domain.Regles.ReglesMatricule.MessageRetourManuelInterdit, ex.Message);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modifier_les_reglages_de_l_etablissement_sans_etablissement_modifier_est_refuse()
+    {
+        // Tour de sécurité du 2026-10-28 : sur le poste, les réglages exigent etablissement.modifier (ou etablissement.signature_gerer pour
+        // la signature de la carte). Sans revérification, un poste trafiqué lèverait le blocage des bulletins impayés pour n'importe quel compte.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        ChangementEntrantDto Changement() => new(
+            Guid.NewGuid(), "etablissement", etablissement.Id, "Modification",
+            new Dictionary<string, JsonElement> { [nameof(GenieSoft.Domain.Entities.Etablissement.Nom)] = VersJsonElement("École Renommée") },
+            new Dictionary<string, DateTime> { [nameof(GenieSoft.Domain.Entities.Etablissement.Nom)] = DateTime.UtcNow.AddDays(1) });
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+            new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [Changement()], Permissions: ["note.creer"]), CancellationToken.None));
+
+        await handler.Handle(
+            new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [Changement()], Permissions: ["etablissement.modifier"]), CancellationToken.None);
+        Assert.Equal("École Renommée", etablissement.Nom);
+    }
+
+    /// <summary>Justification d'une absence (tour de sécurité du 2026-10-28) : sur le poste, elle exige presence.justifier ; la poussée le
+    /// revérifie, sinon un poste trafiqué ferait passer une absence « justifiée » par n'importe quel compte.</summary>
+    private static (PousserChangementsHandler Handler, GenieSoft.Domain.Entities.Presence Presence, Mock<IUnitOfWork> Uow) PreparerPresence()
+    {
+        var presence = new GenieSoft.Domain.Entities.Presence(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateTime(2026, 10, 1), GenieSoft.Domain.Enums.StatutPresence.Absent);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("presence", presence.Id, It.IsAny<CancellationToken>())).ReturnsAsync(presence);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var uow = CreerMockUow();
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object);
+        return (handler, presence, uow);
+    }
+
+    private static ChangementEntrantDto ChangementPresence(Guid id, string typeOperation, string champ, object? valeur) => new(
+        Guid.NewGuid(), "presence", id, typeOperation,
+        new Dictionary<string, JsonElement> { [champ] = VersJsonElement(valeur) },
+        new Dictionary<string, DateTime> { [champ] = DateTime.UtcNow.AddDays(1) });
+
+    [Fact]
+    public async Task TraiterChangementAsync_justifier_une_absence_sans_presence_justifier_est_refuse()
+    {
+        var (handler, presence, uow) = PreparerPresence();
+        var changement = ChangementPresence(presence.Id, "Modification",
+            nameof(GenieSoft.Domain.Entities.Presence.JustificationStatut), GenieSoft.Domain.Enums.StatutJustification.Justifiee);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+            new PousserChangementsCommand(presence.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["presence.creer"]), CancellationToken.None));
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_justifier_une_absence_avec_presence_justifier_est_accepte()
+    {
+        var (handler, presence, _) = PreparerPresence();
+        var changement = ChangementPresence(presence.Id, "Modification",
+            nameof(GenieSoft.Domain.Entities.Presence.JustificationStatut), GenieSoft.Domain.Enums.StatutJustification.Justifiee);
+
+        await handler.Handle(
+            new PousserChangementsCommand(presence.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["presence.justifier"]), CancellationToken.None);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutJustification.Justifiee, presence.JustificationStatut);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_corriger_l_appel_sans_toucher_a_la_justification_reste_permis_sans_presence_justifier()
+    {
+        // L'appel (statut Présent/Absent/Retard) ne demande pas presence.justifier sur le poste : la poussée ne l'exige pas non plus.
+        var (handler, presence, _) = PreparerPresence();
+        var changement = ChangementPresence(presence.Id, "Modification",
+            nameof(GenieSoft.Domain.Entities.Presence.Statut), GenieSoft.Domain.Enums.StatutPresence.Retard);
+
+        await handler.Handle(new PousserChangementsCommand(presence.EtablissementId, Guid.NewGuid(), [changement]), CancellationToken.None);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutPresence.Retard, presence.Statut);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_creer_une_presence_deja_justifiee_sans_presence_justifier_est_refuse()
+    {
+        // Le poste crée toujours une présence sans justification : une création déjà justifiée est le même contournement.
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        var maintenant = DateTime.UtcNow;
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "presence", Guid.NewGuid(), "Creation",
+            new Dictionary<string, JsonElement>
+            {
+                ["EleveId"] = VersJsonElement(Guid.NewGuid()),
+                ["ClasseId"] = VersJsonElement(Guid.NewGuid()),
+                ["Date"] = VersJsonElement(new DateTime(2026, 10, 1)),
+                ["Statut"] = VersJsonElement(GenieSoft.Domain.Enums.StatutPresence.Absent),
+                ["JustificationStatut"] = VersJsonElement(GenieSoft.Domain.Enums.StatutJustification.Justifiee),
+            },
+            new Dictionary<string, DateTime>
+            {
+                ["EleveId"] = maintenant, ["ClasseId"] = maintenant, ["Date"] = maintenant, ["Statut"] = maintenant, ["JustificationStatut"] = maintenant,
+            });
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+            new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement]), CancellationToken.None));
+        registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
     }
 
     [Fact]
@@ -638,7 +749,7 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], Permissions: ["etablissement.modifier"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
@@ -679,7 +790,7 @@ public class PousserChangementsHandlerTests
         var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
             new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
         var resultats = await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(),
-            [new ChangementEntrantDto(Guid.NewGuid(), "etablissement", etablissement.Id, "Modification", champs, horodatages)]),
+            [new ChangementEntrantDto(Guid.NewGuid(), "etablissement", etablissement.Id, "Modification", champs, horodatages)], Permissions: ["etablissement.modifier"]),
             CancellationToken.None);
 
         Assert.Equal("Fusionne", resultats[0].Statut);

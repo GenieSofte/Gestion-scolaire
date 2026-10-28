@@ -596,6 +596,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Tour de sécurité des règles académiques — ✅ (2026-10-28)
+
+- Lot `e404945` (règles académiques, matricule automatique) relu : sain, sauf deux droits que le serveur ne revérifiait pas à la poussée.
+- Corrigé dans `PousserChangementsHandler` : justification d'une présence → `presence.justifier` ; modification de l'établissement → `etablissement.modifier` ou `etablissement.signature_gerer`.
+- Assumé : capacité des classes et délai de justification contrôlés sur le poste seulement (un poste hors ligne pousse parfois des jours après) ; blocage des bulletins impayés appliqué dans l'application.
+
 ## Guide d'utilisation — ✅ Terminé (2026-10-28, commit `92834ce`)
 
 - Un seul texte, `Aide/guide-utilisation.md`, en 8 chapitres par tâche (premiers pas, direction, secrétariat, comptabilité, enseignants et vie scolaire, fin de période, hors ligne, en cas de problème).

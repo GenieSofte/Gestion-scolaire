@@ -191,6 +191,9 @@ public sealed class PousserChangementsHandler
         ["visuelofficiel"] = ["etablissement.signature_gerer"],
         // Remplacer ou retirer la photo d'un élève : comme la fiche (RAPPORT.md §127.6, lot 5).
         ["photoeleve"] = ["eleve.modifier"],
+        // Réglages de l'établissement (tour de sécurité du 2026-10-28) : identité, mentions, règles académiques, numérotation des
+        // matricules (ServiceEtablissementLocal, ServiceMatriculesLocal) ; signature numérique de la carte (ServiceVisuelsOfficielsLocal).
+        ["etablissement"] = ["etablissement.modifier", "etablissement.signature_gerer"],
         // statuteleve, statutenseignant, typefiliere, tuteur, elevetuteur, etablissementcycleactif, etablissementtypeenseignementactif : absents
         // — aucun service local ne les modifie après création (confirmé par l'audit du lot 7), même raisonnement que ci-dessous.
         // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
@@ -463,6 +466,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is CarteScolaire carte) await VerifierCarteScolaireAsync(carte, null, ct);
                 if (nouvelleEntite is VisuelOfficiel visuel) await VerifierVisuelOfficielAsync(visuel, creation: true, ct);
                 if (nouvelleEntite is PhotoEleve photo) await VerifierPhotoEleveAsync(photo, creation: true, ct);
+                if (nouvelleEntite is Presence presenceCreee) VerifierJustificationPresence(request.Permissions, presenceCreee, justificationAvant: null);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
@@ -509,11 +513,13 @@ public sealed class PousserChangementsHandler
                 changement.NomTable, champsModification, horodatagesModification);
 
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
+            var justificationAvant = (entite as Presence)?.JustificationStatut;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);
+            if (entite is Presence presenceModifiee) VerifierJustificationPresence(request.Permissions, presenceModifiee, justificationAvant);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)
@@ -551,6 +557,23 @@ public sealed class PousserChangementsHandler
         var validation = ReglesMatricule.Valider(etablissement.FormatMatricule);
         if (!validation.EstValide)
             throw new DomainException(validation.Erreurs[0].Message);
+    }
+
+    /// <summary>Justification d'une absence (tour de sécurité du 2026-10-28) : sur le poste, elle exige presence.justifier
+    /// (ServicePresencesLocal.JustifierAsync), et une présence y est toujours créée sans justification. La poussée revérifie ce droit dès que
+    /// la justification change, sinon un poste trafiqué ferait passer une absence « justifiée » par n'importe quel compte. L'appel lui-même
+    /// (statut, motif) reste sans permission propre, comme sur le poste. Le délai de justification n'est pas revérifié ici : un poste hors
+    /// ligne pousse parfois des jours après l'action, et l'heure qu'il annonce n'est pas fiable.</summary>
+    private static void VerifierJustificationPresence(
+        IReadOnlyList<string>? permissionsAppelant, Presence presence, StatutJustification? justificationAvant)
+    {
+        if (presence.JustificationStatut == justificationAvant
+            || (justificationAvant is null && presence.JustificationStatut == StatutJustification.EnAttente))
+            return;
+
+        if (!(permissionsAppelant ?? []).Contains("presence.justifier"))
+            throw new DomainException(
+                "Vous n'avez pas la permission nécessaire pour synchroniser la justification de cette absence. Demandez à la direction de le faire.");
     }
 
     private const string NomTableAcceptationConditions = "acceptationconditions";

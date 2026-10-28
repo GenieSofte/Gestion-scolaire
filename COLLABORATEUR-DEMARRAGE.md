@@ -80,6 +80,12 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — droits revérifiés à la poussée — ✅ fait (voir journal) :**
+`PousserChangementsHandler.cs` (et ses tests) : une présence poussée dont la justification change exige `presence.justifier` ;
+une modification de l'établissement exige `etablissement.modifier` ou `etablissement.signature_gerer`. Le délai (hors délai)
+reste contrôlé sur le poste seulement. **Si tu ajoutes une modification de l'établissement côté poste, garde-la par l'un de ces
+deux droits**, sinon la poussée la refusera.
+
 **EXCEPTION PONCTUELLE (2026-10-28, autorisée explicitement par Sidikou, collègue prévenu) — installateur et guide d'utilisation — ✅ fait (`4413bac`, `92834ce`), installateur à essayer sous Windows :**
 installateur Windows (`installeur/`, Inno Setup) et guide d'utilisation, un seul texte (`Aide/guide-utilisation.md`, ressource du
 programme) affiché dans une fenêtre « Guide d'utilisation » et converti en PDF livré par l'installateur. **Fichiers UI touchés** :
@@ -691,6 +697,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **tour de sécurité de ton lot `e404945` : deux droits revérifiés à la poussée** (`PousserChangementsHandler`).
+  Une présence dont la justification change exige `presence.justifier` (un poste trafiqué pouvait justifier n'importe quelle
+  absence) ; une modification de la table `etablissement` exige `etablissement.modifier` ou `etablissement.signature_gerer`
+  (elle n'était revérifiée par aucun droit : n'importe quel compte pouvait lever le blocage des bulletins impayés, changer le délai
+  ou la numérotation). 5 tests ajoutés, 4 anciens tests reçoivent `etablissement.modifier` ; 733 tests Application verts. Le reste
+  de ton lot est sain (plages de matricules par école du jeton, unicité en base, verrou serveur). Restent assumés : capacité et délai
+  contrôlés sur le poste seulement, blocage des bulletins dans l'application seulement.
 - **2026-10-28** — **guide d'utilisation mis à jour après ton lot `e404945`** (règles académiques, matricule automatique).
   `Aide/guide-utilisation.md` : nouvelle sous-section « Numéroter les matricules automatiquement » (Paramètres › Académique ›
   Règles), matricule en double refusé, classe complète (« Inscrire quand même » réservé à l'administrateur), justification hors
