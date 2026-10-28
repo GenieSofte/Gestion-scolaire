@@ -913,7 +913,7 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
-    public async Task Handle_accepte_une_modification_d_une_ligne_systeme_quel_que_soit_l_etablissement_appelant()
+    public async Task Handle_refuse_une_modification_d_une_ligne_systeme_partagee_par_toutes_les_ecoles()
     {
         var etablissementAppelant = Guid.NewGuid();
         var enregistrementId = Guid.NewGuid();
@@ -942,12 +942,13 @@ public class PousserChangementsHandlerTests
             });
 
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
-        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+        // Tour de sécurité du 2026-10-28 : une ligne système est commune à toutes les écoles. Aucun poste ne la modifie (le domaine
+        // refuse) : l'accepter laissait un compte d'une seule école changer les données de toutes.
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement], Permissions: ["statut_eleve.creer"]);
 
-        var resultats = await handler.Handle(commande, CancellationToken.None);
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
 
-        Assert.Equal("Fusionne", resultats[0].Statut);
-        Assert.Equal("Libellé mis à jour", statutSysteme.Libelle);
+        Assert.Equal("Statut système", statutSysteme.Libelle);
     }
 
     // ---- Isolation par élément (VersionProtocole >= 2) ----
@@ -1122,6 +1123,82 @@ public class PousserChangementsHandlerTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => c.Handler.Handle(commande, CancellationToken.None));
     }
 
+    // ---- Tour de sécurité du 2026-10-28 : rôles, droits et paiements ----
+
+    [Theory]
+    [InlineData("role", "Creation")]
+    [InlineData("role", "Modification")]
+    [InlineData("rolepermission", "Creation")]
+    [InlineData("rolepermission", "Modification")]
+    [InlineData("permission", "Creation")]
+    [InlineData("permission", "Modification")]
+    public async Task Handle_refuse_toute_poussee_sur_les_roles_et_les_droits(string table, string typeOperation)
+    {
+        // Aucun poste n'écrit ces tables : un lien rôle → droit poussé ferait d'un enseignant un administrateur.
+        var c = new Contexte();
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), table, Guid.NewGuid(), typeOperation,
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(
+            new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["utilisateur.gerer", "etablissement.modifier"]),
+            CancellationToken.None));
+        c.Registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_paiement_pousse_sans_paiement_creer()
+    {
+        // Sinon un enseignant ferait passer les frais d'un élève pour payés (et lèverait le blocage de son bulletin).
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(),
+            [CreationPaiement(Guid.NewGuid(), Guid.NewGuid(), 15000m, Guid.NewGuid())], Permissions: ["note.creer"]);
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(commande, CancellationToken.None));
+        c.Registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_recu_pousse_sans_paiement_creer()
+    {
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(),
+            [CreationRecu(Guid.NewGuid(), Guid.NewGuid(), 15000m, Guid.NewGuid())]);
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(commande, CancellationToken.None));
+        c.Registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("paiement")]
+    [InlineData("recu")]
+    public async Task Handle_refuse_toute_modification_d_un_paiement_ou_d_un_recu(string table)
+    {
+        // Le poste crée paiement et reçu en un seul enregistrement et ne les modifie jamais ; l'annulation d'un reçu passe par le serveur.
+        // Même avec paiement.creer, changer le montant d'un paiement déjà enregistré est refusé.
+        var c = new Contexte();
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), table, Guid.NewGuid(), "Modification",
+            new Dictionary<string, JsonElement> { ["Montant"] = VersJsonElement(1m) },
+            new Dictionary<string, DateTime> { ["Montant"] = DateTime.UtcNow });
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(
+            new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["paiement.creer", "recu.annuler"]),
+            CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("Creation")]
+    [InlineData("Modification")]
+    public async Task Handle_refuse_une_synthese_financiere_poussee_sans_paiement_creer(string typeOperation)
+    {
+        // La synthèse (payé, solde, statut) n'est écrite que par l'enregistrement d'un paiement.
+        var c = new Contexte();
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "synthesefinanciereeleve", Guid.NewGuid(), typeOperation,
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(
+            new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["eleve.modifier"]), CancellationToken.None));
+    }
+
     // ---- Angle mort de la synchro : audit des paiements/reçus poussés hors ligne ----
 
     [Fact]
@@ -1132,7 +1209,7 @@ public class PousserChangementsHandlerTests
         var eleveId = Guid.NewGuid();
         var enregistrePar = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar)], VersionProtocole: 2);
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1156,7 +1233,7 @@ public class PousserChangementsHandlerTests
         var utilisateurRequete = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
             Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar: null)],
-            VersionProtocole: 2, UtilisateurId: utilisateurRequete);
+            VersionProtocole: 2, Permissions: ["paiement.creer"], UtilisateurId: utilisateurRequete);
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1170,7 +1247,7 @@ public class PousserChangementsHandlerTests
         var enregistrementId = Guid.NewGuid();
         var eleveId = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar: null)], VersionProtocole: 2);
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar: null)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1186,7 +1263,7 @@ public class PousserChangementsHandlerTests
         var eleveId = Guid.NewGuid();
         var emisPar = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationRecu(enregistrementId, eleveId, 15000m, emisPar)], VersionProtocole: 2);
+            Guid.NewGuid(), Guid.NewGuid(), [CreationRecu(enregistrementId, eleveId, 15000m, emisPar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1209,7 +1286,7 @@ public class PousserChangementsHandlerTests
         c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", enregistrementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(paiementExistant);
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2);
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1229,7 +1306,7 @@ public class PousserChangementsHandlerTests
         var commande = new PousserChangementsCommand(
             Guid.NewGuid(), Guid.NewGuid(),
             [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejete, eleveId, 15000m, Guid.NewGuid())],
-            VersionProtocole: 2);
+            VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1271,7 +1348,7 @@ public class PousserChangementsHandlerTests
         var commande = new PousserChangementsCommand(
             Guid.NewGuid(), Guid.NewGuid(),
             [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejeteApresAudit, eleveId, 15000m, Guid.NewGuid())],
-            VersionProtocole: 2);
+            VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 

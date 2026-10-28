@@ -96,6 +96,11 @@ public sealed class PousserChangementsHandler
         // gardées par la même permission session_examen.creer (même famille d'opération :
         // constituer/étendre la liste de candidats).
         ["candidatexamen"] = ["session_examen.creer"],
+        // Paiements (tour de sécurité du 2026-10-28) : ServicePaiementsLocal crée ensemble le paiement, son reçu et la synthèse financière
+        // de l'élève — le droit est celui de PaiementsController.
+        ["paiement"] = ["paiement.creer"],
+        ["recu"] = ["paiement.creer"],
+        ["synthesefinanciereeleve"] = ["paiement.creer"],
 
         // Point 3.2, lot 7 (2026-10-23, RAPPORT.md §125) : les tables dont le Service*Local gardait déjà son chemin côté client et que
         // les lots 1 à 6 n'avaient pas revalidées côté serveur — réaudité une à une dans le code des services (chaque création n'a
@@ -129,7 +134,7 @@ public sealed class PousserChangementsHandler
         ["visuelofficiel"] = ["etablissement.signature_gerer"],
         // Volontairement absents : photoeleve (déposée avec l'élève, même raisonnement que lui), eleve et enseignant (CreerEleveAsync, CreerEnseignantAsync et l'import n'ont aucun garde côté client,
         // il n'existe pas de permission « eleve.creer » ni « enseignant.creer » : aucune permission ne pourrait satisfaire une
-        // création légitime), enseignantmatiere (créée par ces mêmes chemins), presence et paiement/recu (aucun garde côté client).
+        // création légitime), enseignantmatiere (créée par ces mêmes chemins), presence (l'appel n'a pas de droit propre).
     };
 
     private static readonly IReadOnlyDictionary<string, string[]> PermissionsModificationParTable = new Dictionary<string, string[]>
@@ -194,6 +199,8 @@ public sealed class PousserChangementsHandler
         // Réglages de l'établissement (tour de sécurité du 2026-10-28) : identité, mentions, règles académiques, numérotation des
         // matricules (ServiceEtablissementLocal, ServiceMatriculesLocal) ; signature numérique de la carte (ServiceVisuelsOfficielsLocal).
         ["etablissement"] = ["etablissement.modifier", "etablissement.signature_gerer"],
+        // Synthèse financière : recalculée par l'enregistrement d'un paiement (ServicePaiementsLocal), rien d'autre.
+        ["synthesefinanciereeleve"] = ["paiement.creer"],
         // statuteleve, statutenseignant, typefiliere, tuteur, elevetuteur, etablissementcycleactif, etablissementtypeenseignementactif : absents
         // — aucun service local ne les modifie après création (confirmé par l'audit du lot 7), même raisonnement que ci-dessous.
         // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
@@ -436,6 +443,23 @@ public sealed class PousserChangementsHandler
                 "La gestion des utilisateurs et des rôles est gérée exclusivement par le serveur via les endpoints dédiés — aucune modification n'est acceptée depuis un client via la synchronisation générique.");
         }
 
+        // Tour de sécurité du 2026-10-28 : rôles et droits, même raisonnement. Aucun poste n'écrit ces tables (ServiceRolesLocal est en
+        // lecture seule), et elles n'ont pas d'établissement : un lien rôle → droit poussé faisait d'un enseignant un administrateur, et
+        // une ligne de « permission » modifiée valait pour toutes les écoles.
+        if (TablesDesDroits.Contains(changement.NomTable))
+        {
+            throw new DomainException(
+                "Les rôles et les droits sont gérés exclusivement par le serveur — aucune modification n'est acceptée depuis un poste.");
+        }
+
+        // Paiement et reçu : le poste les crée en un seul enregistrement (ServicePaiementsLocal) et ne les modifie jamais ; un reçu
+        // s'annule par le serveur (RecusController). Une modification poussée changerait le montant d'un paiement déjà encaissé.
+        if (changement.TypeOperation != "Creation" && TablesSansModificationDepuisUnPoste.Contains(changement.NomTable))
+        {
+            throw new DomainException(
+                $"Un {changement.NomTable} enregistré ne se modifie pas depuis un poste. Pour une erreur, annulez le reçu depuis Finances.");
+        }
+
         if (changement.NomTable == NomTableAcceptationConditions)
         {
             ValiderAcceptationConditions(request, changement);
@@ -498,6 +522,14 @@ public sealed class PousserChangementsHandler
             // ailleurs.
             var etablissementResolu = EntiteEtablissementHelper.ObtenirEtablissementId(entite);
             if (etablissementResolu is not null && etablissementResolu != request.EtablissementId)
+            {
+                throw new RessourceReferenceeIntrouvableException(changement.NomTable);
+            }
+
+            // Ligne système (tour de sécurité du 2026-10-28) : fournie par GénieSchool et commune à toutes les écoles. Aucun poste ne la
+            // modifie (le domaine le refuse) ; l'accepter laissait un compte d'une seule école changer les données de toutes. Même
+            // réponse que « introuvable » : elle n'appartient pas à l'école de l'appelant.
+            if (entite is IEntiteHybrideEtablissement { EtablissementId: null })
             {
                 throw new RessourceReferenceeIntrouvableException(changement.NomTable);
             }
@@ -575,6 +607,10 @@ public sealed class PousserChangementsHandler
             throw new DomainException(
                 "Vous n'avez pas la permission nécessaire pour synchroniser la justification de cette absence. Demandez à la direction de le faire.");
     }
+
+    private static readonly HashSet<string> TablesDesDroits = ["role", "rolepermission", "permission"];
+
+    private static readonly HashSet<string> TablesSansModificationDepuisUnPoste = ["paiement", "recu"];
 
     private const string NomTableAcceptationConditions = "acceptationconditions";
 

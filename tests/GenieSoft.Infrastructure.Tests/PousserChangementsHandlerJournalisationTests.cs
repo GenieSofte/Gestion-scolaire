@@ -150,7 +150,7 @@ public class PousserChangementsHandlerJournalisationTests
 
         var enregistrementId = Guid.NewGuid();
         var changement = CreationPaiement(enregistrementId, seed.EleveId, seed.EcheancierId, seed.ModePaiementId, 15000m, seed.UtilisateurId);
-        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
         Assert.Equal("Applique", resultats[0].Statut);
@@ -197,7 +197,7 @@ public class PousserChangementsHandlerJournalisationTests
 
         var enregistrementId = Guid.NewGuid();
         var changement = CreationPaiement(enregistrementId, seed.EleveId, seed.EcheancierId, seed.ModePaiementId, 15000m, seed.UtilisateurId);
-        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
         Assert.Equal("Applique", resultats[0].Statut);
@@ -250,7 +250,7 @@ public class PousserChangementsHandlerJournalisationTests
         // au ChangeTracker — exactement le scénario que le test mock ne peut
         // pas prouver.
         var changementRejete = CreationPaiement(idRejete, seed.EleveId, seed.EcheancierId, Guid.NewGuid(), 15000m, seed.UtilisateurId);
-        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changementOk, changementRejete], VersionProtocole: 2);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changementOk, changementRejete], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 

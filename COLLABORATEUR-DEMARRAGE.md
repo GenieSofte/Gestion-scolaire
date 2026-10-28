@@ -80,6 +80,11 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée aux rôles, lignes système et paiements — ✅ fait (voir journal) :**
+`PousserChangementsHandler.cs` (et ses tests) : tables `role`, `rolepermission`, `permission` refusées à la poussée ; modification
+d'une ligne système (sans établissement) refusée ; `paiement`, `recu`, `synthesefinanciereeleve` créés seulement avec `paiement.creer`,
+paiement et reçu jamais modifiés depuis un poste. Étape suivante prévue : table absente de la liste = refusée (plan écrit d'abord).
+
 **EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — droits revérifiés à la poussée — ✅ fait (voir journal) :**
 `PousserChangementsHandler.cs` (et ses tests) : une présence poussée dont la justification change exige `presence.justifier` ;
 une modification de l'établissement exige `etablissement.modifier` ou `etablissement.signature_gerer`. Le délai (hors délai)
@@ -697,6 +702,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **audit de sécurité : la synchronisation ne laisse plus passer rôles, lignes système ni faux paiements**
+  (`PousserChangementsHandler`). Tables `role`, `rolepermission`, `permission` refusées (un enseignant pouvait s'attribuer des
+  droits) ; modification d'une ligne système (sans établissement, commune à toutes les écoles) refusée — le test qui l'acceptait
+  est inversé ; `paiement`, `recu`, `synthesefinanciereeleve` exigent `paiement.creer` (aucun droit n'était exigé : n'importe quel
+  compte pouvait marquer des frais payés) ; paiement et reçu ne se modifient plus depuis un poste. 745 tests Application et 4 tests
+  d'intégration PostgreSQL verts. **Reste prévu** : une table absente de la liste des droits sera refusée par défaut (38 tables en
+  création, 41 en modification aujourd'hui ouvertes à tout compte) — plan écrit d'abord ; lecture de l'adresse réelle derrière Render
+  pour la limite de débit.
 - **2026-10-28** — **tour de sécurité de ton lot `e404945` : deux droits revérifiés à la poussée** (`PousserChangementsHandler`).
   Une présence dont la justification change exige `presence.justifier` (un poste trafiqué pouvait justifier n'importe quelle
   absence) ; une modification de la table `etablissement` exige `etablissement.modifier` ou `etablissement.signature_gerer`
