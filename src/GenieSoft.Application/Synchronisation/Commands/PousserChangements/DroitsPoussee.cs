@@ -33,8 +33,10 @@ public static class DroitsPoussee
     /// permission métier précise que l'endpoint REST dédié exigerait (ex. POST /api/classes exige
     /// "classe.modifier", mais rien ici ne le revérifiait). Ne couvre QUE les tables dont le chemin
     /// client *Local légitime est connu avec certitude (celles où GardeDroits.Exiger a été posé côté
-    /// Client) — une table absente de ce tableau n'est PAS revalidée (comportement inchangé), pour ne
-    /// jamais bloquer à tort un chemin existant non encore audité. "Modification" ici regroupe TOUTE
+    /// Client). Depuis le 2026-10-28, une table absente de ce tableau et des ensembles ci-dessous est
+    /// REFUSÉE : un poste trafiqué pousse précisément ce qu'aucun poste honnête n'envoie, et le test
+    /// DroitsPousseeTests.Chaque_table_synchronisee_a_une_decision_ecrite oblige à décider de toute
+    /// nouvelle table (plan « synchronisation fermée par défaut »). "Modification" ici regroupe TOUTE
     /// transition qui n'est pas une Création (Modifier ET Archiver partagent la même valeur
     /// TypeOperation="Modification" dans ce protocole, qui ne distingue pas les actions fines) : la
     /// liste associée est un ensemble OR — n'importe laquelle de ces permissions suffit, jamais toutes
@@ -96,9 +98,16 @@ public static class DroitsPoussee
         ["cartescolaire"] = ["carte_scolaire.emettre", "carte_scolaire.remplacer"],
         // Signature et cachet (RAPPORT.md §127.5, lot 4) : la direction seule les dépose.
         ["visuelofficiel"] = ["etablissement.signature_gerer"],
-        // Volontairement absents : photoeleve (déposée avec l'élève, même raisonnement que lui), eleve et enseignant (CreerEleveAsync, CreerEnseignantAsync et l'import n'ont aucun garde côté client,
-        // il n'existe pas de permission « eleve.creer » ni « enseignant.creer » : aucune permission ne pourrait satisfaire une
-        // création légitime), enseignantmatiere (créée par ces mêmes chemins), presence (l'appel n'a pas de droit propre).
+        // Synchronisation fermée par défaut (2026-10-28) : les droits sont ceux des routes du serveur pour la même action
+        // (ElevesController, EnseignantsController, PresencesController), relevés avec le chemin du poste qui écrit la ligne.
+        ["eleve"] = ["eleve.creer"],                                    // ServiceElevesLocal.CreerEleveAsync (formulaire et import)
+        ["enseignant"] = ["enseignant.creer"],                          // ServiceEnseignantsLocal.CreerEnseignantAsync
+        ["enseignantmatiere"] = ["enseignant.creer", "enseignant.modifier"], // matières d'un enseignant, à la création et à la modification
+        ["photoeleve"] = ["eleve.creer", "eleve.modifier"],             // ServicePhotoEleve : nouvel élève, puis sa fiche
+        ["historiquestatuteleve"] = ["eleve.changer_statut"],           // ServiceElevesLocal.ChangerStatutAsync
+        ["presence"] = ["presence.creer"],                              // l'appel (ServicePresencesLocal.CreerPresenceAsync)
+        ["historiquepresence"] = ["presence.creer", "presence.modifier", "presence.justifier"], // les trois écritures de ServicePresencesLocal
+        ["journalauditnotes"] = ["note.creer", "note.modifier", "evaluation.modifier", "evaluation.valider"], // ServiceNotesLocal, ServiceChoixNotesLocal
     };
 
     private static readonly IReadOnlyDictionary<string, string[]> PermissionsModificationParTable = new Dictionary<string, string[]>
@@ -165,14 +174,9 @@ public static class DroitsPoussee
         ["etablissement"] = ["etablissement.modifier", "etablissement.signature_gerer"],
         // Synthèse financière : recalculée par l'enregistrement d'un paiement (ServicePaiementsLocal), rien d'autre.
         ["synthesefinanciereeleve"] = ["paiement.creer"],
-        // statuteleve, statutenseignant, typefiliere, tuteur, elevetuteur, etablissementcycleactif, etablissementtypeenseignementactif : absents
-        // — aucun service local ne les modifie après création (confirmé par l'audit du lot 7), même raisonnement que ci-dessous.
-        // coefficientmatiere, documentgenere, inscription : volontairement absentes — aucun
-        // Service*Local ne modifie ces lignes après création (confirmé lots 1-5), donc aucune
-        // permission ne pourrait jamais satisfaire une Modification poussée sur ces tables. Les y
-        // ajouter bloquerait un chemin légitime qui n'existe pas plutôt que d'en fermer un réel —
-        // les laisser hors de ce tableau revient au comportement actuel (non revalidé), ce qui est
-        // sans risque puisqu'aucun client ne poussera jamais ce cas.
+        // Synchronisation fermée par défaut (2026-10-28).
+        ["presence"] = ["presence.modifier", "presence.justifier"],     // ModifierPresenceAsync, JustifierAsync (+ règle de justification du handler)
+        ["synthesebulletin"] = ["bulletin.publier"],                    // ServiceBulletinsLocal.PublierBulletinAsync (RenseignerDecision)
     };
 
     /// <summary>Gérées par le serveur seul (identité, licence, comptes) : PousserChangementsHandler les refuse avant même d'arriver ici,
@@ -188,19 +192,49 @@ public static class DroitsPoussee
     /// s'annule par le serveur (RecusController). Une modification poussée changerait le montant d'un paiement déjà encaissé.</summary>
     private static readonly HashSet<string> TablesSansModificationDepuisUnPoste = ["paiement", "recu"];
 
-    /// <summary>Décision pour <paramref name="nomTable"/>. Une table absente des tableaux reste acceptée (comportement d'avant le
-    /// plan « synchronisation fermée par défaut », tâche 3).</summary>
+    /// <summary>Tables qu'aucun chemin du poste n'écrit, ni en création ni en modification (inventaire du 2026-10-28 : aucun
+    /// <c>new T(...)</c>, aucune méthode d'entité appelée, dépôts locaux sans appelant). Elles s'écrivent par le serveur, en ligne
+    /// (sanctions, incidents, autorisations de sortie, alertes, barèmes, synthèses de période), ou jamais (journaux du serveur).</summary>
+    private static readonly HashSet<string> TablesJamaisEcritesParUnPoste =
+    [
+        "alerteabsence", "autorisationsortie", "baremenotation", "documenteleve", "historiquescolaire", "incidentdisciplinaire",
+        "journalconflit", "journalsynchronisation", "lignebulletin", "motifabsence", "sanction", "syntheseperiodeeleve",
+        "typedocument", "typeincident", "typesanction",
+    ];
+
+    /// <summary>Créées par le serveur seul : bulletins et leur synthèse (génération en ligne), établissement (amorçage).</summary>
+    private static readonly HashSet<string> TablesCreeesParLeServeur = ["bulletin", "synthesebulletin", "etablissement"];
+
+    /// <summary>Créations ouvertes à tout compte connecté : l'audit local (JournalAuditDecisions, depuis n'importe quel service) et
+    /// l'acceptation des conditions (revalidée par PousserChangementsHandler.ValiderAcceptationConditions). Limite connue : l'utilisateur
+    /// d'une entrée d'audit poussée est déclaratif — un poste trafiqué peut l'attribuer à un autre compte de la même école.</summary>
+    private static readonly HashSet<string> TablesOuvertesEnCreation = ["journalaudit", "acceptationconditions"];
+
+    /// <summary>Le poste crée ces lignes et ne les modifie jamais (revérifié le 2026-10-28 : aucune méthode de modification, ni
+    /// MarquerSupprime/Restaurer, appelée sur le poste). Un journal, un historique ou une inscription ne se réécrivent pas après coup.</summary>
+    private static readonly HashSet<string> TablesCreeesSeulement =
+    [
+        "acceptationconditions", "coefficientmatiere", "documentgenere", "elevetuteur", "enseignantmatiere", "etablissementcycleactif",
+        "etablissementtypeenseignementactif", "historiquepresence", "historiquestatuteleve", "inscription", "journalaudit",
+        "journalauditnotes", "statuteleve", "statutenseignant", "tuteur", "typefiliere",
+    ];
+
+    /// <summary>Décision pour <paramref name="nomTable"/>. Une table sans décision écrite est refusée.</summary>
     public static DecisionPoussee Decision(string nomTable, string typeOperation)
     {
         var creation = typeOperation == Creation;
-        if (TablesGereesParLeServeur.Contains(nomTable) || TablesDesDroits.Contains(nomTable)
-            || (!creation && TablesSansModificationDepuisUnPoste.Contains(nomTable)))
+        if (TablesGereesParLeServeur.Contains(nomTable) || TablesDesDroits.Contains(nomTable) || TablesJamaisEcritesParUnPoste.Contains(nomTable)
+            || (creation && TablesCreeesParLeServeur.Contains(nomTable))
+            || (!creation && (TablesSansModificationDepuisUnPoste.Contains(nomTable) || TablesCreeesSeulement.Contains(nomTable))))
             return new DecisionPoussee(NatureDecisionPoussee.Refusee, []);
+
+        if (creation && TablesOuvertesEnCreation.Contains(nomTable))
+            return new DecisionPoussee(NatureDecisionPoussee.Ouverte, []);
 
         var parTable = creation ? PermissionsCreationParTable : PermissionsModificationParTable;
         return parTable.TryGetValue(nomTable, out var droits)
             ? new DecisionPoussee(NatureDecisionPoussee.ParDroits, droits)
-            : new DecisionPoussee(NatureDecisionPoussee.Ouverte, []);
+            : new DecisionPoussee(NatureDecisionPoussee.Refusee, []);
     }
 
     /// <summary>Tables dont la décision est écrite pour <paramref name="typeOperation"/> (pas seulement déduite de leur absence).</summary>
@@ -210,7 +244,18 @@ public static class DroitsPoussee
         var decidees = new HashSet<string>(creation ? PermissionsCreationParTable.Keys : PermissionsModificationParTable.Keys);
         decidees.UnionWith(TablesGereesParLeServeur);
         decidees.UnionWith(TablesDesDroits);
-        if (!creation) decidees.UnionWith(TablesSansModificationDepuisUnPoste);
+        decidees.UnionWith(TablesJamaisEcritesParUnPoste);
+        if (creation)
+        {
+            decidees.UnionWith(TablesCreeesParLeServeur);
+            decidees.UnionWith(TablesOuvertesEnCreation);
+        }
+        else
+        {
+            decidees.UnionWith(TablesSansModificationDepuisUnPoste);
+            decidees.UnionWith(TablesCreeesSeulement);
+        }
+
         return decidees;
     }
 

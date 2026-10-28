@@ -1,4 +1,5 @@
 using GenieSoft.Application.Synchronisation.Commands.PousserChangements;
+using GenieSoft.Domain.Common;
 
 namespace GenieSoft.Application.Tests.Synchronisation;
 
@@ -20,5 +21,17 @@ public class DroitsPousseeTests
         DroitsPoussee.Exiger(["classe.archiver"], "classe", "Modification");
 
         Assert.Throws<GenieSoft.Domain.Exceptions.DomainException>(() => DroitsPoussee.Exiger(["note.creer"], "classe", "Modification"));
+    }
+
+    /// <summary>Filet de sécurité de la poussée fermée par défaut : chaque table synchronisée a une décision écrite pour chaque opération.
+    /// Une table ajoutée à EntitesSynchronisables sans décision fait échouer ce test au lieu d'être ouverte à tout compte.</summary>
+    [Theory]
+    [InlineData("Creation")]
+    [InlineData("Modification")]
+    public void Chaque_table_synchronisee_a_une_decision_ecrite(string operation)
+    {
+        var sansDecision = EntitesSynchronisables.NomsDeTables.Except(DroitsPoussee.TablesDecidees(operation)).Order().ToArray();
+
+        Assert.True(sansDecision.Length == 0, $"{sansDecision.Length} table(s) sans décision en {operation} : {string.Join(", ", sansDecision)}");
     }
 }

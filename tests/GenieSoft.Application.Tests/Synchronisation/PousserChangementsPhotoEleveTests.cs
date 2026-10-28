@@ -71,7 +71,7 @@ public class PousserChangementsPhotoEleveTests
     }
 
     private static PousserChangementsCommand Commande(ChangementEntrantDto changement) =>
-        new(EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2, Permissions: []);
+        new(EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2, Permissions: ["eleve.creer"]);
 
     [Fact]
     public async Task Une_photo_prise_avec_l_eleve_est_appliquee()

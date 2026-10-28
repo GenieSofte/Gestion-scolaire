@@ -162,22 +162,24 @@ public class PousserChangementsHandlerLot7Tests
         await Assert.ThrowsAsync<DomainException>(() => PousserAsync("niveauclasse", "Modification", ["niveau_classe.creer"], niveau));
     }
 
-    /// <summary>Un élève se modifie par « modifier » ou par « changer le statut » (archiver, réactiver) ; sa création n'a aucun garde côté client
-    /// (ni « eleve.creer » ni import gardé), elle n'est donc jamais refusée.</summary>
+    /// <summary>Un élève se modifie par « modifier » ou par « changer le statut » (archiver, réactiver) ; il se crée avec « eleve.creer », le
+    /// droit de la route du serveur (synchronisation fermée par défaut, 2026-10-28 : la création était jusque-là ouverte à tout compte).</summary>
     [Fact]
-    public async Task Un_eleve_se_modifie_avec_modifier_ou_changer_le_statut_et_se_cree_sans_garde()
+    public async Task Un_eleve_se_modifie_avec_modifier_ou_changer_le_statut_et_se_cree_avec_eleve_creer()
     {
         var eleve = new Eleve(Guid.NewGuid(), "NE-0001", "Aminata", "Souleymane", new DateTime(2012, 3, 15), Guid.NewGuid());
 
         Assert.Equal("Fusionne", (await PousserAsync("eleve", "Modification", ["eleve.modifier"], eleve))[0].Statut);
         Assert.Equal("Fusionne", (await PousserAsync("eleve", "Modification", ["eleve.changer_statut"], eleve))[0].Statut);
-        Assert.Equal("Applique", (await PousserAsync("eleve", "Creation", []))[0].Statut);
+        Assert.Equal("Applique", (await PousserAsync("eleve", "Creation", ["eleve.creer"]))[0].Statut);
+        await Assert.ThrowsAsync<DomainException>(() => PousserAsync("eleve", "Creation", SansPermissionMetier));
     }
 
     [Fact]
-    public async Task Un_enseignant_se_cree_sans_garde_et_se_modifie_avec_une_permission()
+    public async Task Un_enseignant_se_cree_avec_enseignant_creer_et_se_modifie_avec_une_permission()
     {
-        Assert.Equal("Applique", (await PousserAsync("enseignant", "Creation", []))[0].Statut);
+        Assert.Equal("Applique", (await PousserAsync("enseignant", "Creation", ["enseignant.creer"]))[0].Statut);
+        await Assert.ThrowsAsync<DomainException>(() => PousserAsync("enseignant", "Creation", SansPermissionMetier));
         await Assert.ThrowsAsync<DomainException>(() => PousserAsync("enseignant", "Modification", SansPermissionMetier));
     }
 

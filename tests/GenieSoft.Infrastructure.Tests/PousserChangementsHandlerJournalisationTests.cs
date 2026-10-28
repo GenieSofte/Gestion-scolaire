@@ -70,7 +70,7 @@ public class PousserChangementsHandlerJournalisationTests
                 [nameof(Eleve.StatutEleveId)] = DateTime.UtcNow,
             });
 
-        var commande = new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement]);
+        var commande = new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement], Permissions: ["eleve.creer"]);
         await handler.Handle(commande, CancellationToken.None);
 
         await using var contexteLecture = _fixture.CreerContexte();
