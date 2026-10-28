@@ -712,6 +712,11 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** (`6c7c431`) — **limite de débit par adresse réelle derrière Render** (étape 4 de l'audit). `Program.cs` lit
+  `X-Forwarded-For` derrière `Relais:Nombre` relais de confiance (1 dans `appsettings.Production.json`, 0 par défaut) et ne retient
+  que la dernière entrée, celle du relais : une adresse inventée par le visiteur ne contourne rien. Avant, toutes les écoles
+  partageaient la même limite de connexion. Nouvelle route `GET api/diagnostic/adresse` (compte connecté) pour vérifier le réglage
+  sur Render. **Si l'hébergement change (Cloudflare devant, autre hébergeur, serveur sans relais), `Relais:Nombre` doit changer.**
 - **2026-10-28** (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) — **synchronisation fermée par défaut** (plan
   `docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md`, exécuté). Les décisions de droits sortent du handler dans
   `DroitsPoussee` ; une table sans décision est refusée. 15 tables qu'aucun poste n'écrit (sanctions, incidents, autorisations,
