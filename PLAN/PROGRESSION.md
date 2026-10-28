@@ -596,11 +596,11 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
-## Audit de sécurité général — 🟡 (2026-10-28)
+## Audit de sécurité général — 🟡 (2026-10-28, reste l'étape 4)
 
 - Sain : routes fermées par défaut (10 portes anonymes, clé secrète + limite de débit), aucun secret de production dans le dépôt, Render en mode production, aucun paquet vulnérable, mots de passe de 12 caractères en PBKDF2 avec verrouillage.
 - ✅ Corrigé : rôles et droits refusés à la synchronisation ; lignes système non modifiables ; paiements, reçus et synthèses financières exigent `paiement.creer` ; paiement et reçu jamais modifiés depuis un poste.
-- 🔲 Étape 3 : table absente de la liste des droits = refusée par défaut — plan écrit : `docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md` (6 tâches).
+- ✅ Étape 3 : synchronisation fermée par défaut (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) — une décision écrite par table, imposée par un test ; gardes locales sur élève, enseignant, appel, présence, paiement.
 - 🔲 Étape 4 : limite de débit par adresse réelle derrière Render (`X-Forwarded-For`).
 
 ## Tour de sécurité des règles académiques — ✅ (2026-10-28)

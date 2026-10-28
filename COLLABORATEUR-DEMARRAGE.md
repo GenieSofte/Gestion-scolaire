@@ -80,6 +80,16 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée par défaut — ✅ fait (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) :**
+`DroitsPoussee.cs` (nouveau, à côté de `PousserChangementsHandler`), `ServiceElevesLocal`, `ServiceEnseignantsLocal`, `ServicePresencesLocal`,
+`ServicePaiementsLocal`, `CodesPermission`, et deux de tes tests (`ServiceMatriculesLocalTests`, `ServiceInscriptionsLocalCapaciteTests` :
+leur session reçoit `eleve.creer`, rien d'autre ne change). **Règle désormais :** une table synchronisée sans décision écrite dans
+`DroitsPoussee` est refusée à la poussée, et `DroitsPousseeTests.Chaque_table_synchronisee_a_une_decision_ecrite` échoue. **Si tu
+ajoutes une table, ou un nouveau chemin du poste qui en crée ou en modifie une, écris sa décision** (droit de la route du serveur
+pour la même action). **Pour toi, côté écrans :** « Nouvel élève », « Importer », « Nouvel enseignant », « Faire l'appel » et
+« Enregistrer un paiement » (Finances) restent visibles sans le droit ; le service refuse maintenant avec un message clair, mais
+masquer ou désactiver le bouton serait plus propre (seule la fiche élève le fait, `PeutEnregistrerPaiement`, `PeutJustifier`).
+
 **EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée aux rôles, lignes système et paiements — ✅ fait (voir journal) :**
 `PousserChangementsHandler.cs` (et ses tests) : tables `role`, `rolepermission`, `permission` refusées à la poussée ; modification
 d'une ligne système (sans établissement) refusée ; `paiement`, `recu`, `synthesefinanciereeleve` créés seulement avec `paiement.creer`,
@@ -702,6 +712,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) — **synchronisation fermée par défaut** (plan
+  `docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md`, exécuté). Les décisions de droits sortent du handler dans
+  `DroitsPoussee` ; une table sans décision est refusée. 15 tables qu'aucun poste n'écrit (sanctions, incidents, autorisations,
+  alertes, barèmes, motifs, types, synthèses de période, lignes de bulletin, journaux du serveur) refusées ; bulletin, synthèse de
+  bulletin et établissement créés par le serveur seul ; élève, enseignant, photo, présence, historiques et journal des notes exigent
+  le droit de la route du serveur ; 16 tables seulement créées ne se modifient plus depuis un poste (inscription, tuteur, journal
+  d'audit, historiques…). Revérification dans le code : la publication d'un bulletin modifie sa synthèse (`bulletin.publier`).
+  Gardes locales ajoutées (élève, enseignant, appel, présence, paiement). Tests : inventaire des 73 tables, codes de droit existants,
+  refus par catégorie, deux tests de bout en bout par l'Api (un enseignant ne pousse ni faux paiement ni droit). 779 tests
+  Application, 2902 tests du client, 5 tests d'intégration PostgreSQL et 10 tests Api verts. Limite connue : l'auteur d'une entrée
+  du journal d'audit poussée reste déclaratif.
 - **2026-10-28** — **plan de l'étape 3 de l'audit : synchronisation fermée par défaut**
   (`docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md`). Décision écrite pour chacune des 73 tables, imposée par
   un test d'inventaire ; gardes locales ajoutées sur la création d'élève, d'enseignant, de présence et de paiement. Rien d'implémenté.
