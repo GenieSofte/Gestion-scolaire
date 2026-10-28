@@ -691,6 +691,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **guide d'utilisation mis à jour après ton lot `e404945`** (règles académiques, matricule automatique).
+  `Aide/guide-utilisation.md` : nouvelle sous-section « Numéroter les matricules automatiquement » (Paramètres › Académique ›
+  Règles), matricule en double refusé, classe complète (« Inscrire quand même » réservé à l'administrateur), justification hors
+  délai par la direction, bulletin ni exporté ni imprimé en cas d'impayé ; la capacité globale disparaît de la liste des règles.
+  PDF régénéré (17 pages). Rien d'autre touché dans ton lot. Rappel : quand un écran change de comportement, le chapitre du guide
+  qui le décrit change avec lui.
 - **2026-10-28** (`4413bac`, `92834ce`) — **installateur Windows et guide d'utilisation**. `installeur/` : script Inno Setup
   (`GenieSchool.iss`) et `construire-installeur.ps1` (publication autonome win-x64, `client.settings.json` avec l'Api en https,
   signature facultative, version = `<Version>` du `.csproj` Desktop) — **à compiler sous Windows** (SDK .NET 10 + Inno Setup 6), pas

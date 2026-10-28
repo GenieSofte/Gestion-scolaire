@@ -87,7 +87,15 @@ Les périodes servent à la saisie des notes et aux bulletins.
 Paramètres › Académique.
 
 - **Niveaux et filières** : créez les niveaux que vous utilisez réellement (6ème, Terminale…) et, pour l'enseignement professionnel, vos filières. Associez à chaque niveau d'examen son examen national (BEPC, Baccalauréat…).
-- **Règles** : seuil de passage en classe supérieure, délai de justification d'une absence, capacité maximale d'une classe, blocage du bulletin en cas d'impayé.
+- **Règles** : seuil de passage en classe supérieure, numérotation des matricules, délai de justification d'une absence, blocage du bulletin en cas d'impayé. La capacité, elle, se règle sur chaque classe (effectif maximum).
+
+### Numéroter les matricules automatiquement
+
+Paramètres › Académique › Règles, carte « Numérotation des matricules ». Par défaut, le matricule est saisi à la main. Choisissez « Numérotation automatique », puis le modèle : préfixe (par exemple UDO-), année (sans, sur 4 ou sur 2 chiffres), nombre de chiffres du compteur, premier numéro et, si l'année figure dans le matricule, la remise à 1 chaque année scolaire. L'aperçu montre les premiers matricules.
+
+Chaque poste reçoit du serveur une réserve de numéros à la synchronisation : il peut ensuite numéroter hors ligne. Un poste tout juste installé doit donc être connecté au réseau une minute avant d'inscrire son premier élève.
+
+Tant qu'aucun numéro n'a été attribué, vous pouvez revenir à la saisie manuelle. Après le premier matricule attribué, ce choix devient définitif. Changer le modèle ne vaut que pour les élèves suivants.
 - **Types d'évaluation** : ceux proposés à la saisie des notes. Ajoutez les vôtres si besoin (par exemple Travaux pratiques).
 - **Bulletins** : le modèle de bulletin de chaque niveau. Les modèles fournis par GénieSchool ne se modifient pas : dupliquez-en un, puis adaptez la copie.
 - **Statuts des élèves** et **statuts des enseignants** : les libellés proposés sur les fiches.
@@ -157,20 +165,22 @@ Paramètres › Identité › Signature et cachet. Photographiez ou scannez la s
 
 Élèves › Nouvel élève.
 
-1. Renseignez l'identité : photo (JPG ou PNG, 5 Mo maximum), matricule, prénom, nom, date et lieu de naissance, sexe.
+1. Renseignez l'identité : photo (JPG ou PNG, 5 Mo maximum), matricule (sauf en numérotation automatique), prénom, nom, date et lieu de naissance, sexe.
 2. Facultatif : établissement précédent, adresse, classe.
 3. Facultatif : le tuteur principal, son lien avec l'élève et son téléphone ; indiquez s'il est responsable du paiement et contact d'urgence.
 4. Cliquez « Inscrire l'élève ».
 
-Le matricule est saisi à la main pour l'instant.
+Un matricule déjà attribué à un autre élève est refusé. En numérotation automatique, le formulaire affiche le matricule que l'élève recevra à l'enregistrement.
 
 ### Inscrire un élève existant dans une classe
 
 Élèves › Inscrire un élève : choisissez l'élève, la classe et le type d'inscription (Nouvelle, Réinscription ou Transfert).
 
+Une classe qui a atteint son effectif maximum refuse l'inscription. Seul un administrateur peut inscrire quand même, par « Inscrire quand même » : le dépassement est noté au journal d'audit.
+
 ### Importer une liste d'élèves
 
-Élèves › Importer. Le fichier est un CSV (séparateur « ; ») avec, dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), puis, facultatifs, Sexe, Lieu de naissance, Établissement précédent et Classe (nom exact d'une classe existante). Le matricule est obligatoire. « Télécharger le modèle » donne un fichier prêt à remplir. 2000 lignes et 2 Mo au plus par fichier.
+Élèves › Importer. Le fichier est un CSV (séparateur « ; ») avec, dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), puis, facultatifs, Sexe, Lieu de naissance, Établissement précédent et Classe (nom exact d'une classe existante). Le matricule est obligatoire, même en numérotation automatique. « Télécharger le modèle » donne un fichier prêt à remplir. 2000 lignes et 2 Mo au plus par fichier.
 
 ### Importer les photos
 
@@ -243,7 +253,7 @@ Présences › Faire l'appel.
 
 ### Justifier les absences
 
-Présences › Registre des absences : filtrez par classe ou par dates, puis « Marquer comme justifiée ». Une absence non justifiée dans le délai fixé par l'établissement est signalée « Délai dépassé ».
+Présences › Registre des absences : filtrez par classe ou par dates, puis « Marquer comme justifiée ». Une absence non justifiée dans le délai fixé par l'établissement est signalée « Délai dépassé » : elle ne peut plus être justifiée, sauf par la direction, et cette justification tardive est notée au journal d'audit.
 
 ### Saisir les notes
 
@@ -272,7 +282,7 @@ Notes & bulletins › Bulletins. Pour chaque classe, lancez la génération : G�
 
 La génération des bulletins **demande une connexion internet**. Hors ligne, vos notes restent enregistrées sur le poste.
 
-Si l'établissement a activé le blocage en cas d'impayé, le bulletin d'un élève dont l'échéance n'est pas réglée n'est pas généré.
+Si l'établissement a activé le blocage en cas d'impayé, le bulletin d'un élève qui a une échéance échue non réglée ne peut être ni exporté ni imprimé. Le message indique le montant restant : enregistrez le paiement dans Finances, et le bulletin redevient disponible.
 
 ### Tenir le conseil de classe
 

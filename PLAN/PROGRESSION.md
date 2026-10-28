@@ -600,6 +600,7 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 
 - Un seul texte, `Aide/guide-utilisation.md`, en 8 chapitres par tâche (premiers pas, direction, secrétariat, comptabilité, enseignants et vie scolaire, fin de période, hors ligne, en cas de problème).
 - Dans l'application : fenêtre « Guide d'utilisation » (sommaire + chapitre), depuis le menu de l'utilisateur et l'écran de connexion. Capture : `PLAN/GuideUtilisation/`.
-- En PDF (A4, 15 pages) : `installeur/generer-guide-pdf.sh`, livré par l'installateur avec un raccourci du menu Démarrer.
+- 2026-10-28 : mis à jour pour les règles académiques et le matricule automatique (`e404945`).
+- En PDF (A4, 17 pages) : `installeur/generer-guide-pdf.sh`, livré par l'installateur avec un raccourci du menu Démarrer.
 - Reste : le contact GénieSoft à compléter (chapitre 8, comme dans les conditions d'utilisation) ; captures d'écran dans le PDF ; portails parent et élève non décrits (encore en maquette).
 
