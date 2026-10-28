@@ -44,8 +44,9 @@ var limitationDashboardEtablissementsFenetreMinutes = builder.Configuration.GetV
 
 // Adresse réelle de l'appelant derrière le relais de l'hébergeur (audit de sécurité du 2026-10-28, étape 4). Sans cela, toutes les
 // requêtes arrivent de l'adresse du relais et chaque limite ci-dessous est commune à toutes les écoles : 30 fausses connexions
-// bloquaient la connexion de tout le monde. "Relais:Nombre" = nombre de relais de confiance devant le serveur (1 sur Render ; 2 si
-// Cloudflare est ajouté devant ; 0 sans relais, en développement). Chaque relais AJOUTE l'adresse qu'il voit à la fin de
+// bloquaient la connexion de tout le monde. "Relais:Nombre" = nombre de relais de confiance devant le serveur : 3 sur Render, relevé
+// sur le serveur réel avec GET api/diagnostic/adresse (Cloudflare → répartiteur de Render → relais local du conteneur) ; 0 sans relais,
+// en développement. À revérifier avec cette route à chaque changement d'hébergement. Chaque relais AJOUTE l'adresse qu'il voit à la fin de
 // X-Forwarded-For sans effacer ce que le visiteur y a écrit : seules les "Relais:Nombre" dernières entrées sont fiables, d'où
 // ForwardLimit. Les adresses des relais de l'hébergeur ne sont pas connues à l'avance (KnownProxies vidés) : un serveur joignable
 // sans passer par le relais doit donc garder 0, sinon un appelant direct choisirait librement son adresse.

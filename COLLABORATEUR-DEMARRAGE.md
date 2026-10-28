@@ -712,6 +712,9 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **Render a trois relais, pas un** : relevé sur le serveur réel avec `GET api/diagnostic/adresse`
+  (Cloudflare → répartiteur de Render → relais local du conteneur). `Relais:Nombre` passe à 3 en production ; test reproduisant la
+  chaîne réelle. Le diagnostic montre maintenant le réglage lu, l'en-tête brut et l'environnement (administrateur seulement).
 - **2026-10-28** (`6c7c431`) — **limite de débit par adresse réelle derrière Render** (étape 4 de l'audit). `Program.cs` lit
   `X-Forwarded-For` derrière `Relais:Nombre` relais de confiance (1 dans `appsettings.Production.json`, 0 par défaut) et ne retient
   que la dernière entrée, celle du relais : une adresse inventée par le visiteur ne contourne rien. Avant, toutes les écoles

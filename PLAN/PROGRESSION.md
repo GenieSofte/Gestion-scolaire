@@ -601,8 +601,8 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Sain : routes fermées par défaut (10 portes anonymes, clé secrète + limite de débit), aucun secret de production dans le dépôt, Render en mode production, aucun paquet vulnérable, mots de passe de 12 caractères en PBKDF2 avec verrouillage.
 - ✅ Corrigé : rôles et droits refusés à la synchronisation ; lignes système non modifiables ; paiements, reçus et synthèses financières exigent `paiement.creer` ; paiement et reçu jamais modifiés depuis un poste.
 - ✅ Étape 3 : synchronisation fermée par défaut (`1fac2b4`, `4997dda`, `2a64aae`, `fd16acb`) — une décision écrite par table, imposée par un test ; gardes locales sur élève, enseignant, appel, présence, paiement.
-- ✅ Étape 4 : limite de débit par adresse réelle derrière le relais (`6c7c431`), réglage `Relais:Nombre` (1 sur Render).
-- 🔲 À vérifier après redéploiement : se connecter, puis `GET api/diagnostic/adresse` avec l'en-tête `X-Forwarded-For: 1.2.3.4` ; la réponse doit être la vraie adresse publique du poste, jamais `1.2.3.4` ni une adresse interne (10.x, 172.16-31.x). Une adresse de relais (Cloudflare…) à la place → passer `Relais:Nombre` à 2.
+- ✅ Étape 4 : limite de débit par adresse réelle derrière les relais (`6c7c431`), réglage `Relais:Nombre` = 3 sur Render (relevé sur le serveur réel : Cloudflare, répartiteur, relais local).
+- 🔲 À revérifier après le redéploiement du réglage 3 : `GET api/diagnostic/adresse` (compte administrateur) avec `X-Forwarded-For: 1.2.3.4` doit renvoyer l'adresse publique du poste (`curl https://api.ipify.org`).
 
 ## Tour de sécurité des règles académiques — ✅ (2026-10-28)
 

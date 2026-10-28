@@ -107,6 +107,24 @@ public class RelaisLimitationDebitTests
         Assert.Equal(HttpStatusCode.TooManyRequests, await SeConnecterAsync(client, "10.0.0.3, 41.203.30.3"));
     }
 
+    /// <summary>La chaîne réelle relevée sur Render le 2026-10-28 avec GET api/diagnostic/adresse : Cloudflare ajoute l'adresse du visiteur,
+    /// le répartiteur de Render celle de Cloudflare, le relais local du conteneur celle du répartiteur. Trois relais, donc
+    /// "Relais:Nombre" = 3 en production ; l'adresse inventée par le visiteur, en 4e position depuis la droite, ne compte pas.</summary>
+    [Fact]
+    public async Task Sur_la_chaine_reelle_de_Render_trois_relais_designent_le_visiteur()
+    {
+        using var serveurRender = _fabrique.WithWebHostBuilder(b => b.UseSetting("Relais:Nombre", "3"));
+        var client = serveurRender.CreateClient();
+        string Chaine(string inventee, string visiteur) => $"{inventee},{visiteur},172.70.246.211,10.199.232.241";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await SeConnecterAsync(client, Chaine("1.2.3.4", "74.244.50.5")));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SeConnecterAsync(client, Chaine("1.2.3.5", "74.244.50.5")));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SeConnecterAsync(client, Chaine("1.2.3.6", "74.244.50.5")));
+
+        // Un autre visiteur, derrière les mêmes Cloudflare et répartiteur : il a sa propre limite.
+        Assert.Equal(HttpStatusCode.Unauthorized, await SeConnecterAsync(client, Chaine("1.2.3.4", "74.244.60.6")));
+    }
+
     [Fact]
     public async Task Le_diagnostic_renvoie_l_adresse_retenue_et_le_reglage_et_exige_une_connexion()
     {
