@@ -108,6 +108,9 @@ public static class EntitesSynchronisables
         Types.Select((t, i) => (Nom: t.Name.ToLowerInvariant(), Ordre: i))
             .ToDictionary(x => x.Nom, x => x.Ordre);
 
+    /// <summary>Nom de chaque table synchronisée, tel qu'il circule dans les changements (nom du type en minuscules).</summary>
+    public static IReadOnlyCollection<string> NomsDeTables => ParNomTable.Keys;
+
     public static Type? ObtenirType(string nomTable) => ParNomTable.GetValueOrDefault(nomTable);
 
     public static int ObtenirOrdre(string nomTable) => OrdreParNomTable.GetValueOrDefault(nomTable, int.MaxValue);
