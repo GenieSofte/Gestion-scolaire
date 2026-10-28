@@ -108,7 +108,7 @@ public class RelaisLimitationDebitTests
     }
 
     [Fact]
-    public async Task Le_diagnostic_renvoie_l_adresse_retenue_et_exige_une_connexion()
+    public async Task Le_diagnostic_renvoie_l_adresse_retenue_et_le_reglage_et_exige_une_connexion()
     {
         var client = _fabrique.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/diagnostic/adresse")).StatusCode);
@@ -133,5 +133,8 @@ public class RelaisLimitationDebitTests
         var adresse = await (await client.SendAsync(requete)).Content.ReadFromJsonAsync<AdresseVueDto>();
 
         Assert.Equal("41.203.40.4", adresse!.Adresse);
+        Assert.Equal(1, adresse.NombreRelais);
+        // L'entrée inventée, non retenue, reste visible : c'est ce qui permet de régler "Relais:Nombre" sur l'hébergeur réel.
+        Assert.Equal("10.9.9.9", adresse.EnTeteRestant);
     }
 }
