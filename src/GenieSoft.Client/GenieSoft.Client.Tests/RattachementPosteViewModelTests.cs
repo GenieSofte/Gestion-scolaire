@@ -1,3 +1,4 @@
+using GenieSoft.Client.Data;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
 using Xunit;
@@ -44,7 +45,7 @@ public class RattachementPosteViewModelTests
         vm.PosteRattache += (_, _) => ouvert = true;
         await vm.RechercherCommand.ExecuteAsync(null);
 
-        vm.ConfirmerCommand.Execute(null);
+        await vm.ConfirmerCommand.ExecuteAsync(null);
 
         Assert.Equal(Sahel.EtablissementId, rattache);
         Assert.True(ouvert);
@@ -81,10 +82,44 @@ public class RattachementPosteViewModelTests
         await vm.RechercherCommand.ExecuteAsync(null);
 
         vm.Code = "K7PM4XQ3";
-        vm.ConfirmerCommand.Execute(null);
+        await vm.ConfirmerCommand.ExecuteAsync(null);
 
         Assert.False(vm.EstEcoleTrouvee);
         Assert.Null(rattache);
+    }
+
+    /// <summary>Le cas signalé le 2026-10-28 : « poste.json » effacé mais base gardée, puis le code d'une autre école.</summary>
+    [Fact]
+    public async Task Une_base_qui_contient_deja_une_autre_ecole_bloque_le_rattachement()
+    {
+        Guid? rattache = null;
+        var vm = new RattachementPosteViewModel(new FauxService { Ecole = Sahel }, id => rattache = id,
+            (_, _) => Task.FromResult<AutreEcoleSurLePoste?>(new AutreEcoleSurLePoste("Lycée Issa Korombé"))) { Code = "K7PM4XQ2" };
+        var ouvert = false;
+        vm.PosteRattache += (_, _) => ouvert = true;
+        await vm.RechercherCommand.ExecuteAsync(null);
+
+        await vm.ConfirmerCommand.ExecuteAsync(null);
+
+        Assert.Null(rattache);
+        Assert.False(ouvert);
+        Assert.Equal(RattachementPosteViewModel.MessageAutreEcole(new AutreEcoleSurLePoste("Lycée Issa Korombé"), "Complexe Scolaire Le Sahel"),
+            vm.MessageErreur);
+        Assert.Contains("« Lycée Issa Korombé »", vm.MessageErreur);
+    }
+
+    [Fact]
+    public async Task Une_base_illisible_ne_rattache_pas_le_poste()
+    {
+        Guid? rattache = null;
+        var vm = new RattachementPosteViewModel(new FauxService { Ecole = Sahel }, id => rattache = id,
+            (_, _) => throw new InvalidOperationException("file is not a database")) { Code = "K7PM4XQ2" };
+        await vm.RechercherCommand.ExecuteAsync(null);
+
+        await vm.ConfirmerCommand.ExecuteAsync(null);
+
+        Assert.Null(rattache);
+        Assert.NotNull(vm.MessageErreur);
     }
 
     [Fact]
@@ -95,7 +130,7 @@ public class RattachementPosteViewModelTests
         vm.PosteRattache += (_, _) => ouvert = true;
         await vm.RechercherCommand.ExecuteAsync(null);
 
-        vm.ConfirmerCommand.Execute(null);
+        await vm.ConfirmerCommand.ExecuteAsync(null);
 
         Assert.False(ouvert);
         Assert.NotNull(vm.MessageErreur);

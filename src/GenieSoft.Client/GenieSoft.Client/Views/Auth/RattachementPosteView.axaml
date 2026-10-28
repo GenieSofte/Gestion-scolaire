@@ -113,6 +113,7 @@
                              IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <Button Classes="primary" Content="Oui, c'est mon école" Command="{Binding ConfirmerCommand}" IsDefault="True"
+                    Classes.loading="{Binding EstEnCours}" IsEnabled="{Binding !EstEnCours}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
             <Button Classes="ghost sm" Content="Ce n'est pas mon école — saisir un autre code" Command="{Binding ChangerDeCodeCommand}"
                     HorizontalAlignment="Center" />
