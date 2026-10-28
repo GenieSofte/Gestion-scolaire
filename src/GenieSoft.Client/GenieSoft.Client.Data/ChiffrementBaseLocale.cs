@@ -59,25 +59,51 @@ public static class ChiffrementBaseLocale
     /// (DPAPI Windows/Keychain macOS/Secret Service Linux) : Data Protection
     /// est la seule option testable sur les 3 OS desktop depuis cet
     /// environnement de développement (Linux) — voir RAPPORT.md §28 pour la
-    /// portée exacte de cette décision.</summary>
-    public static string ObtenirOuCreerCle(string dossierDonnees)
+    /// portée exacte de cette décision. Depuis 2026-10-28, sous Windows, le
+    /// trousseau est scellé par DPAPI (<see cref="TrousseauClesPoste"/>).</summary>
+    public static string ObtenirOuCreerCle(string dossierDonnees) => ObtenirOuCreerCle(dossierDonnees, TrousseauClesPoste.Actuel);
+
+    /// <summary>Réservé aux tests : le trousseau choisi plutôt que celui du
+    /// système. Un poste dont la clé est encore dans le trousseau en clair la
+    /// voit passer dans le trousseau scellé ; l'ancien n'est supprimé qu'une
+    /// fois la nouvelle forme écrite, jamais avant (sinon la base serait
+    /// perdue).</summary>
+    public static string ObtenirOuCreerCle(string dossierDonnees, TrousseauClesPoste trousseau)
     {
         lock (VerrouChiffrement)
         {
-            var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
-            Directory.CreateDirectory(dossierCles);
-            var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
+            var protecteur = trousseau.Protecteur(Path.Combine(dossierDonnees, trousseau.Nommer(NomDossierProtection)), ObjectifProtection);
 
-            var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
+            var cheminCle = Path.Combine(dossierDonnees, trousseau.Nommer(NomFichierCle));
             if (File.Exists(cheminCle))
             {
-                return protecteur.Unprotect(File.ReadAllText(cheminCle));
+                var cle = protecteur.Unprotect(File.ReadAllText(cheminCle));
+                SupprimerTrousseauEnClair(dossierDonnees, trousseau);
+                return cle;
             }
 
-            var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-            File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
+            var cleBrute = (trousseau.EstScelle ? LireCleDuTrousseauEnClair(dossierDonnees) : null)
+                ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            var cheminTemporaire = cheminCle + ".tmp";
+            File.WriteAllText(cheminTemporaire, protecteur.Protect(cleBrute));
+            File.Move(cheminTemporaire, cheminCle, overwrite: true);
+            SupprimerTrousseauEnClair(dossierDonnees, trousseau);
             return cleBrute;
         }
+    }
+
+    private static string? LireCleDuTrousseauEnClair(string dossierDonnees)
+    {
+        var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
+        if (!File.Exists(cheminCle)) return null;
+        var protecteur = TrousseauClesPoste.SansProtection.Protecteur(Path.Combine(dossierDonnees, NomDossierProtection), ObjectifProtection);
+        return protecteur.Unprotect(File.ReadAllText(cheminCle));
+    }
+
+    private static void SupprimerTrousseauEnClair(string dossierDonnees, TrousseauClesPoste trousseau)
+    {
+        trousseau.SupprimerAncien(dossierDonnees, NomFichierCle);
+        trousseau.SupprimerAncien(dossierDonnees, NomDossierProtection);
     }
 
     /// <summary>Migre en place un fichier de base locale existant, encore en

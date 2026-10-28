@@ -1,13 +1,18 @@
 namespace GenieSoft.Client.Data;
 
 /// <summary>
-/// Détermine le dossier où vivent la base locale et l'identifiant
-/// d'appareil : le dossier de l'application s'il est inscriptible (ou si la
-/// base y existe déjà — on ne déplace jamais un fichier existant), sinon
-/// le dossier de données utilisateur.
+/// Détermine le dossier où vivent la base locale, l'identifiant d'appareil, le rattachement et les préférences du poste : le dossier de
+/// données de l'utilisateur (%LOCALAPPDATA%\GenieSoft sous Windows), sauf pour un poste dont la base est déjà à côté du programme — on ne
+/// déplace jamais un fichier existant.
+///
+/// Avant le tour de sécurité d'avant l'installateur (2026-10-28), un dossier du programme inscriptible suffisait à y ranger les données.
+/// Or un installateur lance le programme en administrateur à la fin de l'installation : la base aurait été créée dans Program Files,
+/// lisible par tous les comptes du PC, puis plus inscriptible au lancement normal.
 /// </summary>
 public static class DossierDonneesLocal
 {
+    private const string NomFichierBase = "geniesoft-local.db";
+
     private static readonly object Verrou = new();
     private static string? _memorise;
 
@@ -15,36 +20,20 @@ public static class DossierDonneesLocal
     {
         lock (Verrou)
         {
-            return _memorise ??= Calculer();
+            return _memorise ??= Choisir(
+                AppContext.BaseDirectory,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GenieSoft"));
         }
     }
 
-    private static string Calculer()
+    public static string Choisir(string dossierProgramme, string dossierUtilisateur)
     {
-        var applicatif = AppContext.BaseDirectory;
-        if (File.Exists(Path.Combine(applicatif, "geniesoft-local.db")) || EstInscriptible(applicatif))
+        if (File.Exists(Path.Combine(dossierProgramme, NomFichierBase)))
         {
-            return applicatif;
+            return dossierProgramme;
         }
 
-        var repli = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GenieSoft");
-        Directory.CreateDirectory(repli);
-        return repli;
-    }
-
-    private static bool EstInscriptible(string dossier)
-    {
-        try
-        {
-            var test = Path.Combine(dossier, $".ecriture-{Guid.NewGuid():N}.tmp");
-            File.WriteAllText(test, "x");
-            File.Delete(test);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        Directory.CreateDirectory(dossierUtilisateur);
+        return dossierUtilisateur;
     }
 }

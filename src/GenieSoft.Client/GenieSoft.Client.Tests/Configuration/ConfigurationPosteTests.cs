@@ -71,6 +71,32 @@ public sealed class ConfigurationPosteTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => ConfigurationClient.Charger(_programme, _donnees));
     }
 
+    /// <summary>Tour de sécurité avant l'installateur (2026-10-28) : en http, mots de passe, jetons et données des élèves passeraient en
+    /// clair sur le réseau.</summary>
+    [Theory]
+    [InlineData("http://api.exemple.test")]
+    [InlineData("http://192.168.1.10:5139")]
+    [InlineData("ftp://api.exemple.test")]
+    [InlineData("api.exemple.test")]
+    public void Une_adresse_de_serveur_non_chiffree_est_refusee(string adresse)
+    {
+        ParametresLivres($$"""{ "ApiBaseUrl": "{{adresse}}" }""");
+
+        var erreur = Assert.Throws<InvalidDataException>(() => ConfigurationClient.Charger(_programme, _donnees));
+        Assert.Contains("https://", erreur.Message);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:5139")]
+    [InlineData("http://127.0.0.1:5139")]
+    [InlineData("https://geniesoft-api.onrender.com")]
+    public void Une_adresse_https_ou_le_serveur_local_de_developpement_est_acceptee(string adresse)
+    {
+        ParametresLivres($$"""{ "ApiBaseUrl": "{{adresse}}" }""");
+
+        Assert.Equal(adresse, ConfigurationClient.Charger(_programme, _donnees).ApiBaseUrl);
+    }
+
     [Fact]
     public void Les_preferences_sont_enregistrees_dans_le_dossier_de_donnees()
     {

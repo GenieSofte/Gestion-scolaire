@@ -5,6 +5,16 @@
        For more details visit https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests -->
   <assemblyIdentity version="1.0.0.0" name="GenieSoft.Client.Desktop"/>
 
+  <!-- Toujours avec les droits de l'utilisateur, jamais en administrateur (tour de sécurité avant l'installateur, 2026-10-28) :
+       les données vont dans %LOCALAPPDATA%\GenieSoft, le programme n'a rien à écrire dans Program Files. -->
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <!-- A list of the Windows versions that this application has been tested on

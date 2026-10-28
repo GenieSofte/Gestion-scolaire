@@ -92,10 +92,12 @@ public sealed class ServiceSessionPersistante : IServiceSessionPersistante
 
     private string CheminFichier() => Path.Combine(_dossierDonnees, NomFichier);
 
+    /// <summary>Sous Windows, trousseau scellé au compte Windows (<see cref="TrousseauClesPoste"/>, 2026-10-28). Une session enregistrée avec
+    /// l'ancien trousseau en clair ne se relit plus : elle est effacée (<see cref="LireAsync"/>), l'utilisateur se reconnecte une fois.</summary>
     private IDataProtector ObtenirProtecteur()
     {
-        var dossierCles = Path.Combine(_dossierDonnees, NomDossierCles);
-        Directory.CreateDirectory(dossierCles);
-        return DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
+        var trousseau = TrousseauClesPoste.Actuel;
+        trousseau.SupprimerAncien(_dossierDonnees, NomDossierCles);
+        return trousseau.Protecteur(Path.Combine(_dossierDonnees, trousseau.Nommer(NomDossierCles)), ObjectifProtection);
     }
 }

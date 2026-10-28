@@ -81,12 +81,23 @@ public sealed class ConfigurationClient
 
         var livree = JsonSerializer.Deserialize<ConfigurationClient>(File.ReadAllText(chemin), OptionsLecture)
             ?? throw new InvalidDataException($"Fichier de configuration invalide : '{chemin}'.");
+        if (!EstAdresseChiffree(livree.ApiBaseUrl))
+        {
+            throw new InvalidDataException(
+                $"Adresse du serveur refusée dans '{chemin}' : « {livree.ApiBaseUrl} ». Elle doit commencer par https:// " +
+                "(sinon mots de passe et données des élèves passeraient en clair sur le réseau).");
+        }
 
         var rattachement = LireRattachement(Path.Combine(dossierDonnees, NomFichierPoste));
         return rattachement is { EtablissementId: var ecole } && ecole != Guid.Empty
             ? new ConfigurationClient { ApiBaseUrl = livree.ApiBaseUrl, EtablissementId = ecole }
             : livree;
     }
+
+    /// <summary>https, ou http vers ce PC lui-même (Api de développement lancée en local, rien ne sort sur le réseau).</summary>
+    private static bool EstAdresseChiffree(string? adresse) =>
+        Uri.TryCreate(adresse, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback));
 
     private static RattachementPoste? LireRattachement(string chemin)
     {
