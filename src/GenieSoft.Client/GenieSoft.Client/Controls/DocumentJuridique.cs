@@ -8,7 +8,7 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.Controls;
 
-/// <summary>Affiche un document légal découpé par <see cref="TexteJuridique"/> : sections, paragraphes, puces et listes numérotées,
+/// <summary>Affiche un document légal découpé par <see cref="TexteJuridique"/> : sections, sous-sections, paragraphes, puces et listes numérotées,
 /// avec les classes de texte du thème (section-title, card-title, body) — de simples TextBlock, seuls visés par ces styles.</summary>
 public sealed class DocumentJuridique : StackPanel
 {
@@ -39,6 +39,7 @@ public sealed class DocumentJuridique : StackPanel
             {
                 TypeBlocJuridique.Titre => Texte(bloc, "section-title"),
                 TypeBlocJuridique.Section => Section(bloc),
+                TypeBlocJuridique.SousSection => SousSection(bloc),
                 TypeBlocJuridique.Puce => Element("•", bloc),
                 TypeBlocJuridique.Numero => Element(bloc.Marqueur ?? string.Empty, bloc),
                 _ => Texte(bloc, "body"),
@@ -50,6 +51,14 @@ public sealed class DocumentJuridique : StackPanel
     {
         var titre = Texte(bloc, "card-title");
         titre.Margin = new Thickness(0, 12, 0, 0);
+        return titre;
+    }
+
+    private static Control SousSection(BlocJuridique bloc)
+    {
+        var titre = Texte(bloc, "body");
+        titre.FontWeight = FontWeight.SemiBold;
+        titre.Margin = new Thickness(0, 8, 0, 0);
         return titre;
     }
 

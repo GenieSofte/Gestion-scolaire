@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.Controls;
@@ -503,6 +504,9 @@ public class AppShell : TemplatedControl
     /// porte déjà l'identité/la sécurité du compte connecté.</summary>
     public ICommand VoirMonProfilCommand { get; }
 
+    /// <summary>"Guide d'utilisation" du badge (2026-10-28) : ouvre le guide, chapitre par chapitre.</summary>
+    public ICommand OuvrirGuideUtilisationCommand { get; }
+
     /// <summary>Bascule rapide clair/sombre du badge — voir <see cref="ServiceTheme"/>.</summary>
     public ICommand BasculerThemeCommand { get; }
 
@@ -567,6 +571,8 @@ public class AppShell : TemplatedControl
             ContexteParametres.OngletInitial = "securite";
             NavigationDemandee?.Invoke(this, "parametres");
         });
+
+        OuvrirGuideUtilisationCommand = new AsyncRelayCommand(() => ServiceModal.Instance.OuvrirAsync(new GuideUtilisationViewModel()));
 
         BasculerThemeCommand = new RelayCommand(() => ServiceTheme.Basculer());
 

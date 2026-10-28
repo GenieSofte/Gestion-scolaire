@@ -9,6 +9,8 @@ public enum TypeBlocJuridique
 {
     Titre,
     Section,
+    /// <summary>« ### » : sous-titre d'un chapitre du guide d'utilisation (2026-10-28).</summary>
+    SousSection,
     Paragraphe,
     Puce,
     Numero,
@@ -22,7 +24,7 @@ public sealed record BlocJuridique(TypeBlocJuridique Type, IReadOnlyList<Segment
 }
 
 /// <summary>Découpe le texte d'un document légal (Juridique/*.md) en blocs à afficher. Volontairement limité à ce que ces textes
-/// utilisent — « # » titre, « ## » section, paragraphes, « - » puces, « 1. » listes numérotées et **gras** — plutôt qu'une
+/// utilisent — « # » titre, « ## » section, « ### » sous-section (guide d'utilisation), paragraphes, « - » puces, « 1. » listes numérotées et **gras** — plutôt qu'une
 /// bibliothèque Markdown complète : les textes sont écrits par GénieSoft, jamais par l'utilisateur.</summary>
 public static partial class TexteJuridique
 {
@@ -50,7 +52,12 @@ public static partial class TexteJuridique
                 continue;
             }
 
-            if (ligne.StartsWith("## "))
+            if (ligne.StartsWith("### "))
+            {
+                TerminerParagraphe();
+                blocs.Add(new BlocJuridique(TypeBlocJuridique.SousSection, Segments(ligne[4..])));
+            }
+            else if (ligne.StartsWith("## "))
             {
                 TerminerParagraphe();
                 blocs.Add(new BlocJuridique(TypeBlocJuridique.Section, Segments(ligne[3..])));

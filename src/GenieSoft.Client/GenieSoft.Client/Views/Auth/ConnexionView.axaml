@@ -213,6 +213,11 @@
 
         <!-- Documents légaux, consultables avant toute connexion (article 10 des conditions, section 9 de la politique). -->
         <WrapPanel HorizontalAlignment="Center">
+          <!-- Guide d'utilisation (2026-10-28) : lisible avant toute connexion. -->
+          <Button Classes="ghost sm" Padding="4,0" Command="{Binding LireGuideUtilisationCommand}">
+            <TextBlock Classes="xs" Text="Guide d'utilisation" />
+          </Button>
+          <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" Text="·" VerticalAlignment="Center" />
           <Button Classes="ghost sm" Padding="4,0" Command="{Binding LireConditionsUtilisationCommand}">
             <TextBlock Classes="xs" Text="Conditions d'utilisation" />
           </Button>

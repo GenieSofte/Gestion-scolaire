@@ -806,5 +806,9 @@ public class ConnexionViewModelTests
 
         await vm.LirePolitiqueConfidentialiteCommand.ExecuteAsync(null);
         Assert.Equal("Politique de confidentialité", Assert.IsType<GenieSoft.Client.ViewModels.Modals.DocumentLegalViewModel>(modale.DerniereOuverte).Titre);
+
+        // Guide d'utilisation (2026-10-28) : utile dès le premier lancement, avant toute connexion.
+        await vm.LireGuideUtilisationCommand.ExecuteAsync(null);
+        Assert.IsType<GenieSoft.Client.ViewModels.Modals.GuideUtilisationViewModel>(modale.DerniereOuverte);
     }
 }

@@ -31,6 +31,15 @@ if (-not $Iscc) {
     if (-not $Iscc) { throw "Inno Setup 6 introuvable : l'installer, ou passer -Iscc chemin\ISCC.exe" }
 }
 
+# Guide d'utilisation en PDF : produit sous Linux par generer-guide-pdf.sh (pandoc + Chrome), committé avec son empreinte.
+$guide = Join-Path $PSScriptRoot "Guide-utilisation-GenieSchool.pdf"
+if (-not (Test-Path $guide)) { throw "Guide PDF manquant : lancer installeur/generer-guide-pdf.sh" }
+$texteGuide = [IO.File]::ReadAllText((Join-Path $racine "src\GenieSoft.Client\GenieSoft.Client\Aide\guide-utilisation.md")).Replace("`r", "")
+$empreinte = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($texteGuide)) | ForEach-Object { $_.ToString("x2") })
+if ($empreinte -ne (Get-Content (Join-Path $PSScriptRoot "Guide-utilisation-GenieSchool.empreinte") -ErrorAction SilentlyContinue)) {
+    Write-Warning "Le guide a changé depuis la dernière production du PDF : relancer installeur/generer-guide-pdf.sh puis committer le PDF."
+}
+
 $version = (& dotnet msbuild $projet -getProperty:Version).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Version introuvable dans $projet" }
 
@@ -47,7 +56,7 @@ Get-ChildItem $publication -Directory -Recurse -Include "cles-*", "journaux-plan
 # Seul réglage livré : l'adresse de l'Api. L'école est choisie au premier lancement (code de rattachement).
 @{ ApiBaseUrl = $ApiBaseUrl } | ConvertTo-Json | Set-Content -Path (Join-Path $publication "client.settings.json") -Encoding UTF8
 
-$arguments = @("/DVersion=$version", "/DPublication=$publication")
+$arguments = @("/DVersion=$version", "/DPublication=$publication", "/DGuide=$guide")
 if ($CertificatPfx) {
     $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
     if (-not $signtool) { throw "signtool.exe introuvable (SDK Windows)" }

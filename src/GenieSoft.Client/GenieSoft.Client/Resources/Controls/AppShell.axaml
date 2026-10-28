@@ -457,6 +457,14 @@
                             <TextBlock Text="Mon profil" />
                           </StackPanel>
                         </Button>
+                        <!-- Guide d'utilisation (2026-10-28), voir GuideUtilisationViewModel. -->
+                        <Button Classes="dropdown-item"
+                                Command="{Binding OuvrirGuideUtilisationCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconBook}" />
+                            <TextBlock Text="Guide d'utilisation" />
+                          </StackPanel>
+                        </Button>
                         <!-- Bascule rapide clair/sombre (RAPPORT.md) : la
                              vraie logique (appliquer + persister) vit dans
                              ServiceTheme, partagée avec le sélecteur complet

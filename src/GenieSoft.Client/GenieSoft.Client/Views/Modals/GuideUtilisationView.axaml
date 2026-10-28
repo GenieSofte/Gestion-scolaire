@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.GuideUtilisationView"
+             x:DataType="vm:GuideUtilisationViewModel">
+  <!-- Guide d'utilisation (2026-10-28) : même cadre que DocumentLegalView, plus large, sommaire des chapitres à gauche.
+       Seul le chapitre choisi défile ; le sommaire, l'en-tête et le bouton Fermer restent visibles. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox.sommaire-guide ListBoxItem">
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+      <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+      <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="ListBox.sommaire-guide ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="ListBox.sommaire-guide ListBoxItem:selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="980"
+          MaxHeight="720"
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Center">
+    <Border.Margin>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+    </Border.Margin>
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space5" />
+        </Grid.Margin>
+        <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="ghost icon sm" Command="{Binding FermerCommand}" VerticalAlignment="Top"
+                ToolTip.Tip="Fermer" AutomationProperties.Name="Fermer">
+          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+        </Button>
+      </Grid>
+
+      <Border Grid.Row="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1">
+        <Grid ColumnDefinitions="260,*">
+          <Border Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <ListBox Classes="sommaire-guide" ItemsSource="{Binding Chapitres}" SelectedItem="{Binding ChapitreSelectionne}"
+                     Background="Transparent" Margin="8" AutomationProperties.Name="Sommaire du guide">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChapitreGuide">
+                  <TextBlock Text="{Binding Titre}" Classes="body" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+
+          <ScrollViewer Grid.Column="1" x:Name="DefilementChapitre" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <StackPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space5" />
+              </StackPanel.Margin>
+              <TextBlock Text="{Binding ChapitreSelectionne.Titre}" Classes="section-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+              <controls:DocumentJuridique Blocs="{Binding ChapitreSelectionne.Blocs}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <Button Grid.Row="2" Content="Fermer" Classes="secondary" Command="{Binding FermerCommand}" IsCancel="True" IsDefault="True"
+              HorizontalAlignment="Right">
+        <Button.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space4" />
+        </Button.Margin>
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

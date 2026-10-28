@@ -1,0 +1,347 @@
+# Guide d'utilisation de GénieSchool
+
+GénieSchool tient le registre de votre établissement : élèves, enseignants, classes, notes, présences, frais et documents officiels. Chaque poste garde ses données et continue de fonctionner sans internet ; dès que la connexion revient, il les échange avec les autres postes de l'école.
+
+Ce guide suit les tâches de l'année scolaire. Chacun n'a pas besoin de tout lire : la direction commence par les chapitres 1 et 2, le secrétariat par les chapitres 1 et 3, la comptabilité par les chapitres 1 et 4, les enseignants et la vie scolaire par les chapitres 1 et 5.
+
+Ce que vous voyez dépend de votre rôle : un menu ou un bouton absent, ou un écran marqué « Lecture seule », veut dire que votre rôle ne le permet pas. Demandez à l'administrateur de votre établissement si vous en avez besoin.
+
+## 1. Premiers pas
+
+### Installer GénieSchool sur un poste
+
+1. Lancez le programme d'installation fourni par GénieSoft, avec un compte Windows administrateur.
+2. Suivez les étapes ; cochez « Créer un raccourci sur le bureau » si vous le souhaitez.
+3. À la fin, laissez cochée la case « Lancer GénieSchool ».
+
+Les données de GénieSchool sont propres à chaque compte Windows : si plusieurs personnes utilisent le même ordinateur avec des comptes Windows différents, chacune devra rattacher le poste et se connecter.
+
+### Rattacher le poste à votre école
+
+Au tout premier lancement, GénieSchool demande le **code de votre école** (par exemple K7PM-4XQ2). Ce code vous est communiqué par GénieSoft. Cette étape demande une connexion internet et ne se fait qu'une fois.
+
+1. Saisissez le code, puis cliquez « Rechercher l'école ».
+2. Vérifiez le nom de l'école affiché : le poste travaillera pour cette école uniquement.
+3. Cliquez « Oui, c'est mon école ». Si le nom ne convient pas, cliquez « Ce n'est pas mon école — saisir un autre code ».
+
+### Se connecter
+
+Saisissez votre identifiant et votre mot de passe, puis cliquez « Se connecter ». Votre identifiant et un mot de passe temporaire vous sont remis par l'administrateur de votre établissement.
+
+- La **première connexion** sur un poste demande internet. Ensuite, vous pouvez vous connecter sans réseau sur ce même poste.
+- « **Rester connecté sur ce poste** » vous évite de ressaisir votre mot de passe à chaque lancement. Ne la cochez jamais sur un ordinateur partagé.
+- Pour quitter, cliquez sur votre nom en bas du menu de gauche, puis « Se déconnecter ».
+
+### Choisir votre mot de passe personnel
+
+À votre première connexion, GénieSchool vous demande de remplacer le mot de passe temporaire. Ce changement est obligatoire. Le mot de passe doit compter **12 caractères au moins**, sans votre identifiant ni suite évidente (123456, azerty…).
+
+Votre mot de passe vaut pour tous les postes de l'établissement. Ne le communiquez à personne : **GénieSoft ne vous demandera jamais votre mot de passe**.
+
+Pour le changer plus tard : Paramètres › Compte et sécurité › Mot de passe.
+
+### Accepter les conditions d'utilisation
+
+À la première connexion, puis à chaque nouvelle version, GénieSchool affiche les conditions d'utilisation. Lisez-les, cochez la case puis cliquez « Accepter et continuer ». Elles restent consultables à tout moment dans Paramètres › Compte et sécurité › Documents légaux.
+
+### Se repérer dans l'application
+
+- **Le menu de gauche** regroupe les écrans : Pédagogie (élèves, enseignants, classes, emploi du temps, matières), Suivi (notes et bulletins, présences, examens), Administration (finances, documents, statistiques) et Système (utilisateurs, paramètres, anomalies de synchronisation).
+- **La recherche** (« Rechercher… » en haut du menu de gauche, ou les touches Ctrl+K) trouve un élève, un enseignant, une classe ou un écran : tapez quelques lettres puis Entrée.
+- **L'état de la synchronisation** s'affiche en bas du menu de gauche : « Synchronisé à 10:42 », « Synchronisation en cours… » ou « Hors ligne · vos données sont en sécurité ».
+- **Le thème** clair, sombre ou celui du système se choisit dans Paramètres › Apparence ; il ne s'applique qu'à ce poste.
+- **Ce guide** s'ouvre à tout moment : cliquez sur votre nom en bas du menu de gauche, puis « Guide d'utilisation ». Il est aussi accessible depuis l'écran de connexion, et en PDF imprimable dans le menu Démarrer de Windows.
+
+## 2. Direction et administration : préparer l'année
+
+L'administrateur de l'établissement prépare l'école avant les inscriptions. Faites ces étapes dans l'ordre : chacune sert à la suivante.
+
+### Compléter l'identité de l'établissement
+
+Paramètres › Identité.
+
+- **Informations générales** : nom, secteur, région, ville, téléphone, email et logo. Elles apparaissent sur les bulletins, cartes scolaires et documents officiels.
+- **Mentions officielles** : intitulé de l'État, devise, ministères, direction régionale. Elles sont proposées d'après votre pays ; adaptez-les si votre tutelle diffère.
+- **Documents officiels** : le signataire et sa fonction, imprimés en bas des bulletins, certificats et reçus.
+- Cliquez « Enregistrer » en bas de l'écran. Tant que vous n'avez pas enregistré, GénieSchool vous rappelle que des modifications sont en attente.
+
+### Prendre les décisions définitives
+
+Paramètres › Identité › Décisions définitives › « Définir les décisions… ».
+
+Vous y choisissez les **cycles proposés** (jardin d'enfants, primaire, collège, lycée), les **types d'enseignement** (général, professionnel) et le **numéro d'agrément**. Sans cycle activé, vous ne pouvez créer ni niveau ni classe.
+
+**Ces décisions ne peuvent plus être modifiées ni annulées, par personne.** L'assistant vous fait relire chaque choix, puis vous demande votre mot de passe. Prenez le temps de vérifier.
+
+### Créer l'année scolaire et ses périodes
+
+Paramètres › Académique › Années scolaires.
+
+1. Saisissez le libellé (par exemple 2026-2027), les dates de début et de fin, puis « Créer l'année scolaire ».
+2. Choisissez l'année, puis « Créer 3 trimestres » ou « Créer 2 semestres » : les dates sont réparties automatiquement et restent ajustables.
+
+Les périodes servent à la saisie des notes et aux bulletins.
+
+### Niveaux, filières et règles
+
+Paramètres › Académique.
+
+- **Niveaux et filières** : créez les niveaux que vous utilisez réellement (6ème, Terminale…) et, pour l'enseignement professionnel, vos filières. Associez à chaque niveau d'examen son examen national (BEPC, Baccalauréat…).
+- **Règles** : seuil de passage en classe supérieure, délai de justification d'une absence, capacité maximale d'une classe, blocage du bulletin en cas d'impayé.
+- **Types d'évaluation** : ceux proposés à la saisie des notes. Ajoutez les vôtres si besoin (par exemple Travaux pratiques).
+- **Bulletins** : le modèle de bulletin de chaque niveau. Les modèles fournis par GénieSchool ne se modifient pas : dupliquez-en un, puis adaptez la copie.
+- **Statuts des élèves** et **statuts des enseignants** : les libellés proposés sur les fiches.
+
+### Fixer les frais de scolarité
+
+Paramètres › Frais de scolarité.
+
+1. **Types de frais** : ce que vous facturez (Inscription, Scolarité, Cantine…).
+2. **Rythmes de paiement** : les périodes de paiement (Annuel, Trimestre 1…).
+3. **Tarifs** : le montant de chaque type de frais, niveau par niveau. « Appliquer à tous » et « Copier depuis un autre niveau » accélèrent la saisie.
+
+Le tarif est proposé automatiquement quand on assigne des frais à un élève, et reste modifiable à ce moment-là.
+
+### Créer les matières
+
+Matières › Nouvelle matière : nom et code (par exemple Espagnol, ESP). Sur la fiche d'une matière, fixez son coefficient pour chaque niveau.
+
+### Enregistrer les enseignants
+
+Enseignants › Nouvel enseignant : prénom, nom, code enseignant, statut, téléphone, qualification, spécialité et matières enseignées.
+
+Sur la fiche de l'enseignant, vous pouvez déposer ses documents (PDF, JPG ou PNG, 10 Mo au plus) et voir ses classes et sa charge horaire.
+
+### Créer les classes
+
+Classes › Nouvelle classe : nom (par exemple 4ème C), cycle, niveau, année scolaire, type d'enseignement, effectif maximum et salle habituelle. Cochez ensuite les **matières enseignées**, choisissez l'enseignant de chacune et le professeur principal.
+
+### Construire l'emploi du temps
+
+Emploi du temps : choisissez une classe (ou un enseignant), puis « Nouveau créneau » : matière, enseignant, jour, heures et salle. L'emploi du temps est hebdomadaire et vaut pour toute l'année.
+
+GénieSchool refuse un créneau qui met en conflit une classe, un enseignant ou une salle, et indique pourquoi. « Dupliquer ce jour vers… » recopie une journée entière.
+
+### Créer les comptes des utilisateurs
+
+Utilisateurs › Nouvel utilisateur : nom complet, nom d'utilisateur, téléphone, email et **rôle**.
+
+- **Enseignant** : notes, évaluations, présences et bulletins de ses classes.
+- **Secrétariat / Scolarité** : dossiers élèves, inscriptions, documents administratifs.
+- **Comptable / Finances** : frais, paiements, reçus et dépenses.
+- **Vie scolaire / Surveillance** : présences, absences, autorisations de sortie et discipline.
+
+À la création, GénieSchool affiche **une seule fois** l'identifiant et un mot de passe temporaire. Transmettez-les à la personne, puis cliquez « J'ai transmis ces informations ». Elle choisira son mot de passe à sa première connexion.
+
+Sur la fiche d'un utilisateur : « Changer de rôle », « Réinitialiser le mot de passe » (un nouveau mot de passe temporaire est affiché), « Désactiver » ou « Réactiver ».
+
+### Imprimer vos codes de secours
+
+Paramètres › Compte et sécurité › Codes de secours › « Générer de nouveaux codes ».
+
+Ces 10 codes permettent à un administrateur de choisir un nouveau mot de passe s'il oublie le sien, sans l'aide de personne. Ils ne sont affichés qu'une fois : **imprimez-les et rangez la feuille en lieu sûr, jamais à côté du poste**. Chaque code ne sert qu'une fois.
+
+### Signature et cachet des cartes scolaires
+
+Paramètres › Identité › Signature et cachet. Photographiez ou scannez la signature et le cachet sur une feuille blanche : le fond est retiré automatiquement. Chaque changement est confirmé par votre mot de passe. Vous pouvez aussi laisser la zone vide, pour signer et tamponner chaque carte à la main.
+
+### Suivre l'activité
+
+- **Le tableau de bord** montre les élèves inscrits, la présence du jour, les paiements en retard et ce qui demande votre attention.
+- **Le journal d'audit** (Paramètres › Compte et sécurité › Voir tout le journal) dit qui a fait quoi et quand. Personne ne peut le modifier ni l'effacer, pas même un administrateur.
+- **Les postes de l'établissement** (Paramètres › Compte et sécurité) listent les ordinateurs connus et leur dernière synchronisation. Un poste qui ne s'est pas synchronisé depuis plus d'une semaine est signalé.
+
+## 3. Secrétariat : élèves et documents
+
+### Enregistrer un nouvel élève
+
+Élèves › Nouvel élève.
+
+1. Renseignez l'identité : photo (JPG ou PNG, 5 Mo maximum), matricule, prénom, nom, date et lieu de naissance, sexe.
+2. Facultatif : établissement précédent, adresse, classe.
+3. Facultatif : le tuteur principal, son lien avec l'élève et son téléphone ; indiquez s'il est responsable du paiement et contact d'urgence.
+4. Cliquez « Inscrire l'élève ».
+
+Le matricule est saisi à la main pour l'instant.
+
+### Inscrire un élève existant dans une classe
+
+Élèves › Inscrire un élève : choisissez l'élève, la classe et le type d'inscription (Nouvelle, Réinscription ou Transfert).
+
+### Importer une liste d'élèves
+
+Élèves › Importer. Le fichier est un CSV (séparateur « ; ») avec, dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), puis, facultatifs, Sexe, Lieu de naissance, Établissement précédent et Classe (nom exact d'une classe existante). Le matricule est obligatoire. « Télécharger le modèle » donne un fichier prêt à remplir. 2000 lignes et 2 Mo au plus par fichier.
+
+### Importer les photos
+
+Élèves › Importer des photos. Chaque fichier doit porter le matricule de l'élève (par exemple CSB-0042.jpg). Les photos sont recadrées au format d'identité et réduites automatiquement ; 500 fichiers au plus à la fois.
+
+### La fiche de l'élève
+
+Depuis la liste, cliquez sur un élève. La fiche regroupe :
+
+- les informations personnelles et le parcours ;
+- les **tuteurs et contacts** : « Ajouter » crée un tuteur, « Lier » rattache un tuteur déjà enregistré (le parent d'un frère ou d'une sœur) ;
+- les notes, les présences et la situation financière ;
+- les pièces du dossier.
+
+« Modifier » corrige l'identité. « Archiver ce dossier » retire l'élève des effectifs en gardant son dossier consultable ; un motif est demandé, et le dossier peut être réactivé à tout moment.
+
+### Cartes scolaires
+
+- **Pour un élève** : sur sa fiche, « Générer la carte scolaire ». Exportez-la en PDF (format carte 85,6 × 54 mm) ou en image, ou imprimez-la à 100 %.
+- **Pour une classe** : Élèves › Générer les cartes. Choisissez la classe, cochez les élèves, puis exportez ou imprimez, sur planche A4 de 10 cartes à découper ou sur imprimante à cartes.
+- Une carte abîmée se remplace (« Remplacer la carte… »), une carte perdue se déclare (« Déclarer perdue… ») : l'ancienne n'est alors plus valable.
+
+Si une carte ne peut pas sortir, GénieSchool dit ce qui manque : photo, informations de la fiche, ou identité de l'établissement à compléter dans Paramètres.
+
+### Vérifier une carte présentée
+
+Élèves › Vérifier une carte. Visez le QR de la carte avec la douchette : la vérification se fait toute seule. Sans douchette, saisissez le numéro de la carte (sous la photo) et le code de contrôle (sous le QR), puis « Vérifier ». La photo enregistrée s'affiche pour comparaison.
+
+### Certificats et documents
+
+- **Certificat de scolarité** : sur la fiche de l'élève, « Générer le certificat de scolarité », puis exportez en PDF ou Word, ou imprimez.
+- **Documents** (menu de gauche) : la liste des documents générés. « Générer un document » en crée un nouveau pour un élève.
+
+## 4. Comptabilité : frais, paiements et dépenses
+
+### Assigner des frais à un élève
+
+Finances › Assigner des frais : choisissez l'élève, le type de frais, les périodes et le montant (proposé d'après les tarifs). Vous pouvez accorder une réduction (bourse, remise familiale…) avec son motif. GénieSchool crée l'échéancier de l'élève.
+
+### Enregistrer un paiement
+
+Finances › Enregistrer un paiement.
+
+1. Recherchez l'élève : ses échéances à régler s'affichent, celles en retard sont signalées.
+2. Saisissez le montant, la date, le mode de paiement (espèces, Mobile Money…) et, si besoin, un motif.
+3. Le numéro de reçu est proposé automatiquement.
+4. Enregistrez, puis « Voir le reçu » pour l'imprimer ou l'exporter en PDF ou Word.
+
+Une échéance peut encore être corrigée (montant, date) tant qu'aucun paiement n'a été enregistré dessus.
+
+### Suivre les paiements
+
+Finances : l'onglet Paiements montre, pour chaque élève, ce qui est payé, le solde, l'échéance et le statut (À jour, En retard, Impayé). Filtrez ou recherchez par élève ou par classe ; « Exporter » produit la liste. Le nombre de paiements en retard s'affiche aussi à côté de Finances dans le menu.
+
+### Enregistrer une dépense
+
+Finances › Enregistrer une dépense : catégorie (Eau, Électricité…), mode de paiement, montant, date, fournisseur et, facultatifs, les références de facture et de justificatif.
+
+Une dépense saisie par erreur s'annule avec un motif ; elle reste tracée.
+
+## 5. Enseignants et vie scolaire : présences et notes
+
+### Faire l'appel
+
+Présences › Faire l'appel.
+
+1. Choisissez la classe, la date et, si vous le souhaitez, le cours.
+2. Marquez chaque élève Présent, Absent ou Retard, avec un motif si besoin.
+3. Cliquez « Enregistrer l'appel ».
+
+### Justifier les absences
+
+Présences › Registre des absences : filtrez par classe ou par dates, puis « Marquer comme justifiée ». Une absence non justifiée dans le délai fixé par l'établissement est signalée « Délai dépassé ».
+
+### Saisir les notes
+
+Notes & bulletins › Saisie des notes.
+
+1. Choisissez la classe, la matière et la période.
+2. « Ajouter une évaluation » : type, intitulé (par exemple Devoir 3), coefficient, note maximale et date.
+3. Saisissez les notes au clavier : Entrée ou ↓ passe à l'élève suivant, ↑ revient au précédent, « a » marque absent (compte 0), « n » laisse non noté.
+4. Enregistrez.
+
+La **moyenne provisoire** compte toutes les évaluations ; la **moyenne officielle**, celle du bulletin, ne compte que les évaluations verrouillées.
+
+### Faire valider une évaluation
+
+Quand les notes d'une évaluation sont complètes, l'enseignant choisit « Soumettre pour validation… » : l'évaluation est transmise à la direction, et reste corrigible tant qu'elle n'est pas validée.
+
+La direction la **valide** (ou la verrouille directement). Ensuite, les notes comptent dans les moyennes officielles et ne sont plus modifiables ; seule la direction peut alors neutraliser une note (elle reste visible, barrée, avec un motif obligatoire) ou annuler l'évaluation.
+
+L'historique d'une note ou d'une évaluation montre chaque changement et son auteur.
+
+## 6. Fin de période : bulletins, conseils et examens
+
+### Générer les bulletins
+
+Notes & bulletins › Bulletins. Pour chaque classe, lancez la génération : GénieSchool calcule les moyennes et les rangs à partir des **évaluations verrouillées**. Verrouillez donc les évaluations avant.
+
+La génération des bulletins **demande une connexion internet**. Hors ligne, vos notes restent enregistrées sur le poste.
+
+Si l'établissement a activé le blocage en cas d'impayé, le bulletin d'un élève dont l'échéance n'est pas réglée n'est pas généré.
+
+### Tenir le conseil de classe
+
+Notes & bulletins › Bulletins › Conseil de classe, pour la classe voulue. GénieSchool propose, d'après les moyennes, la conduite, le travail, la distinction et la décision de chaque élève ; vous les ajustez et ajoutez l'appréciation générale. Une décision différente de la proposition demande sa raison. Ce que vous enregistrez apparaît sur le bulletin.
+
+### Publier, exporter et imprimer
+
+Ouvrez le bulletin d'un élève : « Précédent » et « Suivant » parcourent la classe. « Exporter » produit ce bulletin ou ceux de toute la classe en PDF ou Word ; « Imprimer » les ouvre dans votre lecteur PDF. « Publier » rend le bulletin officiel.
+
+Un bulletin regénéré après correction crée une nouvelle version ; un bulletin déjà publié passe alors à l'état « Corrigé ».
+
+### Préparer un examen national
+
+Examens › Créer la session : cochez les classes concernées ; tout élève actif qui y est inscrit devient candidat. Le niveau doit d'abord être associé à son examen dans Paramètres › Académique › Niveaux et filières.
+
+La session avance par étapes : liste constituée, transmise, candidats convoqués, résultats reçus. « Exporter la liste des candidats » produit le fichier à transmettre. **GénieSchool ne transmet jamais lui-même une candidature** : la transmission à la direction régionale ou à l'office des examens reste faite par l'établissement.
+
+Une fois les résultats reçus, marquez chaque candidat Admis ou Ajourné.
+
+### Statistiques
+
+Statistiques : effectifs par sexe, âge et classe, répartition filles et garçons, résultats du BEPC et du Baccalauréat. Filtrez par année, cycle, classe ou sexe. « Rapport pour le ministère » et « Exporter » produisent les tableaux à transmettre.
+
+## 7. Sans internet : la synchronisation
+
+### Ce qui marche hors ligne
+
+Presque tout : consulter et modifier les élèves, saisir les notes, faire l'appel, enregistrer un paiement, imprimer un reçu ou une carte. Les modifications sont enregistrées sur le poste et partent automatiquement au retour du réseau.
+
+Demandent internet : le rattachement du poste, la première connexion d'un utilisateur sur un poste, le mot de passe oublié et la génération des bulletins.
+
+### Quand les données partent-elles ?
+
+GénieSchool synchronise automatiquement toutes les 5 minutes quand le réseau est là. Pour ne pas attendre, cliquez sur l'état de la synchronisation en bas du menu de gauche, puis « Synchroniser maintenant ».
+
+Avant d'éteindre un poste pour longtemps, ou avant de le désinstaller, faites une synchronisation : ce qui n'est pas encore parti n'existe que sur ce poste.
+
+### Les anomalies de synchronisation
+
+Système › Anomalies de synchronisation. Un nombre à côté de ce menu signale des anomalies à traiter.
+
+- **Conflits** : deux postes ont modifié la même information. La ligne indique laquelle (table et enregistrement) : vérifiez-la dans l'écran concerné et corrigez-la si besoin, puis « Résoudre » pour marquer le conflit comme traité, ou « Ignorer ».
+- **Quarantaine** : un changement refusé plusieurs fois par le serveur. La dernière erreur dit pourquoi ; signalez-la à GénieSoft si elle persiste.
+
+## 8. En cas de problème
+
+### Mot de passe oublié
+
+- **Vous n'êtes pas administrateur** : demandez à l'administrateur de votre établissement de réinitialiser votre mot de passe (Utilisateurs › fiche › « Réinitialiser le mot de passe »). Il vous remet un mot de passe temporaire, à remplacer à la connexion.
+- **Vous êtes administrateur** : sur l'écran de connexion, « Mot de passe oublié ? », votre identifiant, un de vos codes de secours, puis votre nouveau mot de passe. Cette opération demande internet. Cochez sur votre feuille le code utilisé.
+
+### Compte verrouillé
+
+Après plusieurs mots de passe erronés, le compte est verrouillé pour un temps. Patientez, ou demandez à l'administrateur.
+
+### « Poste bloqué » ou « Établissement suspendu »
+
+Un poste peut être bloqué (ordinateur perdu ou volé par exemple), et un établissement suspendu, par GénieSoft. GénieSchool affiche alors un écran qui l'explique. Contactez votre direction ou GénieSoft.
+
+### Un écran affiche une erreur
+
+Cliquez « Réessayer ». Vos données existantes n'ont pas été modifiées. Si l'erreur revient, notez le message affiché et contactez GénieSoft.
+
+### Désinstaller GénieSchool
+
+Paramètres Windows › Applications › GénieSchool › Désinstaller. GénieSchool demande s'il faut aussi supprimer les données de ce compte Windows : répondez « Non » pour réinstaller plus tard en les gardant. Synchronisez d'abord : ce qui n'a pas été synchronisé serait perdu.
+
+### Contacter GénieSoft
+
+GénieSoft : [adresse électronique, téléphone, adresse postale].
+
+Pour une question sur l'usage quotidien, adressez-vous d'abord à l'administrateur de votre établissement.

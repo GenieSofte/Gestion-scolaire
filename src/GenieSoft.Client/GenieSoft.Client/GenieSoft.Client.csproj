@@ -13,6 +13,7 @@
        (DocumentsLegauxClient). Une nouvelle version du texte = une nouvelle VersionConditionsUtilisation. -->
   <ItemGroup>
     <EmbeddedResource Include="Juridique\*.md" LogicalName="GenieSoft.Client.Juridique.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Aide\*.md" LogicalName="GenieSoft.Client.Aide.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

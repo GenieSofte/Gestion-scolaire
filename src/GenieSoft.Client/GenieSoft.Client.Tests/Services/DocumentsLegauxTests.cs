@@ -46,6 +46,21 @@ public class TexteJuridiqueTests
     }
 
     [Fact]
+    public void Un_sous_titre_est_reconnu()
+    {
+        var blocs = TexteJuridique.Analyser("""
+            ## 1. Premiers pas
+
+            ### Se connecter
+
+            Texte.
+            """);
+
+        Assert.Equal([TypeBlocJuridique.Section, TypeBlocJuridique.SousSection, TypeBlocJuridique.Paragraphe], blocs.Select(b => b.Type));
+        Assert.Equal("Se connecter", blocs[1].TexteBrut);
+    }
+
+    [Fact]
     public void Les_deux_textes_sont_inclus_et_lisibles()
     {
         var conditions = TexteJuridique.Analyser(DocumentsLegauxClient.ConditionsUtilisation);

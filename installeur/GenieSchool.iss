@@ -14,6 +14,10 @@
   #error "Dossier de publication manquant : lancer construire-installeur.ps1"
 #endif
 
+#ifndef Guide
+  #error "Guide PDF manquant : lancer construire-installeur.ps1"
+#endif
+
 #define NomApplication "GénieSchool"
 #define Executable "GenieSoft.Client.Desktop.exe"
 
@@ -54,6 +58,7 @@ Name: "bureau"; Description: "Créer un raccourci sur le bureau"; GroupDescripti
 
 [Files]
 Source: "{#Publication}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Guide}"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; Une version précédente peut avoir laissé des fichiers qui n'existent plus dans celle-ci.
@@ -61,6 +66,7 @@ Type: filesandordirs; Name: "{app}\*.dll"
 
 [Icons]
 Name: "{autoprograms}\{#NomApplication}"; Filename: "{app}\{#Executable}"
+Name: "{autoprograms}\Guide d'utilisation {#NomApplication}"; Filename: "{app}\Guide-utilisation-GenieSchool.pdf"
 Name: "{autodesktop}\{#NomApplication}"; Filename: "{app}\{#Executable}"; Tasks: bureau
 
 [Run]

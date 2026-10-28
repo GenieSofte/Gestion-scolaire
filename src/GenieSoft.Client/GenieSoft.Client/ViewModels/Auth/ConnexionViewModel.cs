@@ -119,6 +119,10 @@ public partial class ConnexionViewModel : ViewModelBase
     [RelayCommand]
     private Task LirePolitiqueConfidentialiteAsync() => Modale.OuvrirAsync(DocumentLegalViewModel.PolitiqueConfidentialite());
 
+    /// <summary>Guide d'utilisation (2026-10-28), lisible avant toute connexion : utile au premier lancement.</summary>
+    [RelayCommand]
+    private Task LireGuideUtilisationAsync() => Modale.OuvrirAsync(new GuideUtilisationViewModel());
+
     [ObservableProperty]
     public partial string Identifiant { get; set; } = string.Empty;
 
