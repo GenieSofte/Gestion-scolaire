@@ -579,3 +579,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - **Reste pour l'installateur** : dossier de données propre à chaque compte Windows (`%LOCALAPPDATA%\GenieSoft`), question « supprimer aussi les données ? » à la désinstallation.
 - Captures : `PLAN/RattachementPoste/`.
 
+## Tour de sécurité avant l'installateur — ✅ Terminé (2026-10-28, commit `7d287f9`)
+
+- **Clé de la base** : Data Protection écrivait les clés du trousseau en clair à côté de la base ; copier le dossier de données suffisait à lire tous les élèves. Sous Windows, le trousseau est désormais scellé au compte Windows (DPAPI, `Client.Data/TrousseauClesPoste`). La clé d'un poste existant y passe sans perte, puis l'ancien trousseau est supprimé. La session « rester connecté » suit la même règle (l'utilisateur se reconnecte une fois).
+- **Dossier de données** : un nouveau poste range toujours ses données dans `%LOCALAPPDATA%\GenieSoft`, jamais à côté du programme, même lancé en administrateur à la fin de l'installation. Un poste dont la base est déjà à côté du programme la garde.
+- **Adresse de l'Api** : `client.settings.json` refuse une adresse en `http://` (sauf `localhost`, pour le développement).
+- **Manifeste** : le programme se lance toujours avec les droits de l'utilisateur (`asInvoker`).
+- **Déjà correct** : aucun secret serveur dans le dépôt, certificats HTTPS toujours vérifiés, photos et signatures dans la base chiffrée.
+- **Reste pour l'installateur** : certificat de signature de code (SmartScreen, antivirus), installation dans Program Files, mises à jour en HTTPS vérifiées.
+

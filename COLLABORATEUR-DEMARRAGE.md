@@ -683,6 +683,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** (`7d287f9`) — **tour de sécurité avant l'installateur**. Sous Windows, le trousseau Data Protection (clé de la base,
+  session « rester connecté ») est scellé par DPAPI au compte Windows (`Client.Data/TrousseauClesPoste`) : avant, ses clés étaient en
+  clair à côté de la base. La clé d'un poste existant passe dans le nouveau trousseau sans perte. **Nouveau poste : données toujours
+  dans `%LOCALAPPDATA%\GenieSoft`** (`DossierDonneesLocal.Choisir`), jamais à côté du programme ; un poste dont la base y est déjà la
+  garde. **Règle pour tes ajouts : n'écris jamais de fichier dans `AppContext.BaseDirectory`, toujours dans
+  `DossierDonneesLocal.Resoudre()`.** `client.settings.json` refuse une Api en `http://` (sauf localhost). Manifeste : `asInvoker`.
+
 - **2026-10-28** (`845d147`) — **rattachement refusé si la base du poste contient déjà une autre école** (`Client.Data/ContenuPosteLocal`,
   vérifié par `RattachementPosteViewModel.ConfirmerAsync` avant toute écriture). Cas réel : `poste.json` effacé, base gardée.
 
