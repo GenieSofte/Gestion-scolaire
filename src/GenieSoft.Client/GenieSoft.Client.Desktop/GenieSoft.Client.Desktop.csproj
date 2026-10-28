@@ -5,6 +5,8 @@
     See https://docs.avaloniaui.net/docs/guides/platforms/platform-specific-code/dotnet for more details.-->
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- Version de l'installateur (installeur/construire-installeur.ps1) : l'augmenter avant chaque livraison. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>

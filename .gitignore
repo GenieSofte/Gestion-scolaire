@@ -17,3 +17,6 @@ artifacts/
 
 # Plan de test généré par scripts/seed-demo-complet.sh (contient les mots de passe de démonstration)
 scripts/seed-demo/sortie/
+
+# Installateur Windows construit (installeur/construire-installeur.ps1)
+installeur/sortie/
