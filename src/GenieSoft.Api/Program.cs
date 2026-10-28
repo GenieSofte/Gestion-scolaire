@@ -6,6 +6,7 @@ using GenieSoft.Infrastructure;
 using GenieSoft.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -40,6 +41,24 @@ var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue(
 
 var limitationDashboardEtablissementsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:PermitLimit", 20);
 var limitationDashboardEtablissementsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:FenetreMinutes", 10);
+
+// Adresse réelle de l'appelant derrière le relais de l'hébergeur (audit de sécurité du 2026-10-28, étape 4). Sans cela, toutes les
+// requêtes arrivent de l'adresse du relais et chaque limite ci-dessous est commune à toutes les écoles : 30 fausses connexions
+// bloquaient la connexion de tout le monde. "Relais:Nombre" = nombre de relais de confiance devant le serveur (1 sur Render ; 2 si
+// Cloudflare est ajouté devant ; 0 sans relais, en développement). Chaque relais AJOUTE l'adresse qu'il voit à la fin de
+// X-Forwarded-For sans effacer ce que le visiteur y a écrit : seules les "Relais:Nombre" dernières entrées sont fiables, d'où
+// ForwardLimit. Les adresses des relais de l'hébergeur ne sont pas connues à l'avance (KnownProxies vidés) : un serveur joignable
+// sans passer par le relais doit donc garder 0, sinon un appelant direct choisirait librement son adresse.
+var nombreRelais = builder.Configuration.GetValue("Relais:Nombre", 0);
+if (nombreRelais < 0)
+    throw new InvalidOperationException("Relais:Nombre ne peut pas être négatif.");
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardLimit = nombreRelais;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -180,6 +199,10 @@ if (app.Environment.IsDevelopment())
     });
     app.UseSwaggerUI();
 }
+
+// En premier : tout ce qui suit (limite de débit, journaux) voit l'adresse réelle de l'appelant.
+if (nombreRelais > 0)
+    app.UseForwardedHeaders();
 
 app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
 app.UseHttpsRedirection();
