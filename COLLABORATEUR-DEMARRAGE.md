@@ -80,6 +80,14 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-28, autorisée explicitement par Sidikou, collègue prévenu) — installateur et guide d'utilisation :**
+installateur Windows (`installeur/`, Inno Setup) et guide d'utilisation, un seul texte (`Aide/guide-utilisation.md`, ressource du
+programme) affiché dans une fenêtre « Guide d'utilisation » et converti en PDF livré par l'installateur. **Fichiers UI touchés** :
+nouvelle fenêtre `Views/Modals/GuideUtilisation*` (+ ViewModel), **un bouton Aide (?) ajouté dans la barre du haut de
+`Controls/AppShell`** (rien d'autre n'y change) et un lien « Guide d'utilisation » sur l'écran de connexion. Si tu as une branche
+ouverte sur `AppShell` ou `ConnexionView`, dis-le avant que je fusionne. **Règle pour la suite : quand tu changes le comportement
+d'un écran, mets à jour le chapitre correspondant de `Aide/guide-utilisation.md`.**
+
 **EXCEPTION PONCTUELLE (2026-10-28, autorisée explicitement par Sidikou) — rattachement d'un poste à son école — ✅ terminé (`76a1ece`, `cdc46c3`, `dc1e2f2`) :**
 l'école créée dans le tableau de bord reçoit un **code de rattachement** (ex. `K7PM-4XQ2`), affiché sur sa fiche ; au premier
 lancement, un poste non rattaché demande ce code au lieu d'exiger un `client.settings.json` écrit à la main. Préparation de
