@@ -600,7 +600,7 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 
 - Sain : routes fermées par défaut (10 portes anonymes, clé secrète + limite de débit), aucun secret de production dans le dépôt, Render en mode production, aucun paquet vulnérable, mots de passe de 12 caractères en PBKDF2 avec verrouillage.
 - ✅ Corrigé : rôles et droits refusés à la synchronisation ; lignes système non modifiables ; paiements, reçus et synthèses financières exigent `paiement.creer` ; paiement et reçu jamais modifiés depuis un poste.
-- 🔲 Étape 3 : table absente de la liste des droits = refusée par défaut (plan à écrire, tables à reprendre une à une).
+- 🔲 Étape 3 : table absente de la liste des droits = refusée par défaut — plan écrit : `docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md` (6 tâches).
 - 🔲 Étape 4 : limite de débit par adresse réelle derrière Render (`X-Forwarded-For`).
 
 ## Tour de sécurité des règles académiques — ✅ (2026-10-28)

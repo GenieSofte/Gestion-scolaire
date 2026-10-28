@@ -702,6 +702,9 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** — **plan de l'étape 3 de l'audit : synchronisation fermée par défaut**
+  (`docs/superpowers/plans/2026-10-28-synchronisation-fermee-par-defaut.md`). Décision écrite pour chacune des 73 tables, imposée par
+  un test d'inventaire ; gardes locales ajoutées sur la création d'élève, d'enseignant, de présence et de paiement. Rien d'implémenté.
 - **2026-10-28** — **audit de sécurité : la synchronisation ne laisse plus passer rôles, lignes système ni faux paiements**
   (`PousserChangementsHandler`). Tables `role`, `rolepermission`, `permission` refusées (un enseignant pouvait s'attribuer des
   droits) ; modification d'une ligne système (sans établissement, commune à toutes les écoles) refusée — le test qui l'acceptait
