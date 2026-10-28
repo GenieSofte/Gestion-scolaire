@@ -645,7 +645,7 @@ public class ParametresViewModelTests
         Assert.False(vm.BarreReglesVisible);
         Assert.False(vm.ADesChangementsNonEnregistres);
 
-        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+        vm.Academique.Regles.DelaiJustificationAbsenceJours = 33m;
 
         Assert.True(vm.BarreReglesVisible);
         Assert.True(vm.ADesChangementsNonEnregistres);
@@ -656,7 +656,7 @@ public class ParametresViewModelTests
         vm.Academique.SelectionnerSectionCommand.Execute("niveaux");
         Assert.False(vm.BarreReglesVisible);
         Assert.True(vm.ADesChangementsNonEnregistres);
-        Assert.Equal(33m, vm.Academique.Regles.CapaciteMaxClasse);
+        Assert.Equal(33m, vm.Academique.Regles.DelaiJustificationAbsenceJours);
 
         vm.Academique.SelectionnerSectionCommand.Execute("regles");
         Assert.True(vm.BarreReglesVisible);
@@ -676,7 +676,7 @@ public class ParametresViewModelTests
         await vm.Academique.Regles.ChargerAsync();
 
         vm.General.Ville = "Zinder";
-        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+        vm.Academique.Regles.DelaiJustificationAbsenceJours = 33m;
 
         Assert.Contains("informations de l'établissement et les règles académiques", vm.MessageAvantDeQuitter);
     }
@@ -689,7 +689,7 @@ public class ParametresViewModelTests
         await vm.Academique.Regles.ChargerAsync();
         vm.OngletCle = "academique";
         vm.Academique.SelectionnerSectionCommand.Execute("regles");
-        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+        vm.Academique.Regles.DelaiJustificationAbsenceJours = 33m;
 
         await vm.Academique.Regles.EnregistrerReglesCommand.ExecuteAsync(null);
 
@@ -697,7 +697,7 @@ public class ParametresViewModelTests
         Assert.True(vm.BarreReglesVisible);
         Assert.NotNull(vm.Academique.Regles.MessageSucces);
 
-        vm.Academique.Regles.CapaciteMaxClasse = 34m;
+        vm.Academique.Regles.DelaiJustificationAbsenceJours = 34m;
         Assert.Null(vm.Academique.Regles.MessageSucces);
         Assert.True(vm.BarreReglesVisible);
     }

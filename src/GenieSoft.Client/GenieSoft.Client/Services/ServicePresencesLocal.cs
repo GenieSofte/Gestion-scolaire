@@ -5,9 +5,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -58,6 +61,31 @@ public sealed class ServicePresencesLocal : IPresenceRepository
 
         var ancienneJustification = presence.JustificationStatut;
         var maintenant = DateTime.UtcNow;
+
+        // Délai de justification (RAPPORT.md §138) : au-delà, refusé, sauf pour la direction, et alors noté au journal d'audit.
+        // Contrôlé sur le poste : le serveur ne revérifie pas les présences poussées (aucune ne l'était déjà).
+        if ((StatutJustification)requete.NouveauStatut == StatutJustification.Justifiee)
+        {
+            var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+            var delai = await contexte.Etablissements.AsNoTracking()
+                .Where(e => e.Id == etablissementId).Select(e => (int?)e.DelaiJustificationAbsenceJours).FirstOrDefaultAsync(ct) ?? 5;
+            if (ReglesJustificationAbsence.EstHorsDelai(presence.Date, delai, DateTime.Today))
+            {
+                if (!GardeDroits.Autorise(CodesPermission.PresenceJustifierHorsDelai))
+                    throw new DomainException(ReglesJustificationAbsence.MessageHorsDelai(presence.Date, delai));
+
+                var eleve = await contexte.Eleves.AsNoTracking().FirstOrDefaultAsync(e => e.Id == presence.EleveId, ct);
+                JournalAuditDecisions.Ajouter(contexte, ActionsAudit.JustificationHorsDelai, nameof(Presence), presence.Id,
+                    new Dictionary<string, object?>
+                    {
+                        ["Eleve"] = eleve is null ? null : $"{eleve.Prenom} {eleve.Nom}",
+                        ["DateAbsence"] = presence.Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")),
+                        ["DelaiJours"] = delai,
+                    },
+                    module: ModulesAudit.Eleve);
+            }
+        }
+
         presence.Justifier((StatutJustification)requete.NouveauStatut, maintenant);
 
         var historique = new LocalHistoriquePresenceRepository(contexte);

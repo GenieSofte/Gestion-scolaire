@@ -152,8 +152,14 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
+    /// <summary>Classe complète, l'administrateur peut inscrire quand même (RAPPORT.md §136) : le message à confirmer, null sinon.
+    /// Effacé dès que l'élève ou la classe change, pour qu'une confirmation ne vaille jamais pour un autre choix.</summary>
+    [ObservableProperty]
+    public partial string? DepassementAConfirmer { get; set; }
+
     partial void OnEleveSelectionneChanged(EleveApiDto? value)
     {
+        DepassementAConfirmer = null;
         ValiderEleve();
         MettreAJourInscriptionAvertissement();
         MarquerModifie();
@@ -161,6 +167,7 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
 
     partial void OnClasseSelectionneeChanged(ClasseApiDto? value)
     {
+        DepassementAConfirmer = null;
         ValiderClasse();
         MettreAJourInscriptionAvertissement();
         MarquerModifie();
@@ -255,8 +262,15 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
     }
 
     [RelayCommand]
-    private async Task Creer()
+    private Task Creer() => CreerAsync(forcerDepassementCapacite: false);
+
+    /// <summary>« Inscrire quand même » : visible seulement après un refus pour classe complète, pour un administrateur.</summary>
+    [RelayCommand]
+    private Task InscrireQuandMeme() => DepassementAConfirmer is null ? Task.CompletedTask : CreerAsync(forcerDepassementCapacite: true);
+
+    private async Task CreerAsync(bool forcerDepassementCapacite)
     {
+        DepassementAConfirmer = null;
         ValiderEleve();
         ValiderClasse();
 
@@ -281,7 +295,8 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             // L'année scolaire part TOUJOURS de la classe choisie (RAPPORT.md
             // §39.14) — jamais d'un champ séparé qui pourrait diverger d'elle.
             var requete = new CreerInscriptionApiRequest(
-                EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId, ClasseSelectionnee.Id, (TypeInscriptionApi)TypeInscriptionIndex);
+                EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId, ClasseSelectionnee.Id, (TypeInscriptionApi)TypeInscriptionIndex,
+                forcerDepassementCapacite);
             await _serviceInscriptions.CreerInscriptionAsync(requete, CancellationToken.None);
 
             _inscriptionsExistantes.Add((EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId));
@@ -300,7 +315,15 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             ClasseErreur = null;
             InscriptionAvertissement = null;
 
-            StatutFormulaire = $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès.";
+            StatutFormulaire = forcerDepassementCapacite
+                ? $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée au-delà de la capacité de la classe. Le dépassement est noté au journal d'audit."
+                : $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès.";
+        }
+        catch (ClasseCompleteException ex)
+        {
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} : {ex.Message}";
+            if (ex.PeutForcer)
+                DepassementAConfirmer = $"La classe {ex.ClasseNom} est complète ({ex.Effectif}/{ex.Capacite} élèves). En tant qu'administrateur, vous pouvez inscrire {eleveNom} quand même : la classe comptera {ex.Effectif + 1} élèves, et le dépassement sera noté au journal d'audit.";
         }
         catch (AppelApiEchoueException ex)
         {

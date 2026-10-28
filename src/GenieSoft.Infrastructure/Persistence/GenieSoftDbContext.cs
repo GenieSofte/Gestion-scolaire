@@ -102,6 +102,7 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
     public DbSet<ChangementServeur> ChangementsServeur => Set<ChangementServeur>();
     public DbSet<CodeSecours> CodesSecours => Set<CodeSecours>();
     public DbSet<CodeRattachementEtablissement> CodesRattachement => Set<CodeRattachementEtablissement>();
+    public DbSet<PlageMatricule> PlagesMatricule => Set<PlageMatricule>();
 
     /// <summary>Les 4 propriétés de synchronisation ajoutées à EntiteBase
     /// (voir la feuille de route de synchronisation offline-first, étape 1).</summary>

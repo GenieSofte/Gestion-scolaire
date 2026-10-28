@@ -29,8 +29,10 @@ public sealed record InscriptionApiDto(
     Guid Id, Guid EleveId, Guid AnneeScolaireId, Guid ClasseId,
     TypeInscriptionApi TypeInscription, StatutInscriptionApi StatutInscription, DateTime? DateCreation = null);
 
-/// <summary>Corps de la requête POST /api/inscriptions (voir backend/README.md, section Inscriptions).</summary>
-public sealed record CreerInscriptionApiRequest(Guid EleveId, Guid AnneeScolaireId, Guid ClasseId, TypeInscriptionApi TypeInscription);
+/// <summary>Corps de la requête POST /api/inscriptions (voir backend/README.md, section Inscriptions). <paramref name="ForcerDepassementCapacite"/> :
+/// inscrire malgré une classe complète, réservé à l'administrateur (RAPPORT.md §136) ; lu par le poste seulement.</summary>
+public sealed record CreerInscriptionApiRequest(
+    Guid EleveId, Guid AnneeScolaireId, Guid ClasseId, TypeInscriptionApi TypeInscription, bool ForcerDepassementCapacite = false);
 
 /// <summary>Appelle les endpoints de gestion des inscriptions de l'Api GénieSchool.</summary>
 public sealed class ServiceInscriptions : ServiceApiBase, IInscriptionRepository

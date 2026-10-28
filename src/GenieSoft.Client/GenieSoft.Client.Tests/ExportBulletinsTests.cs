@@ -237,6 +237,21 @@ public class ExportBulletinsTests
     }
 
     [Fact]
+    public void La_confirmation_nomme_les_bulletins_retires_pour_impaye()
+    {
+        var page = DeuxPages()[0];
+
+        var un = ExportBulletins.PourClasse(FormatExportBulletin.Pdf,
+            new PagesBulletinsClasse("6ème A", "Semestre 1", [page, page], [], ["Awa Issa (25 000 FCFA)"]));
+        var deux = ExportBulletins.PourClasse(FormatExportBulletin.Pdf,
+            new PagesBulletinsClasse("6ème A", "Semestre 1", [page, page], [], ["Awa Issa (25 000 FCFA)", "Fati Garba (5 000 FCFA)"]));
+
+        Assert.EndsWith("Le bulletin de Awa Issa (25 000 FCFA) n'y figure pas : des échéances échues restent à régler.", un.MessageConfirmation("b.pdf"));
+        Assert.EndsWith("2 bulletins n'y figurent pas, car des échéances échues restent à régler : Awa Issa (25 000 FCFA), Fati Garba (5 000 FCFA).",
+            deux.MessageImpression());
+    }
+
+    [Fact]
     public void La_confirmation_dit_ce_qui_est_enregistre_et_qui_manque()
     {
         var page = DeuxPages()[0];

@@ -8,6 +8,7 @@ using GenieSoft.Client.Data;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -35,9 +36,31 @@ public sealed class ServiceElevesLocal : IEleveRepository
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEleveRepository(contexte);
+
+        // Numérotation automatique (RAPPORT.md §139) : un matricule vide est attribué ici, dans la même transaction que l'élève. Un matricule
+        // fourni (import d'élèves déjà numérotés) est gardé.
+        var numero = requete.NumeroMatricule?.Trim() ?? string.Empty;
+        if (numero.Length == 0)
+        {
+            var etablissement = await contexte.Etablissements.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Id == ConfigurationClient.Actuelle.EtablissementId, ct);
+            if (etablissement is null || !etablissement.GenerationMatriculeAutomatique)
+                throw new DomainException("Le matricule est obligatoire : la numérotation des matricules est manuelle.");
+            numero = await ServiceMatriculesLocal.ReserverAsync(contexte, etablissement, ct);
+        }
+
+        // Matricule unique par établissement (RAPPORT.md §136) : refusé ici avec un message clair, plutôt qu'à la synchronisation.
+        var matricule = numero.ToUpperInvariant();
+        var porteur = await contexte.Eleves.AsNoTracking()
+            .Where(e => e.EtablissementId == ConfigurationClient.Actuelle.EtablissementId && e.NumeroMatricule.Trim().ToUpper() == matricule)
+            .Select(e => e.Prenom + " " + e.Nom)
+            .FirstOrDefaultAsync(ct);
+        if (porteur is not null)
+            throw new DomainException($"Le matricule {numero} est déjà attribué à {porteur}.");
+
         var eleve = new Eleve(
             ConfigurationClient.Actuelle.EtablissementId,
-            requete.NumeroMatricule, requete.Prenom, requete.Nom,
+            numero, requete.Prenom, requete.Nom,
             requete.DateNaissance, requete.StatutEleveId, requete.Sexe,
             requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier, requete.Adresse);
 

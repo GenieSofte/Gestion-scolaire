@@ -206,7 +206,9 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdCarteScolaireEmettre,
             PermissionConfiguration.IdCarteScolaireRemplacer,
             // Signature et cachet (RAPPORT.md §127.5, lot 4) : la direction seule, toujours en dernier.
-            PermissionConfiguration.IdEtablissementSignatureGerer
+            PermissionConfiguration.IdEtablissementSignatureGerer,
+            // Absence justifiée hors délai (RAPPORT.md §138) : la direction seule, toujours en dernier.
+            PermissionConfiguration.IdPresenceJustifierHorsDelai
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

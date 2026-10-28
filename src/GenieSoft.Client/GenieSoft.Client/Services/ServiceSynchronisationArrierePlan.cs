@@ -160,6 +160,17 @@ public sealed class ServiceSynchronisationArrierePlan
             await StockageCurseur.EcrireAsync(contexte, resultat.NouveauCurseur, ct);
             _curseurActuel = Math.Max(_curseurActuel, resultat.NouveauCurseur);
             DernierResultat = resultat;
+
+            // Matricules automatiques (RAPPORT.md §139) : après le push, le serveur connaît le mode choisi sur ce poste. Un échec ici
+            // (serveur ancien, réseau coupé) ne fait pas échouer la synchronisation : le cycle suivant réessaiera.
+            try
+            {
+                await ServiceMatriculesLocal.ReapprovisionnerAsync(contexte, client, _appareilId, ct);
+            }
+            catch (Exception) when (ct.IsCancellationRequested is false)
+            {
+            }
+
             DerniereErreur = null;
             EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow);
         }

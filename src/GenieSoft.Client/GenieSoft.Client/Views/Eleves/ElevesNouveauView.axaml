@@ -189,27 +189,17 @@
                   <controls:Field Grid.Column="1"
                                    Label="Matricule"
                                    Error="{Binding MatriculeErreur}"
-                                   IsRequired="True"
+                                   IsRequired="{Binding EstMatriculeManuel}"
                                    MaxWidth="{DynamicResource FormW}">
-                    <TextBox Text="{Binding Matricule}" MaxLength="50" PlaceholderText="ex. NE-LSA-2026-0312" />
+                    <Panel>
+                      <TextBox Text="{Binding Matricule}" MaxLength="50" PlaceholderText="ex. NE-LSA-2026-0312" IsVisible="{Binding EstMatriculeManuel}" />
+                      <!-- Numérotation automatique (RAPPORT.md §139) : le numéro est attribué à l'enregistrement, jamais saisi. -->
+                      <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding MatriculeAutomatiqueTexte}" IsVisible="{Binding EstMatriculeAutomatique}" />
+                    </Panel>
                   </controls:Field>
                 </Grid>
               </Border>
 
-              <!-- Avertissement non bloquant (2026-10-02, RAPPORT.md
-                   §39.13) : un même matricule existe peut-être déjà,
-                   détecté côté client depuis la liste chargée au démarrage
-                   de l'écran — le serveur reste seul juge final (voir le
-                   catch DbUpdateException du ViewModel). Même contrôle que
-                   AssignerFraisView pour un avertissement non bloquant. -->
-              <controls:Banner Classes="warn"
-                                IsVisible="{Binding MatriculeAvertissement, Converter={x:Static convBase:StringConverters.IsNotNullOrEmpty}}"
-                                Icon="{DynamicResource IconAlertCircle}"
-                                Text="{Binding MatriculeAvertissement}">
-                <controls:Banner.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-                </controls:Banner.Margin>
-              </controls:Banner>
 
               <!-- Grid.form-grid (Resources/Utilitaires.axaml:158, comportement
                    attaché GrilleFormulaire). ColonnesMax="4" (au lieu du

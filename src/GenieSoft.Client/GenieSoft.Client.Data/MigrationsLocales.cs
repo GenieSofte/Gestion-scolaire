@@ -178,12 +178,14 @@ public static class MigrationsLocales
 
     /// <summary>Colonnes ajoutées à "etablissement" après InitialCreate par une migration qui les pose elle-même :
     /// AjoutReferentielPaysEtMentionsOfficielles (RAPPORT.md §127.10), AjoutCarteScolaire (couleur de la carte, §129), puis AjoutVisuelOfficiel
-    /// (signature numérique sur la carte, lot 4), AjoutCleVerificationCarte (lot 6).</summary>
+    /// (signature numérique sur la carte, lot 4), AjoutCleVerificationCarte (lot 6), AjoutReglesAcademiquesEtMatricules (§139).</summary>
     private static readonly string[] ColonnesPosterieuresEtablissement =
     [
         "nom_pays", "couleurs_drapeau", "regions_pays", "libelle_direction_regionale_pays", "intitule_etat", "devise_nationale",
         "ministere_general", "ministere_professionnel", "direction_regionale", "couleur_carte", "signature_numerique_carte",
         "cle_verification_carte",
+        "matricule_annee", "matricule_automatique_verrouille", "matricule_chiffres", "matricule_numero_depart", "matricule_prefixe",
+        "matricule_remise_annuelle",
     ];
 
     /// <summary>SessionExamen et CandidatExamen rejoignent la synchronisation

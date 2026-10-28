@@ -28,7 +28,8 @@ public sealed record ExportBulletins(
     string NomFichier,
     string Titre,
     string Sujet,
-    IReadOnlyList<string> ElevesAbsents)
+    IReadOnlyList<string> ElevesAbsents,
+    IReadOnlyList<string>? ElevesBloquesImpaye = null)
 {
     /// <summary>Extension du fichier, sans le point.</summary>
     public string Extension => Format == FormatExportBulletin.Pdf ? "pdf" : "docx";
@@ -43,12 +44,20 @@ public sealed record ExportBulletins(
     public string MessageImpression() => AvecElevesAbsents(
         $"{Sujet} {(Pages.Count > 1 ? "sont ouverts" : "est ouvert")} dans votre lecteur PDF : lancez l'impression depuis ce lecteur (Ctrl+P).");
 
-    private string AvecElevesAbsents(string message) => ElevesAbsents.Count switch
+    private string AvecElevesAbsents(string message) => AvecElevesBloques(ElevesAbsents.Count switch
     {
         0 => message,
         1 => $"{message} {ElevesAbsents[0]} n'y figure pas : cet élève n'est plus inscrit dans la classe.",
         _ => $"{message} {ElevesAbsents.Count} élèves n'y figurent pas, car ils ne sont plus inscrits dans la classe : "
              + $"{string.Join(", ", ElevesAbsents)}.",
+    });
+
+    /// <summary>Blocage du bulletin en cas d'impayé (RAPPORT.md §137) : les élèves retirés de l'export, avec le montant échu.</summary>
+    private string AvecElevesBloques(string message) => (ElevesBloquesImpaye?.Count ?? 0) switch
+    {
+        0 => message,
+        1 => $"{message} Le bulletin de {ElevesBloquesImpaye![0]} n'y figure pas : des échéances échues restent à régler.",
+        var n => $"{message} {n} bulletins n'y figurent pas, car des échéances échues restent à régler : {string.Join(", ", ElevesBloquesImpaye!)}.",
     };
 
     /// <summary>Le bulletin d'un seul élève : « bulletin-souley-ibrahim-semestre-1-2025-2026.pdf ».</summary>
@@ -76,7 +85,8 @@ public sealed record ExportBulletins(
             NommerFichier(format, "bulletins", classe.Classe, classe.Periode, annee),
             $"Bulletins de {classe.Classe} — {Periode(classe.Periode, premiere)} {annee}",
             classe.Pages.Count > 1 ? $"Les {classe.Pages.Count} bulletins de {classe.Classe}" : $"Le bulletin de {classe.Classe}",
-            classe.ElevesNonRecalcules);
+            classe.ElevesNonRecalcules,
+            classe.ElevesBloquesImpaye);
     }
 
     private static string Periode(string periode, DocumentBulletin page) =>

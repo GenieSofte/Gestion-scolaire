@@ -62,9 +62,10 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 ///   <see cref="GenieSoft.Domain.Entities.Tuteur"/>) plutôt qu'une simple
 ///   vérification de présence — un dépassement de longueur est maintenant
 ///   signalé avant l'aller-retour serveur, pas après.
-/// - Matricule : avertissement non bloquant si déjà utilisé par un autre
-///   élève (détecté côté client depuis la liste chargée), le serveur reste
-///   la seule source de vérité finale.
+/// - Matricule : un matricule déjà attribué est BLOQUANT (RAPPORT.md §136) :
+///   la base exige un matricule unique par établissement, un doublon
+///   accepté ici échouait plus tard, à la synchronisation. Le service local
+///   le revérifie avant d'écrire.
 /// - Date de naissance : bornée à [aujourd'hui − 100 ans, aujourd'hui].
 /// - Le bloc Tuteur est désormais aussi "rempli" dès qu'une seule case
 ///   (Responsable du paiement / Contact d'urgence) est cochée — avant
@@ -96,13 +97,11 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private readonly IClasseRepository _serviceClasses;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IServicePhotoEleve _servicePhoto;
+    private readonly IServiceMatricules? _serviceMatricules;
 
-    /// <summary>Matricules déjà en base, chargés une fois au démarrage de
-    /// l'écran (GET /api/eleves) — alimente l'avertissement non bloquant de
-    /// <see cref="MatriculeAvertissement"/>. Jamais la source de vérité :
-    /// seul le serveur tranche réellement un doublon (voir le catch
-    /// DbUpdateException d'<see cref="Inscrire"/>).</summary>
-    private readonly HashSet<string> _matriculesExistants = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Matricules déjà en base (sans espaces autour, casse ignorée) et l'élève qui le porte, chargés une fois au démarrage de
+    /// l'écran : alimente l'erreur de <see cref="MatriculeErreur"/>. Le service local le revérifie avant d'écrire.</summary>
+    private readonly Dictionary<string, string> _matriculesExistants = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler<string>? NavigationDemandee;
 
@@ -149,12 +148,16 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string? MatriculeErreur { get; set; }
 
-    /// <summary>Non bloquant, contrairement à <see cref="MatriculeErreur"/> :
-    /// un même matricule existe peut-être déjà (collision probable, pas
-    /// certaine tant que le serveur n'a pas tranché) — avertir plutôt que
-    /// bloquer une saisie qui peut très bien être légitime.</summary>
+    /// <summary>Numérotation automatique (RAPPORT.md §139) : le champ est masqué, le matricule est attribué à l'enregistrement.</summary>
     [ObservableProperty]
-    public partial string? MatriculeAvertissement { get; set; }
+    [NotifyPropertyChangedFor(nameof(EstMatriculeManuel))]
+    public partial bool EstMatriculeAutomatique { get; set; }
+
+    public bool EstMatriculeManuel => !EstMatriculeAutomatique;
+
+    /// <summary>« Attribué à l'enregistrement : UDO-2026-0042. » ; ou ce qui empêche de l'attribuer.</summary>
+    [ObservableProperty]
+    public partial string? MatriculeAutomatiqueTexte { get; set; }
 
     [ObservableProperty]
     public partial string Prenom { get; set; } = string.Empty;
@@ -285,7 +288,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         get
         {
             var manquants = 0;
-            if (string.IsNullOrWhiteSpace(Matricule)) manquants++;
+            if (!EstMatriculeAutomatique && string.IsNullOrWhiteSpace(Matricule)) manquants++;
             if (string.IsNullOrWhiteSpace(Prenom)) manquants++;
             if (string.IsNullOrWhiteSpace(Nom)) manquants++;
             if (DateNaissance is null) manquants++;
@@ -326,7 +329,6 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     partial void OnMatriculeChanged(string value)
     {
         ValiderMatricule();
-        MettreAJourMatriculeAvertissement();
         ApresChangementChamp();
     }
 
@@ -422,14 +424,11 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         OnPropertyChanged(nameof(ChampsObligatoiresRestants));
     }
 
-    private void MettreAJourMatriculeAvertissement() =>
-        MatriculeAvertissement = !string.IsNullOrWhiteSpace(Matricule) && _matriculesExistants.Contains(Matricule.Trim())
-            ? "Ce matricule est déjà utilisé par un autre élève — vérifiez avant d'enregistrer."
-            : null;
-
     private void ValiderMatricule() =>
-        MatriculeErreur = string.IsNullOrWhiteSpace(Matricule) ? "Le matricule est obligatoire."
+        MatriculeErreur = EstMatriculeAutomatique ? null
+            : string.IsNullOrWhiteSpace(Matricule) ? "Le matricule est obligatoire."
             : Matricule.Trim().Length > 50 ? "Le matricule ne doit pas dépasser 50 caractères."
+            : _matriculesExistants.TryGetValue(Matricule.Trim(), out var porteur) ? $"Ce matricule est déjà attribué à {porteur}. Saisissez-en un autre."
             : null;
 
     private void ValiderPrenom() =>
@@ -503,7 +502,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
+        ConteneurApplication.Fournisseur.GetService<IServiceMatricules>())
     {
     }
 
@@ -511,8 +511,9 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves,
         ITuteurRepository serviceTuteurs, IEleveTuteurRepository serviceElevesTuteurs,
         IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
-        IServicePhotoEleve servicePhoto)
+        IServicePhotoEleve servicePhoto, IServiceMatricules? serviceMatricules = null)
     {
+        _serviceMatricules = serviceMatricules;
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
         _serviceTuteurs = serviceTuteurs;
@@ -521,6 +522,33 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         _serviceInscriptions = serviceInscriptions;
         _servicePhoto = servicePhoto;
         _ = ChargerReferencesAsync();
+    }
+
+    /// <summary>Mode de numérotation et prochain matricule (RAPPORT.md §139). Sans service (tests anciens), la saisie reste manuelle.</summary>
+    private async Task ChargerNumerotationAsync()
+    {
+        if (_serviceMatricules is null) return;
+
+        var etat = await _serviceMatricules.ObtenirEtatAsync(CancellationToken.None);
+        EstMatriculeAutomatique = etat.Automatique;
+        MatriculeAutomatiqueTexte = !etat.Automatique ? null
+            : etat.AnneeDebut is null ? "Le matricule sera attribué automatiquement, mais aucune année scolaire n'est en cours : créez-la dans Paramètres › Académique."
+            : etat.ProchainMatricule is { } prochain ? $"Attribué automatiquement à l'enregistrement : {prochain}."
+            : "Attribué automatiquement à l'enregistrement. Ce poste n'a pas encore de numéro en réserve : connectez-le au réseau une minute pour en recevoir.";
+        ValiderMatricule();
+        OnPropertyChanged(nameof(ChampsObligatoiresRestants));
+    }
+
+    /// <summary>Après une inscription : le prochain matricule affiché avance. Une lecture qui échoue garde l'ancien texte.</summary>
+    private async Task ChargerNumerotationSansEchecAsync()
+    {
+        try
+        {
+            await ChargerNumerotationAsync();
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private async Task ChargerReferencesAsync()
@@ -544,15 +572,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             ClassesDisponibles.Clear();
             foreach (var classe in classes) ClassesDisponibles.Add(classe);
 
-            // Avertissement non bloquant de doublon (RAPPORT.md §39.13) —
-            // voir MatriculeAvertissement. Chargé une seule fois ici, pas
-            // réinterrogé à chaque frappe : un établissement peut compter
-            // plus de 1000 élèves, inutile de solliciter l'Api à ce rythme
-            // pour un simple avertissement.
+            await ChargerNumerotationAsync();
+
+            // Doublon de matricule bloquant (RAPPORT.md §136) : chargé une seule fois ici, pas à chaque frappe.
             var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
             _matriculesExistants.Clear();
-            foreach (var eleve in eleves) _matriculesExistants.Add(eleve.NumeroMatricule.Trim());
-            MettreAJourMatriculeAvertissement();
+            foreach (var eleve in eleves) _matriculesExistants[eleve.NumeroMatricule.Trim()] = $"{eleve.Prenom} {eleve.Nom}";
+            if (!string.IsNullOrWhiteSpace(Matricule)) ValiderMatricule();
         }
         catch (AppelApiEchoueException ex)
         {
@@ -673,7 +699,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             var requete = new CreerEleveApiRequest(
-                Matricule, Prenom, Nom, DateNaissance!.Value.Date, StatutSelectionne!.Id, sexe,
+                EstMatriculeAutomatique ? string.Empty : Matricule, Prenom, Nom, DateNaissance!.Value.Date, StatutSelectionne!.Id, sexe,
                 string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
                 string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
                 PhotoNomFichier,
@@ -713,7 +739,24 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         // §39.15) : "Élève inscrit avec succès." ne nommait jamais qui.
         var classeChoisie = ClasseSelectionnee;
         var nomComplet = $"{Prenom} {Nom}";
-        _matriculesExistants.Add(Matricule.Trim());
+        var matriculeAttribue = Matricule.Trim();
+        if (EstMatriculeAutomatique)
+        {
+            // Le numéro est attribué par le service : on le relit pour le donner dans la confirmation (RAPPORT.md §139).
+            try
+            {
+                matriculeAttribue = (await _serviceEleves.ObtenirElevesAsync(CancellationToken.None))
+                    .FirstOrDefault(e => e.Id == eleveId)?.NumeroMatricule ?? string.Empty;
+            }
+            catch (Exception)
+            {
+                matriculeAttribue = string.Empty;
+            }
+
+            if (matriculeAttribue.Length > 0) nomComplet = $"{nomComplet} (matricule {matriculeAttribue})";
+        }
+
+        if (matriculeAttribue.Length > 0) _matriculesExistants[matriculeAttribue] = $"{Prenom} {Nom}";
         var photo = _photoEnAttente;
         _photoEnAttente = null;
 
@@ -747,7 +790,6 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         AdresseErreur = null;
         StatutErreur = null;
         EtablissementPrecedentErreur = null;
-        MatriculeAvertissement = null;
 
         var avertissements = new List<string>();
 
@@ -788,6 +830,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         if (!tuteurRempli)
         {
             StatutFormulaire = ComposerMessageSucces(nomComplet, avertissements);
+            await ChargerNumerotationSansEchecAsync();
             return;
         }
 
@@ -826,6 +869,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         }
 
         StatutFormulaire = ComposerMessageSucces(nomComplet, avertissements);
+        await ChargerNumerotationSansEchecAsync();
     }
 
     /// <summary>"Inscription de {nomComplet} enregistrée avec succès." suivi,

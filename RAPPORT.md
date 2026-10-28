@@ -9457,7 +9457,7 @@ L'application n'a pas été lancée et la base réelle n'a pas été lue. Les re
 - Règle serveur nouvelle : `CreerEvaluation` refuse une date hors de la période. Un client de l'Api qui créait des évaluations rétroactives hors période recevra désormais un refus avec les bornes dans le message.
 
 ### 110.6 Ce qui reste (rien d'implémenté)
-**Statut : en attente de validation, rien implémenté.**
+**Statut : validé le 2026-10-27 ; lots 1 à 4 faits (§136 à §139), non commités.**
 - **Phase 2** : « Annuler l'évaluation » (nouveau statut), « Rouvrir » (Soumise → Brouillon) et **correction après validation** avec permission et motif ; interface de **modification** d'une évaluation ; **clôture de période** (la colonne existe, aucun code ne la positionne ni ne la respecte) ; import / export et impression de la feuille de notes ; coefficient par défaut lu depuis le type d'évaluation ; motif obligatoire.
 - **Phase 3** : refus, **à la poussée**, d'une note d'évaluation déjà validée (avec Sidikou, C7 du §109) ; lien compte utilisateur ↔ enseignant pour **restreindre un enseignant à ses affectations** (aujourd'hui tout utilisateur voit toutes les classes) ; chargements ciblés au lieu de « tout charger » ; publication de bulletins en lot ; mémoire du dernier contexte au-delà de la session.
 
@@ -11496,7 +11496,8 @@ Le **lot 1** du 127.7 devient : référentiel des pays en données (serveur + da
 - **Fil d'Ariane** : à 420 px, son dernier maillon est coupé (« Carte scolai… »). C'est le contrôle commun à 17 écrans, qui ne passe pas à la ligne ; à corriger pour tous à la fois.
 - **Migration serveur `AjoutCarteScolaire`** : appliquée à la base PostgreSQL de développement le 2026-10-26 (plus aucune migration en attente). La migration du poste s'applique d'elle-même au démarrage.
 - **Non testé dans l'application réelle** : l'export par le vrai sélecteur de fichier, l'ouverture dans un lecteur PDF et l'impression sur une imprimante de cartes. Chaque maillon est couvert par ses tests ; la carte réelle reste à imprimer et à mesurer.
-- **`PLAN/carte-scolaire/`** n'est pas suivi par git. Ses photos `*.jpg` sont de vraies cartes avec des données personnelles : à ne pas commiter telles quel- **Branche à jour** : le 2026-10-26, la branche a été avancée sur `origin/main` (c6e59c5, 22 commits), puis le travail non commité des lots 1 et 2 a été réappliqué. Quatre conflits, tous des ajouts des deux côtés, ont été résolus en gardant les deux : `Program.cs` et `ServiceLectureDashboard.cs` du dashboard, ses tests, et le nombre de migrations du poste (28). Les snapshots EF fusionnés correspondent aux modèles (`has-pending-model-changes`). Une copie du travail reste dans `git stash` (« carte-scolaire-lots-1-2 »).sser.
+- **`PLAN/carte-scolaire/`** n'est pas suivi par git. Ses photos `*.jpg` sont de vraies cartes avec des données personnelles : à ne pas commiter telles quelles.
+- **Branche à jour** : le 2026-10-26, la branche a été avancée sur `origin/main` (c6e59c5, 22 commits), puis le travail non commité des lots 1 et 2 a été réappliqué. Quatre conflits, tous des ajouts des deux côtés, ont été résolus en gardant les deux : `Program.cs` et `ServiceLectureDashboard.cs` du dashboard, ses tests, et le nombre de migrations du poste (28). Les snapshots EF fusionnés correspondent aux modèles (`has-pending-model-changes`). Une copie du travail reste dans `git stash` (« carte-scolaire-lots-1-2 »).
 - **Test de durée en échec** : voir 129.8.
 
 ### 129.8 Tests
@@ -11538,3 +11539,311 @@ Le **lot 1** du 127.7 devient : référentiel des pays en données (serveur + da
   Le seuil n'a pas été relevé : c'est à examiner à part, sur une machine moins chargée.
 - **Le test ignoré** (`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) est reporté au plan P5 : Avalonia 12.1.2 ne donne pas accès à la préférence système de mouvement réduit. Hors de ce lot.
 - **Échec intermédiaire corrigé** : `PresentationSecuriteTests.Toutes_les_actions_du_catalogue_du_domaine_ont_un_libelle` (129.6).
+
+## 130. Carte scolaire — lot 3 : les cartes d'une classe ou d'une sélection (2026-10-26, commit `9e72f27`)
+
+**Demande** : « continu sur le lot 3, et 4 ». Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot3-classe.md`.
+
+### 130.1 Ce qui a été fait
+- **Écran « Cartes de la classe »** (`CartesClasseView`, route `eleves-cartes-classe`), ouvert de deux façons :
+  - depuis la liste des élèves, par « Générer les cartes » avec plusieurs élèves cochés ;
+  - depuis la carte d'un élève, par « Cartes de toute la classe ».
+- **Panneau de choix** : année, classe, élèves cochables avec une pastille d'état (« Prête », « Sans photo », « Incomplète », « Non inscrit(e) »), et le résumé de la préparation (« 38 cartes prêtes · 3 sans photo · 1 incomplète »). L'aperçu montre la carte de l'élève choisi, à ses proportions exactes.
+- **Préparation** (`PreparationCartesScolaires`, fonction pure) : chaque carte est écrite par le constructeur du lot 2, exactement comme sur l'écran d'un élève. Les élèves sont rangés par nom, puis par prénoms.
+- **Exports** (`ExportCartesScolaires`) :
+  - PDF d'une carte par page, au format CR80, pour les imprimantes à cartes ;
+  - planche A4 de dix cartes jointives avec traits de coupe, pour une imprimante de bureau (`PlancheCartesView`) ;
+  - images PNG à 300 ppp dans un ZIP.
+- **Impression** : la planche ou les cartes s'ouvrent dans le lecteur PDF du système. Les cartes manquantes sont établies au registre au moment de l'export.
+
+### 130.2 Limites
+- Le registre des cartes dans Documents (filtre « Cartes scolaires ») n'est pas fait.
+
+## 131. Carte scolaire — lot 4 : signature et cachet numériques (2026-10-26, commit `9e72f27`)
+
+Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot4-signature-cachet.md`. Spécification : §127.5.
+
+### 131.1 Ce qui a été fait
+- **Domaine** :
+  - `VisuelOfficiel` : signature ou cachet, en PNG, avec son empreinte SHA-256 ;
+  - une seule image active de chaque type ; la remplacer garde la ligne ;
+  - `Etablissement.SignatureNumeriqueCarte` : signature et cachet numériques, ou zone vide signée à la main.
+- **Droit** : `etablissement.signature_gerer`, réservé à l'administrateur (la direction). Il est revérifié au push, avec l'image et l'unicité.
+- **Traitement de l'image** (`TraitementVisuelOfficiel`) :
+  - type reconnu d'après les octets, 5 Mo au plus ;
+  - fond clair rendu transparent, recadrage au trait, 600 px au plus de côté ;
+  - réencodage en PNG, qui élimine les métadonnées.
+- **Paramètres › Identité, carte « Signature et cachet »** (`ParametresSignatureView`) :
+  - le choix « numérique » ou « zone vide » ;
+  - l'aperçu sur une carte d'exemple **avant** d'enregistrer ;
+  - le mot de passe redemandé à chaque dépôt, remplacement ou retrait ;
+  - un message de succès ou d'échec par action.
+- **Journal d'audit** : il garde l'empreinte de l'image, jamais l'image.
+- **Sur la carte** : le cachet est posé comme une encre et légèrement tourné. Il chevauche le début du trait de signature. Sans image, la zone reste vide.
+- **Migrations** : `AjoutVisuelOfficiel`, côté serveur et côté poste.
+
+### 131.2 Capture
+- `PLAN/carte-scolaire/rendu-parametres-signature-cachet.png` : la carte des Paramètres, avec l'aperçu.
+
+## 132. Carte scolaire — lot 5 : photo de l'élève synchronisée entre les postes (2026-10-26 → 2026-10-27, commit `9e72f27`)
+
+Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot5-photo.md`. Corrige les constats E5 (photo propre au poste) et E6 (photos de mineurs en clair sur le disque) du §127.
+
+### 132.1 Ce qui a été fait
+- **Domaine** :
+  - `PhotoEleve` : JPEG de 600 × 800, 200 Ko au plus, avec son empreinte ;
+  - les dimensions sont lues dans l'en-tête JPEG (segment SOF), y compris pour un JPEG progressif ;
+  - une photo active par élève.
+- **Synchronisation** :
+  - table `photo_eleve`, dans la base chiffrée du poste ;
+  - le serveur revérifie l'image, l'empreinte et l'unicité par élève ;
+  - remplacer ou retirer une photo exige `eleve.modifier`. La première photo arrive avec l'élève, sans droit particulier, comme la table `eleve`.
+- **Normalisation** (`TraitementPhotoEleve`) :
+  - orientation EXIF appliquée ;
+  - recadrage 3:4, centré en largeur et remonté (30 % de l'excédent retiré en haut) ;
+  - 600 × 800 px, JPEG de 120 Ko au plus ;
+  - refus d'une photo de moins de 150 × 200 px, qui serait floue sur la carte.
+- **Service** (`ServicePhotoEleve`) :
+  - il lit et écrit la base, et rend la photo en data URI ;
+  - `CheminFichierEnBitmapConverter` affiche aussi les data URI.
+- **Écrans** :
+  - nouvel élève et modification d'un élève : la photo est montrée, puis enregistrée avec la fiche ;
+  - la fiche, la carte d'un élève et les cartes de classe lisent la photo dans la base. Pour une classe, seules les photos des élèves affichés sont chargées.
+- **Reprise** : à la connexion, les photos du dossier `photos` sont copiées dans la base, puis les fichiers sont effacés. L'effacement n'a lieu qu'une fois la base écrite.
+- **Import en lot** : « Importer des photos », dans le menu « … » de la liste des élèves.
+  - Chaque fichier est rattaché à l'élève dont il porte le matricule.
+  - Avant d'enregistrer, la fenêtre indique ce qui sera fait pour chaque fichier : nouvelle photo, remplacement, ou fichier ignoré, avec la raison.
+  - Après l'import, elle donne un rapport par fichier ; 500 fichiers au plus à la fois.
+- **Migrations** : `AjoutPhotoEleve`, côté serveur et côté poste.
+
+### 132.2 Capture
+- `PLAN/carte-scolaire/rendu-importer-photos.png` : l'analyse de quatre fichiers (deux nouvelles photos, une photo trop petite, un matricule inconnu).
+
+### 132.3 Limites
+- **Recadrage** : il est automatique. Il n'y a pas de recadrage à la main.
+- **Colonne `eleve.photo_nom_fichier`** : elle reste en place pour les anciennes données. Les nouvelles photos ne l'utilisent plus.
+
+## 133. Carte scolaire — lot 6 : QR de vérification (2026-10-27, commit `9e72f27`)
+
+Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
+
+**Décisions de l'utilisateur** (2026-10-26, « suit tes recommandations ») :
+1. code de contrôle signé par une clé secrète de l'école (HMAC) ;
+2. pas de vérification publique par téléphone ;
+3. lecture par douchette USB ou par saisie à la main, sans webcam.
+
+### 133.1 Ce qui a été fait
+- **Clé de l'école** (`Etablissement.CleVerificationCarte`, 32 octets aléatoires) :
+  - un nouvel établissement la reçoit à sa création ;
+  - un établissement existant la reçoit au démarrage du serveur (`AttributionClesVerificationCartes`). Le service passe par EF pour que le changement soit journalisé et envoyé aux postes ;
+  - une clé existante n'est jamais remplacée ;
+  - le champ est serveur-autoritaire : un poste ne peut pas la changer (testé) ;
+  - elle n'est jamais affichée.
+- **Code de contrôle** (`CodeVerificationCarte`) :
+  - HMAC-SHA256 du numéro de carte, réduit à 8 caractères d'un alphabet sans 0/O ni 1/I ;
+  - comparaison en temps constant.
+- **Contenu du QR** : `GSC1`, le numéro encodé en base 32 (même alphabet), puis le code. Il n'a que des majuscules et des chiffres et aucune donnée personnelle.
+  - **Écart avec ce qui avait été annoncé** (`GSC1|numéro|code`) : une douchette se comporte comme un clavier, et « · » ou « | » sont tapés de travers sur un clavier AZERTY. La douchette doit tout de même être réglée en clavier français.
+- **Sur la carte** :
+  - le QR (11,8 mm, marge blanche comprise, correction d'erreurs M) occupe la zone réservée ;
+  - le code est imprimé dessous (« A2E5-DDAU ») pour la saisie à la main ;
+  - sans clé sur le poste, la zone reste vide.
+- **Écran « Vérifier une carte »** (route `eleves-verifier-carte`, menu « … » de la liste des élèves) :
+  - avec la douchette, le champ garde le focus : scanner lance la vérification, puis le champ se vide pour la carte suivante ;
+  - sans douchette, on saisit le numéro (comparé sans espaces ni séparateurs) et le code.
+- **Verdicts** (`VerificationCarteScolaire`, fonction pure, hors ligne) :
+  - carte authentique, avec la photo, le nom, la classe et l'année enregistrés, à comparer avec l'élève ;
+  - carte fausse ; elle ne montre rien de l'élève dont elle copie le numéro ;
+  - carte remplacée, avec le numéro de la nouvelle ;
+  - carte perdue ;
+  - carte d'une autre année ;
+  - carte absente de ce poste (« synchronisez ») ;
+  - clé absente ;
+  - QR illisible.
+- **Bibliothèque** : QRCoder 1.6.0, la même version que le dashboard de contrôle.
+- **Migrations** : `AjoutCleVerificationCarte`, côté serveur et côté poste.
+
+### 133.2 Vérification réelle du QR
+- **Décodage indépendant** : le QR de la carte exportée en PNG à 300 ppp (`PLAN/carte-scolaire/rendu-carte-lots-4-5-6.png`) a été décodé par un lecteur indépendant (ZXing.Net, dans un programme jetable hors du dépôt). Le numéro est exact, le code est celui imprimé, et la vérification est valide.
+- **Deux numéros essayés** : le décodage fonctionne aussi avec un numéro accentué.
+- **Pas encore fait** : un essai avec une vraie douchette sur une carte imprimée.
+
+### 133.3 Captures
+- `rendu-carte-lots-4-5-6.png` : la carte avec la photo, la signature, le cachet, le QR et son code.
+- `rendu-verifier-carte-valable-1366.png` et `-420.png`, `rendu-verifier-carte-fausse-1366.png` et `-420.png` : l'écran de vérification.
+- **Défaut corrigé grâce à la capture** : pour une carte fausse, le texte gardait un retrait laissé par la colonne de la photo masquée. La marge est désormais sur la photo.
+
+## 134. Lots 3 à 6 : migrations, tests, commit (2026-10-27)
+
+- **Commit** : `9e72f27`, poussé sur `integration/fusion-2026-09-22`, après intégration de 3 commits d'un collègue (boutons Retour). Un seul conflit : le Retour du certificat, corrigé de la même façon des deux côtés ; la version du collègue a été gardée. `PLAN/carte-scolaire/` est exclu (données personnelles).
+- **Migrations serveur** appliquées à la base de développement le 2026-10-27 :
+  - `AjoutVisuelOfficiel` ;
+  - `AjoutPhotoEleve` ;
+  - `AjoutCleVerificationCarte`.
+
+  `AjoutCarteScolaire` l'était déjà. Les établissements existants reçoivent leur clé au prochain démarrage de l'API.
+- **Tests** :
+
+| Projet | Résultat |
+|---|---|
+| Domaine | 1 177 / 1 177 |
+| Application | 714 / 714 |
+| Persistence.Commun | 6 / 6 |
+| Migrations du poste (`Client.Data`, filtre `MigrationTests`) | 9 / 9 |
+| Poste (`Client`) | 2 819 / 2 820 : 1 ignoré (`ReduitLesTransitionsSiLeSystemeLeDemande`, plan P5) |
+| Après intégration des commits du collègue | 208 / 208 (certificat, cartes, vérification, écrans élèves) |
+
+- **Non vérifié** : les tests de l'API (Docker) n'ont rien rendu lors de leur dernier lancement. Ils sont à relancer.
+- **Dernière modification non commitée** : le retrait corrigé de l'écran de vérification (133.3), avec ce rapport.
+
+## 135. Audit — Paramètres › Académique › « Règles » : ce qui n'est pas appliqué, et recommandation (2026-10-27)
+
+**Statut : validé le 2026-10-27 ; lots 1 à 4 faits (§136 à §139), non commités.**
+
+### 135.1 Constats (vérifiés dans le code)
+- **Seuil de passage** : le badge « Pas encore appliqué » est faux. Le seuil est utilisé par le conseil de classe (`ConseilClasseViewModel`, `MoteurBulletin.ProposerDecision`).
+- **Matricule** :
+  - la carte n'affiche qu'un bandeau statique ;
+  - `Etablissement.GenerationMatriculeAutomatique` vaut `true` par défaut, mais rien ne génère de matricule ;
+  - à l'inscription, un doublon ne donne qu'un avertissement non bloquant, alors que l'index `(etablissement_id, numero_matricule)` est unique : le doublon échoue à la synchronisation.
+- **Délai de justification** : il est lu par les tableaux de bord et la fiche enseignant, mais la saisie d'une justification ne le contrôle pas.
+- **Capacité maximale (réglage global)** : elle est enregistrée, mais rien ne la lit. `Classe.Capacite` existe déjà par classe, et rien ne la contrôle à l'inscription.
+- **Blocage du bulletin en cas d'impayé** : il est enregistré, mais aucun export, aucune impression et aucun portail ne le lit.
+
+### 135.2 Recommandation
+- Voir la réponse du 2026-10-27 dans la conversation.
+- Lots proposés :
+  1. textes honnêtes, retrait de la capacité globale, contrôle de la capacité par classe ;
+  2. blocage du bulletin en cas d'impayé ;
+  3. délai de justification ;
+  4. matricule automatique par modèle, avec des plages de numéros réservées par poste.
+
+## 136. Règles — lot 1 : textes justes, capacité par classe contrôlée, matricule en double bloquant (2026-10-27, non commité)
+
+**Demande** : « oui je valide lance lot 1 » (recommandation du §135).
+
+### 136.1 Ce qui a été fait
+- **Seuil de passage** : badge « Appliqué » et texte « Utilisé par le conseil de classe pour proposer la décision de passage. »
+- **Capacité maximale globale** : retirée de l'écran.
+  - La colonne `capacite_max_classe` reste en base : la retirer imposerait une migration serveur et poste, et casserait la synchronisation des postes pas encore à jour.
+  - L'écran renvoie la valeur enregistrée telle quelle, comme le mode de matricule.
+- **Capacité de chaque classe**, contrôlée à l'inscription (`ServiceInscriptionsLocal.VerifierCapaciteAsync`) :
+  - une classe sans capacité n'a pas de limite ;
+  - classe complète : refus avec `ClasseCompleteException` (« La classe 6e A est complète (40/40 élèves). ») ;
+  - **administrateur** (droit `etablissement.modifier`) : l'écran « Nouvelle inscription » affiche « Classe complète » et le bouton « Inscrire quand même ». La confirmation est effacée dès que l'élève ou la classe change ;
+  - le dépassement est noté au journal d'audit (`depassement_capacite`, « Classe complète dépassée »), dans la même transaction que l'inscription ;
+  - « Nouvel élève » et l'import en lot affichent le message comme les autres refus ; l'élève est alors créé sans classe.
+  - **Limite assumée** : le contrôle se fait sur le poste. Deux postes hors ligne peuvent chacun prendre la dernière place, et le serveur accepte les deux plutôt que de perdre une inscription réelle.
+- **Matricule en double, désormais bloquant** :
+  - sous le champ : « Ce matricule est déjà attribué à Awa Issa. Saisissez-en un autre. » (casse et espaces ignorés) ;
+  - `ServiceElevesLocal.CreerEleveAsync` le revérifie avant d'écrire, pour l'établissement du poste ;
+  - l'ancien avertissement non bloquant est supprimé : le doublon était accepté sur le poste, puis rejeté à la synchronisation (index unique).
+
+### 136.2 Tests
+- Nouveaux : `ServiceInscriptionsLocalCapaciteTests` (6), avec une base réelle.
+- Adaptés : `ReglesAcademiquesViewModelTests`, `ParametresViewModelTests`, `ElevesNouveauViewModelTests`.
+- Tests ciblés : 137 / 137.
+
+## 137. Règles — lot 2 : blocage du bulletin en cas d'impayé, appliqué (2026-10-27, non commité)
+
+**Demande** : « continu sur lot 2, 3 et 4 ».
+
+### 137.1 Ce qui a été fait
+- **Élève bloqué** (`ServiceImpayesBulletin`) : il a au moins une échéance dont la date est passée et qui n'est pas entièrement réglée.
+  - Une échéance sans date n'est jamais échue.
+  - Le montant dû est la somme des soldes échus.
+  - Rien n'est bloqué quand le réglage est désactivé.
+- **Ce qui est bloqué** : la remise du bulletin, c'est-à-dire l'export PDF ou Word et l'impression, depuis l'écran Bulletin et depuis Notes & bulletins.
+  - **Bulletin d'un élève** : la page reste consultable. Un bandeau « Remise bloquée » donne le montant, et l'export est refusé : « Le bulletin de Awa Issa ne peut pas être exporté ni imprimé : 25 000 FCFA d'échéances échues restent à régler. Enregistrez le paiement dans Finances, ou désactivez ce blocage dans Paramètres › Académique › Règles. »
+  - **Classe entière** (`ServiceDocumentsBulletin`) : les élèves à jour sont exportés. Les élèves bloqués sont nommés, avec le montant dû, dans la confirmation. Si tous sont bloqués, l'export est refusé avec la liste.
+- **Ce qui reste permis** : le calcul, la consultation et le conseil de classe.
+- **Paramètres** : le badge passe à « Appliqué », et le texte explicatif est corrigé.
+
+### 137.2 Tests
+- `ServiceImpayesBulletinTests` (4) et `ExportBulletinsTests` (+1).
+
+## 138. Règles — lot 3 : délai de justification d'une absence, appliqué (2026-10-27, non commité)
+
+### 138.1 Ce qui a été fait
+- **Règle** (`ReglesJustificationAbsence`, Domaine) : une absence du jour J peut être justifiée jusqu'à J + délai inclus.
+- **Poste** (`ServicePresencesLocal.JustifierAsync`) :
+  - au-delà du délai, le passage à « Justifiée » est refusé avec un message clair : « Le délai de justification (5 jours) est dépassé pour l'absence du 12/10/2026 : il fallait la justifier au plus tard le 17/10/2026. Seul un utilisateur autorisé (la direction) peut encore la justifier. » ;
+  - « Non justifiée » reste toujours permis.
+- **Nouvelle permission** `presence.justifier_hors_delai`, accordée à l'administrateur seul. La justification hors délai est notée au journal d'audit (`justification_hors_delai`, « Absence justifiée hors délai »).
+- **Justification en lot** (Présences) : une absence refusée n'empêche plus de justifier les autres. Les élèves refusés sont nommés à la fin.
+- **Paramètres** : badge « Appliqué » et texte explicatif.
+- **Limite assumée** : le serveur ne revérifie pas les présences poussées. Aucune ne l'était déjà ; c'est noté dans le code.
+
+### 138.2 Tests
+- `ReglesJustificationAbsenceTests` (Domaine) et `ServicePresencesLocalDelaiTests` (4, avec une base réelle).
+
+## 139. Règles — lot 4 : matricule automatique d'après un modèle, plages de numéros par poste (2026-10-27 → 2026-10-28, non commité)
+
+### 139.1 Modèle (`ReglesMatricule`, `FormatMatricule`, Domaine)
+- **Préfixe** facultatif : 10 caractères au plus (lettres sans accent, chiffres, `-`, `/`), mis en majuscules.
+- **Année scolaire** : absente, sur 4 chiffres ou sur 2 chiffres.
+- **Compteur** de 3 à 6 chiffres, complété par des zéros. Il continue au-delà de sa largeur au lieu de reboucler.
+- **Premier numéro** réglable, pour continuer un registre existant.
+- **Remise à 1 chaque année**, refusée si l'année ne figure pas dans le matricule.
+- Exemple : `UDO-` + 2026 + 4 chiffres donne `UDO-2026-0001`.
+
+### 139.2 Verrou
+- **Écoles existantes** : `GenerationMatriculeAutomatique` valait `true` par défaut, mais n'avait jamais attribué de numéro. La migration remet donc toutes les écoles existantes en saisie manuelle (`UPDATE`), et une nouvelle école démarre en manuel.
+- **Retour à la saisie manuelle** : permis tant qu'aucun numéro n'a été attribué.
+- **Verrou** : la première plage attribuée par le serveur pose `MatriculeAutomatiqueVerrouille`, un champ serveur-autoritaire. Le retour au manuel est alors refusé partout : dans le domaine, au push (revérifié après la fusion, avec la validation du modèle), et à l'écran, où le choix n'est plus proposé.
+- **Modèle** : il reste modifiable. Il ne vaut que pour les élèves suivants.
+
+### 139.3 Plusieurs postes hors ligne
+- **Côté serveur** : il réserve des plages de 50 numéros par poste (`PlageMatricule`, table `plage_matricule`, propre au serveur, index unique `(etablissement_id, cle, debut)`).
+  - L'endpoint `POST /api/matricules/plages` exige `synchronisation.pousser`.
+  - La plage suivante démarre après la dernière, et jamais avant le premier numéro choisi.
+  - Le compteur demandé est revérifié contre le modèle.
+- **Côté poste** (`ServiceMatriculesLocal`) :
+  - après chaque synchronisation réussie, le poste redemande une plage s'il lui reste moins de 10 numéros. Un échec n'interrompt pas la synchronisation ;
+  - la réserve est gardée dans `parametre_local`, propre au poste ;
+  - le numéro est pris dans la même transaction que l'élève. Un numéro déjà porté (saisi à la main avant) est sauté ;
+  - réserve vide : « Ce poste n'a plus de matricules disponibles. Connectez-le au réseau une minute pour en recevoir, puis réessayez. »
+- **Trous dans la suite** : des numéros réservés peuvent rester inutilisés. C'est assumé.
+
+### 139.4 Écrans
+- **Paramètres › Académique › Règles, carte « Numérotation des matricules »** :
+  - choix Manuel ou Automatique, préfixe, année, chiffres, premier numéro, remise annuelle ;
+  - aperçu à chaque frappe (« Exemple : UDO-2026-0001, puis UDO-2026-0002… ») et un message d'erreur par champ ;
+  - activation **confirmée dans la carte** ;
+  - « Revenir à la saisie manuelle » tant que c'est permis ;
+  - la réserve du poste et le prochain matricule affichés ;
+  - un message de succès ou d'échec par action, jamais technique.
+- **Nouvel élève** : en mode automatique, le champ matricule est remplacé par « Attribué automatiquement à l'enregistrement : UDO-2026-0042. » La confirmation donne le matricule attribué.
+- **Import en lot** : un matricule présent dans le fichier est gardé (reprise d'élèves déjà numérotés). Sinon, il est attribué.
+
+### 139.5 Migrations
+- `AjoutReglesAcademiquesEtMatricules`, côté serveur et côté poste :
+  - colonnes du modèle ;
+  - permission `presence.justifier_hors_delai` ;
+  - remise en saisie manuelle ;
+  - table `plage_matricule`, côté serveur seulement.
+- **Non appliquée** à la base de développement.
+
+### 139.6 Tests
+- **Domaine** : `ReglesMatriculeTests` ; résultat 1 192 / 1 192.
+- **Application** : `AttribuerPlageMatriculeHandlerTests` (6) et push (+1) ; résultat 721 / 721.
+- **Poste** : `ServiceMatriculesLocalTests` (6, avec une base réelle) et `NumerotationMatriculeViewModelTests` (6).
+
+## 140. Lots 1 à 4 des Règles : vérification et commit (2026-10-28)
+
+- **Défaut trouvé par les tests de migration du poste** :
+  - une base ancienne, recréée par `Etape6`, recevait déjà les colonnes du matricule, puis la migration les ajoutait une seconde fois (« duplicate column name: matricule_annee ») ;
+  - **correctif** : les 6 colonnes ajoutées à `ColonnesPosterieuresEtablissement`, et les décomptes de migrations passés de 31 à 32.
+- **Login refusé, « Connection refused 127.0.0.1:5433 »** : le conteneur `geniesoft-postgres-dev` était arrêté. Ce n'était pas un défaut du code. Une fois Postgres relancé, la migration `AjoutReglesAcademiquesEtMatricules` a été appliquée à la base de développement le 2026-10-28.
+- **Tests** :
+
+| Projet | Résultat |
+|---|---|
+| Domaine | 1 192 / 1 192 |
+| Application | 721 / 721 |
+| Poste | 2 856 / 2 857 (1 ignoré, plan P5) |
+| Migrations du poste | 9 / 9 |
+
+- **Non vérifié** :
+  - les tests de l'API (Docker) ;
+  - un essai à l'écran du matricule automatique avec deux postes réels.

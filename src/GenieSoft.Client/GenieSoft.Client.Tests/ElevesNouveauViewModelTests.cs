@@ -315,19 +315,18 @@ public class ElevesNouveauViewModelTests
     }
 
     [Fact]
-    public async Task Matricule_deja_utilise_declenche_un_avertissement_non_bloquant()
+    public async Task Matricule_deja_utilise_est_bloquant_et_nomme_l_eleve_qui_le_porte()
     {
         try
         {
             var (vm, _, _) = await CreerViewModelPretAsync(
                 elevesExistants: [new EleveApiDto(Guid.NewGuid(), "NE-EXISTANT", "Autre", "Élève", Guid.NewGuid(), true)]);
 
-            vm.Matricule = "NE-EXISTANT";
-            Assert.NotNull(vm.MatriculeAvertissement);
-            Assert.Null(vm.MatriculeErreur); // avertissement non bloquant, pas une erreur
+            vm.Matricule = " ne-existant ";
+            Assert.Equal("Ce matricule est déjà attribué à Autre Élève. Saisissez-en un autre.", vm.MatriculeErreur);
 
             vm.Matricule = "NE-TOUT-A-FAIT-NOUVEAU";
-            Assert.Null(vm.MatriculeAvertissement);
+            Assert.Null(vm.MatriculeErreur);
         }
         finally
         {

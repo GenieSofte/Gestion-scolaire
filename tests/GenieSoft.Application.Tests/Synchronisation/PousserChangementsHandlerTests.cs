@@ -563,6 +563,35 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
+    public async Task TraiterChangementAsync_un_poste_ne_peut_ni_deverrouiller_ni_quitter_la_numerotation_automatique()
+    {
+        // RAPPORT.md §139 : une fois des numéros attribués, le retour à la saisie manuelle est interdit, même par la synchronisation générique.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        etablissement.DefinirNumerotationMatricule(true, GenieSoft.Domain.Regles.FormatMatricule.ParDefaut, DateTime.UtcNow);
+        etablissement.VerrouillerMatriculeAutomatique(DateTime.UtcNow);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        ChangementEntrantDto Changement(string champ, bool valeur) => new(
+            Guid.NewGuid(), "etablissement", etablissement.Id, "Modification",
+            new Dictionary<string, JsonElement> { [champ] = VersJsonElement(valeur) },
+            new Dictionary<string, DateTime> { [champ] = DateTime.UtcNow.AddDays(1) });
+
+        await handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(),
+            [Changement(nameof(GenieSoft.Domain.Entities.Etablissement.MatriculeAutomatiqueVerrouille), false)], Permissions: ["etablissement.modifier"]),
+            CancellationToken.None);
+        Assert.True(etablissement.MatriculeAutomatiqueVerrouille);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(),
+            [Changement(nameof(GenieSoft.Domain.Entities.Etablissement.GenerationMatriculeAutomatique), false)], Permissions: ["etablissement.modifier"]),
+            CancellationToken.None));
+        Assert.Equal(GenieSoft.Domain.Regles.ReglesMatricule.MessageRetourManuelInterdit, ex.Message);
+    }
+
+    [Fact]
     public async Task TraiterChangementAsync_modification_etablissement_ignore_reactivation_poussee()
     {
         // Correctif Critique (revue finale du plan, 2026-10-13) : sans ce retrait,

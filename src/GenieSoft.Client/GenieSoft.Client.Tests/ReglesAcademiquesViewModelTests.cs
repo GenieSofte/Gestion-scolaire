@@ -39,7 +39,6 @@ public class ReglesAcademiquesViewModelTests : IDisposable
 
         Assert.Equal(12m, vm.SeuilMoyennePassage);
         Assert.Equal(7m, vm.DelaiJustificationAbsenceJours);
-        Assert.Equal(45m, vm.CapaciteMaxClasse);
         Assert.True(vm.BlocageBulletinImpaye);
         Assert.False(vm.AChangementsNonEnregistres);
         Assert.False(vm.EnregistrerReglesCommand.CanExecute(null));
@@ -51,7 +50,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     {
         var (vm, _) = await CreerAsync();
 
-        vm.CapaciteMaxClasse = 50m;
+        vm.DelaiJustificationAbsenceJours = 8m;
 
         Assert.True(vm.AChangementsNonEnregistres);
         Assert.True(vm.EnregistrerReglesCommand.CanExecute(null));
@@ -59,7 +58,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
 
         vm.AnnulerModificationsCommand.Execute(null);
 
-        Assert.Equal(45m, vm.CapaciteMaxClasse);
+        Assert.Equal(7m, vm.DelaiJustificationAbsenceJours);
         Assert.False(vm.AChangementsNonEnregistres);
     }
 
@@ -75,7 +74,6 @@ public class ReglesAcademiquesViewModelTests : IDisposable
 
         Assert.Equal(message, vm.SeuilErreur);
         Assert.Null(vm.DelaiErreur);
-        Assert.Null(vm.CapaciteErreur);
     }
 
     [Fact]
@@ -84,10 +82,8 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         var (vm, etab) = await CreerAsync();
 
         vm.DelaiJustificationAbsenceJours = null;
-        vm.CapaciteMaxClasse = null;
 
         Assert.Equal("Indiquez le délai en jours (un nombre entier entre 0 et 365).", vm.DelaiErreur);
-        Assert.Equal("Indiquez la capacité maximale d'une classe (un nombre entier entre 1 et 500).", vm.CapaciteErreur);
 
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
 
@@ -96,21 +92,21 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Enregistrer_transmet_les_valeurs_et_garde_le_mode_de_matricule_enregistre()
+    public async Task Enregistrer_transmet_les_valeurs_et_garde_le_mode_de_matricule_et_la_capacite_enregistres()
     {
         var (vm, etab) = await CreerAsync();
 
         vm.SeuilMoyennePassage = 9.75m;
-        vm.CapaciteMaxClasse = 50m;
+        vm.DelaiJustificationAbsenceJours = 8m;
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
 
         var envoyee = Assert.Single(etab.ModificationsAcademiques);
         Assert.Equal(9.75m, envoyee.SeuilMoyennePassage);
-        Assert.Equal(7, envoyee.DelaiJustificationAbsenceJours);
-        Assert.Equal(50, envoyee.CapaciteMaxClasse);
+        Assert.Equal(8, envoyee.DelaiJustificationAbsenceJours);
+        Assert.Equal(45, envoyee.CapaciteMaxClasse); // plus modifiable d'ici : renvoyée telle quelle
         Assert.True(envoyee.BlocageBulletinSiImpaye);
         Assert.False(envoyee.GenerationMatriculeAutomatique); // jamais modifié depuis cet écran
-        Assert.Equal("Les règles académiques sont enregistrées : seuil de passage 9,75/20, capacité maximale 50 élèves. Elles seront synchronisées avec le serveur automatiquement.", vm.MessageSucces);
+        Assert.Equal("Les règles académiques sont enregistrées : seuil de passage 9,75/20, délai de justification 8 jours. Elles seront synchronisées avec le serveur automatiquement.", vm.MessageSucces);
         Assert.False(vm.AChangementsNonEnregistres);
     }
 
@@ -129,7 +125,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     public async Task Le_mode_de_matricule_relu_juste_avant_l_ecriture_n_est_jamais_contredit()
     {
         var (vm, etab) = await CreerAsync();
-        vm.CapaciteMaxClasse = 55m;
+        vm.DelaiJustificationAbsenceJours = 9m;
 
         // Quelqu'un a changé le mode entre le chargement de l'écran et l'enregistrement.
         etab.Etablissement = etab.Etablissement with { GenerationMatriculeAutomatique = true };
@@ -147,7 +143,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         Assert.Equal("Les règles académiques de l'établissement n'ont pas pu être chargées sur ce poste.", vm.ErreurChargement);
         Assert.False(vm.EstFormulaireModifiable);
 
-        vm.CapaciteMaxClasse = 70m;
+        vm.DelaiJustificationAbsenceJours = 10m;
         Assert.False(vm.EnregistrerReglesCommand.CanExecute(null));
         Assert.Empty(etab.ModificationsAcademiques);
 
@@ -156,7 +152,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
 
         Assert.False(vm.ChargementEchoue);
         Assert.True(vm.EstFormulaireModifiable);
-        Assert.Equal(45m, vm.CapaciteMaxClasse);
+        Assert.Equal(7m, vm.DelaiJustificationAbsenceJours);
     }
 
     [Fact]
@@ -164,12 +160,12 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     {
         var (vm, _) = await CreerAsync(e => e.EchecEcritureAcademique = new InvalidOperationException("SQLITE_IOERR"));
 
-        vm.CapaciteMaxClasse = 80m;
+        vm.DelaiJustificationAbsenceJours = 12m;
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
 
         Assert.Equal("Les réglages n'ont pas pu être enregistrés sur ce poste. Vos modifications sont conservées à l'écran : vous pouvez réessayer.", vm.MessageErreur);
         Assert.DoesNotContain("SQLITE", vm.MessageErreur);
-        Assert.Equal(80m, vm.CapaciteMaxClasse);
+        Assert.Equal(12m, vm.DelaiJustificationAbsenceJours);
         Assert.True(vm.AChangementsNonEnregistres);
     }
 
@@ -178,7 +174,7 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     {
         var (vm, _) = await CreerAsync(e => e.EchecEcritureAcademique = new DomainException("Vous n'avez pas le droit de modifier les réglages académiques."));
 
-        vm.CapaciteMaxClasse = 80m;
+        vm.DelaiJustificationAbsenceJours = 12m;
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
 
         Assert.StartsWith("Les règles n'ont pas pu être enregistrées : Vous n'avez pas le droit de modifier les réglages académiques.", vm.MessageErreur);
@@ -188,11 +184,11 @@ public class ReglesAcademiquesViewModelTests : IDisposable
     public async Task Une_nouvelle_saisie_efface_le_message_de_succes_precedent()
     {
         var (vm, _) = await CreerAsync();
-        vm.CapaciteMaxClasse = 50m;
+        vm.DelaiJustificationAbsenceJours = 8m;
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
         Assert.NotNull(vm.MessageSucces);
 
-        vm.CapaciteMaxClasse = 51m;
+        vm.DelaiJustificationAbsenceJours = 9m;
 
         Assert.Null(vm.MessageSucces);
     }
@@ -206,19 +202,18 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         Assert.True(vm.EstEnLectureSeule);
         Assert.False(vm.EstFormulaireModifiable);
 
-        vm.CapaciteMaxClasse = 80m;
+        vm.DelaiJustificationAbsenceJours = 12m;
         Assert.False(vm.EnregistrerReglesCommand.CanExecute(null));
         Assert.Empty(etab.ModificationsAcademiques);
     }
 
     [Fact]
-    public async Task Les_reglages_non_appliques_le_disent_honnetement()
+    public async Task Chaque_reglage_dit_honnetement_s_il_est_applique()
     {
         var (vm, _) = await CreerAsync();
 
-        Assert.Equal("Aucun traitement de l'application n'utilise encore ce seuil.", vm.AppliqueTexteSeuil);
-        Assert.Equal("Aucune alerte n'est encore déclenchée quand une classe atteint ce nombre.", vm.AppliqueTexteCapacite);
-        Assert.Equal("La génération du bulletin n'est pas encore bloquée en cas d'impayé.", vm.AppliqueTexteBlocage);
+        Assert.Equal("Utilisé par le conseil de classe pour proposer la décision de passage.", vm.AppliqueTexteSeuil);
+        Assert.Equal("Appliqué à l'export et à l'impression des bulletins : un élève qui a une échéance échue non réglée en est retiré, avec le montant dû.", vm.AppliqueTexteBlocage);
         Assert.DoesNotContain("Pas encore appliqué", vm.AppliqueTexteDelai);
     }
 }

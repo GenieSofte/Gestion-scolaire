@@ -907,14 +907,30 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         var selection = LignesRegistre.Where(l => l.EstSelectionne).ToList();
         try
         {
+            // Une absence refusée (hors délai, RAPPORT.md §138) n'empêche pas de justifier les autres : elle est nommée à la fin.
+            var refusees = new List<string>();
+            var justifiees = 0;
             foreach (var ligne in selection)
             {
-                await _servicePresences.JustifierAsync(
-                    ligne.PresenceId, new JustifierPresenceApiRequest(StatutJustificationApi.Justifiee), CancellationToken.None);
+                try
+                {
+                    await _servicePresences.JustifierAsync(
+                        ligne.PresenceId, new JustifierPresenceApiRequest(StatutJustificationApi.Justifiee), CancellationToken.None);
+                    justifiees++;
+                }
+                catch (DomainException)
+                {
+                    refusees.Add(ligne.Nom);
+                }
             }
+
             _presences = await _servicePresences.ObtenirPresencesAsync(CancellationToken.None);
             RafraichirLignesRegistre();
-            MessageConfirmationRegistre = $"{selection.Count} absence(s) marquée(s) comme justifiée(s).";
+            if (justifiees > 0)
+                MessageConfirmationRegistre = $"{justifiees} absence(s) marquée(s) comme justifiée(s).";
+            if (refusees.Count > 0)
+                ErreurActionRegistre = $"{refusees.Count} absence(s) n'ont pas pu être justifiées, le délai de justification étant dépassé "
+                    + $"(seule la direction peut encore le faire) : {string.Join(", ", refusees)}.";
             AnnulerSelectionRegistre();
         }
         catch (DomainException ex)

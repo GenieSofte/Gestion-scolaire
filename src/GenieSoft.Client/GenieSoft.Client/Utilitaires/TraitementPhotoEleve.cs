@@ -31,8 +31,8 @@ public static class TraitementPhotoEleve
     private const long PixelsMax = 60_000_000;
 
     /// <summary>En dessous, la photo serait floue sur la carte imprimée à 300 ppp.</summary>
-    private const int LargeurMin = 150;
-    private const int HauteurMin = 200;
+    private const int LargeurMin = 300;
+    private const int HauteurMin = 400;
 
     /// <summary>Part de la hauteur en trop retirée en haut : 30 %, le reste en bas.</summary>
     private const double PartHaut = 0.3;

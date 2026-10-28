@@ -2287,6 +2287,35 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("logo_url");
 
+                    b.Property<int>("MatriculeAnnee")
+                        .HasColumnType("integer")
+                        .HasColumnName("matricule_annee");
+
+                    b.Property<bool>("MatriculeAutomatiqueVerrouille")
+                        .HasColumnType("boolean")
+                        .HasColumnName("matricule_automatique_verrouille");
+
+                    b.Property<int>("MatriculeChiffres")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(4)
+                        .HasColumnName("matricule_chiffres");
+
+                    b.Property<int>("MatriculeNumeroDepart")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("matricule_numero_depart");
+
+                    b.Property<string>("MatriculePrefixe")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("matricule_prefixe");
+
+                    b.Property<bool>("MatriculeRemiseAnnuelle")
+                        .HasColumnType("boolean")
+                        .HasColumnName("matricule_remise_annuelle");
+
                     b.Property<int?>("MaxAppareils")
                         .HasColumnType("integer")
                         .HasColumnName("max_appareils");
@@ -6039,6 +6068,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "etablissement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000169"),
+                            Action = "justifier_hors_delai",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "presence"
                         });
                 });
 
@@ -6122,6 +6160,47 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId", "EleveId");
 
                     b.ToTable("photo_eleve", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PlageMatricule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("plage_matricule_id");
+
+                    b.Property<Guid>("AppareilId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appareil_id");
+
+                    b.Property<DateTime>("AttribueeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("attribuee_le");
+
+                    b.Property<string>("Cle")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("cle");
+
+                    b.Property<long>("Debut")
+                        .HasColumnType("bigint")
+                        .HasColumnName("debut");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<long>("Fin")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId", "Cle", "Debut")
+                        .IsUnique();
+
+                    b.ToTable("plage_matricule", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.Presence", b =>
@@ -8002,6 +8081,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000168"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000169"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000169"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
                         new
@@ -11771,6 +11859,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PlageMatricule", b =>
+                {
                     b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
                         .WithMany()
                         .HasForeignKey("EtablissementId")

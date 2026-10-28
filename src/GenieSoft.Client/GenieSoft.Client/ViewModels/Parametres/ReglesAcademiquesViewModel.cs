@@ -11,8 +11,9 @@ using GenieSoft.Domain.Regles;
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
-/// Section « Règles » de Paramètres &gt; Académique : seuil de passage, délai de justification d'une absence, capacité maximale d'une
-/// classe, blocage du bulletin en cas d'impayé. Refonte du 2026-10-15 (RAPPORT.md §96, Phase 1) :
+/// Section « Règles » de Paramètres &gt; Académique : seuil de passage, délai de justification d'une absence, blocage du bulletin
+/// en cas d'impayé. La capacité maximale globale n'est plus proposée (RAPPORT.md §136) : chaque classe a sa propre capacité, contrôlée
+/// à l'inscription ; la valeur enregistrée est renvoyée telle quelle, comme le mode de matricule. Refonte du 2026-10-15 (RAPPORT.md §96, Phase 1) :
 /// <list type="bullet">
 /// <item>Même mécanique que l'identité (§95) : « Enregistrer » ne s'active que s'il y a une modification, « Annuler » rétablit l'état
 /// enregistré, la saisie est validée champ par champ avec un message propre à chaque champ, l'interface avertit avant de quitter.</item>
@@ -32,18 +33,25 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
 
     private readonly IEtablissementRepository _etablissement;
 
-    private sealed record EtatEnregistre(decimal? Seuil, decimal? Delai, decimal? Capacite, bool Blocage);
+    private sealed record EtatEnregistre(decimal? Seuil, decimal? Delai, bool Blocage);
 
     private EtatEnregistre? _enregistre;
 
     /// <summary>Vrai pendant qu'on applique un état (chargement, annulation) : ces changements ne sont pas des saisies à valider.</summary>
     private bool _application;
 
-    public ReglesAcademiquesViewModel(IEtablissementRepository etablissement)
+    public ReglesAcademiquesViewModel(IEtablissementRepository etablissement, IServiceMatricules? matricules = null)
     {
         _etablissement = etablissement;
+        Numerotation = matricules is null ? null : new NumerotationMatriculeViewModel(matricules);
         _ = ChargerAsync();
     }
+
+    /// <summary>Carte « Numérotation des matricules » (RAPPORT.md §139), avec son propre enregistrement. Null sans service (tests anciens) :
+    /// la carte affiche alors le mode enregistré, sans pouvoir le changer.</summary>
+    public NumerotationMatriculeViewModel? Numerotation { get; }
+
+    public bool AUneNumerotation => Numerotation is not null;
 
     // ---------- Champs ----------
 
@@ -54,9 +62,6 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     public partial decimal? DelaiJustificationAbsenceJours { get; set; } = 5m;
 
     [ObservableProperty]
-    public partial decimal? CapaciteMaxClasse { get; set; } = 60m;
-
-    [ObservableProperty]
     public partial bool BlocageBulletinImpaye { get; set; } = true;
 
     [ObservableProperty]
@@ -65,29 +70,25 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     [ObservableProperty]
     public partial string? DelaiErreur { get; set; }
 
-    [ObservableProperty]
-    public partial string? CapaciteErreur { get; set; }
-
     partial void OnSeuilMoyennePassageChanged(decimal? value) => SurSaisie(ReglesParametresAcademiques.ChampSeuil);
 
     partial void OnDelaiJustificationAbsenceJoursChanged(decimal? value) => SurSaisie(ReglesParametresAcademiques.ChampDelai);
-
-    partial void OnCapaciteMaxClasseChanged(decimal? value) => SurSaisie(ReglesParametresAcademiques.ChampCapacite);
 
     partial void OnBlocageBulletinImpayeChanged(bool value) => SurSaisie(nameof(BlocageBulletinImpaye));
 
     /// <summary>Mode de matricule tel qu'enregistré : relu juste avant d'écrire, jamais modifié depuis cet écran.</summary>
     private bool _matriculeAutomatiqueEnregistre = true;
 
+    /// <summary>Capacité globale telle qu'enregistrée : n'est plus modifiable d'ici, renvoyée telle quelle.</summary>
+    private int _capaciteEnregistree = ReglesParametresAcademiques.CapaciteMax;
+
     // ---------- Textes d'honnêteté : ce que l'application applique vraiment aujourd'hui ----------
 
-    public string AppliqueTexteSeuil => "Aucun traitement de l'application n'utilise encore ce seuil.";
+    public string AppliqueTexteSeuil => "Utilisé par le conseil de classe pour proposer la décision de passage.";
 
-    public string AppliqueTexteDelai => "Utilisé par les tableaux de bord pour repérer les absences à justifier. La saisie d'une justification ne le contrôle pas encore.";
+    public string AppliqueTexteDelai => "Appliqué : au-delà de ce délai, une absence ne peut plus être justifiée, sauf par la direction (noté au journal d'audit). Les tableaux de bord s'en servent aussi pour repérer les absences à justifier.";
 
-    public string AppliqueTexteCapacite => "Aucune alerte n'est encore déclenchée quand une classe atteint ce nombre.";
-
-    public string AppliqueTexteBlocage => "La génération du bulletin n'est pas encore bloquée en cas d'impayé.";
+    public string AppliqueTexteBlocage => "Appliqué à l'export et à l'impression des bulletins : un élève qui a une échéance échue non réglée en est retiré, avec le montant dû.";
 
     // ---------- Chargement ----------
 
@@ -102,9 +103,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             {
                 SeuilMoyennePassage = etablissement.SeuilMoyennePassage;
                 DelaiJustificationAbsenceJours = etablissement.DelaiJustificationAbsenceJours;
-                CapaciteMaxClasse = etablissement.CapaciteMaxClasse;
                 BlocageBulletinImpaye = etablissement.BlocageBulletinSiImpaye;
-                SeuilErreur = DelaiErreur = CapaciteErreur = null;
+                SeuilErreur = DelaiErreur = null;
             }
             finally
             {
@@ -112,6 +112,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             }
 
             _matriculeAutomatiqueEnregistre = etablissement.GenerationMatriculeAutomatique;
+            _capaciteEnregistree = etablissement.CapaciteMaxClasse;
             _enregistre = Instantane();
         }, EchecChargement);
     }
@@ -131,7 +132,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     [ObservableProperty]
     public partial bool AChangementsNonEnregistres { get; set; }
 
-    private EtatEnregistre Instantane() => new(SeuilMoyennePassage, DelaiJustificationAbsenceJours, CapaciteMaxClasse, BlocageBulletinImpaye);
+    private EtatEnregistre Instantane() => new(SeuilMoyennePassage, DelaiJustificationAbsenceJours, BlocageBulletinImpaye);
 
     private void RecalculerEtat()
     {
@@ -154,7 +155,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
         RecalculerEtat();
     }
 
-    private ResultatValidation Evaluer() => ReglesParametresAcademiques.Valider(SeuilMoyennePassage, DelaiJustificationAbsenceJours, CapaciteMaxClasse);
+    private ResultatValidation Evaluer() => ReglesParametresAcademiques.Valider(SeuilMoyennePassage, DelaiJustificationAbsenceJours, _capaciteEnregistree);
 
     /// <summary>Affiche l'erreur du champ modifié (<c>champ</c>), ou de tous les champs si <c>null</c>.</summary>
     private ResultatValidation AfficherErreurs(string? champ)
@@ -164,8 +165,6 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             SeuilErreur = resultat.Erreur(ReglesParametresAcademiques.ChampSeuil);
         if (champ is null or ReglesParametresAcademiques.ChampDelai)
             DelaiErreur = resultat.Erreur(ReglesParametresAcademiques.ChampDelai);
-        if (champ is null or ReglesParametresAcademiques.ChampCapacite)
-            CapaciteErreur = resultat.Erreur(ReglesParametresAcademiques.ChampCapacite);
         return resultat;
     }
 
@@ -197,12 +196,12 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
         EstEnCoursEnregistrement = true;
         try
         {
-            // Le mode de matricule n'est pas modifiable d'ici : on reprend la valeur RÉELLEMENT enregistrée juste avant d'écrire.
+            // Le mode de matricule et la capacité globale ne sont pas modifiables d'ici : on reprend la valeur RÉELLEMENT enregistrée juste avant d'écrire.
             var courant = await _etablissement.ObtenirEtablissementAsync(CancellationToken.None);
             var instantane = Instantane();
 
             await _etablissement.ModifierParametresAcademiquesAsync(new ModifierParametresAcademiquesEtablissementApiRequest(
-                instantane.Seuil!.Value, (int)instantane.Delai!.Value, (int)instantane.Capacite!.Value, instantane.Blocage,
+                instantane.Seuil!.Value, (int)instantane.Delai!.Value, courant.CapaciteMaxClasse, instantane.Blocage,
                 courant.GenerationMatriculeAutomatique), CancellationToken.None);
 
             var resume = DecrireModifications(_enregistre!, instantane);
@@ -223,7 +222,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
         }
     }
 
-    /// <summary>« : seuil de passage 12/20, capacité maximale 45 élèves » — uniquement ce qui a réellement changé.</summary>
+    /// <summary>« : seuil de passage 12/20, délai de justification 7 jours » — uniquement ce qui a réellement changé.</summary>
     private static string DecrireModifications(EtatEnregistre avant, EtatEnregistre apres)
     {
         var morceaux = new List<string>();
@@ -231,8 +230,6 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             morceaux.Add($"seuil de passage {apres.Seuil?.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))}/20");
         if (avant.Delai != apres.Delai)
             morceaux.Add($"délai de justification {apres.Delai:0} jour{(apres.Delai > 1 ? "s" : string.Empty)}");
-        if (avant.Capacite != apres.Capacite)
-            morceaux.Add($"capacité maximale {apres.Capacite:0} élèves");
         if (avant.Blocage != apres.Blocage)
             morceaux.Add(apres.Blocage ? "blocage du bulletin en cas d'impayé activé" : "blocage du bulletin en cas d'impayé désactivé");
 
@@ -254,9 +251,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
         {
             SeuilMoyennePassage = etat.Seuil;
             DelaiJustificationAbsenceJours = etat.Delai;
-            CapaciteMaxClasse = etat.Capacite;
             BlocageBulletinImpaye = etat.Blocage;
-            SeuilErreur = DelaiErreur = CapaciteErreur = null;
+            SeuilErreur = DelaiErreur = null;
         }
         finally
         {

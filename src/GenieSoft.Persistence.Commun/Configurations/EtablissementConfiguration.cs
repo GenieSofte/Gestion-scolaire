@@ -35,6 +35,14 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.CapaciteMaxClasse).HasColumnName("capacite_max_classe").IsRequired();
         builder.Property(e => e.BlocageBulletinSiImpaye).HasColumnName("blocage_bulletin_si_impaye").IsRequired();
         builder.Property(e => e.GenerationMatriculeAutomatique).HasColumnName("generation_matricule_automatique").IsRequired();
+        // Modèle du matricule automatique (RAPPORT.md §139).
+        builder.Property(e => e.MatriculePrefixe).HasColumnName("matricule_prefixe").HasMaxLength(10);
+        builder.Property(e => e.MatriculeAnnee).HasColumnName("matricule_annee").HasConversion<int>().IsRequired();
+        builder.Property(e => e.MatriculeChiffres).HasColumnName("matricule_chiffres").IsRequired().HasDefaultValue(4);
+        builder.Property(e => e.MatriculeNumeroDepart).HasColumnName("matricule_numero_depart").IsRequired().HasDefaultValue(1);
+        builder.Property(e => e.MatriculeRemiseAnnuelle).HasColumnName("matricule_remise_annuelle").IsRequired();
+        builder.Property(e => e.MatriculeAutomatiqueVerrouille).HasColumnName("matricule_automatique_verrouille").IsRequired();
+        builder.Ignore(e => e.FormatMatricule);
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(e => e.MaxAppareils).HasColumnName("max_appareils");
         builder.Property(e => e.EstSuspendu).HasColumnName("est_suspendu").IsRequired().HasDefaultValue(false);

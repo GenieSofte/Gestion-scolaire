@@ -74,6 +74,8 @@ public static class CodesPermission
     public const string PaiementCreer = "paiement.creer";
     public const string EcheancierCreer = "echeancier.creer";
     public const string PresenceJustifier = "presence.justifier";
+    /// <summary>Justifier une absence après le délai des règles académiques (RAPPORT.md §138) : direction seulement.</summary>
+    public const string PresenceJustifierHorsDelai = "presence.justifier_hors_delai";
 
     // Fiche Enseignant (RAPPORT.md §108) : mêmes codes que les [RequierPermission] d'EnseignantsController et de DocumentsEnseignantController. La consultation de la fiche reste ouverte à
     // tout utilisateur connecté ; seules les ACTIONS sont gardées, ainsi que le TÉLÉCHARGEMENT du contenu d'un document (un contrat de travail peut mentionner un salaire).

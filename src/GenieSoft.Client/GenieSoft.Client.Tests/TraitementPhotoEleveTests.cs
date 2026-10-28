@@ -80,7 +80,7 @@ public class TraitementPhotoEleveTests
         var resultat = TraitementPhotoEleve.Traiter(Image(100, 120));
 
         Assert.Equal(
-            "La photo est trop petite (100 × 120 pixels) : elle serait floue sur la carte. Il faut au moins 150 × 200 pixels.", resultat.Erreur);
+            "La photo est trop petite (100 × 120 pixels) : elle serait floue sur la carte. Il faut au moins 300 × 400 pixels.", resultat.Erreur);
     }
 
     [Fact]

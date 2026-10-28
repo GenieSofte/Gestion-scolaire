@@ -175,6 +175,9 @@
 
           <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AvertissementEcart}"
                            IsVisible="{Binding AvertissementEcart, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <!-- Blocage du bulletin en cas d'impayé (RAPPORT.md §137) : la page reste consultable, seule la remise est refusée. -->
+          <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Title="Remise bloquée" Text="{Binding AvertissementImpaye}"
+                           IsVisible="{Binding AvertissementImpaye, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
           <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                       Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">

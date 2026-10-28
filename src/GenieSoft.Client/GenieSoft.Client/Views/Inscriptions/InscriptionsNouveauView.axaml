@@ -70,6 +70,15 @@
                             Icon="{DynamicResource IconAlertCircle}"
                             Text="{Binding InscriptionAvertissement}" />
 
+          <!-- Classe complète (RAPPORT.md §136) : visible pour un administrateur seulement, après le refus ; la confirmation vaut pour ce choix d'élève et de classe. -->
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding DepassementAConfirmer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Icon="{DynamicResource IconAlertCircle}" Title="Classe complète"
+                            Text="{Binding DepassementAConfirmer}" />
+          <Button Classes="secondary sm" Content="Inscrire quand même" HorizontalAlignment="Left"
+                  IsVisible="{Binding DepassementAConfirmer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  Command="{Binding InscrireQuandMemeCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
+
           <!-- IsEnabled verrouille toute la carte pendant l'envoi (2026-10-02,
                RAPPORT.md §39.14) : avant cette revue, seuls les deux boutons
                de la barre d'action étaient désactivés pendant un POST

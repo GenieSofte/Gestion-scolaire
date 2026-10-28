@@ -33,7 +33,23 @@ public sealed class Etablissement : EntiteBase
     public int DelaiJustificationAbsenceJours { get; private set; } = 5;
     public int CapaciteMaxClasse { get; private set; } = 60;
     public bool BlocageBulletinSiImpaye { get; private set; } = true;
-    public bool GenerationMatriculeAutomatique { get; private set; } = true;
+    /// <summary>Numérotation automatique des matricules (RAPPORT.md §139). Faux par défaut : jusqu'au §139, « automatique » n'attribuait
+    /// aucun numéro, la saisie restait manuelle.</summary>
+    public bool GenerationMatriculeAutomatique { get; private set; }
+
+    // Modèle du matricule automatique (RAPPORT.md §139) : voir ReglesMatricule.
+    public string? MatriculePrefixe { get; private set; }
+    public AnneeDansMatricule MatriculeAnnee { get; private set; }
+    public int MatriculeChiffres { get; private set; } = 4;
+    public int MatriculeNumeroDepart { get; private set; } = 1;
+    public bool MatriculeRemiseAnnuelle { get; private set; }
+
+    /// <summary>Vrai dès que le serveur a attribué une première plage de numéros : le retour à la saisie manuelle est alors interdit.
+    /// Posé par le serveur seul, jamais poussable par un poste.</summary>
+    public bool MatriculeAutomatiqueVerrouille { get; private set; }
+
+    public FormatMatricule FormatMatricule =>
+        new(MatriculePrefixe, MatriculeAnnee, MatriculeChiffres, MatriculeNumeroDepart, MatriculeRemiseAnnuelle);
 
     public bool EstSuspendu { get; private set; }
     public string? MotifSuspension { get; private set; }
@@ -241,6 +257,8 @@ public sealed class Etablissement : EntiteBase
             throw new DomainException("La capacité maximale d'une classe doit être strictement positive.");
         if (capaciteMaxClasse > 500)
             throw new DomainException("La capacité maximale d'une classe ne peut pas dépasser 500 élèves.");
+        if (!generationMatriculeAutomatique && MatriculeAutomatiqueVerrouille)
+            throw new DomainException(ReglesMatricule.MessageRetourManuelInterdit);
 
         SeuilMoyennePassage = seuilMoyennePassage;
         DelaiJustificationAbsenceJours = delaiJustificationAbsenceJours;
@@ -249,6 +267,36 @@ public sealed class Etablissement : EntiteBase
         GenerationMatriculeAutomatique = generationMatriculeAutomatique;
         Version++;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Mode et modèle des matricules (RAPPORT.md §139). Le modèle peut changer à tout moment : il ne vaut que pour les élèves suivants,
+    /// un matricule attribué ne change jamais.</summary>
+    public void DefinirNumerotationMatricule(bool automatique, FormatMatricule format, DateTime maintenant)
+    {
+        if (!automatique && MatriculeAutomatiqueVerrouille)
+            throw new DomainException(ReglesMatricule.MessageRetourManuelInterdit);
+
+        var validation = ReglesMatricule.Valider(format);
+        if (!validation.EstValide)
+            throw new DomainException(validation.Erreurs[0].Message);
+
+        GenerationMatriculeAutomatique = automatique;
+        MatriculePrefixe = ReglesMatricule.NormaliserPrefixe(format.Prefixe);
+        MatriculeAnnee = format.Annee;
+        MatriculeChiffres = format.Chiffres;
+        MatriculeNumeroDepart = format.NumeroDepart;
+        MatriculeRemiseAnnuelle = format.RemiseAnnuelle;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Appelé par le serveur à la première plage de numéros attribuée. Renvoie faux si c'était déjà fait.</summary>
+    public bool VerrouillerMatriculeAutomatique(DateTime maintenant)
+    {
+        if (MatriculeAutomatiqueVerrouille) return false;
+        MatriculeAutomatiqueVerrouille = true;
+        MarquerModifie(maintenant);
+        return true;
     }
 
     /// <summary>Coupe tout accès à l'Api pour cet établissement — vérifié

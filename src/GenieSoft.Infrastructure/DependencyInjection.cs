@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IUtilisateurRepository, EfUtilisateurRepository>();
         services.AddScoped<ICodeSecoursRepository, EfCodeSecoursRepository>();
         services.AddScoped<ICodeRattachementRepository, EfCodeRattachementRepository>();
+        services.AddScoped<IPlageMatriculeRepository, EfPlageMatriculeRepository>();
         services.AddScoped<IRoleRepository, EfRoleRepository>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<IUtilisateurRoleRepository, EfUtilisateurRoleRepository>();

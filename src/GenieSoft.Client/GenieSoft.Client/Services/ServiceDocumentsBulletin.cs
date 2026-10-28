@@ -11,7 +11,8 @@ namespace GenieSoft.Client.Services;
 /// (nom puis prénom). <paramref name="ElevesNonRecalcules"/> : élèves qui ont un bulletin mais ne figurent plus dans le
 /// calcul de la classe (désinscrits) ; leur page ne peut pas être refaite.</summary>
 public sealed record PagesBulletinsClasse(
-    string Classe, string Periode, IReadOnlyList<DocumentBulletin> Pages, IReadOnlyList<string> ElevesNonRecalcules);
+    string Classe, string Periode, IReadOnlyList<DocumentBulletin> Pages, IReadOnlyList<string> ElevesNonRecalcules,
+    IReadOnlyList<string>? ElevesBloquesImpaye = null);
 
 /// <summary>Prépare les pages A4 des bulletins d'une classe entière, pour l'export PDF ou Word (RAPPORT.md §117).</summary>
 public interface IServiceDocumentsBulletin
@@ -37,12 +38,14 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
     private readonly IAffectationEnseignantRepository _affectations;
     private readonly IEnseignantRepository _enseignants;
     private readonly IServiceApercuBulletin _apercu;
+    private readonly IServiceImpayesBulletin? _impayes;
 
     public ServiceDocumentsBulletin(
         IBulletinRepository bulletins, IEleveRepository eleves, IClasseRepository classes, IPeriodeNotationRepository periodes,
         IAnneeScolaireRepository annees, IEtablissementRepository etablissement, IAffectationEnseignantRepository affectations,
-        IEnseignantRepository enseignants, IServiceApercuBulletin apercu)
+        IEnseignantRepository enseignants, IServiceApercuBulletin apercu, IServiceImpayesBulletin? impayes = null)
     {
+        _impayes = impayes;
         _bulletins = bulletins;
         _eleves = eleves;
         _classes = classes;
@@ -64,8 +67,9 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
         var tacheEtablissement = _etablissement.ObtenirEtablissementAsync(ct);
         var tacheAffectations = _affectations.ObtenirAffectationsEnseignantsAsync(ct);
         var tacheEnseignants = _enseignants.ObtenirEnseignantsAsync(ct);
+        var tacheBloques = _impayes?.ElevesBloquesAsync(ct) ?? Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
         await Task.WhenAll(tacheBulletins, tacheEleves, tacheClasses, tachePeriodes, tacheAnnees, tacheEtablissement,
-            tacheAffectations, tacheEnseignants);
+            tacheAffectations, tacheEnseignants, tacheBloques);
 
         var elevesParId = tacheEleves.Result.ToDictionary(e => e.Id);
         var bulletins = DernieresVersions(
@@ -92,9 +96,17 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
 
         var pages = new List<DocumentBulletin>();
         var nonRecalcules = new List<string>();
+        var bloques = new List<string>();
         foreach (var bulletin in bulletins)
         {
             var eleve = elevesParId[bulletin.EleveId];
+            if (tacheBloques.Result.TryGetValue(bulletin.EleveId, out var du))
+            {
+                // Blocage du bulletin en cas d'impayé (RAPPORT.md §137) : la page n'est pas remise, l'élève est nommé dans le message.
+                bloques.Add($"{eleve.Prenom} {eleve.Nom} ({ServiceImpayesBulletin.Montant(du)})");
+                continue;
+            }
+
             if (apercu.Resultat.Eleve(bulletin.EleveId) is null)
             {
                 nonRecalcules.Add($"{eleve.Prenom} {eleve.Nom}");
@@ -106,13 +118,20 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
                 bulletin.Synthese?.CommentaireDirection, bulletin.Synthese?.Decision, aujourdhui)));
         }
 
+        if (pages.Count == 0 && bloques.Count > 0)
+        {
+            throw new ApercuBulletinImpossibleException(
+                $"Aucun bulletin ne peut être exporté ni imprimé : tous les élèves concernés ont des échéances échues à régler ({string.Join(", ", bloques)}). "
+                + "Enregistrez les paiements dans Finances, ou désactivez ce blocage dans Paramètres › Académique › Règles.");
+        }
+
         if (pages.Count == 0)
         {
             throw new ApercuBulletinImpossibleException(
                 "Aucun élève de ces bulletins n'est encore inscrit dans la classe : leurs bulletins ne peuvent pas être recalculés.");
         }
 
-        return new PagesBulletinsClasse(classe?.Nom ?? "classe", periode?.Nom ?? string.Empty, pages, nonRecalcules);
+        return new PagesBulletinsClasse(classe?.Nom ?? "classe", periode?.Nom ?? string.Empty, pages, nonRecalcules, bloques);
     }
 
     /// <summary>La dernière version du bulletin de chaque élève (une régénération ajoute une version, elle ne remplace pas

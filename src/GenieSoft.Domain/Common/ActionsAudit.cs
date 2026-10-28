@@ -56,4 +56,10 @@ public static class ActionsAudit
     public const string DepotVisuelOfficiel = "depot_visuel_officiel";
     public const string RemplacementVisuelOfficiel = "remplacement_visuel_officiel";
     public const string RetraitVisuelOfficiel = "retrait_visuel_officiel";
+
+    /// <summary>Un administrateur a inscrit un élève dans une classe déjà complète (RAPPORT.md §136). Classe, effectif et capacité dans NouvellesValeurs.</summary>
+    public const string DepassementCapacite = "depassement_capacite";
+
+    /// <summary>Une absence justifiée après le délai de Paramètres › Académique › Règles (RAPPORT.md §138), par un utilisateur autorisé.</summary>
+    public const string JustificationHorsDelai = "justification_hors_delai";
 }

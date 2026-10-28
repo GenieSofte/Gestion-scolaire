@@ -45,7 +45,7 @@
                            AutomationProperties.Name="Seuil de moyenne pour le passage en classe supérieure, sur 20" />
           </controls:Field>
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
+            <controls:Badge Classes="success" Content="Appliqué" VerticalAlignment="Center" />
             <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteSeuil}" />
           </StackPanel>
         </StackPanel>
@@ -59,9 +59,87 @@
           <TextBlock Classes="card-title" Text="Numérotation des matricules" />
           <TextBlock Classes="xs" TextWrapping="Wrap" Text="La façon dont le matricule d'un nouvel élève est attribué." />
         </StackPanel>
-        <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}"
+        <!-- Sans service de numérotation (tests anciens) : le mode enregistré, sans pouvoir le changer. -->
+        <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" IsVisible="{Binding !AUneNumerotation}"
                          Title="Saisie manuelle"
-                         Text="Le matricule de chaque élève est saisi à l'inscription. La numérotation automatique n'est pas encore disponible ; elle sera proposée prochainement, avec un format que vous définirez." />
+                         Text="Le matricule de chaque élève est saisi à l'inscription." />
+
+        <!-- Numérotation des matricules (RAPPORT.md §139) : son propre enregistrement, distinct de la barre des règles. -->
+        <Panel IsVisible="{Binding AUneNumerotation}">
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding Numerotation}"
+                    x:DataType="vm:NumerotationMatriculeViewModel">
+          <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" Title="{Binding TitreMode}" Text="{Binding TexteMode}" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding TexteReserve}"
+                     IsVisible="{Binding TexteReserve, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ErreurChargement}" Foreground="{DynamicResource DangerBrush}"
+                     IsVisible="{Binding ChargementEchoue}" />
+
+          <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space4}" IsEnabled="{Binding EstModifiable}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}" IsVisible="{Binding !EstVerrouille}">
+              <RadioButton GroupName="ModeMatricule" Content="Saisie manuelle" IsChecked="{Binding !AutomatiqueChoisi}"
+                           IsEnabled="{Binding !EstAutomatiqueEnregistre}" />
+              <RadioButton GroupName="ModeMatricule" Content="Numérotation automatique" IsChecked="{Binding AutomatiqueChoisi}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding AfficherModele}">
+              <controls:Field Label="Préfixe" Error="{Binding PrefixeErreur}"
+                              Help="Facultatif, 10 caractères au plus : lettres sans accent, chiffres, « - » et « / ». Par exemple « UDO- ».">
+                <TextBox Text="{Binding Prefixe}" MaxLength="10" PlaceholderText="ex. UDO-" AutomationProperties.Name="Préfixe du matricule" />
+              </controls:Field>
+              <controls:Field Label="Année scolaire dans le matricule">
+                <ComboBox SelectedIndex="{Binding AnneeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Année scolaire dans le matricule">
+                  <ComboBoxItem Content="Sans l'année" />
+                  <ComboBoxItem Content="Sur 4 chiffres (2026)" />
+                  <ComboBoxItem Content="Sur 2 chiffres (26)" />
+                </ComboBox>
+              </controls:Field>
+              <controls:Field Label="Nombre de chiffres du compteur" Error="{Binding ChiffresErreur}" Help="De 3 à 6 : 4 donne 0001, 0002…">
+                <NumericUpDown Value="{Binding Chiffres}" Minimum="3" Maximum="6" Increment="1" FormatString="0" ShowButtonSpinner="False"
+                               AutomationProperties.Name="Nombre de chiffres du compteur" />
+              </controls:Field>
+              <controls:Field Label="Premier numéro" Error="{Binding DepartErreur}"
+                              Help="Pour continuer un registre existant : par exemple 1250 si le dernier matricule papier était 1249.">
+                <NumericUpDown Value="{Binding NumeroDepart}" Minimum="1" Maximum="999999" Increment="1" FormatString="0" ShowButtonSpinner="False"
+                               AutomationProperties.Name="Premier numéro du compteur" />
+              </controls:Field>
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space4}">
+                  <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                    <TextBlock Classes="body" Text="Repartir de 1 chaque année scolaire" TextWrapping="Wrap" />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" Text="Possible seulement si l'année figure dans le matricule." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding RemiseAnnuelle}" IsEnabled="{Binding RemiseAnnuellePossible}"
+                                VerticalAlignment="Center" AutomationProperties.Name="Repartir de 1 chaque année scolaire" />
+                </Grid>
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding RemiseErreur}" Foreground="{DynamicResource DangerBrush}"
+                           IsVisible="{Binding RemiseErreur, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <TextBlock Classes="body" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Apercu}"
+                         IsVisible="{Binding Apercu, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Title="Confirmer la numérotation automatique"
+                             Text="{Binding ConfirmationDemandee}"
+                             IsVisible="{Binding ConfirmationDemandee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="primary sm" Content="Enregistrer la numérotation" Command="{Binding EnregistrerCommand}"
+                      IsVisible="{Binding ConfirmationDemandee, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <Button Classes="primary sm" Content="Activer la numérotation automatique" Command="{Binding ConfirmerCommand}"
+                      IsVisible="{Binding ConfirmationDemandee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="ghost sm" Content="Annuler" Command="{Binding AnnulerConfirmationCommand}"
+                      IsVisible="{Binding ConfirmationDemandee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="secondary sm" Content="Revenir à la saisie manuelle" Command="{Binding RevenirAuManuelCommand}"
+                      IsVisible="{Binding PeutRevenirAuManuel}" />
+            </StackPanel>
+
+            <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageSucces}"
+                             IsVisible="{Binding MessageSucces, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                             IsVisible="{Binding MessageErreur, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </StackPanel>
+        </Panel>
       </StackPanel>
     </Border>
 
@@ -70,7 +148,7 @@
       <StackPanel Spacing="{DynamicResource Space4}">
         <StackPanel Spacing="{DynamicResource Space1}">
           <TextBlock Classes="card-title" Text="Règles de fonctionnement" />
-          <TextBlock Classes="xs" TextWrapping="Wrap" Text="Absences, taille des classes et bulletins." />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="Absences et bulletins. La capacité se règle sur chaque classe." />
         </StackPanel>
 
         <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space5}">
@@ -81,19 +159,9 @@
                              ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
                              AutomationProperties.Name="Délai de justification d'une absence, en jours" />
             </controls:Field>
-            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding AppliqueTexteDelai}" />
-          </StackPanel>
-
-          <StackPanel Spacing="{DynamicResource Space2}">
-            <controls:Field Label="Capacité maximale d'une classe" Error="{Binding CapaciteErreur}"
-                            Help="Un nombre entier d'élèves, de 1 à 500. Sert à prévenir quand une classe est pleine.">
-              <NumericUpDown Value="{Binding CapaciteMaxClasse}" Minimum="1" Maximum="500" Increment="1" FormatString="0"
-                             ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
-                             AutomationProperties.Name="Capacité maximale d'une classe, en élèves" />
-            </controls:Field>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
-              <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteCapacite}" />
+              <controls:Badge Classes="success" Content="Appliqué" VerticalAlignment="Center" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteDelai}" />
             </StackPanel>
           </StackPanel>
 
@@ -101,14 +169,14 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space4}">
               <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
                 <TextBlock Classes="body" Text="Blocage du bulletin en cas d'impayé" TextWrapping="Wrap" />
-                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Empêche de générer le bulletin d'un élève tant que son échéance n'est pas réglée." />
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Empêche d'exporter ou d'imprimer le bulletin d'un élève tant qu'une échéance échue n'est pas réglée." />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding BlocageBulletinImpaye}" VerticalAlignment="Center"
                             IsEnabled="{Binding EstFormulaireModifiable}"
                             AutomationProperties.Name="Blocage du bulletin en cas d'impayé" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
+              <controls:Badge Classes="success" Content="Appliqué" VerticalAlignment="Center" />
               <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteBlocage}" />
             </StackPanel>
           </StackPanel>

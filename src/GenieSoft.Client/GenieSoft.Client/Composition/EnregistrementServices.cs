@@ -25,6 +25,8 @@ public static class EnregistrementServices
         // Calcul des bulletins sur le poste par le moteur du Domaine (RAPPORT.md §116) : sans état, il lit les services locaux ci-dessous.
         services.AddSingleton<IServiceApercuBulletin, ServiceApercuBulletin>();
         // Pages A4 d'une classe entière pour l'export PDF / Word (RAPPORT.md §117) : sans état, lit les mêmes services locaux.
+        services.AddSingleton<IServiceImpayesBulletin, ServiceImpayesBulletin>();
+        services.AddSingleton<IServiceMatricules, ServiceMatriculesLocal>();
         services.AddSingleton<IServiceDocumentsBulletin, ServiceDocumentsBulletin>();
         services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
         services.AddSingleton<IServiceCartesScolaires, ServiceCartesScolairesLocal>();

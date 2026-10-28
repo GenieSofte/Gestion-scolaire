@@ -93,8 +93,9 @@
         <Border Classes="verdict" Classes.valable="{Binding Verdict.EstValable, FallbackValue=False}"
                 Classes.alerte="{Binding Verdict.EstAlerte, FallbackValue=False}" IsVisible="{Binding AUnVerdict}"
                 Background="{DynamicResource SurfaceRaisedBrush}">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
-            <Border Grid.Column="0" Width="120" Height="160" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Top"
+          <!-- Pas de ColumnSpacing : la colonne de la photo, masquée pour une carte fausse, laisserait un retrait ; la marge est sur la photo. -->
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Grid.Column="0" Width="120" Height="160" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Top" Margin="0,0,20,0"
                     Background="{DynamicResource SurfaceSunkenBrush}" IsVisible="{Binding AUnEleve}">
               <Panel>
                 <TextBlock Classes="xs" Text="Pas de photo enregistrée" TextWrapping="Wrap" TextAlignment="Center"

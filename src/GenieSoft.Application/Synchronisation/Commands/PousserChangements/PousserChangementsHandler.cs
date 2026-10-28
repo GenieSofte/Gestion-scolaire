@@ -58,6 +58,8 @@ public sealed class PousserChangementsHandler
             nameof(Etablissement.LibelleDirectionRegionalePays),
             // Clé du code de contrôle des cartes (RAPPORT.md §127.7, lot 6) : un poste qui la changerait ferait passer ses propres fausses cartes.
             nameof(Etablissement.CleVerificationCarte),
+            // Matricules (RAPPORT.md §139) : posé par le serveur à la première plage attribuée ; un poste qui le retirerait rouvrirait la saisie manuelle.
+            nameof(Etablissement.MatriculeAutomatiqueVerrouille),
         },
     };
 
@@ -511,6 +513,7 @@ public sealed class PousserChangementsHandler
             if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
+            if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)
@@ -536,6 +539,18 @@ public sealed class PousserChangementsHandler
 
         return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
 
+    }
+
+    /// <summary>Numérotation des matricules (RAPPORT.md §139) : la fusion générique contourne le domaine, donc ses règles sont revérifiées ici —
+    /// modèle valide, et pas de retour à la saisie manuelle une fois des numéros attribués.</summary>
+    private static void VerifierNumerotationMatricule(Etablissement etablissement)
+    {
+        if (etablissement.MatriculeAutomatiqueVerrouille && !etablissement.GenerationMatriculeAutomatique)
+            throw new DomainException(ReglesMatricule.MessageRetourManuelInterdit);
+
+        var validation = ReglesMatricule.Valider(etablissement.FormatMatricule);
+        if (!validation.EstValide)
+            throw new DomainException(validation.Erreurs[0].Message);
     }
 
     private const string NomTableAcceptationConditions = "acceptationconditions";

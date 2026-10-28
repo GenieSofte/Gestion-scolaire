@@ -177,6 +177,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
 
     // Signature et cachet de l'établissement (RAPPORT.md §127.5, lot 4) : déposer, remplacer, retirer — rôle de direction seulement.
     public static readonly Guid IdEtablissementSignatureGerer = Guid.Parse("00000000-0000-0000-0003-000000000168");
+
+    // Justifier une absence après le délai des règles académiques (RAPPORT.md §138) : direction seulement.
+    public static readonly Guid IdPresenceJustifierHorsDelai = Guid.Parse("00000000-0000-0000-0003-000000000169");
     public static readonly Guid IdEcheancierModifier = Guid.Parse("00000000-0000-0000-0003-000000000163");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -362,7 +365,8 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdRoleConsulter, "role", "consulter"),
             Seed(IdCarteScolaireEmettre, "carte_scolaire", "emettre"),
             Seed(IdCarteScolaireRemplacer, "carte_scolaire", "remplacer"),
-            Seed(IdEtablissementSignatureGerer, "etablissement", "signature_gerer"));
+            Seed(IdEtablissementSignatureGerer, "etablissement", "signature_gerer"),
+            Seed(IdPresenceJustifierHorsDelai, "presence", "justifier_hors_delai"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

@@ -39,6 +39,10 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IServiceApercuBulletin _serviceApercu;
     private readonly IServiceDocumentsBulletin _serviceDocuments;
+    private readonly IServiceImpayesBulletin? _serviceImpayes;
+
+    /// <summary>Montant échu restant dû par l'élève affiché, si le blocage du bulletin en cas d'impayé s'applique (RAPPORT.md §137).</summary>
+    private decimal? _impayeEleve;
     private readonly OrigineBulletin? _origine;
     private readonly IReadOnlyList<(Guid BulletinId, Guid EleveId)> _suite;
     private (Guid BulletinId, Guid EleveId)? _cible;
@@ -89,6 +93,10 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     [ObservableProperty]
     public partial string? AvertissementEcart { get; set; }
 
+    /// <summary>« Ce bulletin ne peut pas être remis… » : l'élève a des échéances échues à régler et le blocage est activé.</summary>
+    [ObservableProperty]
+    public partial string? AvertissementImpaye { get; set; }
+
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
 
     public string LibelleRetour { get; }
@@ -126,7 +134,8 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceApercuBulletin>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IServiceDocumentsBulletin>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IServiceDocumentsBulletin>(),
+               ConteneurApplication.Fournisseur.GetService<IServiceImpayesBulletin>())
     {
     }
 
@@ -134,8 +143,10 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
         IBulletinRepository serviceBulletins, IEleveRepository serviceEleves, IClasseRepository serviceClasses,
         IPeriodeNotationRepository servicePeriodes, IAnneeScolaireRepository serviceAnneesScolaires,
         IEtablissementRepository serviceEtablissement, IAffectationEnseignantRepository serviceAffectations,
-        IEnseignantRepository serviceEnseignants, IServiceApercuBulletin serviceApercu, IServiceDocumentsBulletin serviceDocuments)
+        IEnseignantRepository serviceEnseignants, IServiceApercuBulletin serviceApercu, IServiceDocumentsBulletin serviceDocuments,
+        IServiceImpayesBulletin? serviceImpayes = null)
     {
+        _serviceImpayes = serviceImpayes;
         _serviceDocuments = serviceDocuments;
         _serviceBulletins = serviceBulletins;
         _serviceEleves = serviceEleves;
@@ -176,6 +187,8 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
         MessageConfirmation = null;
         MessageErreurExport = null;
         AvertissementEcart = null;
+        AvertissementImpaye = null;
+        _impayeEleve = null;
         Document = null;
 
         if (_cible is null || !SessionUtilisateur.EstConnecte)
@@ -251,6 +264,13 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                 DateTime.Today));
 
             AvertissementEcart = MessageEcart(bulletin.Synthese?.MoyenneGenerale, calcul.MoyenneGenerale);
+
+            if (_serviceImpayes is not null
+                && (await _serviceImpayes.ElevesBloquesAsync(ct)).TryGetValue(bulletin.EleveId, out var du))
+            {
+                _impayeEleve = du;
+                AvertissementImpaye = ServiceImpayesBulletin.MessageEleveBloque(NomEleveAffiche, du);
+            }
         }
         catch (Exception ex)
         {
@@ -347,6 +367,12 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
 
         MessageConfirmation = null;
         MessageErreurExport = null;
+        if (_impayeEleve is { } du)
+        {
+            MessageErreurExport = ServiceImpayesBulletin.MessageEleveBloque(NomEleveAffiche, du);
+            return null;
+        }
+
         return ExportBulletins.PourEleve(format, page, _nomPeriode);
     }
 

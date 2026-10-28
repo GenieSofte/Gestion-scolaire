@@ -2205,6 +2205,35 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("logo_url");
 
+                    b.Property<int>("MatriculeAnnee")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("matricule_annee");
+
+                    b.Property<bool>("MatriculeAutomatiqueVerrouille")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("matricule_automatique_verrouille");
+
+                    b.Property<int>("MatriculeChiffres")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(4)
+                        .HasColumnName("matricule_chiffres");
+
+                    b.Property<int>("MatriculeNumeroDepart")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1)
+                        .HasColumnName("matricule_numero_depart");
+
+                    b.Property<string>("MatriculePrefixe")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("matricule_prefixe");
+
+                    b.Property<bool>("MatriculeRemiseAnnuelle")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("matricule_remise_annuelle");
+
                     b.Property<int?>("MaxAppareils")
                         .HasColumnType("INTEGER")
                         .HasColumnName("max_appareils");
@@ -5921,6 +5950,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "etablissement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000169"),
+                            Action = "justifier_hors_delai",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "presence"
                         });
                 });
 
@@ -7884,6 +7922,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000168"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000169"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000169"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
                         new
