@@ -574,6 +574,7 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - **Tableau de bord** : chaque école a un code de rattachement (ex. `K7PM-4XQ2`), affiché sur sa fiche et juste après sa création. Les écoles existantes en reçoivent un au prochain démarrage de l'Api.
 - **Poste** : au premier lancement, s'il ne connaît pas son école, il demande ce code, montre l'école trouvée, puis s'y rattache après confirmation ; la connexion suit sans redémarrer.
 - **Installateur** : `client.settings.json` (livré à côté du programme) ne contient plus que l'adresse de l'Api. L'école (`poste.json`) et les préférences vont dans le dossier de données, avec la base : tout ce qui est propre au poste est au même endroit, ce qui rend la suppression des données à la désinstallation simple.
+- **Garde-fou** (`845d147`) : si la base du poste contient déjà les données d'une autre école (fichier `poste.json` effacé mais base gardée), le rattachement est refusé, sans rien modifier.
 - **Sécurité** : le code ne donne que le nom de l'école, jamais un accès ; recherche anonyme limitée à 10 essais par 10 minutes et par IP.
 - **Reste pour l'installateur** : dossier de données propre à chaque compte Windows (`%LOCALAPPDATA%\GenieSoft`), question « supprimer aussi les données ? » à la désinstallation.
 - Captures : `PLAN/RattachementPoste/`.

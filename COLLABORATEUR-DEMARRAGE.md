@@ -683,6 +683,9 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-28** (`845d147`) — **rattachement refusé si la base du poste contient déjà une autre école** (`Client.Data/ContenuPosteLocal`,
+  vérifié par `RattachementPosteViewModel.ConfirmerAsync` avant toute écriture). Cas réel : `poste.json` effacé, base gardée.
+
 - **2026-10-28** (`76a1ece`, `cdc46c3`, `dc1e2f2`) — **rattachement d'un poste à son école par code**, préparation de l'installateur.
   Serveur : table `code_rattachement_etablissement` (propre au serveur, jamais synchronisée), code créé par l'amorçage
   (`AmorcerEtablissementResult.CodeRattachement`), attribué au démarrage aux écoles existantes (`AttributionCodesRattachement`),
