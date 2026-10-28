@@ -206,7 +206,7 @@ public class ServiceElevesLocalDroitsEtAuditTests : IDisposable
     [Fact]
     public async Task Creer_un_eleve_enregistre_son_adresse()
     {
-        var poste = await PreparerAsync(permissions: []);
+        var poste = await PreparerAsync(permissions: [CodesPermission.EleveCreer]);
 
         var id = await Service.CreerEleveAsync(
             new CreerEleveApiRequest($"N{Guid.NewGuid():N}"[..10], "Zara", "Moussa", new DateTime(2013, 2, 2), poste.StatutActifId, "Féminin", null, null, null, "Quartier Yantala, Niamey"), Ct);

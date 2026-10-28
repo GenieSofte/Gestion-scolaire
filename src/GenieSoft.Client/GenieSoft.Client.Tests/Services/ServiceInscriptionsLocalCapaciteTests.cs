@@ -52,7 +52,8 @@ public class ServiceInscriptionsLocalCapaciteTests : IDisposable
         await contexte.SaveChangesAsync(Ct);
 
         ConfigurationClientDeTest.DefinirEtablissement(etablissement.Id);
-        SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Moussa Garba", permissions);
+        // Des élèves sont créés ici pour vérifier la capacité et le matricule : le droit de les créer va de soi (secrétariat).
+        SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Moussa Garba", [.. permissions, CodesPermission.EleveCreer]);
         return new Poste(etablissement.Id, annee.Id, classe.Id, libre.Id, statut.Id);
     }
 

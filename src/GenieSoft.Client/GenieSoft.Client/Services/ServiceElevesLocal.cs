@@ -34,6 +34,8 @@ public sealed class ServiceElevesLocal : IEleveRepository
 
     public async Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EleveCreer, GardeDroits.MessageRefus("enregistrer un élève"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEleveRepository(contexte);
 

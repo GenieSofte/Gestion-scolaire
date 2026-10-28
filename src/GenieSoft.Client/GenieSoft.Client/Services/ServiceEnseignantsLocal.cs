@@ -32,6 +32,8 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
 
     public async Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EnseignantCreer, GardeDroits.MessageRefus("enregistrer un enseignant"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEnseignantRepository(contexte);
         var repositoryMatieres = new LocalEnseignantMatiereRepository(contexte);

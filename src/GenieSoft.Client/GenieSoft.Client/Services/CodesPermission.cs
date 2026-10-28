@@ -67,18 +67,23 @@ public static class CodesPermission
     // Fiche Élève (RAPPORT.md §106) : mêmes codes que les [RequierPermission] d'ElevesController, TuteursController, ElevesTuteursController,
     // PaiementsController, EcheanciersController et PresencesController. La CONSULTATION de la fiche (identité, notes, présences, finances,
     // documents) reste ouverte à tout utilisateur connecté, quel que soit son rôle (décision de l'utilisateur, 2026-10-15) : seules les ACTIONS sont gardées.
+    // Création d'un élève, d'un enseignant, appel (synchronisation fermée par défaut, 2026-10-28) : le serveur exige ces droits à la poussée.
+    public const string EleveCreer = "eleve.creer";
     public const string EleveModifier = "eleve.modifier";
     public const string EleveChangerStatut = "eleve.changer_statut";
     public const string TuteurCreer = "tuteur.creer";
     public const string EleveTuteurCreer = "eleve_tuteur.creer";
     public const string PaiementCreer = "paiement.creer";
     public const string EcheancierCreer = "echeancier.creer";
+    public const string PresenceCreer = "presence.creer";
+    public const string PresenceModifier = "presence.modifier";
     public const string PresenceJustifier = "presence.justifier";
     /// <summary>Justifier une absence après le délai des règles académiques (RAPPORT.md §138) : direction seulement.</summary>
     public const string PresenceJustifierHorsDelai = "presence.justifier_hors_delai";
 
     // Fiche Enseignant (RAPPORT.md §108) : mêmes codes que les [RequierPermission] d'EnseignantsController et de DocumentsEnseignantController. La consultation de la fiche reste ouverte à
     // tout utilisateur connecté ; seules les ACTIONS sont gardées, ainsi que le TÉLÉCHARGEMENT du contenu d'un document (un contrat de travail peut mentionner un salaire).
+    public const string EnseignantCreer = "enseignant.creer";
     public const string EnseignantModifier = "enseignant.modifier";
     public const string EnseignantDesactiver = "enseignant.desactiver";
     public const string DocumentEnseignantConsulter = "document_enseignant.consulter";

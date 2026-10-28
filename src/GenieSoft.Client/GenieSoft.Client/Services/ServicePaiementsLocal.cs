@@ -35,6 +35,8 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
 
     public async Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PaiementCreer, GardeDroits.MessageRefus("enregistrer un paiement"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var enregistrePar = SessionUtilisateur.UtilisateurId
             ?? throw new DomainException("Aucun utilisateur connecté — impossible d'enregistrer un paiement.");
@@ -117,6 +119,8 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
     /// couvre l'ensemble — tout ou rien.</summary>
     public async Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PaiementCreer, GardeDroits.MessageRefus("enregistrer un paiement"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var enregistrePar = SessionUtilisateur.UtilisateurId
             ?? throw new DomainException("Aucun utilisateur connecté — impossible d'enregistrer un paiement.");

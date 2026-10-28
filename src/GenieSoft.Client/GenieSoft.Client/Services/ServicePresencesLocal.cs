@@ -30,6 +30,8 @@ public sealed class ServicePresencesLocal : IPresenceRepository
 
     public async Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PresenceCreer, GardeDroits.MessageRefus("faire l'appel"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPresenceRepository(contexte);
         var presence = new Presence(
@@ -99,6 +101,8 @@ public sealed class ServicePresencesLocal : IPresenceRepository
 
     public async Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PresenceModifier, GardeDroits.MessageRefus("modifier une présence"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPresenceRepository(contexte);
         var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)

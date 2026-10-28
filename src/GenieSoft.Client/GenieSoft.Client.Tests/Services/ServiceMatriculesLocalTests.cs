@@ -50,7 +50,8 @@ public class ServiceMatriculesLocalTests : IDisposable
         await contexte.SaveChangesAsync(Ct);
 
         ConfigurationClientDeTest.DefinirEtablissement(etablissement.Id);
-        SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Moussa Garba", permissions);
+        // Les élèves sont créés ici pour vérifier la numérotation : le droit de les créer va de soi (secrétariat).
+        SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Moussa Garba", [.. permissions, CodesPermission.EleveCreer]);
         return new Poste(etablissement.Id, statut.Id);
     }
 
