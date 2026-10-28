@@ -80,11 +80,11 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
-**EXCEPTION PONCTUELLE EN COURS (2026-10-28, autorisée explicitement par Sidikou, collègue prévenu) — installateur et guide d'utilisation :**
+**EXCEPTION PONCTUELLE (2026-10-28, autorisée explicitement par Sidikou, collègue prévenu) — installateur et guide d'utilisation — ✅ fait (`4413bac`, `92834ce`), installateur à essayer sous Windows :**
 installateur Windows (`installeur/`, Inno Setup) et guide d'utilisation, un seul texte (`Aide/guide-utilisation.md`, ressource du
 programme) affiché dans une fenêtre « Guide d'utilisation » et converti en PDF livré par l'installateur. **Fichiers UI touchés** :
-nouvelle fenêtre `Views/Modals/GuideUtilisation*` (+ ViewModel), **un bouton Aide (?) ajouté dans la barre du haut de
-`Controls/AppShell`** (rien d'autre n'y change) et un lien « Guide d'utilisation » sur l'écran de connexion. Si tu as une branche
+nouvelle fenêtre `Views/Modals/GuideUtilisation*` (+ ViewModel), **une ligne « Guide d'utilisation » ajoutée au menu de l'utilisateur
+de `Controls/AppShell` (bas de la barre latérale, sous « Mon profil ») et sa commande** (rien d'autre n'y change) et un lien « Guide d'utilisation » sur l'écran de connexion. Si tu as une branche
 ouverte sur `AppShell` ou `ConnexionView`, dis-le avant que je fusionne. **Règle pour la suite : quand tu changes le comportement
 d'un écran, mets à jour le chapitre correspondant de `Aide/guide-utilisation.md`.**
 
@@ -690,6 +690,14 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-28** (`4413bac`, `92834ce`) — **installateur Windows et guide d'utilisation**. `installeur/` : script Inno Setup
+  (`GenieSchool.iss`) et `construire-installeur.ps1` (publication autonome win-x64, `client.settings.json` avec l'Api en https,
+  signature facultative, version = `<Version>` du `.csproj` Desktop) — **à compiler sous Windows** (SDK .NET 10 + Inno Setup 6), pas
+  encore essayé. Guide : `Aide/guide-utilisation.md` (ressource du programme), fenêtre `GuideUtilisationView` ouverte depuis le menu de
+  l'utilisateur d'`AppShell` et l'écran de connexion ; `installeur/generer-guide-pdf.sh` en fait le PDF livré par l'installateur.
+  **Quand tu changes le comportement d'un écran, mets à jour son chapitre du guide** ; je régénère le PDF (le script de construction
+  prévient s'il est périmé).
 
 - **2026-10-28** (`7d287f9`) — **tour de sécurité avant l'installateur**. Sous Windows, le trousseau Data Protection (clé de la base,
   session « rester connecté ») est scellé par DPAPI au compte Windows (`Client.Data/TrousseauClesPoste`) : avant, ses clés étaient en

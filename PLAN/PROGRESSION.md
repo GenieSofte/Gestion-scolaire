@@ -588,3 +588,18 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - **Déjà correct** : aucun secret serveur dans le dépôt, certificats HTTPS toujours vérifiés, photos et signatures dans la base chiffrée.
 - **Reste pour l'installateur** : certificat de signature de code (SmartScreen, antivirus), installation dans Program Files, mises à jour en HTTPS vérifiées.
 
+## Installateur Windows — 🟡 Écrit, à compiler et essayer sous Windows (2026-10-28, commit `4413bac`)
+
+- `installeur/GenieSchool.iss` (Inno Setup 6) et `installeur/construire-installeur.ps1` : publication autonome win-x64 (230 Mo, sans .NET à installer), Program Files, `client.settings.json` avec l'Api en https, raccourcis menu Démarrer et bureau, lancement final avec les droits de l'utilisateur.
+- Désinstallation : question « supprimer aussi les données de ce compte Windows ? » (Non par défaut).
+- Signature de code facultative (`-CertificatPfx`), en attente de l'achat d'un certificat.
+- Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
+- Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
+
+## Guide d'utilisation — ✅ Terminé (2026-10-28, commit `92834ce`)
+
+- Un seul texte, `Aide/guide-utilisation.md`, en 8 chapitres par tâche (premiers pas, direction, secrétariat, comptabilité, enseignants et vie scolaire, fin de période, hors ligne, en cas de problème).
+- Dans l'application : fenêtre « Guide d'utilisation » (sommaire + chapitre), depuis le menu de l'utilisateur et l'écran de connexion. Capture : `PLAN/GuideUtilisation/`.
+- En PDF (A4, 15 pages) : `installeur/generer-guide-pdf.sh`, livré par l'installateur avec un raccourci du menu Démarrer.
+- Reste : le contact GénieSoft à compléter (chapitre 8, comme dans les conditions d'utilisation) ; captures d'écran dans le PDF ; portails parent et élève non décrits (encore en maquette).
+
