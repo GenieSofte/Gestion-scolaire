@@ -16,7 +16,7 @@ public sealed record UtilisateurApiDto(
 /// <summary>Corps de la requête POST /api/utilisateurs (voir backend/README.md, section Utilisateurs). Le mot
 /// de passe n'est plus fourni ici depuis le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur.
 /// RoleId obligatoire depuis le 2026-10-07 (audit RBAC).</summary>
-public sealed record CreerUtilisateurApiRequest(string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email);
+public sealed record CreerUtilisateurApiRequest(string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email, Guid? EnseignantId = null);
 
 /// <summary>Corps de la requête PUT /api/utilisateurs/{id}/role.</summary>
 public sealed record AssignerRoleUtilisateurApiRequest(Guid RoleId);

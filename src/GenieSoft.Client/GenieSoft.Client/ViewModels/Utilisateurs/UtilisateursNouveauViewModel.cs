@@ -118,6 +118,39 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string? RoleErreur { get; set; }
 
+    // ---------- Compte Enseignant lié à sa fiche (RAPPORT.md §143) ----------
+
+    /// <summary>Enseignants actifs qui n'ont pas encore d'accès : un compte Enseignant est toujours lié à l'un d'eux.</summary>
+    public ObservableCollection<EnseignantApiDto> EnseignantsSansCompte { get; } = [];
+
+    [ObservableProperty]
+    public partial EnseignantApiDto? EnseignantSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? EnseignantErreur { get; set; }
+
+    public bool EstRoleEnseignant => RoleSelectionne?.Code == GenieSoft.Domain.Regles.PerimetreEnseignant.CodeRole;
+
+    partial void OnRoleSelectionneChanged(RoleApiDto? value)
+    {
+        OnPropertyChanged(nameof(EstRoleEnseignant));
+        if (!EstRoleEnseignant)
+        {
+            EnseignantSelectionne = null;
+            EnseignantErreur = null;
+        }
+    }
+
+    partial void OnEnseignantSelectionneChanged(EnseignantApiDto? value)
+    {
+        EnseignantErreur = null;
+        // Le nom complet reprend celui de la fiche, s'il n'a pas déjà été saisi.
+        if (value is not null && string.IsNullOrWhiteSpace(NomComplet)) NomComplet = $"{value.Prenom} {value.Nom}";
+    }
+
+    /// <summary>Fiche choisie avant d'ouvrir l'écran (« Créer son accès » depuis la fiche d'un enseignant).</summary>
+    public static Guid? EnseignantPreselectionne { get; set; }
+
     // ---------- Barre d'action ----------
 
     [ObservableProperty]
@@ -165,12 +198,20 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     public UtilisateursNouveauViewModel()
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IRoleRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IRoleRepository>(),
+            ConteneurApplication.Fournisseur.GetService<IEnseignantRepository>())
     {
     }
 
-    public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs, IRoleRepository serviceRoles)
+    private readonly IEnseignantRepository? _serviceEnseignants;
+    private readonly Guid? _preselection;
+
+    public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs, IRoleRepository serviceRoles,
+        IEnseignantRepository? serviceEnseignants = null)
     {
+        _serviceEnseignants = serviceEnseignants;
+        _preselection = EnseignantPreselectionne;
+        EnseignantPreselectionne = null;
         _serviceUtilisateurs = serviceUtilisateurs;
         _serviceRoles = serviceRoles;
 
@@ -191,6 +232,20 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
             var roles = await _serviceRoles.ObtenirRolesAsync(CancellationToken.None);
             RolesDisponibles.Clear();
             foreach (var role in roles.OrderBy(r => r.Nom)) RolesDisponibles.Add(role);
+
+            if (_serviceEnseignants is not null)
+            {
+                var enseignants = await _serviceEnseignants.ObtenirEnseignantsAsync(CancellationToken.None);
+                EnseignantsSansCompte.Clear();
+                foreach (var e in enseignants.Where(e => e.Actif && e.UtilisateurId is null).OrderBy(e => e.Nom).ThenBy(e => e.Prenom))
+                    EnseignantsSansCompte.Add(e);
+
+                if (_preselection is { } id && EnseignantsSansCompte.FirstOrDefault(e => e.Id == id) is { } choisi)
+                {
+                    RoleSelectionne = RolesDisponibles.FirstOrDefault(r => r.Code == GenieSoft.Domain.Regles.PerimetreEnseignant.CodeRole);
+                    EnseignantSelectionne = choisi;
+                }
+            }
         }
         catch (AppelApiEchoueException)
         {
@@ -279,11 +334,17 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
         NomCompletErreur = string.IsNullOrWhiteSpace(NomComplet) ? "Le nom complet est obligatoire." : null;
         IdentifiantErreur = string.IsNullOrWhiteSpace(Identifiant) ? "Le nom d'utilisateur est obligatoire." : null;
         RoleErreur = RoleSelectionne is null ? "Le rôle est obligatoire." : null;
+        EnseignantErreur = EstRoleEnseignant && EnseignantSelectionne is null
+            ? (EnseignantsSansCompte.Count == 0
+                ? "Aucun enseignant n'attend d'accès : créez d'abord sa fiche dans Enseignants."
+                : "Choisissez l'enseignant à qui appartient ce compte.")
+            : null;
 
         var email = Email.Trim();
         EmailErreur = email.Length > 0 && !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide." : null;
 
-        if (NomCompletErreur is not null || IdentifiantErreur is not null || RoleErreur is not null || EmailErreur is not null)
+        if (NomCompletErreur is not null || IdentifiantErreur is not null || RoleErreur is not null || EmailErreur is not null
+            || EnseignantErreur is not null)
         {
             // utilisateurs-nouveau.html:328 : apostrophe typographique '’', pas '.
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
@@ -296,7 +357,8 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
         {
             var telephone = Telephone.Trim();
             var requete = new CreerUtilisateurApiRequest(
-                Identifiant, NomComplet, RoleSelectionne!.Id, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null);
+                Identifiant, NomComplet, RoleSelectionne!.Id, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null,
+                EstRoleEnseignant ? EnseignantSelectionne?.Id : null);
             var resultat = await _serviceUtilisateurs.CreerUtilisateurAsync(requete, CancellationToken.None);
 
             NomCompletCree = NomComplet;
@@ -304,7 +366,10 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
             MotDePasseGenere = resultat.MotDePasseTemporaire;
             MotDePasseCopie = false;
             IdentifiantCopie = false;
-            StatutFormulaire = "Utilisateur créé avec succès.";
+            StatutFormulaire = EstRoleEnseignant && EnseignantSelectionne is { } lie
+                ? $"Accès créé pour {lie.Prenom} {lie.Nom} : il verra uniquement ses classes et ses matières."
+                : "Utilisateur créé avec succès.";
+            if (EstRoleEnseignant && EnseignantSelectionne is { } retire) EnseignantsSansCompte.Remove(retire);
         }
         catch (AppelApiEchoueException ex)
         {
@@ -374,6 +439,8 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
         Email = string.Empty;
         RoleSelectionne = null;
         RoleErreur = null;
+        EnseignantSelectionne = null;
+        EnseignantErreur = null;
         _identifiantModifieManuel = false;
         StatutFormulaire = "Aucune modification enregistrée";
     }

@@ -1776,4 +1776,49 @@ public class PousserChangementsHandlerTests
 
         await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
     }
+
+    /// <summary>RAPPORT.md §147 : une présence poussée par un compte Enseignant est revérifiée contre ses affectations lues sur le serveur.</summary>
+    [Theory]
+    [InlineData(true, "Fusionne")]
+    [InlineData(false, "Rejete")]
+    public async Task Handle_revalide_le_perimetre_d_un_enseignant(bool saClasse, string statutAttendu)
+    {
+        var etablissementId = Guid.NewGuid();
+        var utilisateurId = Guid.NewGuid();
+        var classeAutorisee = Guid.NewGuid();
+        var presence = new GenieSoft.Domain.Entities.Presence(
+            etablissementId, Guid.NewGuid(), saClasse ? classeAutorisee : Guid.NewGuid(), DateTime.UtcNow.Date, GenieSoft.Domain.Enums.StatutPresence.Present);
+        var fiche = new GenieSoft.Domain.Entities.Enseignant(etablissementId, "Awa", "Diallo", Guid.NewGuid());
+        var role = new GenieSoft.Domain.Entities.Role("ENSEIGNANT", "Enseignant", true, null);
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("presence", presence.Id, It.IsAny<CancellationToken>())).ReturnsAsync(presence);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
+        utilisateurRoles.Setup(r => r.ObtenirParUtilisateurAsync(utilisateurId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new GenieSoft.Domain.Entities.UtilisateurRole(etablissementId, utilisateurId, role.Id, true, null)]);
+        var roles = new Mock<IRoleRepository>();
+        roles.Setup(r => r.ObtenirParIdAsync(role.Id, It.IsAny<CancellationToken>())).ReturnsAsync(role);
+        var enseignants = new Mock<IEnseignantRepository>();
+        enseignants.Setup(r => r.ObtenirParUtilisateurAsync(utilisateurId, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(fiche);
+        var affectations = new Mock<IAffectationEnseignantRepository>();
+        affectations.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new GenieSoft.Domain.Entities.AffectationEnseignant(etablissementId, fiche.Id, classeAutorisee, Guid.NewGuid(), Guid.NewGuid())]);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "presence", presence.Id, "Modification",
+            new Dictionary<string, JsonElement> { [nameof(GenieSoft.Domain.Entities.Presence.Statut)] = VersJsonElement(1) },
+            new Dictionary<string, DateTime> { [nameof(GenieSoft.Domain.Entities.Presence.Statut)] = DateTime.UtcNow });
+
+        var handler = new PousserChangementsHandler(
+            registre.Object, new Mock<IChangementServeurRepository>().Object, new Mock<IJournalConflitRepository>().Object,
+            new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object,
+            utilisateurRoles: utilisateurRoles.Object, roles: roles.Object, enseignants: enseignants.Object, affectations: affectations.Object);
+        var resultats = await handler.Handle(
+            new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2, UtilisateurId: utilisateurId, Permissions: ["presence.modifier"]), CancellationToken.None);
+
+        Assert.Equal(statutAttendu, resultats[0].Statut);
+        if (!saClasse) Assert.Equal(GenieSoft.Domain.Regles.PerimetreEnseignant.MessageHorsPerimetre, resultats[0].Motif);
+    }
 }

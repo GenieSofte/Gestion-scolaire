@@ -69,15 +69,15 @@ public class VisuelOfficielTests
     }
 
     [Theory]
-    [InlineData(601, 100)]
-    [InlineData(100, 601)]
+    [InlineData(1201, 100)]
+    [InlineData(100, 1201)]
     [InlineData(0, 100)]
-    public void Les_dimensions_sont_bornees_a_600_pixels(int largeur, int hauteur)
+    public void Les_dimensions_sont_bornees_a_1200_pixels(int largeur, int hauteur)
     {
         var erreur = Assert.Throws<DomainException>(() =>
             VisuelOfficiel.Deposer(EtablissementId, TypeVisuelOfficiel.Signature, Png(largeur, hauteur), AuteurId, Maintenant));
 
-        Assert.Equal("L'image de la signature doit mesurer au plus 600 pixels de côté.", erreur.Message);
+        Assert.Equal("L'image de la signature doit mesurer au plus 1200 pixels de côté.", erreur.Message);
     }
 
     [Fact]

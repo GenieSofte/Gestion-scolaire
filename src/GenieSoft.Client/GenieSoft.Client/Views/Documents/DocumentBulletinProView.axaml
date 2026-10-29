@@ -386,8 +386,12 @@
               <TextBlock Text="{Binding Signatures.Fonction}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
             <Grid x:Name="ZoneCachet" Width="158.7" Height="158.7" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
-              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" IsVisible="{Binding !Signatures.ACachet}" />
+              <!-- Signature et cachet numériques (RAPPORT.md §149) : la signature est posée sur le cachet, comme à la main. -->
+              <Image Source="{Binding Signatures.Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" IsVisible="{Binding Signatures.ACachet}" />
+              <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="18,40"
+                     IsVisible="{Binding Signatures.ASignature}" />
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2" IsVisible="{Binding !Signatures.ACachet}">
                 <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
                 <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
               </StackPanel>

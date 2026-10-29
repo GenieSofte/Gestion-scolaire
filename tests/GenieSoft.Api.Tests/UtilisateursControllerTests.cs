@@ -281,14 +281,14 @@ public class UtilisateursControllerTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
 
         var roles = await (await client.GetAsync("/api/roles")).Content.ReadFromJsonAsync<List<RoleDto>>();
-        var roleEnseignant = roles!.Single(r => r.Code == "ENSEIGNANT");
+        var roleSecretariat = roles!.Single(r => r.Code == "SECRETARIAT");
         var roleComptable = roles!.Single(r => r.Code == "COMPTABLE");
 
-        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("e.enseignant", "Elhadji Enseignant", roleEnseignant.Id));
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("e.secretaire", "Elhadji Secrétaire", roleSecretariat.Id));
         var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
 
         var liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
-        Assert.Equal(roleEnseignant.Id, liste!.Single(u => u.Id == utilisateurCree!.Id).RoleId);
+        Assert.Equal(roleSecretariat.Id, liste!.Single(u => u.Id == utilisateurCree!.Id).RoleId);
 
         var reponseAssignation = await client.PutAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/role", new AssignerRoleUtilisateurRequeteApi(roleComptable.Id));
         Assert.Equal(HttpStatusCode.NoContent, reponseAssignation.StatusCode);

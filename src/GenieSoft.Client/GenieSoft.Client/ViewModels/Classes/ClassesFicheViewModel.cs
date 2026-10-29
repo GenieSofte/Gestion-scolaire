@@ -52,6 +52,10 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// </summary>
 public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Sections selon les droits (RAPPORT.md §148) : le Comptable ne voit ni l'appel du jour ni l'emploi du temps.
+    public bool VoitPresences { get; } = GardeDroits.Autorise(CodesPermission.PresenceConsulter);
+    public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
+
     private readonly IAffectationEnseignantRepository _serviceAffectations;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IMatiereRepository _serviceMatieres;

@@ -508,6 +508,7 @@
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
+                                        IsVisible="{Binding ((vm:ElevesListeViewModel)DataContext).PeutModifier, ElementName=ListeEleves}"
                                         Command="{Binding ((vm:ElevesListeViewModel)DataContext).ModifierEleveCommand, ElementName=ListeEleves}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -516,6 +517,7 @@
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
+                                        IsVisible="{Binding ((vm:ElevesListeViewModel)DataContext).PeutEmettreCarte, ElementName=ListeEleves}"
                                         Command="{Binding ((vm:ElevesListeViewModel)DataContext).VoirCarteScolaireCommand, ElementName=ListeEleves}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -545,8 +547,13 @@
                                      équivalent de PresencesView.axaml. -->
                                 <Button Classes="dropdown-item"
                                         Command="{Binding ((vm:ElevesListeViewModel)DataContext).ArchiverCommand, ElementName=ListeEleves}"
-                                        CommandParameter="{Binding}"
-                                        IsVisible="{Binding EstActif}">
+                                        CommandParameter="{Binding}">
+                                  <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                      <Binding Path="EstActif" />
+                                      <Binding Path="((vm:ElevesListeViewModel)DataContext).PeutChangerStatut" ElementName="ListeEleves" />
+                                    </MultiBinding>
+                                  </Button.IsVisible>
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
                                     <TextBlock Text="Archiver" />
@@ -635,7 +642,7 @@
                 </StackPanel>
               </Button>
               <!-- Générer les cartes : la carte de l'élève coché, ou les cartes de la sélection en un fichier (RAPPORT.md §127.6-C, lot 3). -->
-              <Button Classes="sm" Command="{Binding GenererCarteCommand}" ToolTip.Tip="{Binding TexteInfoBulleCarte}">
+              <Button Classes="sm" Command="{Binding GenererCarteCommand}" ToolTip.Tip="{Binding TexteInfoBulleCarte}" IsVisible="{Binding PeutEmettreCarte}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Générer les cartes" />

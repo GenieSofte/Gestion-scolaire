@@ -11,7 +11,10 @@ namespace GenieSoft.Application.Tests.Utilisateurs;
 public class CreerUtilisateurHandlerTests
 {
     private static readonly Guid RoleId = Guid.NewGuid();
-    private static readonly Role RoleEnseignant = new("ENSEIGNANT", "Enseignant", true, null);
+    private static readonly Role RoleEnseignant = new("SECRETARIAT", "Secrétariat", true, null);
+    private static readonly Guid IdRoleEnseignantReel = Guid.NewGuid();
+    private static readonly Role RoleEnseignantReel = new("ENSEIGNANT", "Enseignant", true, null);
+    private static readonly Mock<IEnseignantRepository> Enseignants = new();
 
     private static CreerUtilisateurHandler CreerHandler(
         Mock<IUtilisateurRepository> utilisateurs, Mock<IRoleRepository>? roles = null, Mock<IUtilisateurRoleRepository>? utilisateurRoles = null,
@@ -20,6 +23,7 @@ public class CreerUtilisateurHandlerTests
     {
         roles ??= new Mock<IRoleRepository>();
         roles.Setup(r => r.ObtenirParIdAsync(RoleId, It.IsAny<CancellationToken>())).ReturnsAsync(RoleEnseignant);
+        roles.Setup(r => r.ObtenirParIdAsync(IdRoleEnseignantReel, It.IsAny<CancellationToken>())).ReturnsAsync(RoleEnseignantReel);
         utilisateurRoles ??= new Mock<IUtilisateurRoleRepository>();
         hasher ??= new Mock<IPasswordHasher>();
         hasher.Setup(h => h.Hacher(It.IsAny<string>())).Returns("hash-fictif");
@@ -28,7 +32,7 @@ public class CreerUtilisateurHandlerTests
         journalAudit ??= new Mock<IJournalAuditRepository>();
         uow ??= new Mock<IUnitOfWork>();
 
-        return new CreerUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, hasher.Object, generateur.Object, journalAudit.Object, uow.Object);
+        return new CreerUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, hasher.Object, generateur.Object, journalAudit.Object, uow.Object, Enseignants.Object);
     }
 
     [Fact]
@@ -144,5 +148,45 @@ public class CreerUtilisateurHandlerTests
             CancellationToken.None));
 
         utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Never);
+    }
+
+    // ----- Compte Enseignant lié à sa fiche (RAPPORT.md §143) -----
+
+    [Fact]
+    public async Task Un_compte_Enseignant_sans_fiche_est_refuse()
+    {
+        var utilisateurs = new Mock<IUtilisateurRepository>();
+        var handler = CreerHandler(utilisateurs);
+
+        var ex = await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(
+            new CreerUtilisateurCommand(Guid.NewGuid(), "a.garba", "Amadou Garba", IdRoleEnseignantReel, null, null), CancellationToken.None));
+
+        Assert.StartsWith("Choisissez l'enseignant", ex.Message);
+        utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Un_compte_Enseignant_est_lie_a_sa_fiche_et_une_fiche_n_a_qu_un_compte()
+    {
+        var etablissementId = Guid.NewGuid();
+        var enseignant = new Enseignant(etablissementId, "Amadou", "Garba", Guid.NewGuid());
+        Enseignants.Setup(r => r.ObtenirParIdAsync(enseignant.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(enseignant);
+        var handler = CreerHandler(new Mock<IUtilisateurRepository>());
+
+        var resultat = await handler.Handle(new CreerUtilisateurCommand(
+            etablissementId, "a.garba", "Amadou Garba", IdRoleEnseignantReel, null, null, EnseignantId: enseignant.Id), CancellationToken.None);
+        Assert.Equal(resultat.Id, enseignant.UtilisateurId);
+
+        await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(new CreerUtilisateurCommand(
+            etablissementId, "a.garba2", "Amadou Garba", IdRoleEnseignantReel, null, null, EnseignantId: enseignant.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Une_fiche_enseignant_ne_peut_etre_liee_qu_a_un_compte_Enseignant()
+    {
+        var handler = CreerHandler(new Mock<IUtilisateurRepository>());
+
+        await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(new CreerUtilisateurCommand(
+            Guid.NewGuid(), "s.issa", "Safi Issa", RoleId, null, null, EnseignantId: Guid.NewGuid()), CancellationToken.None));
     }
 }

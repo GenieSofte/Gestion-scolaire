@@ -131,7 +131,13 @@ public sealed record BlocsDocumentBulletin(
     public IReadOnlyList<CaseACocher> ConduiteComplete => [.. ConduiteGauche, .. ConduiteDroite];
 }
 
-public sealed record SignaturesDocumentBulletin(string AppreciationChef, string Fonction, string Nom);
+public sealed record SignaturesDocumentBulletin(string AppreciationChef, string Fonction, string Nom, string? Signature = null, string? Cachet = null)
+{
+    /// <summary>Signature et cachet numériques posés sur la page (RAPPORT.md §149) ; sinon, les zones restent à signer et tamponner à la main.</summary>
+    public bool ASignature => Signature is not null;
+
+    public bool ACachet => Cachet is not null;
+}
 
 public sealed record PiedDocumentBulletin(string FaitA, string Version, string Page);
 

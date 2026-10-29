@@ -63,6 +63,13 @@ public static class CodesPermission
     public const string GrilleTarifaireConsulter = "grille_tarifaire.consulter";
     public const string PaiementConsulter = "paiement.consulter";
     public const string DepenseConsulter = "depense.consulter";
+    public const string EcheancierConsulter = "echeancier.consulter";
+    public const string NoteConsulter = "note.consulter";
+    public const string CreneauEdtConsulter = "creneau_edt.consulter";
+    public const string AffectationEnseignantConsulter = "affectation_enseignant.consulter";
+    public const string PresenceConsulter = "presence.consulter";
+    public const string TuteurConsulter = "tuteur.consulter";
+    public const string DocumentEleveConsulter = "document_eleve.consulter";
 
     // Fiche Élève (RAPPORT.md §106) : mêmes codes que les [RequierPermission] d'ElevesController, TuteursController, ElevesTuteursController,
     // PaiementsController, EcheanciersController et PresencesController. La CONSULTATION de la fiche (identité, notes, présences, finances,
@@ -78,6 +85,8 @@ public static class CodesPermission
     public const string PresenceCreer = "presence.creer";
     public const string PresenceModifier = "presence.modifier";
     public const string PresenceJustifier = "presence.justifier";
+    /// <summary>Créer un compte de connexion (dont l'accès d'un enseignant, RAPPORT.md §143).</summary>
+    public const string UtilisateurCreer = "utilisateur.creer";
     /// <summary>Justifier une absence après le délai des règles académiques (RAPPORT.md §138) : direction seulement.</summary>
     public const string PresenceJustifierHorsDelai = "presence.justifier_hors_delai";
 

@@ -16,7 +16,7 @@ namespace GenieSoft.Domain.Entities;
 public sealed class VisuelOfficiel : EntiteEtablissement
 {
     /// <summary>Plus grand côté de l'image, en pixels.</summary>
-    public const int DimensionMax = 600;
+    public const int DimensionMax = 1200;
 
     /// <summary>Poids maximal de l'image réencodée : 1 Mo.</summary>
     public const int TailleMaxOctets = 1_000_000;

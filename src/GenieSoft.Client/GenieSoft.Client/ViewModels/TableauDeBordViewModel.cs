@@ -46,6 +46,11 @@ namespace GenieSoft.Client.ViewModels;
 /// </summary>
 public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Blocs selon les droits (RAPPORT.md §148) : le Comptable ne voit que l'argent et les effectifs, jamais l'appel ni les bulletins.
+    public bool VoitPresences { get; } = GardeDroits.Autorise(CodesPermission.PresenceConsulter);
+    public bool VoitBulletins { get; } = GardeDroits.AutoriseUnDe("bulletin.consulter", CodesPermission.NoteConsulter);
+    public bool VoitFinances { get; } = GardeDroits.AutoriseUnDe(CodesPermission.PaiementConsulter, CodesPermission.EcheancierConsulter);
+
     private readonly IEleveRepository _serviceEleves;
     private readonly ISyntheseFinanciereRepository _serviceSynthesesFinancieres;
     private readonly IPresenceRepository _servicePresences;
@@ -229,7 +234,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
 
             await ChargerSynthesesFinancieresAsync();
             await ChargerInscriptionsAsync();
-            await ChargerPresencesAsync();
+            if (VoitPresences) await ChargerPresencesAsync();
             await ChargerBulletinsAsync(eleves);
             await ChargerActiviteRecenteAsync();
         }

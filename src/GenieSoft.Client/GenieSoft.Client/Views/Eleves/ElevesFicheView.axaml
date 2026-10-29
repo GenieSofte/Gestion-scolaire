@@ -248,7 +248,7 @@
                   </Border>
 
                   <!-- Tuteurs et contacts -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitTuteurs}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
                         <TextBlock Grid.Column="0" Classes="card-title" Text="Tuteurs et contacts" VerticalAlignment="Center" />
@@ -414,7 +414,7 @@
                   </Border>
 
                   <!-- Situation financière (résumé) -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitFinances}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <TextBlock Classes="card-title" Text="Situation financière" />
                       <views:SectionEtatView DataContext="{Binding Finances}" />
@@ -458,7 +458,7 @@
                   </Border>
 
                   <!-- Pièces (résumé) -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitDocuments}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <TextBlock Classes="card-title" Text="Pièces du dossier" />
                       <views:SectionEtatView DataContext="{Binding Documents}" />
@@ -477,7 +477,7 @@
             </TabItem>
 
             <!-- Onglet : Notes -->
-            <TabItem Header="Notes">
+            <TabItem Header="Notes" IsVisible="{Binding VoitNotes}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
@@ -572,7 +572,7 @@
             </TabItem>
 
             <!-- Onglet : Présences -->
-            <TabItem Header="Présences">
+            <TabItem Header="Présences" IsVisible="{Binding VoitPresences}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <TextBlock Classes="card-title" Text="Assiduité" />
@@ -634,7 +634,7 @@
             </TabItem>
 
             <!-- Onglet : Finances -->
-            <TabItem Header="Finances">
+            <TabItem Header="Finances" IsVisible="{Binding VoitFinances}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
@@ -726,7 +726,7 @@
             </TabItem>
 
             <!-- Onglet : Documents -->
-            <TabItem Header="Documents">
+            <TabItem Header="Documents" IsVisible="{Binding VoitDocuments}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <TextBlock Classes="card-title" Text="Pièces du dossier" />

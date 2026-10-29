@@ -261,7 +261,8 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                 bulletin.Version,
                 bulletin.Synthese?.CommentaireDirection,
                 bulletin.Synthese?.Decision,
-                DateTime.Today));
+                DateTime.Today,
+                await VisuelsDocuments.ChargerAsync(tacheEtablissement.Result.SignatureNumeriqueCarte, CancellationToken.None)));
 
             AvertissementEcart = MessageEcart(bulletin.Synthese?.MoyenneGenerale, calcul.MoyenneGenerale);
 

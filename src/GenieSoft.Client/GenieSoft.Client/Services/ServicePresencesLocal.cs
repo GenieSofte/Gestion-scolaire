@@ -22,6 +22,8 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPresenceRepository(contexte);
         var presences = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+            presences = presences.Where(p => perimetre.PeutVoirClasse(p.ClasseId)).ToList();
 
         return presences.Select(p => new PresenceApiDto(
             p.Id, p.EleveId, p.ClasseId, p.Date, (StatutPresenceApi)p.Statut, p.MotifAbsenceId,
@@ -33,6 +35,7 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         GardeDroits.Exiger(CodesPermission.PresenceCreer, GardeDroits.MessageRefus("faire l'appel"));
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        await PerimetreSession.ExigerClasseAsync(contexte, requete.ClasseId, ct);
         var repository = new LocalPresenceRepository(contexte);
         var presence = new Presence(
             ConfigurationClient.Actuelle.EtablissementId,
@@ -107,6 +110,14 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         var repository = new LocalPresenceRepository(contexte);
         var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Présence introuvable.");
+
+        // Un enseignant corrige son appel jusqu'au soir même ; ensuite, c'est la vie scolaire (RAPPORT.md §146).
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+        {
+            if (!perimetre.PeutVoirClasse(presence.ClasseId)) throw new DomainException(PerimetreEnseignant.MessageHorsPerimetre);
+            if (presence.Date.Date != DateTime.Today)
+                throw new DomainException("L'appel d'un jour passé ne peut plus être corrigé par l'enseignant. Adressez-vous à la vie scolaire.");
+        }
 
         var ancienStatut = presence.Statut;
         var ancienMotifAbsenceId = presence.MotifAbsenceId;

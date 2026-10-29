@@ -11847,3 +11847,180 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
 - **Non vérifié** :
   - les tests de l'API (Docker) ;
   - un essai à l'écran du matricule automatique avec deux postes réels.
+
+## 141. Idempotence : plage de matricules et script de démonstration (2026-10-28, non commité)
+
+### 141.1 Plage de matricules (fait)
+- **Défaut** : si la réponse de `POST /api/matricules/plages` se perdait, le poste redemandait une plage et le serveur en réservait 50 autres. Il n'y avait pas de doublon, mais des numéros gaspillés.
+- **Correctif** :
+  - le poste donne un identifiant à chaque demande (`DemandeId`) et l'enregistre dans `parametre_local` avant l'envoi ;
+  - il renvoie la même demande tant qu'il n'a pas reçu de réponse, puis l'oublie dans la même transaction que l'ajout de la plage ;
+  - à la même demande, le serveur renvoie la même plage. Une demande reprise par un autre poste ou pour un autre compteur est refusée ;
+  - index unique `(etablissement_id, demande_id)`.
+- **Migration** : `IdempotencePlageMatricule`, serveur seulement. Les plages existantes reçoivent un identifiant avant la création de l'index. Elle est appliquée à la base de développement.
+- **Tests** : Application 8 / 8 sur les matricules (+2) ; poste 25 / 25.
+
+### 141.2 Script `seed-demo-complet.sh` (vérifié, déjà rejouable)
+- **Essai** : deux passages successifs sur une école d'essai, « ESSAI idempotence » (`0e040959-…`, à ignorer), en volume rapide.
+- **Résultat** : le second passage ne crée **aucune donnée en double**.
+  - Les « 5 créés » sont des réglages réappliqués à l'identique (PUT identité et paramètres, licence des postes), comptés à tort comme des créations.
+- **Défauts du script vus pendant l'essai, à corriger (pas d'idempotence)** :
+  - **EDT** : 16 créneaux refusés au premier passage (« règle métier », HTTP 400) ;
+  - **bulletins** : la génération des synthèses de 3ème A échoue, car les coefficients de 3ème ne sont pas définis (9 échecs à chaque passage).
+- **`seed-demo-data.sh` (ancien script)** : il n'est pas rejouable. Il est conservé tel quel et remplacé par `seed-demo-complet.sh`.
+
+## 142. Audit — droits du rôle Enseignant (2026-10-28)
+
+**Statut : validé le 2026-10-28, mis en œuvre en §143 à §147.**
+
+### 142.1 Constats (vérifiés dans le code)
+- **E1, aucun lien entre un compte et un enseignant** : `Utilisateur` et `Enseignant` ne se référencent pas. Le poste ignore donc quel enseignant est connecté, et ne peut restreindre rien par classe.
+- **E2, menu** (`AppShell.MasquerElementsSansPermission`) : seuls Finances et Utilisateurs sont masqués. Un enseignant voit Enseignants, Stages, Matières, Examens, Documents, Statistiques, Paramètres, Anomalies, et l'emploi du temps de toute l'école.
+- **E3, aucun périmètre par classe** : élèves, classes, présences, notes et emploi du temps couvrent toute l'école.
+- **E4, permissions trop larges** dans `PermissionsEnseignant` :
+  - `presence.justifier` relève de la vie scolaire ;
+  - `candidat_examen.enregistrer_resultat` et `session_examen.consulter` relèvent du secrétariat ;
+  - `inscription.consulter` est trop large.
+- **E5, CRITIQUE : la synchronisation descendante n'est filtrée ni par rôle ni par table** (`TirerChangementsHandler`). Tout poste reçoit toutes les tables : utilisateurs (avec leurs mots de passe hachés), paiements, échéanciers, dépenses, tuteurs. Masquer un écran ne protège pas des données déjà présentes dans la base du poste.
+- **E6, push** : la permission est revérifiée par table (§125), mais pas le périmètre. Un enseignant peut pousser des notes ou des présences pour n'importe quelle classe.
+
+### 142.2 Recommandation
+- Voir la réponse du 2026-10-28 dans la conversation.
+- Lots proposés :
+  1. lien compte–enseignant et périmètre ;
+  2. menu et routes ;
+  3. filtrage des données par périmètre ;
+  4. revérification serveur et retrait des permissions en trop ;
+  5. synchronisation descendante filtrée par permission.
+
+## 143. Rôle Enseignant — lot 1 : lien compte–enseignant et périmètre (2026-10-28, non commité)
+- **Lien** : `Enseignant.UtilisateurId` (colonne `utilisateur_id`, index unique filtré), posé par `Enseignant.LierCompte`.
+  - Refusé si la fiche est déjà liée à un autre compte, ou si l'enseignant est inactif.
+  - Champ serveur-autoritatif à la synchronisation.
+  - Migrations `CompteEnseignant` sur le serveur et le poste ; le compteur des migrations du poste passe à 33.
+- **Création d'un accès** :
+  - `CreerUtilisateurCommand.EnseignantId` est obligatoire pour le rôle ENSEIGNANT et interdit pour tout autre rôle ;
+  - `AssignerRoleUtilisateur` refuse le rôle ENSEIGNANT à un compte sans fiche ;
+  - côté poste, le formulaire « Nouvel utilisateur » propose un champ Enseignant, et la fiche enseignant une action « Créer son accès à l'application ».
+- **Périmètre** (`Domain/Regles/PerimetreEnseignant`) :
+  - les couples (classe, matière) des affectations non archivées ;
+  - les classes de titulaire (`ProfesseurPrincipal`) ;
+  - un compte sans fiche a un périmètre vide, jamais l'école entière.
+- **Permissions retirées à l'enseignant**, par politique et non en supprimant des lignes (les Guid du seed dépendent de l'index) : `presence.justifier`, `candidat_examen.enregistrer_resultat`, `session_examen.consulter`, `document_enseignant.consulter` et `document_enseignant.creer`.
+- **Poste** :
+  - `SessionUtilisateur.EstEnseignant` ;
+  - `PerimetreSession` lit le périmètre dans la base locale ;
+  - le périmètre est recalculé après chaque synchronisation.
+
+## 144. Lot 2 : synchronisation descendante filtrée par permission (corrige E5)
+- `TirerChangementsHandler.PermissionsLectureParTable` couvre les finances, les tuteurs, les documents, les journaux, les sanctions, les stages et les examens. Une ligne n'est envoyée qu'avec la permission de lecture.
+- **`utilisateur`** : seule la propre ligne du compte est envoyée, sauf avec `utilisateur.consulter`.
+- Une ligne écartée fait quand même avancer le curseur.
+- **Limite** : une permission accordée plus tard ne renvoie pas les lignes déjà écartées.
+- **À faire en exploitation** : réinitialiser les postes d'enseignants qui ont déjà reçu des données sensibles avant ce lot.
+
+## 145. Lot 3 : menu et routes
+- `AccesEcransEnseignant` utilise une liste blanche : un écran ajouté plus tard est fermé par défaut.
+- **Menu** : tableau de bord, élèves, classes, emploi du temps, notes et présences.
+- **Routes autorisées** : celles du menu, plus les fiches élève et classe, le bulletin et les écrans de session.
+- **Garde dans `MainViewModel.NaviguerAsync`** : elle couvre le menu, les liens entre écrans et la recherche.
+- **Tableau de bord et emploi du temps** : un enseignant est redirigé vers les siens, avec sa propre fiche posée comme contexte, même après la connexion ou l'acceptation des conditions.
+
+## 146. Lot 4 : données filtrées par périmètre (poste)
+- **Classes, inscriptions et présences** : celles des classes du périmètre.
+- **Élèves** : ceux inscrits dans ces classes. Ouvrir la fiche d'un autre élève est refusé avec un message clair.
+- **Emploi du temps** : ses propres créneaux.
+- **Évaluations et notes** : ses couples (classe, matière).
+- **Bulletins** : les classes dont il est titulaire.
+- **Écritures** : la création ou la modification d'une présence, d'une évaluation ou d'une note (y compris la saisie en lot) hors périmètre est refusée avec un message unique.
+- **Correction d'un appel** : possible jusqu'au soir même ; ensuite, c'est la vie scolaire.
+- **Fiche élève** : les finances et les pièces du dossier sont masquées et ne sont pas chargées sans `paiement.consulter` ou `document_eleve.consulter`.
+- **Actions de création, de modification, d'archivage et d'import** : déjà masquées par les permissions.
+
+## 147. Lot 5 : revérification serveur au push (corrige E6)
+- **`PousserChangementsHandler`** :
+  - pour un compte Enseignant, une note, une évaluation ou une présence poussée est revérifiée contre les affectations lues sur le serveur ;
+  - le contrôle a lieu avant et après la fusion, si bien qu'on ne déplace pas une ligne vers sa classe ;
+  - en cas de refus, le changement est rejeté avec le message du périmètre.
+- **Tests** :
+  - `PerimetreEnseignantTests` (6) ;
+  - push dans et hors périmètre ;
+  - domaine 1 222/1 222, application 736/736.
+- **Non couvert** : un titulaire n'a pas accès aux contacts des parents (pas de `tuteur.consulter`). C'est à décider avec la direction.
+
+## 148. Rôle Comptable / Finances : accès par permission (2026-10-29, non commité)
+
+### 148.1 Audit
+- **C1, menu** : seuls Finances et Utilisateurs étaient masqués selon les droits.
+- **C2, routes** : aucune garde par écran, sauf pour l'enseignant (§145).
+- **C3, synchronisation descendante** : notes, évaluations, bulletins, présences et emploi du temps descendaient sur tout poste, dont celui du comptable.
+- **C4** : la création d'un élève ou d'un enseignant n'était pas gardée sur le poste.
+- **C5** : les boutons Nouveau, Importer, Modifier, Archiver, Dupliquer et Cartes s'affichaient sans le droit.
+- **C6, fiches** : notes, présences, documents, emploi du temps et classes étaient visibles par tous les rôles.
+- **C7** : le comptable n'avait ni `enseignant.consulter` ni `tuteur.consulter`.
+
+### 148.2 Décision
+- **Validée par l'utilisateur.** Elle **remplace** la règle « consultation de la fiche ouverte à tous les rôles » : chaque section exige désormais sa permission de consultation.
+- **Accès complet** : tableau de bord, statistiques et finances.
+- **Paramètres** : inchangés.
+- **Élèves, enseignants et classes** : consultation seule.
+- **Fiche élève** : identité, scolarité, tuteurs et finances.
+- **Masqué** : emploi du temps, notes et bulletins, présences, examens, matières, stages et documents.
+
+### 148.3 Fait
+- **Lot 1, `AccesEcrans`** :
+  - permission par écran, pour tous les rôles, rôles personnalisés compris ;
+  - un écran non déclaré est fermé ;
+  - utilisée par le menu (`AppShell`) et par toute navigation (`MainViewModel.NaviguerAsync`), avec un message clair en cas de refus ;
+  - l'enseignant garde sa liste blanche, plus stricte (§145).
+- **Lot 2, `TirerChangementsHandler`** : evaluation, note, journalauditnotes, syntheseperiodeeleve, bulletin, lignebulletin, synthesebulletin, appreciationmatiere, decisionconseilclasse, presence, historiquepresence, autorisationsortie, alerteabsence, incidentdisciplinaire et creneauedt ne descendent qu'avec leur permission de lecture.
+- **Lot 3** :
+  - garde de `eleve.creer` et `enseignant.creer` dans les services du poste ;
+  - boutons des listes Élèves, Enseignants et Classes affichés selon les droits.
+- **Lot 4** :
+  - **fiche élève** : `VoitNotes`, `VoitPresences`, `VoitTuteurs`, `VoitFinances` et `VoitDocuments` ;
+  - **fiche enseignant** : emploi du temps, classes, tableau de bord et documents selon les droits ;
+  - **fiche classe** : appel du jour et emploi du temps selon les droits ;
+  - **tableau de bord** : les blocs présences, bulletins et finances, ainsi que « Nouvel élève », suivent les droits.
+- **Droits du comptable** : `enseignant.consulter`, `tuteur.consulter` et `eleve_tuteur.consulter`.
+  - Ils sont déclarés dans une tranche à part (30500) : ajoutés à `PermissionsComptable`, ils auraient décalé les attributions du socle.
+  - Migrations `DroitsComptable` côté serveur et poste (insertion seule). Le compteur des migrations du poste passe à 34.
+
+### 148.4 Tests
+- `AccesEcransTests` (22).
+- Test du comptable dans `TirerChangementsHandlerTests`.
+- Fiche élève adaptée : la fabrique de test accorde par défaut les permissions de consultation.
+
+### 148.5 Points ouverts
+- **Postes comptables existants** : à réinitialiser pour effacer les notes et présences reçues avant ce lot.
+- **Secrétariat** : sans `enseignant.consulter`, il perd l'écran Enseignants. C'est cohérent avec ses droits, mais à confirmer avec la direction.
+- **Statistiques** : l'écran reste ouvert, mais ses blocs scolaires seront vides pour le comptable, faute de données sur le poste.
+
+## 149. Signature et cachet : retrait du fond fiabilisé et documents signés (2026-10-29)
+
+### 149.1 Constat
+- Le retrait du fond existait déjà (§127.5, lot 4), mais avec des seuils fixes (215 et 140). Une photo de téléphone gardait un voile gris, un stylo bleu clair ou un cachet pâle sortaient délavés, et les poussières restaient.
+- L'aperçu se faisait sur fond blanc : impossible de juger la transparence.
+- La taille était limitée à 600 px, et la signature n'apparaissait que sur la carte.
+
+### 149.2 Fait
+- **Lot 1, `TraitementVisuelOfficiel`** (toujours hors ligne, sur le poste) :
+  - l'image est posée sur du blanc, ce qui fait repasser un PNG déjà transparent par le même chemin ;
+  - la teinte du papier est estimée par blocs, puis lissée : ombres et papier gris redeviennent blancs ;
+  - un pixel compte comme encre s'il est foncé ou nettement coloré, avec un seuil d'Otsu calculé pour chaque image et une transition douce ;
+  - la couleur de l'encre est dé-mélangée du papier sur les bords du trait, sans halo clair ;
+  - les poussières et les bandes de bord de feuille sont retirées ;
+  - l'image de travail est ramenée à 2 400 px au plus ;
+  - la sortie passe à 1 200 px au plus (`VisuelOfficiel.DimensionMax`, vérifiée aussi par le serveur).
+- **Lot 2, contrôle de qualité**, avec un message propre à chaque cas : papier ligné, photo trop sombre ou fond non uni, trait trop petit, trait qui touche le bord.
+- **Lot 3, aperçu « Avant / Après »** pendant la confirmation :
+  - l'image d'origine, réduite, n'est que montrée et jamais enregistrée ;
+  - le résultat s'affiche sur un damier ;
+  - les deux aperçus s'empilent sur un écran étroit.
+- **Lot 3, « Nettoyer à nouveau »** : ce bouton repasse une image déjà enregistrée dans le nouveau traitement.
+- **Lot 4, documents** : le certificat et les deux modèles de bulletin portent la signature et le cachet quand « Signature et cachet numériques » est choisi (`VisuelsDocuments`, tolérant aux erreurs). Sinon, les zones restent à signer et tamponner à la main.
+
+### 149.3 Tests
+- `TraitementVisuelOfficielTests` (16), dont les cas réels : ombre et papier gris, bleu clair, cachet violet pâle, poussières, PNG déjà transparent, papier ligné, cachet coupé, photo sombre.
+- Aperçu « Avant / Après ».
+- Certificat signé seulement si l'école l'a choisi.

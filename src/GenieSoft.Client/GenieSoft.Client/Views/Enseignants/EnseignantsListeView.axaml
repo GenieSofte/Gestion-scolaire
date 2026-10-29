@@ -351,6 +351,7 @@
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
+                                        IsVisible="{Binding ((vm:EnseignantsListeViewModel)DataContext).VoitEmploiDuTemps, ElementName=ListeEnseignants}"
                                         Command="{Binding ((vm:EnseignantsListeViewModel)DataContext).VoirEmploiDuTempsCommand, ElementName=ListeEnseignants}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

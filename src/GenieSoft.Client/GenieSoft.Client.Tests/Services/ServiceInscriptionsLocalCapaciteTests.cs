@@ -132,7 +132,7 @@ public class ServiceInscriptionsLocalCapaciteTests : IDisposable
     [Fact]
     public async Task Un_matricule_deja_attribue_est_refuse_par_le_service_des_eleves_casse_et_espaces_ignores()
     {
-        var poste = await PreparerAsync(null, CodesPermission.InscriptionCreer);
+        var poste = await PreparerAsync(null, CodesPermission.InscriptionCreer, CodesPermission.EleveCreer);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().CreerEleveAsync(
             new CreerEleveApiRequest(" csb-0001 ", "Zara", "Moumouni", new DateTime(2014, 1, 1), poste.StatutId, null, null, null, null, null), Ct));

@@ -36,7 +36,7 @@ public class AttribuerPlageMatriculeHandlerTests
     {
         var (handler, etablissement, plages, uow) = Creer(depart: 1250);
 
-        var plage = await handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale), CancellationToken.None);
+        var plage = await handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal((1250L, 1250L + ReglesMatricule.TaillePlage - 1), (plage.Debut, plage.Fin));
         Assert.True(etablissement.MatriculeAutomatiqueVerrouille);
@@ -49,7 +49,7 @@ public class AttribuerPlageMatriculeHandlerTests
     {
         var (handler, etablissement, _, _) = Creer(dernier: 100);
 
-        var plage = await handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale), CancellationToken.None);
+        var plage = await handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal(101, plage.Debut);
     }
@@ -60,7 +60,7 @@ public class AttribuerPlageMatriculeHandlerTests
         var (handler, etablissement, plages, _) = Creer(automatique: false);
 
         await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale), CancellationToken.None));
+            handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale, Guid.NewGuid()), CancellationToken.None));
         plages.Verify(p => p.Ajouter(It.IsAny<PlageMatricule>()), Times.Never);
     }
 
@@ -73,6 +73,35 @@ public class AttribuerPlageMatriculeHandlerTests
         var (handler, etablissement, _, _) = Creer(remise: remise);
 
         await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), cle), CancellationToken.None));
+            handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), cle, Guid.NewGuid()), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task La_meme_demande_renvoyee_recoit_la_meme_plage_sans_en_reserver_une_autre()
+    {
+        // RAPPORT.md §141 : la réponse s'est perdue, le poste renvoie la même demande.
+        var (handler, etablissement, plages, uow) = Creer();
+        var appareil = Guid.NewGuid();
+        var demande = Guid.NewGuid();
+        plages.Setup(p => p.ObtenirParDemandeAsync(etablissement.Id, demande, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PlageMatricule(etablissement.Id, appareil, ReglesMatricule.CleGlobale, 51, 100, Maintenant, demande));
+
+        var plage = await handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, appareil, ReglesMatricule.CleGlobale, demande), CancellationToken.None);
+
+        Assert.Equal((51L, 100L), (plage.Debut, plage.Fin));
+        plages.Verify(p => p.Ajouter(It.IsAny<PlageMatricule>()), Times.Never);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Une_demande_reprise_par_un_autre_poste_est_refusee()
+    {
+        var (handler, etablissement, plages, _) = Creer();
+        var demande = Guid.NewGuid();
+        plages.Setup(p => p.ObtenirParDemandeAsync(etablissement.Id, demande, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PlageMatricule(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale, 1, 50, Maintenant, demande));
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            handler.Handle(new AttribuerPlageMatriculeCommand(etablissement.Id, Guid.NewGuid(), ReglesMatricule.CleGlobale, demande), CancellationToken.None));
     }
 }

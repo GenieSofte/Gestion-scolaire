@@ -67,6 +67,12 @@ public enum FiltreStatutClasse { Tous, Actives, Archivees }
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Actions affichées selon les droits (RAPPORT.md §148).
+    public bool PeutCreer { get; } = GardeDroits.Autorise(CodesPermission.ClasseCreer);
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.ClasseModifier);
+    public bool PeutArchiver { get; } = GardeDroits.Autorise(CodesPermission.ClasseArchiver);
+    public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
+
     private readonly IClasseRepository _serviceClasses;
     private readonly IAffectationEnseignantRepository _serviceAffectations;
     private readonly IInscriptionRepository _serviceInscriptions;

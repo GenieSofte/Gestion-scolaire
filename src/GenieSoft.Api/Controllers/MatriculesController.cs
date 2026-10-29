@@ -26,8 +26,9 @@ public sealed class MatriculesController : ControllerBase
     [HttpPost("plages")]
     [RequierPermission("synchronisation.pousser")]
     public async Task<ActionResult<PlageMatriculeDto>> AttribuerPlage(AttribuerPlageMatriculeRequeteApi requete, CancellationToken ct) =>
-        Ok(await _mediateur.Send(new AttribuerPlageMatriculeCommand(_utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Cle), ct));
+        Ok(await _mediateur.Send(new AttribuerPlageMatriculeCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Cle, requete.DemandeId), ct));
 }
 
 /// <summary>Corps de la demande d'une plage de matricules.</summary>
-public sealed record AttribuerPlageMatriculeRequeteApi(Guid AppareilId, string Cle);
+public sealed record AttribuerPlageMatriculeRequeteApi(Guid AppareilId, string Cle, Guid DemandeId);

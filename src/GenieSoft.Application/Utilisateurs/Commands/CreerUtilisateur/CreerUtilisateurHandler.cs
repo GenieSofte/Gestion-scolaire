@@ -2,7 +2,9 @@ using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
@@ -16,12 +18,14 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
     private readonly IGenerateurMotDePasse _generateurMotDePasse;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IEnseignantRepository _enseignants;
 
     public CreerUtilisateurHandler(
         IUtilisateurRepository utilisateurs, IRoleRepository roles, IUtilisateurRoleRepository utilisateurRoles,
         IPasswordHasher hasher, IGenerateurMotDePasse generateurMotDePasse,
-        IJournalAuditRepository journalAudit, IUnitOfWork uow)
+        IJournalAuditRepository journalAudit, IUnitOfWork uow, IEnseignantRepository enseignants)
     {
+        _enseignants = enseignants;
         _utilisateurs = utilisateurs;
         _roles = roles;
         _utilisateurRoles = utilisateurRoles;
@@ -41,6 +45,20 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
         if (role is null || (!role.Systeme && role.EtablissementId != request.EtablissementId))
             throw new RessourceReferenceeIntrouvableException("rôle");
 
+        // Un compte Enseignant est toujours lié à une fiche existante (RAPPORT.md §143) : sans elle, il ne saurait pas quelles classes voir.
+        Enseignant? enseignant = null;
+        if (role.Code == PerimetreEnseignant.CodeRole)
+        {
+            if (request.EnseignantId is not { } enseignantId || enseignantId == Guid.Empty)
+                throw new DomainException("Choisissez l'enseignant à qui appartient ce compte : un compte Enseignant est toujours lié à sa fiche.");
+            enseignant = await _enseignants.ObtenirParIdAsync(enseignantId, request.EtablissementId, ct)
+                ?? throw new RessourceReferenceeIntrouvableException("enseignant");
+        }
+        else if (request.EnseignantId is not null)
+        {
+            throw new DomainException("Seul un compte du rôle Enseignant peut être lié à une fiche enseignant.");
+        }
+
         var motDePasseTemporaire = _generateurMotDePasse.Generer();
         var utilisateur = new Utilisateur(
             request.EtablissementId,
@@ -51,6 +69,7 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
             request.Email,
             doitChangerMotDePasse: true);
 
+        enseignant?.LierCompte(utilisateur.Id, DateTime.UtcNow);
         _utilisateurs.Ajouter(utilisateur);
         _utilisateurRoles.Ajouter(new UtilisateurRole(request.EtablissementId, utilisateur.Id, request.RoleId, rolePrincipal: true, request.CreePar));
 

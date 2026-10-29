@@ -249,6 +249,12 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         // droits à PermissionsSecretariat décalerait l'index, donc l'identifiant, de toutes les lignes du socle qui le suivent.
         builder.HasData(ConstruireAttributions(
             RoleConfiguration.IdRoleSecretariat, [PermissionConfiguration.IdCarteScolaireEmettre, PermissionConfiguration.IdCarteScolaireRemplacer], 20500));
+
+        // Comptable (RAPPORT.md §148) : consultation des fiches enseignants et des tuteurs (relance d'un impayé). Tranche à part (30500),
+        // même raison que la carte scolaire ci-dessus.
+        builder.HasData(ConstruireAttributions(
+            RoleConfiguration.IdRoleComptable,
+            [PermissionConfiguration.IdEnseignantConsulter, PermissionConfiguration.IdTuteurConsulter, PermissionConfiguration.IdEleveTuteurConsulter], 30500));
     }
 
     /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>

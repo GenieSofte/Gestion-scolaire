@@ -49,14 +49,15 @@ public partial class ParametresSignatureView : UserControl
             using var memoire = new MemoryStream();
             await flux.CopyToAsync(memoire);
 
-            var resultat = TraitementVisuelOfficiel.Traiter(memoire.ToArray(), type);
+            var contenu = memoire.ToArray();
+            var resultat = TraitementVisuelOfficiel.Traiter(contenu, type);
             if (resultat.Png is null)
             {
                 viewModel.RejeterFichier(resultat.Erreur ?? "Cette image n'a pas pu être lue.");
                 return;
             }
 
-            viewModel.PreparerDepot(type, resultat.Png);
+            viewModel.PreparerDepot(type, resultat.Png, TraitementVisuelOfficiel.ApercuOriginal(contenu));
         }
         catch (Exception)
         {

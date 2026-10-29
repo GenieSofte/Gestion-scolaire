@@ -81,7 +81,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         await _uow.EnregistrerAsync(ct);
 
         var rolesUtilisateur = await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateur.Id, ct);
-        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, utilisateur.Id, ct);
+        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, _roles, utilisateur.Id, ct);
 
         var token = _jwt.GenererToken(utilisateur, codes);
 
@@ -93,6 +93,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         var roleNom = rolePrincipal is not null ? (await _roles.ObtenirParIdAsync(rolePrincipal.RoleId, ct))?.Nom : null;
 
         return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom,
-            utilisateur.ReinitialiseParSupportLe);
+            utilisateur.ReinitialiseParSupportLe,
+            await PermissionsUtilisateur.EstEnseignantAsync(_roles, rolesUtilisateur.Select(r => r.RoleId), ct));
     }
 }

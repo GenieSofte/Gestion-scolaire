@@ -155,7 +155,11 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         var rolesUtilisateur = await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateur.Id, ct);
         var roleIds = rolesUtilisateur.Select(r => r.RoleId).Distinct().ToList();
         var permissions = await _permissions.ObtenirParRolesAsync(roleIds, ct);
-        var codes = permissions.Select(p => p.Code).Distinct().ToList();
+        // Rôle Enseignant (RAPPORT.md §143) : mêmes permissions effectives que le jeton du serveur, et même périmètre.
+        var estEnseignant = false;
+        foreach (var roleId in roleIds)
+            if ((await _roles.ObtenirParIdAsync(roleId, ct))?.Code == GenieSoft.Domain.Regles.PerimetreEnseignant.CodeRole) estEnseignant = true;
+        var codes = GenieSoft.Domain.Regles.PerimetreEnseignant.PermissionsEffectives(permissions.Select(p => p.Code).Distinct(), estEnseignant);
 
         // Même motif que AuthentifierUtilisateurHandler (GenieSoft.Application) :
         // le rôle marqué RolePrincipal s'il y en a un, sinon le premier attribué.
@@ -163,6 +167,6 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         var roleNom = rolePrincipal is not null ? (await _roles.ObtenirParIdAsync(rolePrincipal.RoleId, ct))?.Nom : null;
 
         SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom,
-            utilisateur.ReinitialiseParSupportLe);
+            utilisateur.ReinitialiseParSupportLe, estEnseignant);
     }
 }

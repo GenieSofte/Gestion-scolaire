@@ -27,7 +27,7 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         return enseignants.Select(e => new EnseignantApiDto(
             e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif,
             e.CodeEnseignant, e.Sexe, e.Telephone, e.Qualification, e.Specialite,
-            e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, []))).ToList();
+            e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, []), e.UtilisateurId)).ToList();
     }
 
     public async Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)

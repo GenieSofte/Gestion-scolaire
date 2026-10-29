@@ -98,12 +98,41 @@ public sealed partial class ParametresSignatureViewModel : ViewModelBase
 
     public string EtatCachet => Etat(TypeVisuelOfficiel.Cachet);
 
-    /// <summary>Le code-behind a traité le fichier choisi : la carte d'exemple le montre, le mot de passe est demandé.</summary>
-    public void PreparerDepot(TypeVisuelOfficiel type, byte[] png)
+    /// <summary>Le code-behind a traité le fichier choisi : « Avant / Après » et la carte d'exemple le montrent, le mot de passe est demandé.
+    /// <paramref name="avant"/> (l'image choisie, réduite) n'est que montré, jamais enregistré.</summary>
+    public void PreparerDepot(TypeVisuelOfficiel type, byte[] png, byte[]? avant = null)
     {
         if (!PeutGerer) return;
         EffacerMessages();
+        ApercuAvant = VisuelsCarte.DataUri(avant);
+        ApercuApres = VisuelsCarte.DataUri(png);
         OuvrirConfirmation((type, png));
+    }
+
+    /// <summary>« Avant » : l'image choisie ; « Après » : le résultat sur un damier, qui montre la vraie transparence (RAPPORT.md §149).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherAvantApres))]
+    public partial string? ApercuAvant { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherAvantApres))]
+    public partial string? ApercuApres { get; set; }
+
+    public bool AfficherAvantApres => ApercuApres is not null;
+
+    /// <summary>Repasse une image déjà enregistrée dans le nettoyage actuel (images déposées avant le §149), sans la reprendre en photo.</summary>
+    [RelayCommand]
+    private void NettoyerANouveau(TypeVisuelOfficiel type)
+    {
+        if (!PeutGerer || Image(type)?.Png is not { } png) return;
+        var resultat = Utilitaires.TraitementVisuelOfficiel.Traiter(png, type);
+        if (resultat.Png is null)
+        {
+            RejeterFichier(resultat.Erreur ?? "Cette image n'a pas pu être nettoyée : choisissez une nouvelle photo.");
+            return;
+        }
+
+        PreparerDepot(type, resultat.Png, png);
     }
 
     /// <summary>Le fichier choisi a été refusé au traitement : sa raison, telle quelle.</summary>
@@ -146,7 +175,8 @@ public sealed partial class ParametresSignatureViewModel : ViewModelBase
 
     public string TexteAideConfirmation => _enAttente is { Png: null }
         ? "Les prochaines cartes auront la zone vide, à signer et tamponner à la main. Saisissez votre mot de passe pour confirmer."
-        : "Vérifiez l'aperçu ci-contre, puis saisissez votre mot de passe pour confirmer.";
+        : "Le fond a été retiré. Comparez « Avant » et « Après » (le damier montre ce qui est transparent) et l'aperçu sur la carte, "
+          + "puis saisissez votre mot de passe pour confirmer.";
 
     private bool PeutConfirmer() => EstConfirmationOuverte && MotDePasse.Length > 0 && !EstEnCours;
 
@@ -336,6 +366,8 @@ public sealed partial class ParametresSignatureViewModel : ViewModelBase
     private void FermerConfirmation()
     {
         _enAttente = null;
+        ApercuAvant = null;
+        ApercuApres = null;
         MotDePasse = string.Empty;
         MessageMotDePasse = null;
         EstConfirmationOuverte = false;

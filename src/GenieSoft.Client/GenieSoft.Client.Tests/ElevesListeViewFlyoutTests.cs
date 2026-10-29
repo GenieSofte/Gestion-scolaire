@@ -109,7 +109,7 @@ public class ElevesListeViewFlyoutTests
             // Task.FromResult est déjà terminée : await sur une tâche déjà
             // terminée continue de façon synchrone, donc Lignes est déjà
             // peuplé au retour du constructeur).
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Fix 7", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Fix 7", [CodesPermission.EleveChangerStatut]);
             var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             Assert.Single(vm.Lignes);
 

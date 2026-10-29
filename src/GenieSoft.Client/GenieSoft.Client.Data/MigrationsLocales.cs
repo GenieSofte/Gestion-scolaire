@@ -38,6 +38,7 @@ public static class MigrationsLocales
         (16, Etape16),
         (17, Etape17),
         (18, Etape18),
+        (19, Etape19),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -493,6 +494,14 @@ public static class MigrationsLocales
     {
         CreerTableSiAbsente(cx, scriptCreation, "Pays",
             RetirerColonnes("CouleursDrapeau", "DeviseNationale", "IntituleEtat", "LibelleDirectionRegionale", "Regions"));
+    }
+
+    /// <summary>Compte Enseignant (RAPPORT.md §143) : la migration CompteEnseignant ajoute "utilisateur_id" et son index à "enseignant".
+    /// Une base très ancienne peut ne pas avoir cette table : elle est créée ici SANS cette colonne ni son index, que la migration pose
+    /// ensuite une seule fois, comme Etape17.</summary>
+    private static void Etape19(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "enseignant", RetirerColonnes("utilisateur_id"), indexesAIgnorer: ["IX_enseignant_utilisateur_id"]);
     }
 
     /// <summary>Retire du CREATE TABLE généré depuis le modèle courant les colonnes qu'une migration postérieure à InitialCreate

@@ -42,7 +42,8 @@ public sealed class SyncController : ControllerBase
     [RequierPermission("synchronisation.tirer")]
     public async Task<ActionResult<TirerChangementsReponseDto>> Tirer([FromQuery] long curseur, CancellationToken ct)
     {
-        var resultat = await _mediateur.Send(new TirerChangementsQuery(_utilisateurCourant.EtablissementId!.Value, curseur), ct);
+        var resultat = await _mediateur.Send(new TirerChangementsQuery(
+            _utilisateurCourant.EtablissementId!.Value, curseur, _utilisateurCourant.Permissions, _utilisateurCourant.UtilisateurId), ct);
         return Ok(resultat);
     }
 }

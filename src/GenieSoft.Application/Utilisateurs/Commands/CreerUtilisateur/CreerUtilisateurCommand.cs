@@ -11,8 +11,11 @@ namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 /// <summary>RoleId ajouté le 2026-10-07 (audit RBAC, RAPPORT.md) : jusqu'ici aucun utilisateur créé
 /// via cet écran ne recevait de rôle, donc aucune permission — un compte fonctionnel en apparence
 /// (connexion possible) mais inutilisable (chaque action protégée refusée). Obligatoire désormais.</summary>
+/// <summary><c>EnseignantId</c> (RAPPORT.md §143) : obligatoire pour le rôle Enseignant, interdit pour les autres ; le compte est lié à
+/// cette fiche, un pour un.</summary>
 public sealed record CreerUtilisateurCommand(
-    Guid EtablissementId, string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email, Guid? CreePar = null)
+    Guid EtablissementId, string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email, Guid? CreePar = null,
+    Guid? EnseignantId = null)
     : IRequest<CreerUtilisateurResult>;
 
 /// <param name="Id">Identifiant de l'utilisateur créé.</param>

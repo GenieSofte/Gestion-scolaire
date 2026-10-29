@@ -27,7 +27,7 @@ public class AssignerRoleUtilisateurHandlerTests
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(new DateTime(2026, 10, 24, 10, 0, 0, DateTimeKind.Utc));
-        var handler = new AssignerRoleUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, horloge.Object, uow.Object);
+        var handler = new AssignerRoleUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, horloge.Object, uow.Object, new Mock<IEnseignantRepository>().Object);
 
         return (handler, utilisateurRoles, uow);
     }

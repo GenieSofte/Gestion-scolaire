@@ -24,6 +24,13 @@ public sealed class ServiceNotesLocal : INoteRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalNoteRepository(contexte);
         var notes = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+        {
+            var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+            var miennes = (await contexte.Evaluations.AsNoTracking().Where(e => e.EtablissementId == etablissementId).ToListAsync(ct))
+                .Where(e => perimetre.PeutNoter(e.ClasseId, e.MatiereId)).Select(e => e.Id).ToHashSet();
+            notes = notes.Where(n => miennes.Contains(n.EvaluationId)).ToList();
+        }
 
         return notes.Select(n => new NoteApiDto(n.Id, n.EvaluationId, n.EleveId, n.Valeur, n.Absent, n.Neutralisee, n.MotifNeutralisation)).ToList();
     }
@@ -39,6 +46,7 @@ public sealed class ServiceNotesLocal : INoteRepository
         var evaluation = await contexte.Evaluations.SingleOrDefaultAsync(e => e.Id == requete.EvaluationId && e.EtablissementId == etablissementId, ct)
             ?? throw new DomainException("Évaluation introuvable.");
 
+        await PerimetreSession.ExigerCoursAsync(contexte, evaluation.ClasseId, evaluation.MatiereId, ct);
         ExigerEvaluationModifiable(evaluation);
         ReglesNote.Valider(requete.Valeur, requete.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 
@@ -63,6 +71,7 @@ public sealed class ServiceNotesLocal : INoteRepository
         var evaluation = await contexte.Evaluations.SingleOrDefaultAsync(e => e.Id == note.EvaluationId && e.EtablissementId == etablissementId, ct)
             ?? throw new DomainException("Évaluation introuvable.");
 
+        await PerimetreSession.ExigerCoursAsync(contexte, evaluation.ClasseId, evaluation.MatiereId, ct);
         ExigerEvaluationModifiable(evaluation);
         ReglesNote.Valider(requete.NouvelleValeur, requete.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 
@@ -93,6 +102,8 @@ public sealed class ServiceNotesLocal : INoteRepository
         {
             throw new DomainException("Évaluation introuvable.");
         }
+
+        foreach (var e in evaluations.Values) await PerimetreSession.ExigerCoursAsync(contexte, e.ClasseId, e.MatiereId, ct);
 
         var verrouillees = evaluations.Values.Select(e => ReglesNote.ErreurEvaluationModifiable(e.Statut, e.Nom, e.Annulee)).FirstOrDefault(m => m is not null);
         if (verrouillees is not null)

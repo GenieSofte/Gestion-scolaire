@@ -48,8 +48,10 @@ public static class SessionUtilisateur
     public static DateTime? ReinitialiseParSupportLe { get; private set; }
 
     public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false, string? roleAffiche = null,
-        DateTime? reinitialiseParSupportLe = null)
+        DateTime? reinitialiseParSupportLe = null, bool estEnseignant = false)
     {
+        EstEnseignant = estEnseignant;
+        Perimetre = null;
         ReinitialiseParSupportLe = reinitialiseParSupportLe;
         Jeton = jeton;
         UtilisateurId = utilisateurId;
@@ -68,9 +70,17 @@ public static class SessionUtilisateur
         ReinitialiseParSupportLe = null;
     }
 
+    /// <summary>Compte du rôle Enseignant (RAPPORT.md §143) : il ne voit que son périmètre (<see cref="PerimetreSession"/>).</summary>
+    public static bool EstEnseignant { get; private set; }
+
+    /// <summary>Périmètre calculé pour cette session, ou null s'il n'est pas encore calculé. Remis à zéro à chaque synchronisation.</summary>
+    internal static GenieSoft.Domain.Regles.PerimetreEnseignant? Perimetre { get; set; }
+
     /// <summary>Efface la session (déconnexion).</summary>
     public static void Fermer()
     {
+        EstEnseignant = false;
+        Perimetre = null;
         ReinitialiseParSupportLe = null;
         Jeton = null;
         UtilisateurId = null;

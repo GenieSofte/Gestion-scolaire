@@ -32,7 +32,7 @@
 
       <!-- Ce que portent les cartes. -->
       <StackPanel Spacing="{DynamicResource Space2}">
-        <TextBlock Classes="sm" FontWeight="SemiBold" Text="Sur les cartes" />
+        <TextBlock Classes="sm" FontWeight="SemiBold" Text="Sur les cartes, certificats et bulletins" />
         <RadioButton GroupName="ChoixSignature" Content="Signature et cachet numériques"
                      IsChecked="{Binding SignatureNumerique, Mode=OneWay}" IsEnabled="{Binding PeutGerer}"
                      Command="{Binding ChoisirNumeriqueCommand}" CommandParameter="{x:True}" />
@@ -53,6 +53,9 @@
             <WrapPanel ItemSpacing="8" IsVisible="{Binding PeutGerer}">
               <Button Classes="secondary sm" Content="Choisir une image…" Tag="{x:Static enums:TypeVisuelOfficiel.Signature}"
                       Click="SurClicChoisirImage" />
+              <Button Classes="ghost sm" Content="Nettoyer à nouveau" IsVisible="{Binding ASignature}"
+                      ToolTip.Tip="Repasse l'image enregistrée dans le nettoyage actuel, sans la reprendre en photo."
+                      Command="{Binding NettoyerANouveauCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Signature}" />
               <Button Classes="ghost sm" Content="Retirer" IsVisible="{Binding ASignature}"
                       Command="{Binding DemanderRetraitCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Signature}" />
             </WrapPanel>
@@ -70,6 +73,9 @@
             <WrapPanel ItemSpacing="8" IsVisible="{Binding PeutGerer}">
               <Button Classes="secondary sm" Content="Choisir une image…" Tag="{x:Static enums:TypeVisuelOfficiel.Cachet}"
                       Click="SurClicChoisirImage" />
+              <Button Classes="ghost sm" Content="Nettoyer à nouveau" IsVisible="{Binding ACachet}"
+                      ToolTip.Tip="Repasse l'image enregistrée dans le nettoyage actuel, sans la reprendre en photo."
+                      Command="{Binding NettoyerANouveauCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Cachet}" />
               <Button Classes="ghost sm" Content="Retirer" IsVisible="{Binding ACachet}"
                       Command="{Binding DemanderRetraitCommand}" CommandParameter="{x:Static enums:TypeVisuelOfficiel.Cachet}" />
             </WrapPanel>
@@ -92,6 +98,31 @@
         <StackPanel Spacing="{DynamicResource Space3}">
           <TextBlock Classes="card-title" Text="{Binding TitreConfirmation}" />
           <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding TexteAideConfirmation}" />
+          <!-- Avant / Après (RAPPORT.md §149) : le damier montre la vraie transparence ; sur un petit écran, les deux aperçus s'empilent. -->
+          <WrapPanel ItemSpacing="16" LineSpacing="12" IsVisible="{Binding AfficherAvantApres}">
+            <StackPanel Spacing="{DynamicResource Space1}" Width="260" IsVisible="{Binding ApercuAvant, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="xs" FontWeight="SemiBold" Text="Avant : l'image choisie" />
+              <Border Height="120" Background="White" CornerRadius="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                <Image Source="{Binding ApercuAvant, Converter={StaticResource DataUriEnBitmapConverter}}" Stretch="Uniform" Margin="6" />
+              </Border>
+            </StackPanel>
+            <StackPanel Spacing="{DynamicResource Space1}" Width="260">
+              <TextBlock Classes="xs" FontWeight="SemiBold" Text="Après : fond retiré" />
+              <Border Height="120" CornerRadius="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" ClipToBounds="True">
+                <Border.Background>
+                  <DrawingBrush TileMode="Tile" DestinationRect="0,0,16,16" Stretch="None">
+                    <DrawingBrush.Drawing>
+                      <DrawingGroup>
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M0,0 H16 V16 H0 Z" />
+                        <GeometryDrawing Brush="#E3E3E3" Geometry="M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z" />
+                      </DrawingGroup>
+                    </DrawingBrush.Drawing>
+                  </DrawingBrush>
+                </Border.Background>
+                <Image Source="{Binding ApercuApres, Converter={StaticResource DataUriEnBitmapConverter}}" Stretch="Uniform" Margin="6" />
+              </Border>
+            </StackPanel>
+          </WrapPanel>
           <controls:Field Label="Votre mot de passe" Error="{Binding MessageMotDePasse}" MaxWidth="360" HorizontalAlignment="Left">
             <TextBox Text="{Binding MotDePasse}" PasswordChar="•" AutomationProperties.Name="Votre mot de passe" />
           </controls:Field>

@@ -23,6 +23,7 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
     public async Task<EleveApiDto?> ObtenirEleveAsync(Guid eleveId, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        await PerimetreSession.ExigerEleveAsync(contexte, eleveId, ct);
         var e = await contexte.Eleves.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == eleveId && x.EtablissementId == Etablissement && !x.EstSupprime, ct);
 

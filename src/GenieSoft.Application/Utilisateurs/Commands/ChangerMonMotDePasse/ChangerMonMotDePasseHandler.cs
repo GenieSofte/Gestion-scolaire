@@ -19,14 +19,16 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
     private readonly IPermissionRepository _permissions;
+    private readonly IRoleRepository _roles;
     private readonly IJwtTokenGenerator _jwt;
     private readonly IUnitOfWork _uow;
 
     public ChangerMonMotDePasseHandler(
         IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge,
         IJournalAuditRepository journalAudit, IUtilisateurRoleRepository utilisateurRoles, IPermissionRepository permissions,
-        IJwtTokenGenerator jwt, IUnitOfWork uow)
+        IJwtTokenGenerator jwt, IUnitOfWork uow, IRoleRepository roles)
     {
+        _roles = roles;
         _utilisateurs = utilisateurs;
         _hasher = hasher;
         _horloge = horloge;
@@ -71,7 +73,7 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
 
         await _uow.EnregistrerAsync(ct);
 
-        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, utilisateur.Id, ct);
+        var codes = await PermissionsUtilisateur.ObtenirCodesAsync(_utilisateurRoles, _permissions, _roles, utilisateur.Id, ct);
         return new ChangerMonMotDePasseResult(_jwt.GenererToken(utilisateur, codes));
     }
 }

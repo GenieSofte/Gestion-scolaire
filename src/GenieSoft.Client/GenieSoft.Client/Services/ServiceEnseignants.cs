@@ -11,7 +11,7 @@ namespace GenieSoft.Client.Services;
 public sealed record EnseignantApiDto(
     Guid Id, string Prenom, string Nom, Guid StatutEnseignantId, bool Actif,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null)
+    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null, Guid? UtilisateurId = null)
 {
     public IReadOnlyList<Guid> MatiereIds { get; init; } = MatiereIds ?? [];
 }

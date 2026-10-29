@@ -26,9 +26,16 @@ public sealed record DocumentCertificat(
     IReadOnlyList<ParagrapheCertificat> Paragraphes,
     string Fonction,
     string Nom,
-    PiedDocumentBulletin Pied)
+    PiedDocumentBulletin Pied,
+    string? Signature = null,
+    string? Cachet = null)
 {
     public bool AUnSousTitre => SousTitre.Length > 0;
+
+    /// <summary>Signature et cachet numériques (RAPPORT.md §149) ; sinon, les zones restent à signer et tamponner à la main.</summary>
+    public bool ASignature => Signature is not null;
+
+    public bool ACachet => Cachet is not null;
 }
 
 /// <summary>Ce qu'il faut pour écrire un certificat : l'élève, sa classe (si elle est connue), l'année scolaire, l'identité de l'établissement et la date.</summary>
@@ -37,7 +44,8 @@ public sealed record EntreeDocumentCertificat(
     ClasseApiDto? Classe,
     AnneeScolaireApiDto? Annee,
     EtablissementApiDto Etablissement,
-    DateTime DateDocument);
+    DateTime DateDocument,
+    VisuelsCarte? Visuels = null);
 
 /// <summary>Écrit le certificat de scolarité d'un élève : fonction pure. Le signataire, le nom de l'établissement, la ville et l'année scolaire viennent
 /// de l'identité de l'établissement et des inscriptions — plus aucun nom ni date écrit en dur dans la page. Les accords (né/née, inscrit/inscrite)
@@ -113,7 +121,9 @@ public static class ConstructeurDocumentCertificat
             paragraphes,
             fonction,
             nom,
-            new PiedDocumentBulletin(etablissement.Nom.Trim(), string.Empty, "Page 1 / 1"));
+            new PiedDocumentBulletin(etablissement.Nom.Trim(), string.Empty, "Page 1 / 1"),
+            etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Signature : null,
+            etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Cachet : null);
     }
 
     /// <summary>Le nom de fichier : « certificat-de-scolarite-souley-ibrahim-2025-2026.pdf » (sans accent ni espace, comme les autres exports).</summary>

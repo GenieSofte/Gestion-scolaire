@@ -19,6 +19,8 @@ public sealed class ServiceClassesLocal : IClasseRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalClasseRepository(contexte);
         var classes = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+            classes = classes.Where(c => perimetre.PeutVoirClasse(c.Id)).ToList();
 
         return classes.Select(c => new ClasseApiDto(
             c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite,

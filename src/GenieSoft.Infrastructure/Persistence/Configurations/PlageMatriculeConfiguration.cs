@@ -18,9 +18,12 @@ public sealed class PlageMatriculeConfiguration : IEntityTypeConfiguration<Plage
         builder.Property(p => p.Debut).HasColumnName("debut").IsRequired();
         builder.Property(p => p.Fin).HasColumnName("fin").IsRequired();
         builder.Property(p => p.AttribueeLe).HasColumnName("attribuee_le").IsRequired();
+        builder.Property(p => p.DemandeId).HasColumnName("demande_id").IsRequired();
 
         // Deux demandes simultanées calculeraient le même début : l'une des deux échoue ici au lieu de produire des doublons.
         builder.HasIndex(p => new { p.EtablissementId, p.Cle, p.Debut }).IsUnique();
+        // Idempotence : une demande ne reçoit jamais deux plages, même si deux renvois arrivent en même temps.
+        builder.HasIndex(p => new { p.EtablissementId, p.DemandeId }).IsUnique();
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(p => p.EtablissementId).OnDelete(DeleteBehavior.Restrict);
     }
 }

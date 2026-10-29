@@ -21,6 +21,8 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalInscriptionRepository(contexte);
         var inscriptions = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+            inscriptions = inscriptions.Where(i => perimetre.PeutVoirClasse(i.ClasseId)).ToList();
 
         return inscriptions.Select(i => new InscriptionApiDto(
             i.Id, i.EleveId, i.AnneeScolaireId, i.ClasseId, (TypeInscriptionApi)i.TypeInscription, (StatutInscriptionApi)i.StatutInscription,

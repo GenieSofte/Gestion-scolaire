@@ -314,4 +314,24 @@ public class DocumentsAdministratifsTests
         Assert.Equal("5ème A", classe!.Nom);
         Assert.Null(annee);
     }
+
+    // =====================================================================================================
+    // Signature et cachet numériques sur le certificat (RAPPORT.md §149)
+    // =====================================================================================================
+
+    [Fact]
+    public void Le_certificat_porte_la_signature_et_le_cachet_numeriques_seulement_si_l_ecole_l_a_choisi()
+    {
+        var visuels = new VisuelsCarte("data:image/png;base64,U0lH", "data:image/png;base64,Q0FD");
+        DocumentCertificat Avec(bool numerique) => ConstructeurDocumentCertificat.Construire(new EntreeDocumentCertificat(
+            Aminata, Classe, Annee, Etablissement() with { SignatureNumeriqueCarte = numerique }, new DateTime(2026, 10, 23), visuels));
+
+        var numerique = Avec(true);
+        var manuel = Avec(false);
+
+        Assert.True(numerique.ASignature);
+        Assert.Equal(visuels.Cachet, numerique.Cachet);
+        Assert.False(manuel.ASignature); // « zone vide, signée et tamponnée à la main »
+        Assert.False(manuel.ACachet);
+    }
 }

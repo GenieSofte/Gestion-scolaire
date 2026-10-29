@@ -37,6 +37,16 @@ public sealed class AttribuerPlageMatriculeHandler : IRequestHandler<AttribuerPl
             throw new DomainException("La numérotation automatique des matricules n'est pas activée pour cet établissement.");
         if (request.AppareilId == Guid.Empty)
             throw new DomainException("Le poste qui demande des matricules est inconnu.");
+        if (request.DemandeId == Guid.Empty)
+            throw new DomainException("La demande de matricules n'a pas d'identifiant : mettez le poste à jour.");
+
+        // Idempotence (RAPPORT.md §141) : une réponse perdue puis une nouvelle tentative ne gaspillent pas une seconde plage.
+        if (await _plages.ObtenirParDemandeAsync(request.EtablissementId, request.DemandeId, ct) is { } dejaAttribuee)
+        {
+            if (dejaAttribuee.AppareilId != request.AppareilId || dejaAttribuee.Cle != request.Cle)
+                throw new DomainException("Cette demande de matricules a déjà servi à un autre poste ou à un autre compteur.");
+            return new PlageMatriculeDto(dejaAttribuee.Cle, dejaAttribuee.Debut, dejaAttribuee.Fin);
+        }
 
         ValiderCle(etablissement.FormatMatricule, request.Cle, _horloge.Maintenant);
 
@@ -45,7 +55,7 @@ public sealed class AttribuerPlageMatriculeHandler : IRequestHandler<AttribuerPl
         var fin = debut + ReglesMatricule.TaillePlage - 1;
 
         var maintenant = _horloge.Maintenant;
-        _plages.Ajouter(new PlageMatricule(request.EtablissementId, request.AppareilId, request.Cle, debut, fin, maintenant));
+        _plages.Ajouter(new PlageMatricule(request.EtablissementId, request.AppareilId, request.Cle, debut, fin, maintenant, request.DemandeId));
         etablissement.VerrouillerMatriculeAutomatique(maintenant);
         await _uow.EnregistrerAsync(ct);
 

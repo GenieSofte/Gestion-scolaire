@@ -89,7 +89,7 @@
                               Delta="{Binding DeltaElevesInscrits}"
                               DeltaVariante="up" />
           <!-- Réel GET /api/presences, filtré sur la date du jour. -->
-          <controls:StatCard Grid.Column="1"
+          <controls:StatCard Grid.Column="1" IsVisible="{Binding VoitPresences}"
                               Label="Présence aujourd'hui"
                               Icon="{DynamicResource IconAttendance}"
                               Valeur="{Binding TextePresenceAujourdhui}"
@@ -106,7 +106,7 @@
                NombreEnRetard reste à 0 tant que le calcul backend
                (SyntheseFinanciereCalculateur) ne compare pas Echeancier.Echeance
                à aujourd'hui — voir le commentaire de tête du ViewModel. -->
-          <controls:StatCard Grid.Column="2"
+          <controls:StatCard Grid.Column="2" IsVisible="{Binding VoitFinances}"
                               Classes="attention"
                               Foreground="{DynamicResource HoneyInkBrush}"
                               Label="Paiements en retard"
@@ -115,7 +115,7 @@
                               Delta="{Binding TexteMontantEnRetard}"
                               DeltaVariante="honey" />
           <!-- Réel GET /api/bulletins + /api/periodes-notation (période EnCours). -->
-          <controls:StatCard Grid.Column="3"
+          <controls:StatCard Grid.Column="3" IsVisible="{Binding VoitBulletins}"
                               Label="{Binding LibellePeriodeBulletins, StringFormat='Bulletins {0} générés'}"
                               Icon="{DynamicResource IconFileText}"
                               Valeur="{Binding TexteBulletinsGeneres}"
@@ -156,7 +156,7 @@
                vrais statuts du calcul backend (AJour/Partiel/EnRetard/Solde),
                pas les 3 catégories (à jour/en retard/impayé) de la maquette
                d'origine — voir le commentaire de tête du ViewModel. -->
-          <Border Grid.Column="1" Classes="card card-pad chart-card">
+          <Border Grid.Column="1" Classes="card card-pad chart-card" IsVisible="{Binding VoitFinances}">
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Répartition des paiements" Classes="section-title" />
               <controls:Donut Segments="{Binding Segments}"
@@ -225,7 +225,7 @@
               <!-- .attention-list (:430, gap:space-4). -->
               <StackPanel Spacing="{DynamicResource Space4}">
                 <!-- .attention-item 1/3, is-warn (:169-176). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitFinances}">
                   <!-- .attention-icon (:432-436) : pastille AvatarSm/RadiusPill,
                        is-warn -> HoneyTintBrush/HoneyInkBrush (:437). -->
                   <Border Grid.Column="0" VerticalAlignment="Top"
@@ -257,7 +257,7 @@
                 </Grid>
 
                 <!-- .attention-item 2/3, is-danger (:177-184). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitPresences}">
                   <Border Grid.Column="0" VerticalAlignment="Top"
                           Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
                           CornerRadius="{DynamicResource RadiusPill}"
@@ -280,7 +280,7 @@
                 </Grid>
 
                 <!-- .attention-item 3/3, is-info (:185-192). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitBulletins}">
                   <Border Grid.Column="0" VerticalAlignment="Top"
                           Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
                           CornerRadius="{DynamicResource RadiusPill}"

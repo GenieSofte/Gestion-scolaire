@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +24,8 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEvaluationRepository(contexte);
         var evaluations = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+            evaluations = evaluations.Where(e => perimetre.PeutNoter(e.ClasseId, e.MatiereId)).ToList();
 
         return evaluations.Select(e => new EvaluationApiDto(
             e.Id, e.PeriodeId, e.ClasseId, e.MatiereId, e.EnseignantId, e.TypeEvaluationId,
@@ -36,6 +39,7 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEvaluationRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        await PerimetreSession.ExigerCoursAsync(contexte, requete.ClasseId, requete.MatiereId, ct);
         var periode = await new LocalPeriodeNotationRepository(contexte).ObtenirParIdAsync(requete.PeriodeId, etablissementId, ct)
             ?? throw new DomainException("Période de notation introuvable.");
 
@@ -71,6 +75,7 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var evaluation = await repository.ObtenirParIdAsync(evaluationId, etablissementId, ct)
             ?? throw new DomainException("Évaluation introuvable.");
+        await PerimetreSession.ExigerCoursAsync(contexte, evaluation.ClasseId, evaluation.MatiereId, ct);
         var periode = await new LocalPeriodeNotationRepository(contexte).ObtenirParIdAsync(evaluation.PeriodeId, etablissementId, ct);
 
         ReglesEvaluation.Valider(requete.Nom, requete.NoteMaximale ?? ReglesNote.BaremeParDefaut, requete.Coefficient ?? 1m, requete.DateEvaluation, periode?.DateDebut, periode?.DateFin).LeverSiInvalide();
@@ -98,6 +103,7 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         var repository = new LocalEvaluationRepository(contexte);
         var evaluation = await repository.ObtenirParIdAsync(evaluationId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Évaluation introuvable.");
+        await PerimetreSession.ExigerCoursAsync(contexte, evaluation.ClasseId, evaluation.MatiereId, ct);
 
         if (evaluation.Statut is StatutEvaluation.Soumise or StatutEvaluation.Validee)
         {

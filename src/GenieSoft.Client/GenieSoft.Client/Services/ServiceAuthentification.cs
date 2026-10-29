@@ -26,7 +26,7 @@ internal sealed record RequeteConnexion(string NomUtilisateur, string MotDePasse
 
 /// <summary>Corps de la réponse 200 de POST /api/auth/login.</summary>
 internal sealed record ReponseConnexion(string Token, Guid UtilisateurId, string NomComplet, IReadOnlyList<string> Permissions, bool DoitChangerMotDePasse = false, string? RoleNom = null,
-    DateTime? ReinitialiseParSupportLe = null);
+    DateTime? ReinitialiseParSupportLe = null, bool EstEnseignant = false);
 
 /// <summary>Corps d'une réponse d'erreur de l'Api (voir backend/README.md, section Conventions transverses).</summary>
 internal sealed record ReponseErreur(string Erreur);
@@ -125,7 +125,7 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         }
 
         SessionUtilisateur.Ouvrir(resultat.Token, resultat.UtilisateurId, resultat.NomComplet, resultat.Permissions, resultat.DoitChangerMotDePasse, resultat.RoleNom,
-            resultat.ReinitialiseParSupportLe);
+            resultat.ReinitialiseParSupportLe, resultat.EstEnseignant);
 
         // Best-effort : la connexion en ligne a déjà réussi (SessionUtilisateur
         // est déjà ouvert juste au-dessus) — un échec d'écriture du cache local

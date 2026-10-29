@@ -157,6 +157,10 @@ internal sealed class FausseServicePhotoFiche() : FauxServicePhotos(_ => "/photo
 
 internal static class FicheEleveFabrique
 {
+    /// <summary>Consultation de toutes les sections (RAPPORT.md §148) : chaque section de la fiche exige désormais sa permission.</summary>
+    internal static readonly string[] PermissionsConsultation =
+        ["note.consulter", "presence.consulter", "tuteur.consulter", "paiement.consulter", "echeancier.consulter", "document_eleve.consulter"];
+
     public static readonly DateTime Aujourdhui = new(2026, 10, 15);
 
     public static EleveApiDto Eleve(Guid? id = null, bool actif = true, string? adresse = "Quartier Boukoki, Niamey") =>
@@ -172,7 +176,7 @@ internal static class FicheEleveFabrique
         Action<FauxServiceFicheEleve>? preparer = null, bool actif = true, StatutEleveApiDto[]? statuts = null, string[]? permissions = null)
     {
         SessionUtilisateur.Fermer();
-        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", permissions ?? []);
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", permissions ?? PermissionsConsultation);
         var dto = Eleve(actif: actif);
         // Le statut lu doit être cohérent avec l'identité : un élève archivé a un statut inactif (les deux sources alimentent ActifAffiche).
         var service = new FauxServiceFicheEleve { Eleve = dto, Statut = new StatutDossier(Guid.NewGuid(), actif ? "Actif" : "Transféré", actif, null, []) };

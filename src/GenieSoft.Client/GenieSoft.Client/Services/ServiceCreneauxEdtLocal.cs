@@ -34,6 +34,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var filtres = creneaux.AsEnumerable();
         if (classeId.HasValue) filtres = filtres.Where(c => c.ClasseId == classeId.Value);
         if (enseignantId.HasValue) filtres = filtres.Where(c => c.EnseignantId == enseignantId.Value);
+        // Un enseignant ne voit que ses propres créneaux (RAPPORT.md §146).
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre) filtres = filtres.Where(c => c.EnseignantId == perimetre.EnseignantId);
 
         return filtres.Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle)).ToList();
     }

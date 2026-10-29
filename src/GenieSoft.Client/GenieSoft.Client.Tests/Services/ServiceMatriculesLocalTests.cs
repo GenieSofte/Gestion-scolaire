@@ -67,7 +67,7 @@ public class ServiceMatriculesLocalTests : IDisposable
     [Fact]
     public async Task Les_eleves_recoivent_les_numeros_de_la_reserve_et_un_numero_deja_porte_est_saute()
     {
-        var poste = await PreparerAsync(true, [], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
+        var poste = await PreparerAsync(true, [CodesPermission.EleveCreer], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
         var service = new ServiceElevesLocal();
         var annee = (await new ServiceMatriculesLocal().ObtenirEtatAsync(Ct)).AnneeDebut;
 
@@ -84,7 +84,7 @@ public class ServiceMatriculesLocalTests : IDisposable
     [Fact]
     public async Task Sans_numero_en_reserve_l_inscription_est_refusee_avec_un_message_clair()
     {
-        var poste = await PreparerAsync(true, []);
+        var poste = await PreparerAsync(true, [CodesPermission.EleveCreer]);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct));
 
@@ -94,7 +94,7 @@ public class ServiceMatriculesLocalTests : IDisposable
     [Fact]
     public async Task En_saisie_manuelle_un_matricule_vide_est_refuse()
     {
-        var poste = await PreparerAsync(false, []);
+        var poste = await PreparerAsync(false, [CodesPermission.EleveCreer]);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct));
 
@@ -104,7 +104,7 @@ public class ServiceMatriculesLocalTests : IDisposable
     [Fact]
     public async Task Un_matricule_fourni_est_garde_meme_en_mode_automatique()
     {
-        var poste = await PreparerAsync(true, [], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
+        var poste = await PreparerAsync(true, [CodesPermission.EleveCreer], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
 
         var id = await new ServiceElevesLocal().CreerEleveAsync(
             new CreerEleveApiRequest("ANCIEN-0099", "Fati", "Garba", new DateTime(2014, 1, 1), poste.StatutId, null), Ct);

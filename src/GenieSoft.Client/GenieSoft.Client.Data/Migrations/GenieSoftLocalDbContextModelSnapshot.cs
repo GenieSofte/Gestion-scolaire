@@ -2026,9 +2026,17 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("telephone");
 
+                    b.Property<Guid?>("UtilisateurId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("utilisateur_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StatutEnseignantId");
+
+                    b.HasIndex("UtilisateurId")
+                        .IsUnique()
+                        .HasFilter("utilisateur_id IS NOT NULL");
 
                     b.HasIndex("EtablissementId", "Actif");
 
@@ -9255,6 +9263,33 @@ namespace GenieSoft.Client.Data.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000167"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030501"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000015"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030502"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000048"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030503"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000050"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
                         });
                 });
 

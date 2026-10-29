@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.Utilisateurs;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
@@ -61,6 +62,9 @@ public sealed class PousserChangementsHandler
             // Matricules (RAPPORT.md §139) : posé par le serveur à la première plage attribuée ; un poste qui le retirerait rouvrirait la saisie manuelle.
             nameof(Etablissement.MatriculeAutomatiqueVerrouille),
         },
+        // Compte lié à la fiche (RAPPORT.md §143) : posé par le serveur à la création du compte. Un poste qui le changerait prendrait le
+        // périmètre d'un autre enseignant.
+        ["enseignant"] = new[] { nameof(Enseignant.UtilisateurId) },
     };
 
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
@@ -95,6 +99,12 @@ public sealed class PousserChangementsHandler
     private readonly ICartesScolairesRepository? _cartesScolaires;
     private readonly IVisuelsOfficielsRepository? _visuelsOfficiels;
     private readonly IPhotosElevesRepository? _photosEleves;
+    private readonly IUtilisateurRoleRepository? _utilisateurRoles;
+    private readonly IRoleRepository? _roles;
+    private readonly IEnseignantRepository? _enseignants;
+    private readonly IAffectationEnseignantRepository? _affectations;
+    private bool _perimetreCalcule;
+    private PerimetreEnseignant? _perimetre;
 
     public PousserChangementsHandler(
         IRegistreEntitesSynchronisables registre,
@@ -106,8 +116,16 @@ public sealed class PousserChangementsHandler
         ILogger<PousserChangementsHandler>? logger = null,
         ICartesScolairesRepository? cartesScolaires = null,
         IVisuelsOfficielsRepository? visuelsOfficiels = null,
-        IPhotosElevesRepository? photosEleves = null)
+        IPhotosElevesRepository? photosEleves = null,
+        IUtilisateurRoleRepository? utilisateurRoles = null,
+        IRoleRepository? roles = null,
+        IEnseignantRepository? enseignants = null,
+        IAffectationEnseignantRepository? affectations = null)
     {
+        _utilisateurRoles = utilisateurRoles;
+        _roles = roles;
+        _enseignants = enseignants;
+        _affectations = affectations;
         _registre = registre;
         _changementsServeur = changementsServeur;
         _journauxConflit = journauxConflit;
@@ -307,6 +325,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is VisuelOfficiel visuel) await VerifierVisuelOfficielAsync(visuel, creation: true, ct);
                 if (nouvelleEntite is PhotoEleve photo) await VerifierPhotoEleveAsync(photo, creation: true, ct);
                 if (nouvelleEntite is Presence presenceCreee) VerifierJustificationPresence(request.Permissions, presenceCreee, justificationAvant: null);
+                await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
@@ -360,6 +379,8 @@ public sealed class PousserChangementsHandler
             (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
                 changement.NomTable, champsModification, horodatagesModification);
 
+            // Périmètre vérifié avant la fusion (la ligne existante) et après (la ligne obtenue) : on ne déplace pas une note vers sa classe.
+            await VerifierPerimetreEnseignantAsync(request, entite, ct);
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
@@ -368,6 +389,7 @@ public sealed class PousserChangementsHandler
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);
             if (entite is Presence presenceModifiee) VerifierJustificationPresence(request.Permissions, presenceModifiee, justificationAvant);
+            await VerifierPerimetreEnseignantAsync(request, entite, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)
@@ -393,6 +415,46 @@ public sealed class PousserChangementsHandler
 
         return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
 
+    }
+
+    /// <summary>Périmètre d'un compte Enseignant (RAPPORT.md §147) : la fusion générique contourne les services du poste, donc une note, une
+    /// évaluation ou une présence poussée est revérifiée ici contre ses affectations, lues sur le serveur et jamais dans la charge utile.</summary>
+    private async Task VerifierPerimetreEnseignantAsync(PousserChangementsCommand request, object entite, CancellationToken ct)
+    {
+        if (entite is not (Note or Evaluation or Presence)) return;
+        if (await ObtenirPerimetreAsync(request, ct) is not { } perimetre) return;
+
+        switch (entite)
+        {
+            case Presence presence when !perimetre.PeutVoirClasse(presence.ClasseId):
+                throw new DomainException(PerimetreEnseignant.MessageHorsPerimetre);
+            case Evaluation evaluation when !perimetre.PeutNoter(evaluation.ClasseId, evaluation.MatiereId):
+                throw new DomainException(PerimetreEnseignant.MessageHorsCours);
+            case Note note:
+                var evaluationNote = await _registre.ObtenirParIdAsync("evaluation", note.EvaluationId, ct) as Evaluation;
+                if (evaluationNote is null || !perimetre.PeutNoter(evaluationNote.ClasseId, evaluationNote.MatiereId))
+                    throw new DomainException(PerimetreEnseignant.MessageHorsCours);
+                break;
+        }
+    }
+
+    /// <summary>Null si le compte n'est pas Enseignant (ou si le contrôle n'est pas câblé) ; vide s'il n'a pas de fiche liée.</summary>
+    private async Task<PerimetreEnseignant?> ObtenirPerimetreAsync(PousserChangementsCommand request, CancellationToken ct)
+    {
+        if (_perimetreCalcule) return _perimetre;
+        _perimetreCalcule = true;
+
+        if (_utilisateurRoles is null || _roles is null || _enseignants is null || _affectations is null || request.UtilisateurId is not { } utilisateurId)
+            return null;
+
+        var roleIds = (await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateurId, ct)).Select(r => r.RoleId);
+        if (!await PermissionsUtilisateur.EstEnseignantAsync(_roles, roleIds, ct)) return null;
+
+        var fiche = await _enseignants.ObtenirParUtilisateurAsync(utilisateurId, request.EtablissementId, ct);
+        _perimetre = fiche is null
+            ? PerimetreEnseignant.Vide
+            : PerimetreEnseignant.Calculer(fiche.Id, (await _affectations.ObtenirToutesAsync(request.EtablissementId, ct)).Where(a => a.EnseignantId == fiche.Id));
+        return _perimetre;
     }
 
     /// <summary>Numérotation des matricules (RAPPORT.md §139) : la fusion générique contourne le domaine, donc ses règles sont revérifiées ici —

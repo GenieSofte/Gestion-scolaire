@@ -42,7 +42,7 @@ public class ChangerMonMotDePasseHandlerTests
         jwt.Setup(j => j.GenererToken(It.IsAny<Utilisateur>(), It.IsAny<IReadOnlyList<string>>()))
             .Returns((Utilisateur u, IReadOnlyList<string> _) => $"jeton-{u.TamponSecurite}");
 
-        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, utilisateurRoles.Object, permissions.Object, jwt.Object, uow.Object),
+        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, utilisateurRoles.Object, permissions.Object, jwt.Object, uow.Object, new Mock<IRoleRepository>().Object),
             utilisateur, uow, hasher, journalAudit);
     }
 

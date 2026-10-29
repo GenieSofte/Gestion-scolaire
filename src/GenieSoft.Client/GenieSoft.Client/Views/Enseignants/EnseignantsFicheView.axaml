@@ -164,13 +164,19 @@
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel>
-                      <Button Classes="dropdown-item" Command="{Binding VoirTableauDeBordCommand}">
+                      <Button Classes="dropdown-item" Command="{Binding CreerAccesCommand}" IsVisible="{Binding PeutCreerAcces}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconKey}" />
+                          <TextBlock Text="Créer son accès à l'application" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Command="{Binding VoirTableauDeBordCommand}" IsVisible="{Binding VoitClasses}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconDashboard}" />
                           <TextBlock Text="Tableau de bord" />
                         </StackPanel>
                       </Button>
-                      <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
+                      <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}" IsVisible="{Binding VoitEmploiDuTemps}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconAttendance}" />
                           <TextBlock Text="Emploi du temps" />
@@ -265,7 +271,7 @@
                   </Border>
 
                   <!-- Classes de l'année en cours : classe, matière, titulaire, salle, effectif et heures. -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitClasses}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
                         <TextBlock Grid.Column="0" Classes="card-title" Text="Classes et charge horaire" VerticalAlignment="Center" />
@@ -382,7 +388,7 @@
                   </Border>
 
                   <!-- Emploi du temps : les cours du jour (avec « en cours » et « prochain »), puis le lien vers la semaine complète. -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitEmploiDuTemps}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <TextBlock Classes="card-title" Text="Emploi du temps" />
                       <views:SectionEtatView DataContext="{Binding Planning}" />
@@ -423,7 +429,7 @@
                   </Border>
 
                   <!-- Documents (résumé) : l'état de chaque document ; le dépôt et le téléchargement sont dans l'onglet Documents. -->
-                  <Border Classes="card card-pad">
+                  <Border Classes="card card-pad" IsVisible="{Binding PeutTelechargerDocument}">
                     <StackPanel Spacing="{DynamicResource Space4}">
                       <TextBlock Classes="card-title" Text="Documents" />
                       <views:SectionEtatView DataContext="{Binding Documents}" />
@@ -457,7 +463,7 @@
             </TabItem>
 
             <!-- Onglet : Documents. Seul service resté en ligne : si le serveur est injoignable, la section le dit et propose « Réessayer ». Formats et taille sont contrôlés avant tout envoi. -->
-            <TabItem Header="Documents">
+            <TabItem Header="Documents" IsVisible="{Binding PeutTelechargerDocument}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">

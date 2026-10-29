@@ -16,6 +16,10 @@ public sealed class Enseignant : EntiteEtablissement
     public string? Email { get; private set; }
     public bool Actif { get; private set; }
 
+    /// <summary>Compte de connexion de l'enseignant (RAPPORT.md §143) : un compte « Enseignant » est toujours lié à une fiche, un pour un.
+    /// Posé par le serveur seul, à la création du compte ; jamais poussable par un poste.</summary>
+    public Guid? UtilisateurId { get; private set; }
+
     private Enseignant()
     {
     }
@@ -93,6 +97,19 @@ public sealed class Enseignant : EntiteEtablissement
         Qualification = qualification;
         Specialite = specialite;
         Email = email;
+        MarquerModifie(maintenant);
+    }
+
+    public void LierCompte(Guid utilisateurId, DateTime maintenant)
+    {
+        if (utilisateurId == Guid.Empty)
+            throw new DomainException("Le compte à lier est obligatoire.");
+        if (UtilisateurId is { } existant && existant != utilisateurId)
+            throw new DomainException($"{Prenom} {Nom} a déjà un accès à l'application : un enseignant n'a qu'un seul compte.");
+        if (!Actif)
+            throw new DomainException($"{Prenom} {Nom} est désactivé : réactivez sa fiche avant de lui créer un accès.");
+
+        UtilisateurId = utilisateurId;
         MarquerModifie(maintenant);
     }
 

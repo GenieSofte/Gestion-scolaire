@@ -2108,9 +2108,17 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("telephone");
 
+                    b.Property<Guid?>("UtilisateurId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("utilisateur_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StatutEnseignantId");
+
+                    b.HasIndex("UtilisateurId")
+                        .IsUnique()
+                        .HasFilter("utilisateur_id IS NOT NULL");
 
                     b.HasIndex("EtablissementId", "Actif");
 
@@ -6187,6 +6195,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("debut");
 
+                    b.Property<Guid>("DemandeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("demande_id");
+
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -6196,6 +6208,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnName("fin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId", "DemandeId")
+                        .IsUnique();
 
                     b.HasIndex("EtablissementId", "Cle", "Debut")
                         .IsUnique();
@@ -9414,6 +9429,33 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000167"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030501"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000015"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030502"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000048"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030503"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000050"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
                         });
                 });
 

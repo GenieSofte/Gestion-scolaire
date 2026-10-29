@@ -17,5 +17,8 @@ public sealed class LocalEnseignantRepository : IEnseignantRepository
     public async Task<IReadOnlyList<Enseignant>> ObtenirTousAsync(Guid etablissementId, CancellationToken ct) =>
         await _contexte.Enseignants.Where(e => e.EtablissementId == etablissementId).ToListAsync(ct);
 
+    public Task<Enseignant?> ObtenirParUtilisateurAsync(Guid utilisateurId, Guid etablissementId, CancellationToken ct) =>
+        _contexte.Enseignants.FirstOrDefaultAsync(e => e.UtilisateurId == utilisateurId && e.EtablissementId == etablissementId, ct);
+
     public void Ajouter(Enseignant enseignant) => _contexte.Enseignants.Add(enseignant);
 }

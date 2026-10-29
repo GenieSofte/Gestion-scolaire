@@ -27,6 +27,10 @@ public sealed class EnseignantConfiguration : IEntityTypeConfiguration<Enseignan
         builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(e => new { e.EtablissementId, e.Actif });
+
+        // Compte de connexion (RAPPORT.md §143) : un compte ne peut être lié qu'à un seul enseignant.
+        builder.Property(e => e.UtilisateurId).HasColumnName("utilisateur_id");
+        builder.HasIndex(e => e.UtilisateurId).IsUnique().HasFilter("utilisateur_id IS NOT NULL");
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(e => e.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StatutEnseignant>().WithMany().HasForeignKey(e => e.StatutEnseignantId).OnDelete(DeleteBehavior.Restrict);
     }

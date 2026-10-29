@@ -20,6 +20,7 @@ namespace GenieSoft.Client.Tests;
 [Collection("État applicatif statique séquentiel")]
 public class UtilisateursNouveauViewModelTests
 {
+    private static readonly RoleApiDto RoleSecretariat = new(Guid.NewGuid(), "SECRETARIAT", "Secrétariat", null, true);
     private static readonly RoleApiDto RoleEnseignant = new(Guid.NewGuid(), "ENSEIGNANT", "Enseignant", null, true);
 
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository
@@ -45,7 +46,7 @@ public class UtilisateursNouveauViewModelTests
     private sealed class FakeRoleRepository : IRoleRepository
     {
         public Task<IReadOnlyList<RoleApiDto>> ObtenirRolesAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<RoleApiDto>>([RoleEnseignant]);
+            Task.FromResult<IReadOnlyList<RoleApiDto>>([RoleSecretariat, RoleEnseignant]);
     }
 
     /// <summary>ChargerRolesAsync (fire-and-forget dans le constructeur) complète de façon
@@ -62,12 +63,12 @@ public class UtilisateursNouveauViewModelTests
         vm.NomComplet = "Rabi Idrissa";
         vm.Telephone = "+227 90000000";
         vm.Email = "rabi.idrissa@ecole.ne";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
         Assert.Equal("rabi.idrissa", fake.DerniereRequete!.NomUtilisateur);
-        Assert.Equal(RoleEnseignant.Id, fake.DerniereRequete.RoleId);
+        Assert.Equal(RoleSecretariat.Id, fake.DerniereRequete.RoleId);
         Assert.Equal("+227 90000000", fake.DerniereRequete.Telephone);
         Assert.Equal("rabi.idrissa@ecole.ne", fake.DerniereRequete.Email);
         Assert.Equal("Genere123Secret!", vm.MotDePasseGenere);
@@ -85,7 +86,7 @@ public class UtilisateursNouveauViewModelTests
         var vm = CreerViewModel(fake);
         vm.NomComplet = "Rabi Idrissa";
         vm.Identifiant = "r.idrissa2";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -100,7 +101,7 @@ public class UtilisateursNouveauViewModelTests
         var fake = new FakeUtilisateurRepository();
         var vm = CreerViewModel(fake);
         vm.NomComplet = "Sans Contact";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -115,7 +116,7 @@ public class UtilisateursNouveauViewModelTests
         var vm = CreerViewModel(fake);
         vm.NomComplet = "Test Email";
         vm.Email = "pas-un-email";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -142,7 +143,7 @@ public class UtilisateursNouveauViewModelTests
         var fake = new FakeUtilisateurRepository { ExceptionAJeter = new AppelApiEchoueException("Ce nom d'utilisateur est déjà pris.") };
         var vm = CreerViewModel(fake);
         vm.NomComplet = "Doublon Test";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -159,7 +160,7 @@ public class UtilisateursNouveauViewModelTests
         vm.NomComplet = "Rabi Idrissa";
         vm.Telephone = "+227 90000000";
         vm.Email = "rabi.idrissa@ecole.ne";
-        vm.RoleSelectionne = RoleEnseignant;
+        vm.RoleSelectionne = RoleSecretariat;
         await vm.CreerCommand.ExecuteAsync(null);
 
         vm.FermerPanneauMotDePasseCommand.Execute(null);
@@ -210,5 +211,19 @@ public class UtilisateursNouveauViewModelTests
         vm.NomComplet = "Rabi Idrissa";
 
         Assert.Equal("rabi.idrissa", vm.Identifiant);
+    }
+
+    [Fact]
+    public async Task Un_acces_enseignant_sans_fiche_choisie_est_refuse_avec_un_message_clair()
+    {
+        var fake = new FakeUtilisateurRepository();
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Awa Diallo";
+        vm.RoleSelectionne = RoleEnseignant;
+
+        await vm.CreerCommand.ExecuteAsync(null);
+
+        Assert.Null(fake.DerniereRequete);
+        Assert.False(string.IsNullOrWhiteSpace(vm.EnseignantErreur));
     }
 }

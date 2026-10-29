@@ -651,15 +651,21 @@ public class AppShell : TemplatedControl
     /// permission est déjà en mémoire (SessionUtilisateur.Permissions), aucun appel réseau.</summary>
     private void MasquerElementsSansPermission()
     {
-        if (!GardeDroits.AutoriseUnDe(CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter))
+        // Compte Enseignant (RAPPORT.md §145) : liste blanche, voir AccesEcransEnseignant.
+        if (SessionUtilisateur.EstEnseignant)
         {
-            RetirerElementNav("finances");
+            NavGroups = NavGroups
+                .Select(g => new NavGroupe(g.Libelle, g.Elements.Where(e => AccesEcransEnseignant.Menu.Contains(e.Cle)).ToList()))
+                .Where(g => g.Elements.Count > 0)
+                .ToList();
+            return;
         }
 
-        if (!GardeDroits.AutoriseUnDe(CodesPermission.UtilisateurConsulter))
-        {
-            RetirerElementNav("utilisateurs");
-        }
+        // Tout autre rôle : chaque entrée exige sa permission (RAPPORT.md §148, AccesEcrans).
+        NavGroups = NavGroups
+            .Select(g => new NavGroupe(g.Libelle, g.Elements.Where(e => AccesEcrans.EstAutorisee(e.Cle)).ToList()))
+            .Where(g => g.Elements.Count > 0)
+            .ToList();
     }
 
     private void RetirerElementNav(string cle) =>

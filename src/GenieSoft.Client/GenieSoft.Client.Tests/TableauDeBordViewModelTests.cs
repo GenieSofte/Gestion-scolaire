@@ -175,7 +175,7 @@ public class TableauDeBordViewModelTests
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PresenceConsulter]);
             var presences = new FakePresenceRepository
             {
                 Presences =

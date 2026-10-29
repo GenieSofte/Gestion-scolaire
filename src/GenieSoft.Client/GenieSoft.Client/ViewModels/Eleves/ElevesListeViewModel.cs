@@ -438,6 +438,9 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     /// <summary>Archiver / Réactiver ne sont proposés qu'à qui détient <c>eleve.changer_statut</c> (la consultation, elle, reste ouverte à tous).</summary>
     public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EleveChangerStatut);
+    // Actions affichées selon les droits (RAPPORT.md §148) : un compte en consultation seule (Comptable) ne voit que la liste et les fiches.
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EleveModifier);
+    public bool PeutEmettreCarte { get; } = GardeDroits.Autorise(CodesPermission.CarteScolaireEmettre);
 
     /// <summary>« Nouvel élève » et « Importer » : droit <c>eleve.creer</c> (2026-10-28 ; le service local et la synchronisation refusent
     /// sans lui, inutile de proposer le bouton).</summary>

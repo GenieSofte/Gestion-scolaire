@@ -35,6 +35,9 @@ public sealed class ServiceBulletinsLocal : IBulletinRepository
             .Where(b => !periodeId.HasValue || b.PeriodeId == periodeId)
             .Where(b => !eleveId.HasValue || b.EleveId == eleveId)
             .ToList();
+        // Un enseignant ne voit que les bulletins des classes dont il est titulaire (RAPPORT.md §146).
+        if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre)
+            bulletins = bulletins.Where(b => perimetre.EstTitulaire(b.ClasseId)).ToList();
 
         var lignesParBulletin = (await new LocalLigneBulletinRepository(contexte).ObtenirTousAsync(etablissementId, ct))
             .GroupBy(l => l.BulletinId)

@@ -224,9 +224,10 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
 
     // Les ACTIONS sont gardées par leur permission (la consultation reste ouverte à tous les rôles) : sans le droit, l'entrée du menu n'est pas proposée.
     /// <summary>« Nouvel enseignant » : droit <c>enseignant.creer</c> (2026-10-28).</summary>
-    public bool PeutCreer { get; } = GardeDroits.Autorise(CodesPermission.EnseignantCreer);
 
     public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EnseignantModifier);
+    public bool PeutCreer { get; } = GardeDroits.Autorise(CodesPermission.EnseignantCreer);
+    public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
     public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EnseignantDesactiver);
 
     private ChangementStatutEnseignant? _changementStatut;

@@ -528,7 +528,7 @@ public class ElevesFicheViewModelTests
     // ----- Droits : consultation ouverte, actions gardées -----
 
     [Fact]
-    public async Task Sans_aucune_permission_la_consultation_reste_complete_mais_les_actions_sont_masquees()
+    public async Task Sans_aucune_permission_seule_l_identite_reste_visible_et_les_actions_sont_masquees()
     {
         try
         {
@@ -545,9 +545,13 @@ public class ElevesFicheViewModelTests
             vm.OngletIndex = OngletsFiche.Presences;
             await vm.ChargementOnglet;
 
-            // Décision de l'utilisateur : tous les rôles voient identité, notes, présences, finances et documents.
+            // RAPPORT.md §148 : l'identité reste visible, chaque autre section exige sa permission de consultation.
             Assert.True(vm.FicheAffichable);
-            Assert.True(vm.Finances.ADonnees);
+            Assert.False(vm.VoitNotes);
+            Assert.False(vm.VoitPresences);
+            Assert.False(vm.VoitFinances);
+            Assert.False(vm.VoitDocuments);
+            Assert.False(vm.VoitTuteurs);
             Assert.False(vm.Notes.AErreur);
             Assert.False(vm.Presences.AErreur);
             // Les ACTIONS, elles, exigent leur permission.

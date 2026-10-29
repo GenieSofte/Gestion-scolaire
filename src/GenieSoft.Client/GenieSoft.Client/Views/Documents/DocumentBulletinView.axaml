@@ -499,14 +499,19 @@
             <DockPanel Grid.Column="0">
               <StackPanel DockPanel.Dock="Bottom" Width="234" HorizontalAlignment="Left">
                 <TextBlock Text="{Binding Signatures.Fonction}" FontSize="12" FontWeight="Bold" />
-                <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,49,0,0" />
+                <Panel Height="49">
+                  <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="0,3,0,2"
+                         HorizontalAlignment="Left" IsVisible="{Binding Signatures.ASignature}" />
+                </Panel>
+                <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" />
                 <TextBlock Text="{Binding Signatures.Nom}" FontSize="12" Foreground="{StaticResource EncreDouce}" Margin="0,3,0,0" />
               </StackPanel>
               <TextBlock Text="{Binding Signatures.AppreciationChef}" LineHeight="18.4" TextWrapping="Wrap" VerticalAlignment="Top" />
             </DockPanel>
             <Grid x:Name="ZoneCachet" Grid.Column="1" Width="158.7" Height="158.7" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
-              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" IsVisible="{Binding !Signatures.ACachet}" />
+              <Image Source="{Binding Signatures.Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" IsVisible="{Binding Signatures.ACachet}" />
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2" IsVisible="{Binding !Signatures.ACachet}">
                 <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
                 <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
               </StackPanel>

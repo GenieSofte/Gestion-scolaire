@@ -94,6 +94,7 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
         var professeur = TrouverProfesseurPrincipal(classeId, tacheAffectations.Result, tacheEnseignants.Result);
         var aujourdhui = DateTime.Today;
 
+        var visuels = await ViewModels.Documents.VisuelsDocuments.ChargerAsync(tacheEtablissement.Result.SignatureNumeriqueCarte, ct);
         var pages = new List<DocumentBulletin>();
         var nonRecalcules = new List<string>();
         var bloques = new List<string>();
@@ -115,7 +116,7 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
 
             pages.Add(ConstructeurDocumentBulletin.Construire(new EntreeDocumentBulletin(
                 apercu, bulletin.EleveId, eleve, classe, periode, annee, tacheEtablissement.Result, professeur, bulletin.Version,
-                bulletin.Synthese?.CommentaireDirection, bulletin.Synthese?.Decision, aujourdhui)));
+                bulletin.Synthese?.CommentaireDirection, bulletin.Synthese?.Decision, aujourdhui, visuels)));
         }
 
         if (pages.Count == 0 && bloques.Count > 0)

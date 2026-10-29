@@ -124,7 +124,7 @@
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel Spacing="{DynamicResource Space1}">
-                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
+                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}" IsVisible="{Binding VoitEmploiDuTemps}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
@@ -371,7 +371,7 @@
                  variable déjà utilisé par ClassesListeView pour sa barre de remplissage —
                  remplace les valeurs en dur ("8/10", "96,4 % établissement",
                  "5 septembre 2026"). -->
-            <Border Classes="card card-pad">
+            <Border Classes="card card-pad" IsVisible="{Binding VoitPresences}">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Présence aujourd'hui" />
 
@@ -431,7 +431,7 @@
                  s'agissait d'un texte figé, identique pour toutes les classes ;
                  le bouton navigue vers l'emploi du temps de cette classe
                  (2026-09-20). -->
-            <Border Classes="card card-pad">
+            <Border Classes="card card-pad" IsVisible="{Binding VoitEmploiDuTemps}">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Emploi du temps" />
                 <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ResumeEmploiDuTemps}">

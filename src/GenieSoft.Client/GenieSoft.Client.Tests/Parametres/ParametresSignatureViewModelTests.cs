@@ -132,6 +132,26 @@ public class ParametresSignatureViewModelTests
     }, CodesPermission.EtablissementSignatureGerer);
 
     [Fact]
+    public Task Avant_et_apres_sont_montres_pendant_la_confirmation_puis_effaces() => AvecSessionAsync(async () =>
+    {
+        // RAPPORT.md §149 : « Avant » (l'image choisie) n'est que montré, jamais enregistré ; tout disparaît à l'annulation.
+        var (vm, visuels, _) = await OuvrirAsync(numerique: true);
+        var avant = new byte[] { 1, 2, 3 };
+
+        vm.PreparerDepot(TypeVisuelOfficiel.Signature, Png, avant);
+
+        Assert.True(vm.AfficherAvantApres);
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String(avant), vm.ApercuAvant);
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String(Png), vm.ApercuApres);
+
+        vm.AnnulerConfirmationCommand.Execute(null);
+
+        Assert.False(vm.AfficherAvantApres);
+        Assert.Null(vm.ApercuAvant);
+        Assert.Empty(visuels.Visuels);
+    }, CodesPermission.EtablissementSignatureGerer);
+
+    [Fact]
     public Task Avec_la_zone_vide_choisie_le_message_le_rappelle() => AvecSessionAsync(async () =>
     {
         var (vm, _, _) = await OuvrirAsync();

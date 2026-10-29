@@ -14,12 +14,17 @@ public sealed class PlageMatricule
     public long Fin { get; private set; }
     public DateTime AttribueeLe { get; private set; }
 
+    /// <summary>Identifiant de la demande du poste : une même demande, renvoyée après une réponse perdue, reçoit la même plage.</summary>
+    public Guid DemandeId { get; private set; }
+
     private PlageMatricule()
     {
     }
 
-    public PlageMatricule(Guid etablissementId, Guid appareilId, string cle, long debut, long fin, DateTime attribueeLe)
+    public PlageMatricule(Guid etablissementId, Guid appareilId, string cle, long debut, long fin, DateTime attribueeLe, Guid demandeId)
     {
+        if (demandeId == Guid.Empty)
+            throw new DomainException("La demande de plage de matricules est obligatoire.");
         if (string.IsNullOrWhiteSpace(cle))
             throw new DomainException("Le compteur de la plage est obligatoire.");
         if (debut < 1 || fin < debut)
@@ -32,5 +37,6 @@ public sealed class PlageMatricule
         Debut = debut;
         Fin = fin;
         AttribueeLe = attribueeLe;
+        DemandeId = demandeId;
     }
 }

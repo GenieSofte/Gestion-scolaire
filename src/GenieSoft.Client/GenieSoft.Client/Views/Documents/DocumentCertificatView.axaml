@@ -99,15 +99,20 @@
     <!-- ④ Le cachet de l'établissement, et la signature de son chef, à droite. -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,24,0,28">
       <Grid x:Name="ZoneCachet" Grid.Column="0" Width="140" Height="140" HorizontalAlignment="Left" VerticalAlignment="Bottom">
-        <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+        <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" IsVisible="{Binding !ACachet}" />
+        <Image Source="{Binding Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" IsVisible="{Binding ACachet}" />
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2" IsVisible="{Binding !ACachet}">
           <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
           <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
         </StackPanel>
       </Grid>
       <StackPanel Grid.Column="1" Width="240" VerticalAlignment="Bottom">
         <TextBlock Text="{Binding Fonction}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" Margin="0,64,0,0" />
+        <Panel Height="64">
+          <Image Source="{Binding Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="0,4,0,2"
+                 IsVisible="{Binding ASignature}" />
+        </Panel>
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" />
         <TextBlock Text="{Binding Nom}" FontSize="12.67" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" Margin="0,3,0,0"
                    IsVisible="{Binding Nom, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>

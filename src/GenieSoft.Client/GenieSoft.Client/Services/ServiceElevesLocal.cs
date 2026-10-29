@@ -25,6 +25,8 @@ public sealed class ServiceElevesLocal : IEleveRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEleveRepository(contexte);
         var eleves = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (await PerimetreSession.ElevesVisiblesAsync(contexte, ct) is { } visibles)
+            eleves = eleves.Where(e => visibles.Contains(e.Id)).ToList();
 
         return eleves
             .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.Sexe, e.DateNaissance,

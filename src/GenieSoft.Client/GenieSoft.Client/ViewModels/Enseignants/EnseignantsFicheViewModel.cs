@@ -152,6 +152,9 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     // ---------- Droits (les ACTIONS seulement : la consultation est ouverte à tous les rôles) ----------
 
     public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EnseignantModifier);
+    // Sections selon les droits (RAPPORT.md §148) : le Comptable ne voit que l'identité, les matières, l'historique et le statut.
+    public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
+    public bool VoitClasses { get; } = GardeDroits.Autorise(CodesPermission.AffectationEnseignantConsulter);
     public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EnseignantDesactiver);
     public bool PeutDeposerDocument { get; } = GardeDroits.Autorise(CodesPermission.DocumentEnseignantCreer);
 
@@ -452,6 +455,17 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         if (_enseignant is null) return;
         ContexteEmploiDuTempsEnseignant.Prochain = (_enseignant.Id, _enseignant.Nom);
         NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
+    }
+
+    /// <summary>« Créer son accès » (RAPPORT.md §143) : ouvre « Nouvel utilisateur » avec le rôle Enseignant et cette fiche déjà choisis.</summary>
+    public bool PeutCreerAcces => GardeDroits.Autorise(CodesPermission.UtilisateurCreer);
+
+    [RelayCommand]
+    private void CreerAcces()
+    {
+        if (_enseignant is null || !PeutCreerAcces) return;
+        GenieSoft.Client.ViewModels.Utilisateurs.UtilisateursNouveauViewModel.EnseignantPreselectionne = _enseignant.Id;
+        NavigationDemandee?.Invoke(this, "utilisateurs-nouveau");
     }
 
     /// <summary>"Tableau de bord" : navigue vers le tableau de bord de cet enseignant (l'identité transmise est celle RELUE en base).</summary>

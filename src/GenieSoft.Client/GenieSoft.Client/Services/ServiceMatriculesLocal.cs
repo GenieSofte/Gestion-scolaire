@@ -40,6 +40,9 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
 {
     public const string ClePlages = "plages_matricule";
 
+    /// <summary>Demande de plage envoyée mais sans réponse reçue : renvoyée telle quelle, le serveur rend alors la même plage (RAPPORT.md §141).</summary>
+    public const string CleDemandeEnCours = "demande_plage_matricule";
+
     public const string MessageReserveVide =
         "Ce poste n'a plus de matricules disponibles. Connectez-le au réseau une minute pour en recevoir, puis réessayez.";
 
@@ -143,15 +146,47 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
         var plages = (await LirePlagesAsync(contexte, ct)).Where(p => p.Cle == cle && p.Restants > 0).ToList();
         if (plages.Sum(p => p.Restants) >= ReglesMatricule.SeuilReapprovisionnement) return;
 
-        using var reponse = await client.PostAsJsonAsync("api/matricules/plages", new { AppareilId = appareilId, Cle = cle }, ct);
+        // L'identifiant est écrit AVANT l'envoi : si la réponse se perd, le prochain cycle renvoie la même demande.
+        var demandeId = await DemandeEnCoursAsync(contexte, cle, ct);
+        using var reponse = await client.PostAsJsonAsync("api/matricules/plages", new { AppareilId = appareilId, Cle = cle, DemandeId = demandeId }, ct);
         reponse.EnsureSuccessStatusCode();
         var plage = await reponse.Content.ReadFromJsonAsync<PlageRecue>(ct)
             ?? throw new InvalidOperationException("Réponse vide du serveur pour la plage de matricules.");
         if (plage.Cle != cle || plage.Debut < 1 || plage.Fin < plage.Debut) return;
 
-        plages.Add(new PlageLocale(plage.Cle, plage.Debut, plage.Fin));
+        // Même transaction : la plage reçue et l'oubli de la demande, pour ne jamais ajouter deux fois la même plage.
+        if (plages.All(p => p.Fin != plage.Fin))
+            plages.Add(new PlageLocale(plage.Cle, plage.Debut, plage.Fin));
         await EcrirePlagesAsync(contexte, plages, ct);
+        if (await contexte.ParametresLocaux.SingleOrDefaultAsync(p => p.Cle == CleDemandeEnCours, ct) is { } demande)
+            contexte.ParametresLocaux.Remove(demande);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    private sealed record DemandeLocale(string Cle, Guid Id);
+
+    /// <summary>La demande en attente pour ce compteur, ou une nouvelle, enregistrée avant l'envoi.</summary>
+    private static async Task<Guid> DemandeEnCoursAsync(GenieSoftLocalDbContext contexte, string cle, CancellationToken ct)
+    {
+        var parametre = await contexte.ParametresLocaux.SingleOrDefaultAsync(p => p.Cle == CleDemandeEnCours, ct);
+        DemandeLocale? existante = null;
+        try
+        {
+            existante = parametre is null ? null : JsonSerializer.Deserialize<DemandeLocale>(parametre.Valeur);
+        }
+        catch (JsonException)
+        {
+        }
+
+        if (existante is not null && existante.Cle == cle && existante.Id != Guid.Empty)
+            return existante.Id;
+
+        var nouvelle = new DemandeLocale(cle, Guid.NewGuid());
+        var valeur = JsonSerializer.Serialize(nouvelle);
+        if (parametre is null) contexte.ParametresLocaux.Add(new ParametreLocal(CleDemandeEnCours, valeur));
+        else parametre.ChangerValeur(valeur);
+        await contexte.SaveChangesAsync(ct);
+        return nouvelle.Id;
     }
 
     private sealed record PlageRecue(string Cle, long Debut, long Fin);

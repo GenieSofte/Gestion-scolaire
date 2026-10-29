@@ -102,6 +102,7 @@
                       </StackPanel>
                     </Button>
                     <Button Classes="dropdown-item"
+                            IsVisible="{Binding ((vm:ClassesListeViewModel)DataContext).PeutModifier, ElementName=CartesPrimaire}"
                             Command="{Binding ((vm:ClassesListeViewModel)DataContext).ModifierClasseCommand, ElementName=CartesPrimaire}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -110,6 +111,7 @@
                       </StackPanel>
                     </Button>
                     <Button Classes="dropdown-item"
+                            IsVisible="{Binding ((vm:ClassesListeViewModel)DataContext).VoitEmploiDuTemps, ElementName=CartesPrimaire}"
                             Command="{Binding ((vm:ClassesListeViewModel)DataContext).VoirEmploiDuTempsCommand, ElementName=CartesPrimaire}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -124,8 +126,13 @@
                          archivée). -->
                     <Button Classes="dropdown-item"
                             Command="{Binding ((vm:ClassesListeViewModel)DataContext).ArchiverClasseCommand, ElementName=CartesPrimaire}"
-                            CommandParameter="{Binding}"
-                            IsVisible="{Binding EstActive}">
+                            CommandParameter="{Binding}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="EstActive" />
+                          <Binding Path="((vm:ClassesListeViewModel)DataContext).PeutArchiver" ElementName="CartesPrimaire" />
+                        </MultiBinding>
+                      </Button.IsVisible>
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconTrash}" />
                         <TextBlock Text="Archiver la classe" />
@@ -133,8 +140,13 @@
                     </Button>
                     <Button Classes="dropdown-item"
                             Command="{Binding ((vm:ClassesListeViewModel)DataContext).ReactiverClasseCommand, ElementName=CartesPrimaire}"
-                            CommandParameter="{Binding}"
-                            IsVisible="{Binding EstArchivee}">
+                            CommandParameter="{Binding}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="EstArchivee" />
+                          <Binding Path="((vm:ClassesListeViewModel)DataContext).PeutArchiver" ElementName="CartesPrimaire" />
+                        </MultiBinding>
+                      </Button.IsVisible>
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconCheck}" />
                         <TextBlock Text="Réactiver" />
@@ -238,7 +250,7 @@
                    réelle (plus de "2025-2026" en dur) ; grisé quand il ne peut
                    pas servir, l'info-bulle (affichée même grisé) en donne la
                    raison. -->
-              <Button Classes="secondary"
+              <Button Classes="secondary" IsVisible="{Binding PeutCreer}"
                       Command="{Binding DupliquerAnneeCommand}"
                       ToolTip.Tip="{Binding RaisonDupliquerIndisponible}"
                       ToolTip.ShowOnDisabled="True">
@@ -250,7 +262,7 @@
               <!-- "Nouvelle classe" (:85) : navigation réelle vers
                    ClassesNouveauView (IDemandeNavigation), même contrat
                    qu'AppShell.NavigationDemandee. -->
-              <Button Classes="primary" Command="{Binding NaviguerVersNouvelleClasseCommand}">
+              <Button Classes="primary" Command="{Binding NaviguerVersNouvelleClasseCommand}" IsVisible="{Binding PeutCreer}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Nouvelle classe" />
@@ -558,10 +570,12 @@
                (le Binding="{Binding}" ci-dessous vise donc directement la
                ClasseCarte, pas besoin d'ElementName ici : ce Button n'est pas
                dans un Popup de Flyout). -->
-          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver la classe" IsVisible="{Binding EstActive}"
-                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ArchiverClasseCommand}" CommandParameter="{Binding}" />
-          <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Réactiver" IsVisible="{Binding EstArchivee}"
-                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ReactiverClasseCommand}" CommandParameter="{Binding}" />
+          <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).PeutArchiver}">
+            <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver la classe" IsVisible="{Binding EstActive}"
+                    Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ArchiverClasseCommand}" CommandParameter="{Binding}" />
+            <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Réactiver" IsVisible="{Binding EstArchivee}"
+                    Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ReactiverClasseCommand}" CommandParameter="{Binding}" />
+          </StackPanel>
         </StackPanel>
       </Border>
       </Grid>

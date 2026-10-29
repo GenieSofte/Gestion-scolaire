@@ -142,6 +142,15 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     public bool PeutEnregistrerPaiement { get; } = GardeDroits.Autorise(CodesPermission.PaiementCreer);
     public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.EcheancierCreer);
     public bool PeutJustifier { get; } = GardeDroits.Autorise(CodesPermission.PresenceJustifier);
+    // Chaque section exige sa permission de consultation (RAPPORT.md §148) : le Comptable voit identité, scolarité, tuteurs et finances,
+    // jamais les notes ni les présences ; l'enseignant ne voit ni finances, ni pièces, ni tuteurs (§146). Sans permission, la donnée n'est
+    // d'ailleurs pas synchronisée sur le poste.
+    public bool VoitNotes { get; } = GardeDroits.Autorise(CodesPermission.NoteConsulter);
+    public bool VoitPresences { get; } = GardeDroits.Autorise(CodesPermission.PresenceConsulter);
+    public bool VoitTuteurs { get; } = GardeDroits.Autorise(CodesPermission.TuteurConsulter);
+    public bool VoitFinances { get; } = !SessionUtilisateur.EstEnseignant
+        && GardeDroits.AutoriseUnDe(CodesPermission.PaiementConsulter, CodesPermission.EcheancierConsulter);
+    public bool VoitDocuments { get; } = !SessionUtilisateur.EstEnseignant && GardeDroits.Autorise(CodesPermission.DocumentEleveConsulter);
 
     // ---------- Sections ----------
 
@@ -358,7 +367,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             await ChargerPeriodesAsync();
 
             // Chaque section attrape ses propres erreurs : aucune n'empêche les autres.
-            await Task.WhenAll(Tuteurs.ChargerAsync(), Scolarite.ChargerAsync(), Finances.ChargerAsync(), Documents.ChargerAsync(), Statut.ChargerAsync());
+            await Task.WhenAll(VoitTuteurs ? Tuteurs.ChargerAsync() : Task.CompletedTask, Scolarite.ChargerAsync(), VoitFinances ? Finances.ChargerAsync() : Task.CompletedTask, VoitDocuments ? Documents.ChargerAsync() : Task.CompletedTask, Statut.ChargerAsync());
             AppliquerClasse();
             await Alertes.ChargerAsync();
             await ChargerOngletCourantAsync();
@@ -467,11 +476,11 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
         switch (OngletIndex)
         {
-            case OngletsFiche.Notes:
+            case OngletsFiche.Notes when VoitNotes:
                 await Notes.AssurerChargementAsync();
                 VoirBulletinCommand.NotifyCanExecuteChanged();
                 break;
-            case OngletsFiche.Presences:
+            case OngletsFiche.Presences when VoitPresences:
                 await Presences.AssurerChargementAsync();
                 break;
         }

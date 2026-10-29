@@ -613,10 +613,52 @@ public partial class MainViewModel : ViewModelBase
         ConteneurApplication.Fournisseur.GetService<IServiceConditionsUtilisation>() ?? new ServiceConditionsUtilisationLocal();
 
     /// <summary>Conditions d'utilisation d'abord, tant que la version en vigueur n'est pas acceptée ; sinon le tableau de bord.</summary>
-    private async Task AllerApresConnexionAsync() =>
-        EcranSelectionne = _ecranParCleNav[await AiguillageApresConnexion.CleEcranAsync(_conditionsUtilisation)];
+    private async Task AllerApresConnexionAsync()
+    {
+        var cle = await AiguillageApresConnexion.CleEcranAsync(_conditionsUtilisation);
+        if (cle == "tableau-de-bord") await AllerAuTableauDeBordAsync();
+        else EcranSelectionne = _ecranParCleNav[cle];
+    }
 
-    private void SurConditionsAcceptees(object? sender, EventArgs e) => EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    private void SurConditionsAcceptees(object? sender, EventArgs e) => _ = AllerAuTableauDeBordAsync();
+
+    /// <summary>Le tableau de bord de l'école, ou celui de l'enseignant connecté (RAPPORT.md §145).</summary>
+    private async Task AllerAuTableauDeBordAsync()
+    {
+        if (SessionUtilisateur.EstEnseignant && await PreparerEcranEnseignantAsync("enseignants-tableau-de-bord"))
+        {
+            EcranSelectionne = _ecranParCleNav["enseignants-tableau-de-bord"];
+            return;
+        }
+
+        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    }
+
+    /// <summary>Pose la fiche de l'enseignant connecté comme contexte de son tableau de bord ou de son emploi du temps : jamais celle d'un
+    /// autre, quel que soit le chemin suivi. Faux (navigation abandonnée) si la fiche est introuvable.</summary>
+    private static async Task<bool> PreparerEcranEnseignantAsync(string cle)
+    {
+        if (cle is not ("enseignants-tableau-de-bord" or "enseignants-emploi-du-temps")) return true;
+
+        try
+        {
+            var perimetre = await PerimetreSession.ObtenirAsync(CancellationToken.None);
+            if (perimetre?.EnseignantId is not { } enseignantId) return false;
+            var moi = await ConteneurApplication.Fournisseur.GetRequiredService<GenieSoft.Domain.Interfaces.IEnseignantRepository>()
+                .ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, CancellationToken.None);
+            if (moi is null) return false;
+
+            if (cle == "enseignants-emploi-du-temps") ContexteEmploiDuTempsEnseignant.Prochain = (moi.Id, $"{moi.Prenom} {moi.Nom}");
+            else ContexteTableauDeBordEnseignant.Prochain = new ViewModels.Enseignants.EnseignantLigne(
+                moi.Id, moi.Prenom, moi.Nom, moi.StatutEnseignantId, moi.Actif, moi.CodeEnseignant, moi.Sexe, moi.Telephone,
+                moi.Qualification, moi.Specialite, moi.Email);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Refuser les conditions, c'est renoncer à utiliser le logiciel : même nettoyage qu'une déconnexion (session mémorisée
     /// comprise), puis retour à l'écran de connexion.</summary>
@@ -659,6 +701,22 @@ public partial class MainViewModel : ViewModelBase
     /// <see cref="EcranSelectionne"/> est déjà à jour quand l'événement de navigation rend la main.</summary>
     private async Task NaviguerAsync(string cle)
     {
+        // Compte Enseignant (RAPPORT.md §145) : uniquement ses écrans, et son propre tableau de bord ou emploi du temps.
+        if (SessionUtilisateur.EstEnseignant)
+        {
+            cle = AccesEcransEnseignant.Rediriger(cle);
+            if (!AccesEcransEnseignant.EstAutorisee(cle) || !await PreparerEcranEnseignantAsync(cle))
+            {
+                return;
+            }
+        }
+        else if (!AccesEcrans.EstAutorisee(cle))
+        {
+            // Lien ancien, recherche ou raccourci vers un écran hors des droits (RAPPORT.md §148) : un message clair, jamais l'écran.
+            await ServiceModal.Instance.ConfirmerAsync("Accès non autorisé", AccesEcrans.MessageRefus, _ => Task.CompletedTask, "Compris", "Fermer");
+            return;
+        }
+
         if (!_ecranParCleNav.TryGetValue(cle, out var entree))
         {
             return;

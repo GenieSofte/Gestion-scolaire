@@ -51,7 +51,7 @@ public sealed class UtilisateursController : ControllerBase
     {
         var commande = new CreerUtilisateurCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.NomComplet, requete.RoleId, requete.Telephone, requete.Email,
-            _utilisateurCourant.UtilisateurId);
+            _utilisateurCourant.UtilisateurId, requete.EnseignantId);
         var resultat = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id = resultat.Id }, resultat);
     }
@@ -151,7 +151,8 @@ public sealed class UtilisateursController : ControllerBase
 /// <param name="RoleId">Rôle attribué à la création (obligatoire depuis le 2026-10-07, audit RBAC).</param>
 /// <param name="Telephone">Numéro de téléphone (optionnel).</param>
 /// <param name="Email">Adresse courriel (optionnel).</param>
-public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone = null, string? Email = null);
+public sealed record CreerUtilisateurRequeteApi(
+    string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone = null, string? Email = null, Guid? EnseignantId = null);
 
 /// <summary>Corps de la requête pour changer son propre mot de passe.</summary>
 /// <param name="MotDePasseActuel">Mot de passe actuel.</param>

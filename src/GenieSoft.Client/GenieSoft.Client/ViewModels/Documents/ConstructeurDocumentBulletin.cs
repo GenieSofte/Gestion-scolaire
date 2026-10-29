@@ -24,7 +24,8 @@ public sealed record EntreeDocumentBulletin(
     int Version,
     string? CommentaireDirection,
     string? Decision,
-    DateTime DateDocument);
+    DateTime DateDocument,
+    VisuelsCarte? Visuels = null);
 
 /// <summary>Met en forme la page A4 d'un élève (RAPPORT.md §116), au modèle « Collège / lycée » de la maquette validée :
 /// fonction pure, tous les nombres viennent du moteur du Domaine (<see cref="MoteurBulletin"/>), arrondis seulement ici.</summary>
@@ -59,7 +60,9 @@ public static class ConstructeurDocumentBulletin
             new SignaturesDocumentBulletin(
                 Texte(conseil?.AppreciationGenerale) ?? entree.CommentaireDirection?.Trim() ?? string.Empty,
                 Texte(entree.Etablissement.FonctionSignataire) ?? "Le Chef d'établissement",
-                Texte(entree.Etablissement.NomSignataire) ?? string.Empty),
+                Texte(entree.Etablissement.NomSignataire) ?? string.Empty,
+                entree.Etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Signature : null,
+                entree.Etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Cachet : null),
             new PiedDocumentBulletin(
                 Texte(entree.Etablissement.Ville) is { } ville
                     ? $"Fait à {ville}, le {entree.DateDocument:dd/MM/yyyy}"

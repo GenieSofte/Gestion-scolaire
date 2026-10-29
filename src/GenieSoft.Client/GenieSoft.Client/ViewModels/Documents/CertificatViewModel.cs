@@ -193,8 +193,9 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
                 return;
             }
 
+            var visuels = await VisuelsDocuments.ChargerAsync(tacheEtablissement.Result.SignatureNumeriqueCarte, ct);
             var document = ConstructeurDocumentCertificat.Construire(
-                new EntreeDocumentCertificat(eleve, classe, annee, tacheEtablissement.Result, DateTime.Today));
+                new EntreeDocumentCertificat(eleve, classe, annee, tacheEtablissement.Result, DateTime.Today, visuels));
             FilAriane = Ariane($"{eleve.Prenom} {eleve.Nom}");
             Document = document;
         }
