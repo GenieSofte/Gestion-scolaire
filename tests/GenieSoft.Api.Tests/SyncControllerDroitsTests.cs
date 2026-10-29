@@ -105,4 +105,44 @@ public class SyncControllerDroitsTests
         Assert.False(await contexte.Set<RolePermission>().IgnoreQueryFilters()
             .AnyAsync(rp => rp.RoleId == RoleConfiguration.IdRoleEnseignant && rp.PermissionId == PermissionConfiguration.IdUtilisateurCreer));
     }
+
+    /// <summary>Revue du lot Enseignant (2026-10-30) : le statut d'une évaluation est contrôlé par le serveur réel, avant même le périmètre.</summary>
+    [Fact]
+    public async Task Un_enseignant_ne_pousse_pas_une_evaluation_deja_validee()
+    {
+        var (client, etablissementId) = await ConnecterUnEnseignantAsync("autovalidation");
+        var evaluationId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+        var champs = new Dictionary<string, object?>
+        {
+            ["PeriodeId"] = Guid.NewGuid(), ["ClasseId"] = Guid.NewGuid(), ["MatiereId"] = Guid.NewGuid(), ["EnseignantId"] = Guid.NewGuid(),
+            ["TypeEvaluationId"] = Guid.NewGuid(), ["Nom"] = "Devoir", ["DateEvaluation"] = maintenant.Date, ["Statut"] = (int)StatutEvaluation.Validee,
+        };
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "evaluation", evaluationId, "Creation",
+            champs.ToDictionary(c => c.Key, c => JsonSerializer.SerializeToElement(c.Value)), champs.ToDictionary(c => c.Key, _ => maintenant));
+
+        var reponse = await client.PostAsJsonAsync("/api/sync/push", new PousserChangementsRequeteDto(Guid.NewGuid(), [changement], VersionProtocole: 2));
+        reponse.EnsureSuccessStatusCode();
+        var resultat = (await reponse.Content.ReadFromJsonAsync<PousserChangementsReponseDto>())!.Resultats.Single();
+
+        Assert.Equal("Rejete", resultat.Statut);
+        Assert.Contains("Seule la direction peut valider", resultat.Motif);
+        using var portee = _fabrique.Services.CreateScope();
+        var contexte = portee.ServiceProvider.GetRequiredService<GenieSoftDbContext>();
+        Assert.False(await contexte.Set<Evaluation>().IgnoreQueryFilters().AnyAsync(e => e.Id == evaluationId && e.EtablissementId == etablissementId));
+    }
+
+    [Fact]
+    public async Task Un_enseignant_n_ecrit_pas_d_appreciation_hors_de_ses_cours()
+    {
+        var (client, _) = await ConnecterUnEnseignantAsync("appreciation");
+
+        var resultat = await PousserAsync(client, "appreciationmatiere", new()
+        {
+            ["EleveId"] = Guid.NewGuid(), ["MatiereId"] = Guid.NewGuid(), ["PeriodeId"] = Guid.NewGuid(), ["Texte"] = "Élève à surveiller",
+        });
+
+        Assert.Equal("Rejete", resultat.Statut);
+        Assert.Equal(GenieSoft.Domain.Regles.PerimetreEnseignant.MessageHorsCours, resultat.Motif);
+    }
 }

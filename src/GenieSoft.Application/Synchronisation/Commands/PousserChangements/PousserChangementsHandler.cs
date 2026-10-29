@@ -103,6 +103,8 @@ public sealed class PousserChangementsHandler
     private readonly IRoleRepository? _roles;
     private readonly IEnseignantRepository? _enseignants;
     private readonly IAffectationEnseignantRepository? _affectations;
+    private readonly IInscriptionRepository? _inscriptions;
+    private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
 
@@ -120,8 +122,10 @@ public sealed class PousserChangementsHandler
         IUtilisateurRoleRepository? utilisateurRoles = null,
         IRoleRepository? roles = null,
         IEnseignantRepository? enseignants = null,
-        IAffectationEnseignantRepository? affectations = null)
+        IAffectationEnseignantRepository? affectations = null,
+        IInscriptionRepository? inscriptions = null)
     {
+        _inscriptions = inscriptions;
         _utilisateurRoles = utilisateurRoles;
         _roles = roles;
         _enseignants = enseignants;
@@ -325,6 +329,8 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is VisuelOfficiel visuel) await VerifierVisuelOfficielAsync(visuel, creation: true, ct);
                 if (nouvelleEntite is PhotoEleve photo) await VerifierPhotoEleveAsync(photo, creation: true, ct);
                 if (nouvelleEntite is Presence presenceCreee) VerifierJustificationPresence(request.Permissions, presenceCreee, justificationAvant: null);
+                if (nouvelleEntite is Evaluation evaluationCreee) VerifierCycleEvaluation(request.Permissions, evaluationCreee, avant: null);
+                if (nouvelleEntite is Note noteCreee) await VerifierNoteModifiableAsync(request.Permissions, noteCreee, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
@@ -381,14 +387,18 @@ public sealed class PousserChangementsHandler
 
             // Périmètre vérifié avant la fusion (la ligne existante) et après (la ligne obtenue) : on ne déplace pas une note vers sa classe.
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
+            if (entite is Note noteAvant) await VerifierNoteModifiableAsync(request.Permissions, noteAvant, ct);
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
+            var evaluationAvant = entite is Evaluation evaluationExistante ? EtatEvaluation.De(evaluationExistante) : null;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);
             if (entite is Presence presenceModifiee) VerifierJustificationPresence(request.Permissions, presenceModifiee, justificationAvant);
+            if (entite is Evaluation evaluationModifiee) VerifierCycleEvaluation(request.Permissions, evaluationModifiee, evaluationAvant);
+            if (entite is Note noteModifiee) await VerifierNoteModifiableAsync(request.Permissions, noteModifiee, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
@@ -421,7 +431,7 @@ public sealed class PousserChangementsHandler
     /// évaluation ou une présence poussée est revérifiée ici contre ses affectations, lues sur le serveur et jamais dans la charge utile.</summary>
     private async Task VerifierPerimetreEnseignantAsync(PousserChangementsCommand request, object entite, CancellationToken ct)
     {
-        if (entite is not (Note or Evaluation or Presence)) return;
+        if (entite is not (Note or Evaluation or Presence or AppreciationMatiere or HistoriquePresence or JournalAuditNotes)) return;
         if (await ObtenirPerimetreAsync(request, ct) is not { } perimetre) return;
 
         switch (entite)
@@ -435,7 +445,80 @@ public sealed class PousserChangementsHandler
                 if (evaluationNote is null || !perimetre.PeutNoter(evaluationNote.ClasseId, evaluationNote.MatiereId))
                     throw new DomainException(PerimetreEnseignant.MessageHorsCours);
                 break;
+            case AppreciationMatiere appreciation when !await AppreciationDansSesCoursAsync(request, perimetre, appreciation, ct):
+                throw new DomainException(PerimetreEnseignant.MessageHorsCours);
+            // Historique et journal (revue du 2026-10-30) : la ligne qu'ils décrivent doit être dans son périmètre. Une ligne encore inconnue
+            // du serveur (refusée, ou pas encore poussée) n'a rien à protéger.
+            case HistoriquePresence historique
+                when await _registre.ObtenirParIdAsync("presence", historique.PresenceId, ct) is Presence decrite && !perimetre.PeutVoirClasse(decrite.ClasseId):
+                throw new DomainException(PerimetreEnseignant.MessageHorsPerimetre);
+            case JournalAuditNotes journal
+                when await _registre.ObtenirParIdAsync("note", journal.NoteId, ct) is Note noteDecrite
+                    && await _registre.ObtenirParIdAsync("evaluation", noteDecrite.EvaluationId, ct) is Evaluation evaluationDecrite
+                    && !perimetre.PeutNoter(evaluationDecrite.ClasseId, evaluationDecrite.MatiereId):
+                throw new DomainException(PerimetreEnseignant.MessageHorsCours);
         }
+    }
+
+    /// <summary>Une appréciation porte sur un élève et une matière, pas sur une classe : l'enseignant doit enseigner cette matière dans une
+    /// classe où l'élève est inscrit l'année de la période (revue du 2026-10-30). Sans période ni inscriptions lisibles, refus.</summary>
+    private async Task<bool> AppreciationDansSesCoursAsync(
+        PousserChangementsCommand request, PerimetreEnseignant perimetre, AppreciationMatiere appreciation, CancellationToken ct)
+    {
+        if (_inscriptions is null
+            || await _registre.ObtenirParIdAsync("periodenotation", appreciation.PeriodeId, ct) is not PeriodeNotation periode)
+            return false;
+
+        _inscriptionsEtablissement ??= await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct);
+        return _inscriptionsEtablissement.Any(i => i.EleveId == appreciation.EleveId && i.AnneeScolaireId == periode.AnneeScolaireId
+            && !i.EstSupprime && perimetre.PeutNoter(i.ClasseId, appreciation.MatiereId));
+    }
+
+    private const string DroitValiderEvaluation = "evaluation.valider";
+
+    /// <summary>Ce qu'une évaluation verrouille : tout ce que le poste affiche ou fait compter.</summary>
+    private sealed record EtatEvaluation(
+        StatutEvaluation Statut, Guid? SoumisPar, Guid? ValidePar, bool Annulee, string? MotifAnnulation, Guid PeriodeId, Guid ClasseId,
+        Guid MatiereId, Guid EnseignantId, Guid TypeEvaluationId, string Nom, decimal? NoteMaximale, decimal? Coefficient, DateTime DateEvaluation)
+    {
+        public static EtatEvaluation De(Evaluation e) => new(
+            e.Statut, e.SoumisPar, e.ValidePar, e.Annulee, e.MotifAnnulation, e.PeriodeId, e.ClasseId, e.MatiereId, e.EnseignantId,
+            e.TypeEvaluationId, e.Nom, e.NoteMaximale, e.Coefficient, e.DateEvaluation);
+    }
+
+    /// <summary>Cycle de vie d'une évaluation (revue du 2026-10-30). Sur le poste, seule la direction (evaluation.valider) valide, et touche
+    /// une évaluation soumise ou validée (ServiceEvaluationsLocal, ServiceChoixNotesLocal) ; l'enseignant ne travaille que sur son brouillon et
+    /// le soumet avec evaluation.soumettre. La fusion générique écrit le statut comme un champ ordinaire : sans ce contrôle, un poste trafiqué
+    /// validait lui-même ses notes, ou rouvrait une évaluation déjà validée. Une création suit les règles d'un brouillon.</summary>
+    private static void VerifierCycleEvaluation(IReadOnlyList<string>? permissionsAppelant, Evaluation evaluation, EtatEvaluation? avant)
+    {
+        var permissions = permissionsAppelant ?? [];
+        if (permissions.Contains(DroitValiderEvaluation)) return;
+
+        if (avant is { Statut: not StatutEvaluation.Brouillon })
+        {
+            if (EtatEvaluation.De(evaluation) != avant)
+                throw new DomainException(
+                    $"L'évaluation « {avant.Nom} » est déjà soumise ou validée : seule la direction peut encore la modifier.");
+            return;
+        }
+
+        if (evaluation.Statut == StatutEvaluation.Validee || evaluation.ValidePar is not null)
+            throw new DomainException("Seule la direction peut valider une évaluation.");
+        if (evaluation.Statut == StatutEvaluation.Soumise && !permissions.Contains("evaluation.soumettre"))
+            throw new DomainException("Vous n'avez pas la permission nécessaire pour soumettre cette évaluation.");
+    }
+
+    /// <summary>Notes d'une évaluation verrouillée ou annulée (revue du 2026-10-30) : sur le poste, seule la direction les touche encore
+    /// (ReglesNote.ErreurEvaluationModifiable, ServiceChoixNotesLocal). Vérifié avant la fusion (l'évaluation d'origine) et après (celle où la
+    /// note arrive). Une évaluation encore inconnue du serveur n'a pas de verrou à protéger.</summary>
+    private async Task VerifierNoteModifiableAsync(IReadOnlyList<string>? permissionsAppelant, Note note, CancellationToken ct)
+    {
+        if ((permissionsAppelant ?? []).Contains(DroitValiderEvaluation)) return;
+
+        if (await _registre.ObtenirParIdAsync("evaluation", note.EvaluationId, ct) is Evaluation evaluation
+            && ReglesNote.ErreurEvaluationModifiable(evaluation.Statut, evaluation.Nom, evaluation.Annulee) is { } refus)
+            throw new DomainException(refus);
     }
 
     /// <summary>Null si le compte n'est pas Enseignant (ou si le contrôle n'est pas câblé) ; vide s'il n'a pas de fiche liée.</summary>
