@@ -98,6 +98,11 @@ leur session reçoit `eleve.creer`, rien d'autre ne change). **Règle désormais
 ajoutes une table, ou un nouveau chemin du poste qui en crée ou en modifie une, écris sa décision** (droit de la route du serveur
 pour la même action). Les boutons concernés sont désormais masqués sans le droit (exception « boutons masqués » ci-dessus).
 
+**EXCEPTION PONCTUELLE (2026-10-30, collègue prévenu) — relecture du lot Enseignant — ✅ fait (`e428fa5`) :**
+`PousserChangementsHandler` (que tu venais de modifier) : contrôle du cycle de vie des évaluations, des notes d'une évaluation
+verrouillée, et ton `VerifierPerimetreEnseignantAsync` étendu aux appréciations, à l'historique des présences et au journal des
+notes. Rien d'autre de ton lot n'est touché. **Règle :** une table qu'un enseignant peut écrire passe par ce contrôle de périmètre.
+
 **EXCEPTION PONCTUELLE (2026-10-28, collègue prévenu) — synchronisation fermée aux rôles, lignes système et paiements — ✅ fait (voir journal) :**
 `PousserChangementsHandler.cs` (et ses tests) : tables `role`, `rolepermission`, `permission` refusées à la poussée ; modification
 d'une ligne système (sans établissement) refusée ; `paiement`, `recu`, `synthesefinanciereeleve` créés seulement avec `paiement.creer`,
@@ -720,6 +725,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-30** (`e428fa5`) — **relecture de ton lot Enseignant (`d515639`) : trois écritures encore possibles depuis un poste
+  trafiqué, corrigées dans `PousserChangementsHandler`** (prévenu par Sidikou). Ton lot est solide (synchro descendante filtrée,
+  lien compte–fiche imposé par le serveur, périmètre revérifié au push). Il restait :
+  1. **une évaluation validée par l'enseignant lui-même** : le statut passait par la fusion comme un champ ordinaire. Sans
+     `evaluation.valider`, une évaluation soumise ou validée ne change plus du tout, ne passe jamais à Validée, et la soumission
+     exige `evaluation.soumettre` (mêmes règles que `ServiceEvaluationsLocal` et `ServiceChoixNotesLocal`) ;
+  2. **une note sur une évaluation verrouillée ou annulée** : refusée sans `evaluation.valider`, vérifiée avant et après la fusion ;
+  3. **une appréciation, un historique de présence ou une entrée du journal des notes hors de ses cours** : ton
+     `VerifierPerimetreEnseignantAsync` les couvre maintenant. Une appréciation est rattachée par l'inscription de l'élève l'année
+     de la période (`IInscriptionRepository`, nouveau paramètre optionnel du handler).
+  Tests : 19 dans `PousserChangementsNotesVerrouilleesTests`, deux de bout en bout dans `SyncControllerDroitsTests` (vraie route).
+  807 tests Application verts. **Reste ouvert (non fait)** : la synchro descendante filtre par droit, pas par classe ; un
+  enseignant reçoit encore les notes, présences et bulletins de toute l'école (masqués à l'écran, lisibles par l'Api avec son jeton).
 - **2026-10-28** — **boutons masqués sans le droit** (fait à la demande de Sidikou, dans ta zone). Une propriété `PeutX` par
   droit, liée par `IsVisible`, sur le modèle de `ElevesFicheViewModel.PeutEnregistrerPaiement` : liste des élèves (Nouvel élève,
   Importer, Importer des photos, Inscrire un élève), tableau de bord (Nouvel élève), liste des enseignants (Nouvel enseignant),

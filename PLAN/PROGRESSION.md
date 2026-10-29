@@ -596,6 +596,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Relecture du lot Enseignant et Comptable — ✅ (2026-10-30, `e428fa5`)
+
+- Lot `d515639` relu : synchro descendante filtrée par droit, lien compte–fiche imposé par le serveur, périmètre revérifié au push.
+- ✅ Corrigé à la poussée : un enseignant ne valide plus lui-même une évaluation et ne modifie plus une évaluation soumise ou validée ; notes d'une évaluation verrouillée ou annulée réservées à la direction ; appréciations, historique des présences et journal des notes contrôlés contre le périmètre.
+- ⏳ Ouvert : la synchro descendante ne filtre pas par classe ; un enseignant reçoit les notes, présences et bulletins de toute l'école.
+
 ## Audit de sécurité général — ✅ (2026-10-28, vérifié sur Render)
 
 - Sain : routes fermées par défaut (10 portes anonymes, clé secrète + limite de débit), aucun secret de production dans le dépôt, Render en mode production, aucun paquet vulnérable, mots de passe de 12 caractères en PBKDF2 avec verrouillage.
