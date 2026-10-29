@@ -138,7 +138,7 @@ public class CarteScolaireViewModelTests
     private sealed record Ecran(CarteScolaireViewModel Vm, FauxCartes Cartes, FauxEtablissement Etablissement, EleveLigne Ligne);
 
     private static async Task<Ecran> OuvrirAsync(
-        EleveApiDto? eleve = null, bool inscrit = true, bool avecContexte = true, string? photo = null, bool contactUrgence = true,
+        EleveApiDto? eleve = null, bool inscrit = true, bool avecContexte = true, string? photo = null,
         EtablissementApiDto? etablissement = null, Exception? echecLecture = null, Action<FauxCartes>? registre = null)
     {
         eleve ??= ConstructeurCarteScolaireTests.Aichatou();
@@ -146,7 +146,6 @@ public class CarteScolaireViewModelTests
         var ligne = new EleveLigne(eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, true);
         ContexteDocumentEleve.Prochain = avecContexte ? ligne : null;
 
-        var tuteur = new TuteurApiDto(Guid.NewGuid(), "Ibrahim", "Mahamadou", "Père", "96 11 46 36", null, true);
         var cartes = new FauxCartes(eleve.NumeroMatricule);
         registre?.Invoke(cartes);
         var faux = new FauxEtablissement
@@ -159,7 +158,6 @@ public class CarteScolaireViewModelTests
                 ? [new InscriptionApiDto(Guid.NewGuid(), eleve.Id, Annee.Id, classe.Id, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive)]
                 : []),
             new FauxClasses(classe), new FauxAnnees(), faux,
-            new FauxLiens([new EleveTuteurApiDto(Guid.NewGuid(), eleve.Id, tuteur.Id, contactUrgence, 1)]), new FauxTuteurs([tuteur]),
             new FauxServicePhotos(_ => photo), cartes);
         for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
         return new Ecran(vm, cartes, faux, ligne);
@@ -223,7 +221,7 @@ public class CarteScolaireViewModelTests
         var carte = vm.Document!;
         Assert.Equal("N° CSB-0142 · 26 · 1", carte.Numero);
         Assert.Equal("COMPLEXE SCOLAIRE BABARI", carte.NomEcole);
-        Assert.Contains(carte.Lignes, l => Texte(l.Premier.Valeur) == "96 11 46 36" || (l.Second is { } s && Texte(s.Valeur) == "96 11 46 36"));
+        Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette == "Contact d'urgence" || l.Second?.Etiquette == "Contact d'urgence");
         Assert.Equal("Pas encore établie : la carte n° CSB-0142 · 26 · 1 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
         Assert.True(vm.RegistreVide);
         Assert.Equal(["Élèves", Nom, "Carte scolaire"], vm.FilAriane.Select(m => m.Texte));
@@ -242,9 +240,10 @@ public class CarteScolaireViewModelTests
     });
 
     [Fact]
-    public Task Sans_tuteur_contact_d_urgence_la_ligne_disparait() => AvecSessionAsync(async () =>
+    public Task La_carte_ne_porte_aucun_contact_d_urgence() => AvecSessionAsync(async () =>
     {
-        var vm = (await OuvrirAsync(contactUrgence: false)).Vm;
+        // RAPPORT.md §150 : aucun numéro de parent sur une carte qui se perd et se montre.
+        var vm = (await OuvrirAsync()).Vm;
 
         Assert.DoesNotContain(vm.Document!.Lignes, l => l.Premier.Etiquette == "Contact d'urgence" || l.Second?.Etiquette == "Contact d'urgence");
     });

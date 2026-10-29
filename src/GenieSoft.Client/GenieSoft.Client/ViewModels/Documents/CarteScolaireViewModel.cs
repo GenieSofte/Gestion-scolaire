@@ -42,8 +42,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
     private readonly IClasseRepository _serviceClasses;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IEtablissementRepository _serviceEtablissement;
-    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
-    private readonly ITuteurRepository _serviceTuteurs;
     private readonly IServicePhotoEleve _servicePhotos;
     private readonly IServiceCartesScolaires _serviceCartes;
     private readonly IServiceVisuelsOfficiels? _serviceVisuels;
@@ -55,7 +53,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
     private AnneeScolaireApiDto? _annee;
     private EtablissementApiDto? _etablissement;
     private Guid _inscriptionId;
-    private string? _telephoneUrgence;
     private string? _cheminPhoto;
     private IReadOnlyList<CarteScolaireLigne> _cartes = [];
 
@@ -392,8 +389,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
                ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
@@ -402,8 +397,8 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
 
     public CarteScolaireViewModel(
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
-        IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement, IEleveTuteurRepository serviceElevesTuteurs,
-        ITuteurRepository serviceTuteurs, IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
+        IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
+        IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
         IServiceVisuelsOfficiels? serviceVisuels = null)
     {
         _serviceEleves = serviceEleves;
@@ -411,8 +406,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         _serviceClasses = serviceClasses;
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceEtablissement = serviceEtablissement;
-        _serviceElevesTuteurs = serviceElevesTuteurs;
-        _serviceTuteurs = serviceTuteurs;
         _servicePhotos = servicePhotos;
         _serviceCartes = serviceCartes;
         _serviceVisuels = serviceVisuels;
@@ -455,11 +448,9 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(ct);
-            var tacheLiens = _serviceElevesTuteurs.ObtenirElevesTuteursAsync(ct);
-            var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
             var tacheCartes = _serviceCartes.ObtenirCartesEleveAsync(_eleveLigne.Id, ct);
             var tacheVisuels = _serviceVisuels?.ObtenirAsync(ct) ?? Task.FromResult<IReadOnlyList<VisuelOfficielLigne>>([]);
-            await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheLiens, tacheTuteurs, tacheCartes,
+            await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheCartes,
                 tacheVisuels);
 
             var eleve = tacheEleves.Result.FirstOrDefault(e => e.Id == _eleveLigne.Id);
@@ -493,7 +484,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             _etablissement = tacheEtablissement.Result;
             _visuels = PreparationCartesScolaires.Visuels(tacheVisuels.Result);
             _inscriptionId = inscription.Id;
-            _telephoneUrgence = PreparationCartesScolaires.TelephoneUrgence(eleve.Id, tacheLiens.Result, tacheTuteurs.Result);
             _cheminPhoto = await _servicePhotos.ObtenirAsync(eleve.Id, CancellationToken.None);
             AvertissementPhoto = _cheminPhoto is null
                 ? $"{nomEleve} n'a pas de photo : sa carte aura un cadre vide, pour une photo à coller."
@@ -534,7 +524,7 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             : $"Carte n° {valable.Numero}, établie le {Date(valable.EmiseLe)}" + (valable.EmisePar is { } par ? $" par {par}." : ".");
 
         var resultat = ConstructeurCarteScolaire.Construire(
-            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _telephoneUrgence, _cheminPhoto, _visuels));
+            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _cheminPhoto, _visuels));
         Document = resultat.Document;
         RefusCarte = resultat.Refus;
         RefusVersParametres = resultat.RefusParametres;

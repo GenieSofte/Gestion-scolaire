@@ -12024,3 +12024,11 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
 - `TraitementVisuelOfficielTests` (16), dont les cas réels : ombre et papier gris, bleu clair, cachet violet pâle, poussières, PNG déjà transparent, papier ligné, cachet coupé, photo sombre.
 - Aperçu « Avant / Après ».
 - Certificat signé seulement si l'école l'a choisi.
+
+## 150. Carte scolaire : sans couleurs du drapeau ni contact d'urgence (2026-10-29, non commité)
+- **Décision de l'utilisateur** : retrait simple, sans rien à la place.
+- **Couleurs du drapeau** : le filet du haut de la carte est retiré (`DocumentCarteScolaire.Drapeau` supprimé). Les couleurs restent dans la fiche du pays (Paramètres › Identité) : aucune donnée ni migration n'est touchée.
+- **Contact d'urgence** : le téléphone du tuteur n'est plus imprimé (`EntreeCarteScolaire.TelephoneUrgence` et `PreparationCartesScolaires.TelephoneUrgence` supprimés). Les écrans des cartes ne chargent plus les tuteurs : moins de données personnelles manipulées.
+  - Le « contact d'urgence » d'un tuteur reste une information de la fiche élève.
+- **Cartes déjà imprimées** : elles restent valables. Le numéro et le QR code ne changent pas.
+- **Tests** : 149/149 sur la carte (constructeur, préparation, écrans, rendu).

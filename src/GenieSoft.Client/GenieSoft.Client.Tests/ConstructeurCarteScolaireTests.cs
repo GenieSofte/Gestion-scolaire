@@ -33,15 +33,15 @@ public class ConstructeurCarteScolaireTests
 
     private static ResultatCarteScolaire Construire(
         EleveApiDto? eleve = null, ClasseApiDto? classe = null, EtablissementApiDto? etablissement = null,
-        string numero = "CSB-0142 · 26 · 1", string? contact = "96 11 46 36") =>
+        string numero = "CSB-0142 · 26 · 1") =>
         ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            eleve ?? Aichatou(), classe ?? Classe(), Annee, etablissement ?? Babari(), numero, contact, null));
+            eleve ?? Aichatou(), classe ?? Classe(), Annee, etablissement ?? Babari(), numero, null));
 
     internal static DocumentCarteScolaire Carte(
         EleveApiDto? eleve = null, ClasseApiDto? classe = null, EtablissementApiDto? etablissement = null,
-        string numero = "CSB-0142 · 26 · 1", string? contact = "96 11 46 36")
+        string numero = "CSB-0142 · 26 · 1")
     {
-        var resultat = Construire(eleve, classe, etablissement, numero, contact);
+        var resultat = Construire(eleve, classe, etablissement, numero);
         Assert.Null(resultat.Refus);
         return resultat.Document!;
     }
@@ -53,7 +53,6 @@ public class ConstructeurCarteScolaireTests
     {
         var carte = Carte();
 
-        Assert.Equal(["#E05206", "#FFFFFF", "#0DB02B"], carte.Drapeau);
         Assert.Equal("#1F4D3A", carte.Accent);
         Assert.Null(carte.Logo);
         Assert.Equal("CSB", carte.Initiales);
@@ -70,17 +69,17 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("Moussa Garba", carte.NomSignataire);
         Assert.Equal("Aïchatou MAHAMADOU IBRAHIM", carte.NomEleve);
 
-        Assert.Equal(["Nom", "Prénoms", "Née le", "Classe", "Matricule", "Contact d'urgence"],
+        // RAPPORT.md §150 : aucun contact d'urgence (numéro de parent) sur la carte.
+        Assert.Equal(["Nom", "Prénoms", "Née le", "Classe", "Matricule"],
             carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Where(c => c is not null).Select(c => c!.Etiquette));
         Assert.Equal("MAHAMADOU IBRAHIM", Texte(carte.Lignes[0].Premier.Valeur));
         Assert.True(carte.Lignes[0].Premier.Gras);
         Assert.Equal("Aïchatou", Texte(carte.Lignes[1].Premier.Valeur));
         Assert.Equal("14 mars 2011 à Tahoua", Texte(carte.Lignes[2].Premier.Valeur));
-        // « Classe » et « Matricule » tiennent côte à côte ; le contact d'urgence prend sa ligne.
+        // « Classe » et « Matricule » tiennent côte à côte.
         Assert.Equal(new TexteExposant("", "4", "e", " B"), carte.Lignes[3].Premier.Valeur);
         Assert.Equal("CSB-0142", Texte(carte.Lignes[3].Second!.Valeur));
-        Assert.Equal("96 11 46 36", Texte(carte.Lignes[4].Premier.Valeur));
-        Assert.Null(carte.Lignes[4].Second);
+        Assert.Equal(4, carte.Lignes.Count);
         Assert.All(carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Where(c => c is not null),
             c => Assert.Equal(ConstructeurCarteScolaire.CorpsValeur, c!.Corps));
     }
@@ -95,8 +94,7 @@ public class ConstructeurCarteScolaireTests
         };
         var abdoulaye = Aichatou("Souley", "Abdoulaye Moctar", "M", new DateTime(2008, 11, 2), "Madarounfa", "LTD-0587");
 
-        var carte = Carte(abdoulaye, Classe("BEP Électricité — 2e année", TypeEnseignementApi.Professionnel), lycee, "LTD-0587 · 26 · 1",
-            "96 22 18 40");
+        var carte = Carte(abdoulaye, Classe("BEP Électricité — 2e année", TypeEnseignementApi.Professionnel), lycee, "LTD-0587 · 26 · 1");
 
         Assert.Equal("#1D3557", carte.Accent);
         Assert.Equal("LTD", carte.Initiales);
@@ -108,11 +106,12 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("2 novembre 2008 à Madarounfa", Texte(carte.Lignes[2].Premier.Valeur));
         // Comme sur la maquette : la date de naissance s'arrête avant le cachet, au corps de 6,55 pt.
         Assert.Equal(6.55, carte.Lignes[2].Premier.Corps);
-        // La section est trop longue pour partager sa ligne : le matricule et le contact se partagent la suivante.
+        // La section est trop longue pour partager sa ligne : le matricule prend la suivante.
         Assert.Equal("Section", carte.Lignes[3].Premier.Etiquette);
         Assert.Equal("BEP Électricité — 2e année", Texte(carte.Lignes[3].Premier.Valeur));
         Assert.Null(carte.Lignes[3].Second);
-        Assert.Equal(("Matricule", "Contact d'urgence"), (carte.Lignes[4].Premier.Etiquette, carte.Lignes[4].Second!.Etiquette));
+        Assert.Equal("Matricule", carte.Lignes[4].Premier.Etiquette);
+        Assert.Null(carte.Lignes[4].Second);
     }
 
     [Theory]
@@ -138,7 +137,7 @@ public class ConstructeurCarteScolaireTests
     [Fact]
     public void Une_donnee_absente_fait_disparaitre_sa_ligne()
     {
-        var carte = Carte(Aichatou(lieu: null), contact: null,
+        var carte = Carte(Aichatou(lieu: null),
             etablissement: Babari(direction: null) with { Telephone = null, NomSignataire = null });
 
         Assert.Equal("14 mars 2011", Texte(carte.Lignes[2].Premier.Valeur));
@@ -156,11 +155,10 @@ public class ConstructeurCarteScolaireTests
     }
 
     [Fact]
-    public void Sans_couleurs_du_pays_le_filet_prend_la_couleur_de_la_carte()
+    public void La_couleur_de_la_carte_suit_le_choix_de_l_ecole()
     {
         var carte = Carte(etablissement: Babari(drapeau: null, couleur: "bordeaux"));
 
-        Assert.Equal(["#7A1F35"], carte.Drapeau);
         Assert.Equal("#7A1F35", carte.Accent);
     }
 
@@ -176,7 +174,7 @@ public class ConstructeurCarteScolaireTests
     {
         var carte = Carte(Aichatou(matricule: "NE-LSA-2026-0107"));
 
-        Assert.Equal(["Classe", "Matricule", "Contact d'urgence"], carte.Lignes.Skip(3).Select(l => l.Premier.Etiquette));
+        Assert.Equal(["Classe", "Matricule"], carte.Lignes.Skip(3).Select(l => l.Premier.Etiquette));
         Assert.All(carte.Lignes.Skip(3), l => Assert.Null(l.Second));
     }
 
@@ -246,7 +244,7 @@ public class ConstructeurCarteScolaireTests
         var etablissement = Babari() with { SignatureNumeriqueCarte = true };
 
         var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            Aichatou(), Classe(), Annee, etablissement, "CSB-0142 · 26 · 1", null, null, Visuels)).Document!;
+            Aichatou(), Classe(), Annee, etablissement, "CSB-0142 · 26 · 1", null, Visuels)).Document!;
 
         Assert.Equal(Visuels.Signature, carte.Signature);
         Assert.Equal(Visuels.Cachet, carte.Cachet);
@@ -258,7 +256,7 @@ public class ConstructeurCarteScolaireTests
     public void Avec_la_zone_vide_choisie_les_images_ne_sont_pas_posees()
     {
         var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            Aichatou(), Classe(), Annee, Babari(), "CSB-0142 · 26 · 1", null, null, Visuels)).Document!;
+            Aichatou(), Classe(), Annee, Babari(), "CSB-0142 · 26 · 1", null, Visuels)).Document!;
 
         Assert.Null(carte.Signature);
         Assert.Null(carte.Cachet);
@@ -270,7 +268,7 @@ public class ConstructeurCarteScolaireTests
         var etablissement = Babari() with { SignatureNumeriqueCarte = true };
 
         var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            Aichatou(), Classe(), Annee, etablissement, "CSB-0142 · 26 · 1", null, null, new VisuelsCarte("data:image/png;base64,c2ln", null))).Document!;
+            Aichatou(), Classe(), Annee, etablissement, "CSB-0142 · 26 · 1", null, new VisuelsCarte("data:image/png;base64,c2ln", null))).Document!;
 
         Assert.NotNull(carte.Signature);
         Assert.Null(carte.Cachet);

@@ -20,13 +20,11 @@ public enum EtatCartePreparee
 /// <summary>Un élève à préparer, avec l'inscription qui désigne sa classe et son année (null s'il n'en a aucune).</summary>
 public sealed record EleveCarteAPreparer(EleveApiDto Eleve, InscriptionApiDto? Inscription);
 
-/// <summary>Ce que la préparation lit une fois pour toute la classe : classes, années, établissement, tuteurs, registre des cartes, photo du poste.</summary>
+/// <summary>Ce que la préparation lit une fois pour toute la classe : classes, années, établissement, registre des cartes, photo du poste.</summary>
 public sealed record DonneesCartesScolaires(
     IReadOnlyList<ClasseApiDto> Classes,
     IReadOnlyList<AnneeScolaireApiDto> Annees,
     EtablissementApiDto Etablissement,
-    IReadOnlyList<EleveTuteurApiDto> Liens,
-    IReadOnlyList<TuteurApiDto> Tuteurs,
     IReadOnlyList<CarteScolaireLigne> Cartes,
     Func<EleveApiDto, string?> CheminPhoto,
     VisuelsCarte? Visuels = null);
@@ -101,7 +99,7 @@ public static class PreparationCartesScolaires
         var photo = donnees.CheminPhoto(eleve);
 
         var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            eleve, classe, annee, donnees.Etablissement, numero, TelephoneUrgence(eleve.Id, donnees.Liens, donnees.Tuteurs), photo,
+            eleve, classe, annee, donnees.Etablissement, numero, photo,
             donnees.Visuels));
         var etat = resultat.Document is null ? EtatCartePreparee.Incomplete
             : photo is null ? EtatCartePreparee.SansPhoto
@@ -124,13 +122,6 @@ public static class PreparationCartesScolaires
         if (incompletes > 0) parties.Add($"{incompletes} incomplète{Pluriel(incompletes)}");
         return string.Join(" · ", parties);
     }
-
-    /// <summary>Le téléphone du tuteur désigné « contact d'urgence » (le premier par ordre de priorité) ; null s'il n'y en a pas.</summary>
-    public static string? TelephoneUrgence(Guid eleveId, IReadOnlyList<EleveTuteurApiDto> liens, IReadOnlyList<TuteurApiDto> tuteurs) =>
-        liens.Where(l => l.EleveId == eleveId && l.ContactUrgence)
-            .OrderBy(l => l.OrdrePriorite ?? int.MaxValue)
-            .Select(l => tuteurs.FirstOrDefault(t => t.Id == l.TuteurId)?.TelephonePrincipal)
-            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))?.Trim();
 
     /// <summary>« inscrite », « inscrit » ou « inscrit(e) » selon le sexe de l'élève.</summary>
     public static string Accord(EleveApiDto eleve, string mot) => eleve.Sexe?.Trim().ToUpperInvariant() switch

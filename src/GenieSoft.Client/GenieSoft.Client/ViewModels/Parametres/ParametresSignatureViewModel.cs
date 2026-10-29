@@ -336,7 +336,7 @@ public sealed partial class ParametresSignatureViewModel : ViewModelBase
         var eleve = new EleveApiDto(Guid.Empty, "EXEMPLE", "Aïchatou", "Exemple", Guid.Empty, true, "F", new DateTime(debut - 13, 3, 14), null);
         var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
             eleve, classe, annee, _etablissement with { SignatureNumeriqueCarte = true },
-            CarteScolaire.ComposerNumero("EXEMPLE", debut, 1), null, null, new VisuelsCarte(signature, cachet)));
+            CarteScolaire.ComposerNumero("EXEMPLE", debut, 1), null, new VisuelsCarte(signature, cachet)));
         ApercuCarte = resultat.Document;
         RefusApercu = resultat.Refus;
     }

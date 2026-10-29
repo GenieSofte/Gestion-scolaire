@@ -74,7 +74,7 @@ public class PageCarteScolaireTests
     }
 
     [AvaloniaFact]
-    public async Task Le_filet_porte_les_couleurs_du_pays_et_le_bandeau_celle_de_l_ecole()
+    public async Task Plus_de_filet_aux_couleurs_du_pays_le_bandeau_garde_celle_de_l_ecole()
     {
         var (hote, fenetre) = Hote();
 
@@ -82,10 +82,9 @@ public class PageCarteScolaireTests
 
         using var image = SKBitmap.Decode(png);
         static string Hexa(SKColor c) => $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
-        // Filet : 0,93 mm (11 px à 300 ppp) ; bandeau : 17,94 à 23,75 mm (212 à 280 px), relevés au milieu de chaque zone.
-        Assert.Equal("#E05206", Hexa(image.GetPixel(200, 5)));
-        Assert.Equal("#FFFFFF", Hexa(image.GetPixel(505, 5)));
-        Assert.Equal("#0DB02B", Hexa(image.GetPixel(800, 5)));
+        // RAPPORT.md §150 : le haut de la carte est blanc (plus de filet aux couleurs du pays) ; bandeau : 17,94 à 23,75 mm (212 à 280 px).
+        Assert.Equal("#FFFFFF", Hexa(image.GetPixel(200, 5)));
+        Assert.Equal("#FFFFFF", Hexa(image.GetPixel(800, 5)));
         Assert.Equal("#1F4D3A", Hexa(image.GetPixel(505, 215)));
         fenetre.Close();
     }

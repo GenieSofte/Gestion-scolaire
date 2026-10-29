@@ -45,7 +45,6 @@ public sealed record LigneCarte(ChampCarte Premier, ChampCarte? Second = null, d
 /// PLAN/carte-scolaire/maquette-carte-recommandee.png). Tout est déjà écrit et disposé : la vue ne fait que placer les textes. Une valeur absente
 /// vaut null et sa ligne disparaît.</summary>
 public sealed record DocumentCarteScolaire(
-    IReadOnlyList<string> Drapeau,
     string Accent,
     string? Logo,
     string Initiales,
@@ -91,14 +90,13 @@ public sealed record ResultatCarteScolaire(DocumentCarteScolaire? Document, stri
 }
 
 /// <summary>Ce qu'il faut pour écrire une carte : l'élève, la classe et l'année de son inscription, l'établissement, le numéro de la carte
-/// (« CSB-0142 · 26 · 1 »), le téléphone du tuteur « contact d'urgence » et la photo du poste, s'ils existent.</summary>
+/// (« CSB-0142 · 26 · 1 ») et la photo du poste, si elle existe. Aucun numéro de parent : la carte se perd et se montre (RAPPORT.md §150).</summary>
 public sealed record EntreeCarteScolaire(
     EleveApiDto Eleve,
     ClasseApiDto Classe,
     AnneeScolaireApiDto Annee,
     EtablissementApiDto Etablissement,
     string NumeroCarte,
-    string? TelephoneUrgence,
     string? CheminPhoto,
     VisuelsCarte? Visuels = null);
 
@@ -205,8 +203,6 @@ public static partial class ConstructeurCarteScolaire
                 $"Le nom de la classe « {nomClasse} » est trop long pour tenir sur la carte, même en petits caractères : raccourcissez-le dans la fiche de la classe."),
             ("Matricule", matricule, false, TropLong($"Le matricule de {nomEleve}")),
         };
-        if (EnteteEtablissementDocument.Texte(entree.TelephoneUrgence) is { } urgence)
-            bas.Add(("Contact d'urgence", urgence, false, TropLong($"Le contact d'urgence de {nomEleve}")));
 
         var lignes = new List<LigneCarte>
         {
@@ -229,17 +225,11 @@ public static partial class ConstructeurCarteScolaire
         }
 
         var accent = TeintesCarteScolaire.Depuis(etablissement.CouleurCarte).Couleur;
-        var drapeau = (etablissement.CouleursDrapeau ?? string.Empty)
-            .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Where(c => CouleurHexa().IsMatch(c))
-            .Select(c => c.ToUpperInvariant())
-            .ToList();
         var ville = EnteteEtablissementDocument.Texte(etablissement.Ville);
         var telephone = EnteteEtablissementDocument.Texte(etablissement.Telephone) is { } tel ? $"Tél. {tel}" : null;
         var coordonnees = string.Join("  ·  ", new[] { ville, telephone }.Where(t => t is not null));
 
         return ResultatCarteScolaire.Etablie(new DocumentCarteScolaire(
-            drapeau.Count > 0 ? drapeau : [accent],
             accent,
             EnteteEtablissementDocument.Texte(etablissement.LogoUrl),
             Initiales(etablissement.Nom),
@@ -367,7 +357,4 @@ public static partial class ConstructeurCarteScolaire
 
     [GeneratedRegex(@"^(\d{4})\s*[-–/]\s*(\d{4})$")]
     private static partial Regex AnneesDebutFin();
-
-    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
-    private static partial Regex CouleurHexa();
 }

@@ -21,9 +21,8 @@ public class PreparationCartesScolairesTests
         new(Guid.NewGuid(), eleve.Id, Annee.Id, classe.Id, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
 
     private static DonneesCartesScolaires Donnees(
-        ClasseApiDto classe, IReadOnlyList<CarteScolaireLigne>? cartes = null, Func<EleveApiDto, string?>? photo = null,
-        IReadOnlyList<EleveTuteurApiDto>? liens = null, IReadOnlyList<TuteurApiDto>? tuteurs = null) => new(
-        [classe], [Annee], ConstructeurCarteScolaireTests.Babari(), liens ?? [], tuteurs ?? [], cartes ?? [], photo ?? (_ => "/photos/eleve.jpg"));
+        ClasseApiDto classe, IReadOnlyList<CarteScolaireLigne>? cartes = null, Func<EleveApiDto, string?>? photo = null) => new(
+        [classe], [Annee], ConstructeurCarteScolaireTests.Babari(), cartes ?? [], photo ?? (_ => "/photos/eleve.jpg"));
 
     private static CarteScolaireLigne Ligne(Guid eleveId, int rang, StatutCarteScolaire statut, string matricule = "CSB-0142") => new(
         Guid.NewGuid(), eleveId, Annee.Id, rang, $"{matricule} · 26 · {rang}", statut, DateTime.UtcNow, null, null,
@@ -139,23 +138,15 @@ public class PreparationCartesScolairesTests
     }
 
     [Fact]
-    public void Le_contact_d_urgence_est_le_premier_tuteur_designe()
+    public void La_carte_ne_porte_aucun_numero_de_parent()
     {
+        // RAPPORT.md §150 : la carte se perd et se montre ; aucun contact d'urgence n'y figure.
         var classe = Classe();
         var eleve = ConstructeurCarteScolaireTests.Aichatou();
-        var pere = new TuteurApiDto(Guid.NewGuid(), "Ibrahim", "Mahamadou", "Père", "96 00 00 01", null, true);
-        var mere = new TuteurApiDto(Guid.NewGuid(), "Zeinabou", "Ali", "Mère", "96 11 46 36", null, false);
-        var liens = new List<EleveTuteurApiDto>
-        {
-            new(Guid.NewGuid(), eleve.Id, pere.Id, false, 1),
-            new(Guid.NewGuid(), eleve.Id, mere.Id, true, 2),
-        };
 
-        var carte = Assert.Single(PreparationCartesScolaires.Preparer(
-            [new(eleve, Inscrire(eleve, classe))], Donnees(classe, liens: liens, tuteurs: [pere, mere])));
+        var carte = Assert.Single(PreparationCartesScolaires.Preparer([new(eleve, Inscrire(eleve, classe))], Donnees(classe)));
 
-        Assert.Equal("96 11 46 36", PreparationCartesScolaires.TelephoneUrgence(eleve.Id, liens, [pere, mere]));
-        Assert.Contains(carte.Document!.Lignes.SelectMany(l => new[] { l.Premier, l.Second }), c => c?.Etiquette == "Contact d'urgence");
+        Assert.DoesNotContain(carte.Document!.Lignes.SelectMany(l => new[] { l.Premier, l.Second }), c => c?.Etiquette == "Contact d'urgence");
     }
 
     [Fact]

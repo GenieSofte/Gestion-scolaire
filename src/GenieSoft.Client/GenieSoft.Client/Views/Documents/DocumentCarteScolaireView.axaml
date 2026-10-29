@@ -58,18 +58,6 @@
   <Border CornerRadius="12.02" ClipToBounds="True" Background="White">
     <Grid>
 
-      <!-- ① Filet aux couleurs du pays : 0,93 mm, en parts égales (orange, blanc, vert pour le Niger). -->
-      <ItemsControl ItemsSource="{Binding Drapeau}" Height="3.51" VerticalAlignment="Top">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <Border Background="{Binding, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
       <!-- ② Logo : pastille ronde de 10,6 mm à la couleur de la carte, aux initiales de l'école, cerclée de blanc ; ou le logo de l'école. -->
       <Panel x:Name="ZoneLogo" Width="40.06" Height="40.06" Margin="11.94,12.47,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
         <Panel IsVisible="{Binding !AUnLogo}">

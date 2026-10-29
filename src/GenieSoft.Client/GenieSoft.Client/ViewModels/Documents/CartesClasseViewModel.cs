@@ -53,8 +53,6 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
     private readonly IClasseRepository _serviceClasses;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IEtablissementRepository _serviceEtablissement;
-    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
-    private readonly ITuteurRepository _serviceTuteurs;
     private readonly IServicePhotoEleve _servicePhotos;
     private readonly IServiceCartesScolaires _serviceCartes;
     private readonly IServiceVisuelsOfficiels? _serviceVisuels;
@@ -83,8 +81,6 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
                ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
@@ -93,8 +89,8 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
 
     public CartesClasseViewModel(
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
-        IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement, IEleveTuteurRepository serviceElevesTuteurs,
-        ITuteurRepository serviceTuteurs, IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
+        IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
+        IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
         IServiceVisuelsOfficiels? serviceVisuels = null)
     {
         _serviceEleves = serviceEleves;
@@ -102,8 +98,6 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
         _serviceClasses = serviceClasses;
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceEtablissement = serviceEtablissement;
-        _serviceElevesTuteurs = serviceElevesTuteurs;
-        _serviceTuteurs = serviceTuteurs;
         _servicePhotos = servicePhotos;
         _serviceCartes = serviceCartes;
         _serviceVisuels = serviceVisuels;
@@ -441,17 +435,15 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(ct);
-            var tacheLiens = _serviceElevesTuteurs.ObtenirElevesTuteursAsync(ct);
-            var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
             var tacheCartes = _serviceCartes.ObtenirCartesAsync(ct);
             var tacheVisuels = _serviceVisuels?.ObtenirAsync(ct) ?? Task.FromResult<IReadOnlyList<VisuelOfficielLigne>>([]);
-            await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheLiens, tacheTuteurs, tacheCartes,
+            await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheCartes,
                 tacheVisuels);
 
             _eleves = tacheEleves.Result;
             _inscriptions = tacheInscriptions.Result;
             _toutesClasses = tacheClasses.Result.Where(c => !c.EstSupprime).ToList();
-            _donnees = new DonneesCartesScolaires(_toutesClasses, tacheAnnees.Result, tacheEtablissement.Result, tacheLiens.Result, tacheTuteurs.Result,
+            _donnees = new DonneesCartesScolaires(_toutesClasses, tacheAnnees.Result, tacheEtablissement.Result,
                 tacheCartes.Result, e => _photos.GetValueOrDefault(e.Id), PreparationCartesScolaires.Visuels(tacheVisuels.Result));
 
             _misEnPlace = true;

@@ -140,7 +140,7 @@ public class CartesClasseViewModelTests
                 Inscrire(adam, ClasseAncienne), Inscrire(adam, ClasseA), Inscrire(zara, ClasseA), Inscrire(bachir, ClasseA), Inscrire(ines, ClasseB)]),
             new FauxClasses([ClasseB, ClasseA, ClasseAncienne]), new FauxAnnees(),
             new FauxEtablissement { Etablissement = ConstructeurCarteScolaireTests.Babari() },
-            new FauxLiens(), new FauxTuteurs(), new FauxServicePhotos(id => eleves.FirstOrDefault(e => e.Id == id)?.PhotoNomFichier is { } nom ? $"/photos/{nom}" : null), cartes);
+            new FauxServicePhotos(id => eleves.FirstOrDefault(e => e.Id == id)?.PhotoNomFichier is { } nom ? $"/photos/{nom}" : null), cartes);
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
         return new Ecran(vm, cartes, eleves);
     }
