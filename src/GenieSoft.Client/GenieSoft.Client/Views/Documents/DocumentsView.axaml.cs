@@ -26,8 +26,10 @@ public partial class DocumentsView : UserControl
 
     private async Task ExporterCertificatAsync(object? element, FormatExportBulletin format, bool imprimer)
     {
+        // La ligne se lit AVANT de refermer le menu : refermé, il n'hérite plus du contexte de la ligne et le clic ne faisait rien (2026-10-30).
+        var ligne = (element as Control)?.DataContext as DocumentLigne;
         EnregistrementExportBulletins.FermerMenu(element);
-        if (DataContext is not DocumentsViewModel viewModel || (element as Control)?.DataContext is not DocumentLigne ligne) return;
+        if (DataContext is not DocumentsViewModel viewModel || ligne is null) return;
 
         var export = await viewModel.PreparerExportCertificatAsync(ligne, format);
         if (export is null) return; // La raison est déjà à l'écran.

@@ -105,6 +105,11 @@ pour la même action). Les boutons concernés sont désormais masqués sans le d
 ci-dessus :** un bouton d'écriture reçoit sa propriété `PeutX`, et une propriété `PeutX` qui ne regarde que l'état de l'écran
 (étape, sélection) doit aussi tester le droit.
 
+**EXCEPTION PONCTUELLE (2026-10-30, demandée par Sidikou) — menus d'export qui ne faisaient rien — ✅ fait :** `DocumentsView.axaml.cs`
+(menu du certificat de scolarité) et `NotesView.axaml.cs` (export des bulletins d'une classe), code-behind seulement. **Règle :** dans un
+gestionnaire de clic d'un menu déroulant, lire la ligne (`DataContext` du bouton) **avant** `EnregistrementExportBulletins.FermerMenu` :
+un menu refermé n'hérite plus du contexte de la ligne.
+
 **EXCEPTION PONCTUELLE (2026-10-30, collègue prévenu) — relecture du lot Enseignant — ✅ fait (`e428fa5`) :**
 `PousserChangementsHandler` (que tu venais de modifier) : contrôle du cycle de vie des évaluations, des notes d'une évaluation
 verrouillée, et ton `VerifierPerimetreEnseignantAsync` étendu aux appréciations, à l'historique des présences et au journal des
@@ -732,6 +737,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-30** — **le certificat de scolarité se télécharge de nouveau** (dans ta zone, signalé par Sidikou : PDF, Word et
+  Imprimer ne faisaient rien, sans message). Le clic refermait le menu puis lisait la ligne sur le bouton cliqué ; refermé, le menu
+  n'hérite plus du contexte de la ligne, donc le code s'arrêtait en silence. La ligne est maintenant lue avant la fermeture. Même
+  défaut corrigé dans Notes (export des bulletins d'une classe depuis le menu d'une ligne). Les autres menus d'export (bulletin, reçu,
+  certificat, cartes, emploi du temps) ne lisent pas la ligne après fermeture : non concernés. Test d'écran headless (vrai menu, vrai
+  clic) dans `DocumentsViewModelTests`. Pas regardé dans l'application lancée.
 - **2026-10-30** (`fef9134`) — **boutons d'écriture masqués sur dix écrans de plus** (dans ta zone, demandé par Sidikou après
   avoir vu un compte Enseignant ouvrir « Modifier » sur la fiche classe puis se faire refuser l'enregistrement). Inventaire de
   toutes les vues ; manquaient : fiche classe (Modifier, Archiver, Réactiver), emploi du temps (Nouveau créneau, Dupliquer ce jour ;

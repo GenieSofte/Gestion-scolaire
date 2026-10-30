@@ -63,8 +63,10 @@ public partial class NotesView : UserControl
 
     private async Task ExporterClasseAsync(object? element, FormatExportBulletin format, bool imprimer = false)
     {
+        // La ligne se lit AVANT de refermer le menu : refermé, il n'hérite plus du contexte de la ligne et le clic ne faisait rien (2026-10-30).
+        var ligne = (element as Control)?.DataContext as ClasseBulletinLigne;
         EnregistrementExportBulletins.FermerMenu(element);
-        if (DataContext is not NotesViewModel viewModel || (element as Control)?.DataContext is not ClasseBulletinLigne ligne) return;
+        if (DataContext is not NotesViewModel viewModel || ligne is null) return;
 
         var export = await viewModel.PreparerExportClasseAsync(ligne, format);
         if (export is null) return; // La raison est déjà à l'écran.

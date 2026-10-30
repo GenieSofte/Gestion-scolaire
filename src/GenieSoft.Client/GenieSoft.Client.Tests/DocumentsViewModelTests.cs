@@ -6,6 +6,13 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.ViewModels.Documents;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using GenieSoft.Client.Views.Documents;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -273,6 +280,49 @@ public class DocumentsViewModelTests
 
             Assert.Null(export);
             Assert.Equal("Aminata Souleymane n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi.", vm.MessageErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Signalement du 2026-10-30 : « Ce certificat en PDF / en Word / Imprimer » ne faisait rien, sans aucun message. Le clic refermait
+    /// le menu puis lisait la ligne sur le bouton cliqué ; or un menu refermé n'hérite plus du contexte de la ligne, et le code s'arrêtait en
+    /// silence. Vrai écran, vrai menu, vrai clic : la demande doit atteindre le ViewModel, qui dit ici pourquoi le certificat ne peut pas être établi.</summary>
+    [AvaloniaFact]
+    public async Task Le_menu_d_une_ligne_certificat_transmet_bien_la_ligne_cliquee()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var certificat = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "certificat_scolarite", null, new DateTime(2026, 9, 1), null);
+            var vm = new DocumentsViewModel(
+                new FakeEleveRepository(), new FakeClasseRepository(), new SansInscriptionRepository(), new FakeRecuRepository([]),
+                new FakeBulletinRepository([]), new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
+                new FakeDocumentGenereRepository([certificat]), new FauxEtablissement(), new FauxRegistreCartes([]));
+            await AttendreChargementAsync(vm);
+            var fenetre = new Window { Width = 1400, Height = 900, Content = new DocumentsView { DataContext = vm } };
+            fenetre.Show();
+            fenetre.UpdateLayout();
+
+            var menu = fenetre.GetVisualDescendants().OfType<Button>()
+                .Single(b => ToolTip.GetTip(b) as string == "Télécharger ou imprimer le certificat" && b.IsEffectivelyVisible);
+            menu.Flyout!.ShowAt(menu);
+            fenetre.UpdateLayout();
+            var pdf = ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
+                .Single(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "Ce certificat en PDF"));
+
+            pdf.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (var i = 0; i < 50 && vm.MessageErreurAction is null; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(10);
+            }
+
+            Assert.Equal("Aminata Souleymane n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi.", vm.MessageErreurAction);
+            fenetre.Close();
         }
         finally
         {
