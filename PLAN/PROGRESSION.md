@@ -596,6 +596,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Audit de sécurité d'avant le pilote — en cours (2026-10-30)
+
+- Rapport : 1 constat élevé, 4 moyens, 5 faibles, 5 réglages Render à vérifier.
+- ✅ S-1 : la synchronisation refuse un lien vers une fiche d'une autre école (clés étrangères du schéma + liens non déclarés), à la création comme à la modification ; garde-fou par test.
+- ⏳ S-2 verrouillage d'inactivité, S-3 empreintes des mots de passe sur les postes, S-4 synchro enseignant par classe, S-5 adresse réelle derrière les relais du tableau de bord, S-6 à S-10 faibles.
+
 ## Relecture du lot Enseignant et Comptable — ✅ (2026-10-30, `e428fa5`)
 
 - Lot `d515639` relu : synchro descendante filtrée par droit, lien compte–fiche imposé par le serveur, périmètre revérifié au push.

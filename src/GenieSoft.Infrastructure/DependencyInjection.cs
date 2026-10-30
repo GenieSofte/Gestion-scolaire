@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<IPhotosElevesRepository, EfPhotoEleveRepository>();
         services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
         services.AddScoped<IRegistreEntitesSynchronisables>(sp => new RegistreEntitesSynchronisablesEf(sp.GetRequiredService<GenieSoftDbContext>()));
+        services.AddScoped<IControleReferencesEtablissement>(sp => new ControleReferencesEtablissementEf(sp.GetRequiredService<GenieSoftDbContext>()));
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.AddScoped<IPasswordHasher, PasswordHasher>();

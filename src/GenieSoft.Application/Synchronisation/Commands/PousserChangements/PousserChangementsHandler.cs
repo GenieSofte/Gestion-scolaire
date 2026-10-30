@@ -104,6 +104,7 @@ public sealed class PousserChangementsHandler
     private readonly IEnseignantRepository? _enseignants;
     private readonly IAffectationEnseignantRepository? _affectations;
     private readonly IInscriptionRepository? _inscriptions;
+    private readonly IControleReferencesEtablissement? _references;
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -123,8 +124,10 @@ public sealed class PousserChangementsHandler
         IRoleRepository? roles = null,
         IEnseignantRepository? enseignants = null,
         IAffectationEnseignantRepository? affectations = null,
-        IInscriptionRepository? inscriptions = null)
+        IInscriptionRepository? inscriptions = null,
+        IControleReferencesEtablissement? references = null)
     {
+        _references = references;
         _inscriptions = inscriptions;
         _utilisateurRoles = utilisateurRoles;
         _roles = roles;
@@ -332,6 +335,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is Evaluation evaluationCreee) VerifierCycleEvaluation(request.Permissions, evaluationCreee, avant: null);
                 if (nouvelleEntite is Note noteCreee) await VerifierNoteModifiableAsync(request.Permissions, noteCreee, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
+                await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
@@ -400,6 +404,7 @@ public sealed class PousserChangementsHandler
             if (entite is Evaluation evaluationModifiee) VerifierCycleEvaluation(request.Permissions, evaluationModifiee, evaluationAvant);
             if (entite is Note noteModifiee) await VerifierNoteModifiableAsync(request.Permissions, noteModifiee, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
+            await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)
@@ -425,6 +430,19 @@ public sealed class PousserChangementsHandler
 
         return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
 
+    }
+
+    /// <summary>Audit de sécurité d'avant le pilote (2026-10-30, S-1) : la ligne est rangée dans l'école du jeton, mais ses liens viennent du
+    /// poste. Sans ce contrôle, l'école A inscrivait dans ses propres données l'élève et la classe de l'école B. Vérifié à la création et
+    /// après la fusion d'une modification. Même réponse que « introuvable » : on ne révèle pas que la fiche existe ailleurs.</summary>
+    private async Task VerifierLiensDansLEcoleAsync(PousserChangementsCommand request, string nomTable, EntiteBase entite, CancellationToken ct)
+    {
+        if (_references is null) return;
+        if (await _references.TrouverLienVersUneAutreEcoleAsync(entite, request.EtablissementId, ct) is { } fiche)
+        {
+            _logger?.LogWarning("Lien vers une autre école refusé : {NomTable} → {Fiche} (établissement {EtablissementId})", nomTable, fiche, request.EtablissementId);
+            throw new RessourceReferenceeIntrouvableException(fiche);
+        }
     }
 
     /// <summary>Périmètre d'un compte Enseignant (RAPPORT.md §147) : la fusion générique contourne les services du poste, donc une note, une

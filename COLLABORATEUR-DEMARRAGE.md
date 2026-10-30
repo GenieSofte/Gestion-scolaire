@@ -737,6 +737,15 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-30** — **audit de sécurité d'avant le pilote, constat S-1 : la synchro n'accepte plus de liens vers une autre école**
+  (serveur seulement, rien dans ta zone). La ligne poussée était bien rangée dans l'école du jeton, mais ses liens arrivaient tels quels
+  du poste : l'école A pouvait inscrire l'élève et la classe de l'école B, ou donner à son élève le statut de B. Nouveau contrôle
+  `IControleReferencesEtablissement` (Domain) / `ControleReferencesEtablissementEf` (Persistence.Commun, câblé côté serveur seulement) :
+  chaque clé étrangère du schéma, plus une courte liste de liens non déclarés (`LiensSansCle` : reçu → paiement, modèle de bulletin,
+  motifs d'un historique de présence, auteurs d'annulation/neutralisation/suppression), doit viser une fiche de la même école ou une
+  ligne système. Vérifié à la création et après la fusion d'une modification ; réponse « introuvable ». `SyncIsolementEcolesTests`
+  (6 tests, deux écoles sur PostgreSQL), dont un garde-fou qui échoue si une nouvelle colonne de lien n'est pas couverte. **Si tu
+  ajoutes une colonne qui désigne une fiche sans clé étrangère**, ajoute-la à `LiensSansCle`.
 - **2026-10-30** — **le certificat de scolarité se télécharge de nouveau** (dans ta zone, signalé par Sidikou : PDF, Word et
   Imprimer ne faisaient rien, sans message). Le clic refermait le menu puis lisait la ligne sur le bouton cliqué ; refermé, le menu
   n'hérite plus du contexte de la ligne, donc le code s'arrêtait en silence. La ligne est maintenant lue avant la fermeture. Même
