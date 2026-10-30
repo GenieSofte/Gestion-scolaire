@@ -98,6 +98,13 @@ leur session reçoit `eleve.creer`, rien d'autre ne change). **Règle désormais
 ajoutes une table, ou un nouveau chemin du poste qui en crée ou en modifie une, écris sa décision** (droit de la route du serveur
 pour la même action). Les boutons concernés sont désormais masqués sans le droit (exception « boutons masqués » ci-dessus).
 
+**EXCEPTION PONCTUELLE (2026-10-30, demandée par Sidikou) — boutons masqués, suite — ✅ fait (`fef9134`) :** `ClassesFicheView`,
+`EmploiDuTempsView`, `MatieresFicheView`, `MatieresListeView`, `StagesListeView`, `DocumentsView`, `ExamensView`, `NotesView`
+(bouton de génération seulement), `ModelesBulletinView`, `UtilisateursFicheView`, `UtilisateursListeView`, leurs ViewModels
+(`UtilisateurLigne`, `SessionExamenPanneauViewModel` compris) et leurs tests. Aucune mise en page modifiée. **Même règle que
+ci-dessus :** un bouton d'écriture reçoit sa propriété `PeutX`, et une propriété `PeutX` qui ne regarde que l'état de l'écran
+(étape, sélection) doit aussi tester le droit.
+
 **EXCEPTION PONCTUELLE (2026-10-30, collègue prévenu) — relecture du lot Enseignant — ✅ fait (`e428fa5`) :**
 `PousserChangementsHandler` (que tu venais de modifier) : contrôle du cycle de vie des évaluations, des notes d'une évaluation
 verrouillée, et ton `VerifierPerimetreEnseignantAsync` étendu aux appréciations, à l'historique des présences et au journal des
@@ -725,6 +732,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-30** (`fef9134`) — **boutons d'écriture masqués sur dix écrans de plus** (dans ta zone, demandé par Sidikou après
+  avoir vu un compte Enseignant ouvrir « Modifier » sur la fiche classe puis se faire refuser l'enregistrement). Inventaire de
+  toutes les vues ; manquaient : fiche classe (Modifier, Archiver, Réactiver), emploi du temps (Nouveau créneau, Dupliquer ce jour ;
+  sans `creneau_edt.modifier`, un bloc reste affiché mais ne s'ouvre plus — `IsHitTestVisible`), matières fiche et liste (dont
+  l'ajout de coefficient), stages, documents (Générer, Supprimer), examens (Créer la session ; chaque étape du panneau exige
+  maintenant son droit), Notes (génération des bulletins d'une classe), menu « … » des modèles de bulletin, comptes utilisateurs
+  (rôle, mot de passe, désactivation ; nouveau code `CodesPermission.UtilisateurDesactiver`). Un test de visibilité par écran ;
+  `ExamensViewModelTests` ouvre désormais ses sessions avec les droits d'examen. Pas regardé dans l'application lancée.
 - **2026-10-30** (`e428fa5`) — **relecture de ton lot Enseignant (`d515639`) : trois écritures encore possibles depuis un poste
   trafiqué, corrigées dans `PousserChangementsHandler`** (prévenu par Sidikou). Ton lot est solide (synchro descendante filtrée,
   lien compte–fiche imposé par le serveur, périmètre revérifié au push). Il restait :

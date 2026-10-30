@@ -601,6 +601,7 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Lot `d515639` relu : synchro descendante filtrée par droit, lien compte–fiche imposé par le serveur, périmètre revérifié au push.
 - ✅ Corrigé à la poussée : un enseignant ne valide plus lui-même une évaluation et ne modifie plus une évaluation soumise ou validée ; notes d'une évaluation verrouillée ou annulée réservées à la direction ; appréciations, historique des présences et journal des notes contrôlés contre le périmètre.
 - ⏳ Ouvert : la synchro descendante ne filtre pas par classe ; un enseignant reçoit les notes, présences et bulletins de toute l'école.
+- ✅ Boutons d'écriture masqués sur dix écrans de plus (`fef9134`) : fiche classe, emploi du temps, matières, stages, documents, examens, génération des bulletins, modèles de bulletin, comptes utilisateurs.
 
 ## Audit de sécurité général — ✅ (2026-10-28, vérifié sur Render)
 
