@@ -737,6 +737,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-30** — **audit d'avant le pilote, constat S-5 : le tableau de bord lit l'adresse réelle derrière les trois relais de
+  Render** (rien dans ta zone). Il gardait le réglage par défaut (un relais) : tous les visiteurs partageaient la limite de 10 essais
+  de connexion par minute, et n'importe qui pouvait bloquer le support. Nouveau réglage `Relais:Nombre` comme sur l'Api : 3 dans
+  `appsettings.json` du tableau de bord, 0 en développement. Un échec de connexion journalise l'adresse retenue, pour vérifier sur
+  Render qu'elle est bien celle du poste. `RelaisLimitationConnexionTests` (2 tests). Pas de verrouillage du compte ajouté : il
+  rouvrirait le blocage à volonté du support ; la limite par adresse et la double authentification suffisent.
 - **2026-10-30** — **audit de sécurité d'avant le pilote, constat S-1 : la synchro n'accepte plus de liens vers une autre école**
   (serveur seulement, rien dans ta zone). La ligne poussée était bien rangée dans l'école du jeton, mais ses liens arrivaient tels quels
   du poste : l'école A pouvait inscrire l'élève et la classe de l'école B, ou donner à son élève le statut de B. Nouveau contrôle

@@ -16,8 +16,13 @@ namespace DashboardControle.Web.Pages;
 public sealed class ConnexionModel : PageModel
 {
     private readonly OptionsCompteAdmin _options;
+    private readonly ILogger<ConnexionModel> _logger;
 
-    public ConnexionModel(IOptions<OptionsCompteAdmin> options) => _options = options.Value;
+    public ConnexionModel(IOptions<OptionsCompteAdmin> options, ILogger<ConnexionModel> logger)
+    {
+        _options = options.Value;
+        _logger = logger;
+    }
 
     [BindProperty]
     public string NomUtilisateur { get; set; } = string.Empty;
@@ -44,6 +49,8 @@ public sealed class ConnexionModel : PageModel
 
         if (NomUtilisateur != _options.NomUtilisateur || !motDePasseValide)
         {
+            // L'adresse retenue derrière les relais (S-5) : sur Render, elle doit être celle du poste qui essaie, pas celle d'un relais.
+            _logger.LogWarning("Connexion au tableau de bord refusée depuis {AdresseIp}", HttpContext.Connection.RemoteIpAddress);
             MessageErreur = "Identifiants invalides.";
             return Page();
         }

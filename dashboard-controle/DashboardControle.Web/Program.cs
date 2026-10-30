@@ -98,14 +98,26 @@ var app = builder.Build();
 // limiteur de débit sur /Connexion redeviendrait global (voir RAPPORT.md §84, point
 // 10) et UseHttpsRedirection/UseHsts risqueraient une boucle de redirection. Vidées
 // (KnownIPNetworks/KnownProxies) car ce conteneur n'est jamais atteignable autrement
-// que par le proxy de l'hébergeur — il n'y a pas de second saut à distinguer ici.
-var optionsEntetesTransferees = new ForwardedHeadersOptions
+// que par le proxy de l'hébergeur.
+// "Relais:Nombre" (audit de sécurité d'avant le pilote, 2026-10-30, S-5) : chaque relais AJOUTE l'adresse qu'il voit à la fin de
+// X-Forwarded-For, sans effacer ce que le visiteur y a écrit. Render en place trois (Cloudflare → répartiteur → relais local, relevé
+// sur l'Api le 2026-10-28) : avec le réglage par défaut (un seul), l'adresse retenue était celle du répartiteur, la même pour tout le
+// monde, et dix faux mots de passe par minute suffisaient à empêcher le support de se connecter. 3 dans appsettings.json, 0 en
+// développement (aucun relais). Vérifiable sur Render : un échec de connexion journalise l'adresse retenue.
+var nombreRelais = app.Configuration.GetValue("Relais:Nombre", 0);
+if (nombreRelais < 0)
+    throw new InvalidOperationException("Relais:Nombre ne peut pas être négatif.");
+if (nombreRelais > 0)
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-};
-optionsEntetesTransferees.KnownIPNetworks.Clear();
-optionsEntetesTransferees.KnownProxies.Clear();
-app.UseForwardedHeaders(optionsEntetesTransferees);
+    var optionsEntetesTransferees = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = nombreRelais,
+    };
+    optionsEntetesTransferees.KnownIPNetworks.Clear();
+    optionsEntetesTransferees.KnownProxies.Clear();
+    app.UseForwardedHeaders(optionsEntetesTransferees);
+}
 
 if (!app.Environment.IsDevelopment())
 {

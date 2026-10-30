@@ -600,7 +600,8 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 
 - Rapport : 1 constat élevé, 4 moyens, 5 faibles, 5 réglages Render à vérifier.
 - ✅ S-1 : la synchronisation refuse un lien vers une fiche d'une autre école (clés étrangères du schéma + liens non déclarés), à la création comme à la modification ; garde-fou par test.
-- ⏳ S-2 verrouillage d'inactivité, S-3 empreintes des mots de passe sur les postes, S-4 synchro enseignant par classe, S-5 adresse réelle derrière les relais du tableau de bord, S-6 à S-10 faibles.
+- ✅ S-5 : le tableau de bord lit l'adresse réelle derrière les trois relais de Render (`Relais:Nombre` = 3) ; à vérifier sur Render dans le journal d'un échec de connexion.
+- ⏳ S-2 verrouillage d'inactivité, S-3 empreintes des mots de passe sur les postes, S-4 synchro enseignant par classe, S-6 à S-10 faibles.
 
 ## Relecture du lot Enseignant et Comptable — ✅ (2026-10-30, `e428fa5`)
 
