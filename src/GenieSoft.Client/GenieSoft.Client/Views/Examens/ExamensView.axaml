@@ -175,7 +175,7 @@
                                 Title="{Binding Titre}"
                                 Text="{Binding SousTitre}">
             <controls:EmptyState.Actions>
-              <Button Classes="primary sm" Content="Créer la session"
+              <Button Classes="primary sm" Content="Créer la session" IsVisible="{Binding PeutCreerSession}"
                       Command="{Binding CreerSessionCommand}" />
             </controls:EmptyState.Actions>
           </controls:EmptyState>

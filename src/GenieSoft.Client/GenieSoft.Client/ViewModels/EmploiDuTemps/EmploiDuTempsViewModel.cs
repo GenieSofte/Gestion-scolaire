@@ -51,6 +51,10 @@ namespace GenieSoft.Client.ViewModels.EmploiDuTemps;
 /// </summary>
 public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutCreerCreneau { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtCreer);
+    public bool PeutModifierCreneau { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtModifier);
+
     /// <summary>Les 7 jours (était limité à 6, Dimanche omis — revue
     /// d'équipe du 2026-10-05, voir RAPPORT.md) : CreneauEdt valide déjà
     /// JourSemaine de 1 à 7, aucune école de ce projet n'empêchait

@@ -421,4 +421,23 @@ public class ClassesFicheViewModelTests
         }
         finally { SessionUtilisateur.Fermer(); }
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire. Signalé sur un compte Enseignant.</summary>
+    [Fact]
+    public void Modifier_et_archiver_sont_masques_sans_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new ClassesFicheViewModel();
+            Assert.False(vm.PeutModifier);
+            Assert.False(vm.PeutArchiver);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.ClasseModifier, CodesPermission.ClasseArchiver]);
+            vm = new ClassesFicheViewModel();
+            Assert.True(vm.PeutModifier);
+            Assert.True(vm.PeutArchiver);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

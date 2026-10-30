@@ -60,6 +60,11 @@ public enum FiltreStatutStage
 /// </summary>
 public sealed partial class StagesListeViewModel : ViewModelBase
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutCreer { get; } = GardeDroits.Autorise(CodesPermission.StageCreer);
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.StageModifier);
+    public bool PeutArchiver { get; } = GardeDroits.Autorise(CodesPermission.StageArchiver);
+
     private readonly IStageRepository _serviceStages;
     private readonly IEleveRepository _serviceEleves;
     private readonly IClasseRepository _serviceClasses;

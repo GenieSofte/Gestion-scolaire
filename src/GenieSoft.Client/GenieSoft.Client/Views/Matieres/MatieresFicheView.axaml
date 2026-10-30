@@ -67,13 +67,19 @@
           </StackPanel>
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <Button Classes="secondary" Command="{Binding ModifierCommand}">
+            <Button Classes="secondary" Command="{Binding ModifierCommand}" IsVisible="{Binding PeutModifier}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Modifier" />
               </StackPanel>
             </Button>
-            <Button Classes="ghost" Command="{Binding ArchiverCommand}" Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding EstActive}">
+            <Button Classes="ghost" Command="{Binding ArchiverCommand}" Foreground="{DynamicResource DangerBrush}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="EstActive" />
+                  <Binding Path="PeutArchiver" />
+                </MultiBinding>
+              </Button.IsVisible>
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Archiver" />
@@ -81,7 +87,13 @@
             </Button>
             <!-- Réactiver (Point 10.1 de l'audit, 2026-10-19) : visible seulement sur
                  une matière déjà archivée. -->
-            <Button Classes="secondary" Command="{Binding ReactiverCommand}" IsVisible="{Binding EstArchivee}">
+            <Button Classes="secondary" Command="{Binding ReactiverCommand}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="EstArchivee" />
+                  <Binding Path="PeutArchiver" />
+                </MultiBinding>
+              </Button.IsVisible>
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Réactiver" />
@@ -192,7 +204,7 @@
                 <!-- Ajout inline : on saisit et on valide directement dans
                      la carte, pas de modale séparée — patron minimal, zéro
                      friction. -->
-                <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}" IsVisible="{Binding PeutAjouterCoefficient}">
                   <Grid.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"

@@ -116,21 +116,23 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     public bool Etape3Actif => Etape3Fait || Etape3Courant;
     public bool Etape4Actif => Etape4Fait;
 
-    public bool PeutExporter => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction;
-    public bool PeutConvoquer => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction;
-    public bool PeutEnregistrerResultat => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction;
+    // Droits ajoutés le 2026-10-30 : mêmes droits que ServiceSessionsExamenLocal.
+    public bool PeutCreerSession { get; } = GardeDroits.Autorise(CodesPermission.SessionExamenCreer);
+    public bool PeutExporter => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction && GardeDroits.Autorise(CodesPermission.SessionExamenTransmettre);
+    public bool PeutConvoquer => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction && GardeDroits.Autorise(CodesPermission.SessionExamenConvoquer);
+    public bool PeutEnregistrerResultat => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction && GardeDroits.Autorise(CodesPermission.CandidatExamenEnregistrerResultat);
 
     /// <summary>Point 12.1 de l'audit (retour en arrière) — annule <see cref="ConvoquerAsync"/>/
     /// <see cref="ConfirmerExportAsync"/> respectivement, chacune gagnant son bouton inverse
     /// exactement à l'étape où l'action directe redevient impossible (les deux boutons d'une
     /// même étape — avancer/annuler — ne sont donc jamais visibles en même temps).</summary>
-    public bool PeutAnnulerTransmission => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction;
-    public bool PeutAnnulerConvocation => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction;
+    public bool PeutAnnulerTransmission => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction && GardeDroits.Autorise(CodesPermission.SessionExamenTransmettre);
+    public bool PeutAnnulerConvocation => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction && GardeDroits.Autorise(CodesPermission.SessionExamenConvoquer);
 
     /// <summary>Point 12.2 de l'audit (ajout de classe après création) — classes du niveau
     /// associé à cet examen mais pas encore représentées dans cette session, proposables tant
     /// qu'elle n'est pas encore transmise.</summary>
-    public bool PeutAjouterClasse => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction;
+    public bool PeutAjouterClasse => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction && PeutCreerSession;
 
     public IReadOnlyList<ClasseApiDto> ClassesDisponiblesPourAjout => PeutAjouterClasse
         ? ClassesEligibles.Where(c => !_candidatsTous.Any(candidat => candidat.ClasseId == c.Id)).ToList()
@@ -146,7 +148,7 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     [ObservableProperty]
     public partial int NombreCandidatsDetectes { get; set; }
 
-    public bool PeutAjouterCandidatsDetectes => NombreCandidatsDetectes > 0 && !EstEnCoursAction;
+    public bool PeutAjouterCandidatsDetectes => NombreCandidatsDetectes > 0 && !EstEnCoursAction && PeutCreerSession;
 
     public SessionExamenPanneauViewModel(
         TypeExamenApi type, string titreType, ISessionExamenRepository service,

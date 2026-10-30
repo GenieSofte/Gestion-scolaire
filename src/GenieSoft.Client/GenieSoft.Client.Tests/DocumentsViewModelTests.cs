@@ -526,4 +526,23 @@ public class DocumentsViewModelTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire.</summary>
+    [Fact]
+    public void Generer_et_supprimer_sont_masques_sans_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            Assert.False(vm.PeutGenerer);
+            Assert.False(vm.PeutSupprimer);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.DocumentGenereCreer, CodesPermission.DocumentGenereSupprimer]);
+            vm = CreerViewModel();
+            Assert.True(vm.PeutGenerer);
+            Assert.True(vm.PeutSupprimer);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

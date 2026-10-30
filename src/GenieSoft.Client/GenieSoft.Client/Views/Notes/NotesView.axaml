@@ -842,7 +842,7 @@
                                         </Flyout>
                                       </Button.Flyout>
                                     </Button>
-                                    <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                    <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutGenererBulletins}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                             ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
                                   </StackPanel>
@@ -907,7 +907,7 @@
                                     </Flyout>
                                   </Button.Flyout>
                                 </Button>
-                                <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutGenererBulletins}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
                               </WrapPanel>
                             </StackPanel>

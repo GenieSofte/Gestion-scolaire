@@ -72,6 +72,11 @@ public sealed record CoefficientLigne(string NiveauNom, string AnneeLibelle, str
 /// </summary>
 public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.MatiereModifier);
+    public bool PeutArchiver { get; } = GardeDroits.Autorise(CodesPermission.MatiereArchiver);
+    public bool PeutAjouterCoefficient { get; } = GardeDroits.Autorise(CodesPermission.CoefficientMatiereCreer);
+
     private readonly IMatiereRepository _serviceMatieres;
     private readonly ICoefficientMatiereRepository _serviceCoefficients;
     private readonly INiveauClasseRepository _serviceNiveauxClasses;

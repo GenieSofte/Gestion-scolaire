@@ -56,6 +56,9 @@ public static class CodesPermission
     /// <summary>Gestion des comptes (réinitialiser un mot de passe, rôle…) : réservée aux administrateurs. Porte aussi les codes de secours du compte connecté
     /// (mot de passe oublié, lot 2) — même permission que côté serveur (UtilisateursController).</summary>
     public const string UtilisateurModifier = "utilisateur.modifier";
+
+    /// <summary>Désactiver ou réactiver un compte (UtilisateursController.ChangerStatut).</summary>
+    public const string UtilisateurDesactiver = "utilisateur.desactiver";
     public const string AnneeScolaireConsulter = "annee_scolaire.consulter";
     public const string PeriodeNotationConsulter = "periode_notation.consulter";
     public const string TypeFraisConsulter = "type_frais.consulter";

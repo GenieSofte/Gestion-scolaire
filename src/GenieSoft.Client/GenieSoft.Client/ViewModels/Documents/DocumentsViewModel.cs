@@ -42,6 +42,10 @@ public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 /// </summary>
 public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISuiviExportBulletins
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutGenerer { get; } = GardeDroits.Autorise(CodesPermission.DocumentGenereCreer);
+    public bool PeutSupprimer { get; } = GardeDroits.Autorise(CodesPermission.DocumentGenereSupprimer);
+
     /// <summary>Taille de page de LignesAffichees — la liste complète est déjà chargée en mémoire
     /// (offline-first), paginer n'est qu'une découpe locale — même convention que
     /// FinancesViewModel/UtilisateursListeViewModel (audit 2026-10-07).</summary>

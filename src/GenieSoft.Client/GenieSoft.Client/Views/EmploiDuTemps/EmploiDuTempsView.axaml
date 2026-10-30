@@ -120,7 +120,7 @@
                   <TextBlock Text="Exporter" />
                 </StackPanel>
               </Button>
-              <Button Classes="primary" Command="{Binding NouveauCreneauCommand}" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Button Classes="primary" Command="{Binding NouveauCreneauCommand}" IsVisible="{Binding PeutCreerCreneau}" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Nouveau créneau" />
@@ -232,8 +232,13 @@
                                ElementName vise la racine de la vue car le Popup du Flyout vit
                                dans un arbre visuel séparé (même raison que MatieresListeView). -->
                           <Button Classes="ghost icon sm" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  IsVisible="{Binding !!Blocs.Count}"
                                   ToolTip.Tip="Dupliquer ce jour vers…">
+                            <Button.IsVisible>
+                              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!!Blocs.Count" />
+                                <Binding Path="((vm:EmploiDuTempsViewModel)DataContext).PeutCreerCreneau" ElementName="RacineEmploiDuTemps" />
+                              </MultiBinding>
+                            </Button.IsVisible>
                             <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
                             <Button.Flyout>
                               <Flyout>
@@ -337,7 +342,9 @@
                           </ItemsControl.ItemContainerTheme>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:BlocCreneauEdt">
+                              <!-- Sans creneau_edt.modifier, le bloc reste affiché mais ne s'ouvre plus en modification (2026-10-30). -->
                               <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      IsHitTestVisible="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).PeutModifierCreneau}"
                                       Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
                                       CommandParameter="{Binding Id}">
                                 <Border Classes="bloc-creneau"

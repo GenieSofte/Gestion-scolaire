@@ -31,6 +31,10 @@ namespace GenieSoft.Client.ViewModels.Utilisateurs;
 /// </summary>
 public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutModifierCompte { get; } = GardeDroits.Autorise(CodesPermission.UtilisateurModifier);
+    public bool PeutDesactiverCompte { get; } = GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
+
     private readonly IUtilisateurRepository _serviceUtilisateurs;
     private readonly IRoleRepository _serviceRoles;
     private readonly Guid _utilisateurId;

@@ -76,7 +76,7 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <Button Classes="primary" Command="{Binding NaviguerVersNouvelleMatiereCommand}">
+            <Button Classes="primary" Command="{Binding NaviguerVersNouvelleMatiereCommand}" IsVisible="{Binding PeutCreer}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Nouvelle matière" />
@@ -333,6 +333,7 @@
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
+                                        IsVisible="{Binding ((vm:MatieresListeViewModel)DataContext).PeutModifier, ElementName=ListeMatieres}"
                                         Command="{Binding ((vm:MatieresListeViewModel)DataContext).ModifierMatiereCommand, ElementName=ListeMatieres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -340,11 +341,16 @@
                                     <TextBlock Text="Modifier" />
                                   </StackPanel>
                                 </Button>
-                                <Border Classes="dropdown-sep" />
+                                <Border Classes="dropdown-sep" IsVisible="{Binding ((vm:MatieresListeViewModel)DataContext).PeutArchiver, ElementName=ListeMatieres}" />
                                 <Button Classes="dropdown-item danger"
                                         Command="{Binding ((vm:MatieresListeViewModel)DataContext).ArchiverCommand, ElementName=ListeMatieres}"
-                                        CommandParameter="{Binding}"
-                                        IsVisible="{Binding EstActive}">
+                                        CommandParameter="{Binding}">
+                                        <Button.IsVisible>
+                                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="EstActive" />
+                                            <Binding Path="((vm:MatieresListeViewModel)DataContext).PeutArchiver" ElementName="ListeMatieres" />
+                                          </MultiBinding>
+                                        </Button.IsVisible>
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
                                     <TextBlock Text="Archiver" />
@@ -354,8 +360,13 @@
                                      seulement sur une matière déjà archivée. -->
                                 <Button Classes="dropdown-item"
                                         Command="{Binding ((vm:MatieresListeViewModel)DataContext).ReactiverCommand, ElementName=ListeMatieres}"
-                                        CommandParameter="{Binding}"
-                                        IsVisible="{Binding EstArchivee}">
+                                        CommandParameter="{Binding}">
+                                        <Button.IsVisible>
+                                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="EstArchivee" />
+                                            <Binding Path="((vm:MatieresListeViewModel)DataContext).PeutArchiver" ElementName="ListeMatieres" />
+                                          </MultiBinding>
+                                        </Button.IsVisible>
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconCheck}" />
                                     <TextBlock Text="Réactiver" />

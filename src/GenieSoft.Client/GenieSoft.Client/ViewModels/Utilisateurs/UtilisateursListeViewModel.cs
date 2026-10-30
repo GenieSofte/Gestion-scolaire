@@ -47,6 +47,9 @@ public enum FiltreStatutUtilisateur { Tous, Actifs, Inactifs }
 /// </summary>
 public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutModifierCompte { get; } = GardeDroits.Autorise(CodesPermission.UtilisateurModifier);
+
     private readonly IUtilisateurRepository _serviceUtilisateurs;
 
     /// <summary>Taille de page de <see cref="LignesAffichees"/> : la liste

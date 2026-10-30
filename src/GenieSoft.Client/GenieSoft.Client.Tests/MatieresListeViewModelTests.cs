@@ -308,4 +308,25 @@ public class MatieresListeViewModelTests
         }
         finally { SessionUtilisateur.Fermer(); }
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire.</summary>
+    [Fact]
+    public void Creer_modifier_et_archiver_sont_masques_sans_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new MatieresListeViewModel(new FakeMatiereRepository(), new FakeCoefficientMatiereRepository(), new FakeNiveauClasseRepository(), new FakeAffectationRepository());
+            Assert.False(vm.PeutCreer);
+            Assert.False(vm.PeutModifier);
+            Assert.False(vm.PeutArchiver);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.MatiereCreer, CodesPermission.MatiereModifier, CodesPermission.MatiereArchiver]);
+            vm = new MatieresListeViewModel(new FakeMatiereRepository(), new FakeCoefficientMatiereRepository(), new FakeNiveauClasseRepository(), new FakeAffectationRepository());
+            Assert.True(vm.PeutCreer);
+            Assert.True(vm.PeutModifier);
+            Assert.True(vm.PeutArchiver);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

@@ -68,7 +68,7 @@
               <TextBlock Classes="small" Text="Stages en entreprise des élèves de filière professionnelle (Bac Pro)." />
             </controls:PageHeader.Subtitle>
             <controls:PageHeader.Actions>
-              <Button Classes="primary" Command="{Binding NouveauStageCommand}">
+              <Button Classes="primary" Command="{Binding NouveauStageCommand}" IsVisible="{Binding PeutCreer}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Nouveau stage" />
@@ -366,16 +366,30 @@
             </StackPanel>
           </Border>
 
-          <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Modifier"
+          <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Modifier" IsVisible="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).PeutModifier}"
                   Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).ModifierCommand}"
                   CommandParameter="{Binding}" />
           <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver"
                   Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).ArchiverCommand}"
-                  CommandParameter="{Binding}" IsVisible="{Binding EstActive}" />
+                  CommandParameter="{Binding}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="EstActive" />
+              <Binding Path="$parent[UserControl].((vm:StagesListeViewModel)DataContext).PeutArchiver" />
+            </MultiBinding>
+          </Button.IsVisible>
+          </Button>
           <!-- Réactiver (Point 9.1 de l'audit, 2026-10-19) : visible seulement sur un stage déjà archivé. -->
           <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Réactiver"
                   Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).ReactiverCommand}"
-                  CommandParameter="{Binding}" IsVisible="{Binding EstArchive}" />
+                  CommandParameter="{Binding}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="EstArchive" />
+              <Binding Path="$parent[UserControl].((vm:StagesListeViewModel)DataContext).PeutArchiver" />
+            </MultiBinding>
+          </Button.IsVisible>
+          </Button>
         </StackPanel>
       </ScrollViewer>
     </Border>

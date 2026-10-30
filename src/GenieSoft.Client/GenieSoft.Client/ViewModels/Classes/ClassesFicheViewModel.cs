@@ -80,6 +80,10 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     /// <summary>« Faire l'appel » : <c>presence.creer</c> (2026-10-28).</summary>
     public bool PeutFaireAppel { get; } = GardeDroits.Autorise(CodesPermission.PresenceCreer);
 
+    /// <summary>« Modifier », « Archiver la classe », « Réactiver » (2026-10-30) : mêmes droits que ServiceClassesLocal.</summary>
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.ClasseModifier);
+    public bool PeutArchiver { get; } = GardeDroits.Autorise(CodesPermission.ClasseArchiver);
+
     [ObservableProperty]
     public partial string EffectifAffiche { get; set; }
 

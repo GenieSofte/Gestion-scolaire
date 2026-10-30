@@ -334,4 +334,23 @@ public class EmploiDuTempsViewModelTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire. Sans creneau_edt.modifier, un bloc reste affiché mais ne s'ouvre plus.</summary>
+    [Fact]
+    public void Creer_et_modifier_un_creneau_sont_masques_sans_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new EmploiDuTempsViewModel(new FakeCreneauEdtRepository(), new FakeMatiereRepository(), new FakeEnseignantRepository(), new FakeClasseRepository(), new FakeAnneeScolaireRepository());
+            Assert.False(vm.PeutCreerCreneau);
+            Assert.False(vm.PeutModifierCreneau);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer, CodesPermission.CreneauEdtModifier]);
+            vm = new EmploiDuTempsViewModel(new FakeCreneauEdtRepository(), new FakeMatiereRepository(), new FakeEnseignantRepository(), new FakeClasseRepository(), new FakeAnneeScolaireRepository());
+            Assert.True(vm.PeutCreerCreneau);
+            Assert.True(vm.PeutModifierCreneau);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

@@ -112,7 +112,7 @@
                StackPanel du Flyout (Point 7.1, manquait jusqu'ici
                contrairement au reste de ce fichier). -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <Button Classes="secondary" Command="{Binding ModifierCommand}">
+            <Button Classes="secondary" Command="{Binding ModifierCommand}" IsVisible="{Binding PeutModifier}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Modifier" />
@@ -136,14 +136,26 @@
                         <TextBlock Text="Voir les élèves" />
                       </StackPanel>
                     </Button>
-                    <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item danger" Command="{Binding ArchiverCommand}" IsVisible="{Binding EstActive}">
+                    <Border Classes="dropdown-sep" IsVisible="{Binding PeutArchiver}" />
+                    <Button Classes="dropdown-item danger" Command="{Binding ArchiverCommand}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="EstActive" />
+                          <Binding Path="PeutArchiver" />
+                        </MultiBinding>
+                      </Button.IsVisible>
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconTrash}" />
                         <TextBlock Text="Archiver la classe" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item" Command="{Binding ReactiverCommand}" IsVisible="{Binding EstArchivee}">
+                    <Button Classes="dropdown-item" Command="{Binding ReactiverCommand}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="EstArchivee" />
+                          <Binding Path="PeutArchiver" />
+                        </MultiBinding>
+                      </Button.IsVisible>
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconCheck}" />
                         <TextBlock Text="Réactiver" />

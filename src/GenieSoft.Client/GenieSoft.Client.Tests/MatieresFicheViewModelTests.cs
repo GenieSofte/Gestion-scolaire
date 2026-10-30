@@ -385,4 +385,25 @@ public class MatieresFicheViewModelTests
         public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
         public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire.</summary>
+    [Fact]
+    public void Modifier_archiver_et_ajouter_un_coefficient_sont_masques_sans_leur_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new MatieresFicheViewModel();
+            Assert.False(vm.PeutModifier);
+            Assert.False(vm.PeutArchiver);
+            Assert.False(vm.PeutAjouterCoefficient);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.MatiereModifier, CodesPermission.MatiereArchiver, CodesPermission.CoefficientMatiereCreer]);
+            vm = new MatieresFicheViewModel();
+            Assert.True(vm.PeutModifier);
+            Assert.True(vm.PeutArchiver);
+            Assert.True(vm.PeutAjouterCoefficient);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

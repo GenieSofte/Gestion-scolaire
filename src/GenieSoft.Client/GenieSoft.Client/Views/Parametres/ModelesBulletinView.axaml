@@ -28,6 +28,7 @@
             <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ResumeCalcul}" />
           </StackPanel>
           <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center"
+                  IsVisible="{Binding ((vm:ModelesBulletinViewModel)DataContext).ActionsPossibles, ElementName=RacineModeles}"
                   AutomationProperties.Name="{Binding Nom, StringFormat='Actions sur le modèle {0}'}">
             <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
             <Button.Flyout>

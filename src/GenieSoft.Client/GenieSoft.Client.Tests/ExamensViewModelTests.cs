@@ -185,6 +185,13 @@ public class ExamensViewModelTests
         }
     }
 
+    /// <summary>Droits de chaque étape d'une session : depuis le 2026-10-30, les actions du panneau les exigent pour s'afficher.</summary>
+    private static readonly string[] DroitsExamen =
+    [
+        CodesPermission.SessionExamenCreer, CodesPermission.SessionExamenTransmettre, CodesPermission.SessionExamenConvoquer,
+        CodesPermission.CandidatExamenEnregistrerResultat,
+    ];
+
     private static ExamensViewModel CreerViewModel(FakeSessionExamenRepository service, INiveauClasseRepository? niveaux = null)
         => new(new FakeAnneeScolaireRepository(), new FakeClasseRepository(), new FakeEleveRepository(), service, niveaux ?? new FakeNiveauClasseRepository());
 
@@ -202,7 +209,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var vm = CreerViewModel(new FakeSessionExamenRepository());
             await AttendreChargementAsync(vm);
 
@@ -219,7 +226,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Transmise));
@@ -245,7 +252,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             var candidat1Id = Guid.NewGuid();
@@ -282,7 +289,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionBepc = Guid.NewGuid();
             var sessionBac = Guid.NewGuid();
@@ -310,7 +317,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -334,7 +341,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -358,7 +365,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var vm = CreerViewModel(new FakeSessionExamenRepository());
             await AttendreChargementAsync(vm);
 
@@ -389,7 +396,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var vm = CreerViewModel(new FakeSessionExamenRepository());
             await AttendreChargementAsync(vm);
 
@@ -406,7 +413,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var niveaux = new FakeNiveauClasseRepository([new(Guid.NewGuid(), "CAP 2ème année", CycleApi.Lycee, TypeExamenApi.Cap)]);
             var vm = CreerViewModel(new FakeSessionExamenRepository(), niveaux);
             await AttendreChargementAsync(vm);
@@ -425,7 +432,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var vm = CreerViewModel(new FakeSessionExamenRepository());
             await AttendreChargementAsync(vm);
 
@@ -441,7 +448,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -469,7 +476,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             var candidat1Id = Guid.NewGuid();
@@ -498,7 +505,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -528,7 +535,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -553,7 +560,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             var candidatId = Guid.NewGuid();
@@ -580,7 +587,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Transmise));
@@ -610,7 +617,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Convoques));
@@ -640,7 +647,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -668,7 +675,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -693,7 +700,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -716,7 +723,7 @@ public class ExamensViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", DroitsExamen);
             var service = new FakeSessionExamenRepository();
             var sessionId = Guid.NewGuid();
             service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
@@ -731,6 +738,23 @@ public class ExamensViewModelTests
             Assert.Equal("1 nouveau(x) candidat(s) ajouté(s).", Bepc(vm).MessageConfirmation);
             Assert.Equal(2, Bepc(vm).Candidats.Count);
             Assert.Equal(0, Bepc(vm).NombreCandidatsDetectes);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire. Les actions du panneau exigent aussi le droit de leur étape.</summary>
+    [Fact]
+    public void Creer_une_session_est_masque_sans_le_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel(new FakeSessionExamenRepository()).Panneaux[0];
+            Assert.False(vm.PeutCreerSession);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.SessionExamenCreer]);
+            vm = CreerViewModel(new FakeSessionExamenRepository()).Panneaux[0];
+            Assert.True(vm.PeutCreerSession);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

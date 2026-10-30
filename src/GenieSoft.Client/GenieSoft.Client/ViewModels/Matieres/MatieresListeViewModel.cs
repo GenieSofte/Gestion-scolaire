@@ -55,6 +55,11 @@ public enum FiltreStatutMatiere { Tous, Actives, Archivees }
 /// </summary>
 public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 {
+    // Actions affichées selon les droits (2026-10-30), mêmes droits que les services locaux.
+    public bool PeutCreer { get; } = GardeDroits.Autorise(CodesPermission.MatiereCreer);
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.MatiereModifier);
+    public bool PeutArchiver { get; } = GardeDroits.Autorise(CodesPermission.MatiereArchiver);
+
     private readonly IMatiereRepository _serviceMatieres;
     private readonly ICoefficientMatiereRepository _serviceCoefficients;
     private readonly INiveauClasseRepository _serviceNiveauxClasses;

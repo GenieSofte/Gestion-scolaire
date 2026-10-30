@@ -325,4 +325,21 @@ public class UtilisateursListeViewModelTests
 
         Assert.NotNull(vm);
     }
+
+    /// <summary>Boutons d'écriture masqués sans le droit du service local (2026-10-30) : un compte qui consulte ne voit pas ce qu'il ne peut pas faire.</summary>
+    [Fact]
+    public void Reinitialiser_un_mot_de_passe_est_masque_sans_le_droit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new UtilisateursListeViewModel(new FakeUtilisateurRepository());
+            Assert.False(vm.PeutModifierCompte);
+
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.UtilisateurModifier]);
+            vm = new UtilisateursListeViewModel(new FakeUtilisateurRepository());
+            Assert.True(vm.PeutModifierCompte);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

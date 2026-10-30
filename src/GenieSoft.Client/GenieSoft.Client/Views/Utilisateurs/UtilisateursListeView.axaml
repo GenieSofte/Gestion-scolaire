@@ -409,6 +409,7 @@
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
+                                        IsVisible="{Binding ((vm:UtilisateursListeViewModel)DataContext).PeutModifierCompte, ElementName=ListeUtilisateurs}"
                                         Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).ReinitialiserMotDePasseCommand, ElementName=ListeUtilisateurs}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

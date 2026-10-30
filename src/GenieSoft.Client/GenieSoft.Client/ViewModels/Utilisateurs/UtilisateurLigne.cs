@@ -47,8 +47,8 @@ public partial class UtilisateurLigne : ObservableObject
 
     /// <summary>"Désactiver"/"Réactiver" (menu de ligne) ne sont proposés que
     /// si l'action a un sens ET que la ligne n'est pas le compte connecté.</summary>
-    public bool PeutDesactiver => EstActif && !EstCompteConnecte;
-    public bool PeutReactiver => EstInactif && !EstCompteConnecte;
+    public bool PeutDesactiver => EstActif && !EstCompteConnecte && GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
+    public bool PeutReactiver => EstInactif && !EstCompteConnecte && GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }

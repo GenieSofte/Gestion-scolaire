@@ -71,13 +71,13 @@
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <Button Classes="dropdown-item" Command="{Binding ChangerRoleCommand}">
+                    <Button Classes="dropdown-item" Command="{Binding ChangerRoleCommand}" IsVisible="{Binding PeutModifierCompte}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconShieldCheck}" />
                         <TextBlock Text="Changer de rôle" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item" Command="{Binding ReinitialiserMotDePasseCommand}">
+                    <Button Classes="dropdown-item" Command="{Binding ReinitialiserMotDePasseCommand}" IsVisible="{Binding PeutModifierCompte}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconKey}" />
                         <TextBlock Text="Réinitialiser le mot de passe" />
@@ -87,8 +87,13 @@
                          pluridisciplinaire) : garde-fou anti-auto-verrouillage,
                          un administrateur ne doit jamais pouvoir se désactiver
                          lui-même par erreur. -->
-                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}"
-                            IsVisible="{Binding !EstCompteConnecte}">
+                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="!EstCompteConnecte" />
+                          <Binding Path="PeutDesactiverCompte" />
+                        </MultiBinding>
+                      </Button.IsVisible>
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconLock}" />
                         <TextBlock Text="{Binding TexteBasculerActif}" />

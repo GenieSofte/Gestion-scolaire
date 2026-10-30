@@ -73,7 +73,7 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <Button Classes="primary" Command="{Binding GenererDocumentCommand}">
+            <Button Classes="primary" Command="{Binding GenererDocumentCommand}" IsVisible="{Binding PeutGenerer}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Générer un document" />
@@ -359,9 +359,15 @@
                               </Flyout>
                             </Button.Flyout>
                           </Button>
-                          <Button Classes="ghost icon sm" IsVisible="{Binding EstTelechargeable}" ToolTip.Tip="Supprimer"
+                          <Button Classes="ghost icon sm" ToolTip.Tip="Supprimer"
                                   Command="{Binding ((vm:DocumentsViewModel)DataContext).SupprimerCommand, ElementName=ListeDocuments}"
                                   CommandParameter="{Binding}">
+                                  <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                      <Binding Path="EstTelechargeable" />
+                                      <Binding Path="((vm:DocumentsViewModel)DataContext).PeutSupprimer" ElementName="ListeDocuments" />
+                                    </MultiBinding>
+                                  </Button.IsVisible>
                             <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
                           </Button>
                         </StackPanel>
