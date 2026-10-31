@@ -27,7 +27,9 @@
          désactive cette grille (et tout son sous-arbre, la rendant non
          focusable/non tabulable) exactement quand ModalActif n'est PAS null,
          soit l'inverse du IsVisible du scrim. -->
-    <ContentControl Content="{Binding EcranActuel}"
+    <!-- AUDIT S-2 : pendant le verrouillage, tout le contenu est masqué mais reste vivant : les saisies en cours sont retrouvées telles quelles. -->
+    <Grid IsVisible="{Binding Verrouillage, Converter={x:Static ObjectConverters.IsNull}}">
+    <ContentControl x:Name="ContenuSession" Content="{Binding EcranActuel}"
                     IsEnabled="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNull}}" />
 
     <!-- ModalHost (docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md) :
@@ -72,5 +74,9 @@
         <ContentControl Content="{Binding ModalActif}" />
       </ScrollViewer>
     </Border>
+    </Grid>
+
+    <ContentControl Content="{Binding Verrouillage}"
+                    IsVisible="{Binding Verrouillage, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </Grid>
 </UserControl>

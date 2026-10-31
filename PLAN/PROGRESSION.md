@@ -596,6 +596,11 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Y11 et verrouillage après inactivité (S-2) — ✅ (2026-10-31)
+
+- Y11 : une saisie ne part qu'avec le jeton de son auteur. Reste : si l'auteur ne revient jamais, ses saisies restent sur le poste ; rien ne permet encore de les reprendre.
+- S-2 : verrouillage après 15 minutes sans geste. Non vu dans l'application lancée.
+
 ## Fusion des corrections d'audit du collègue — ✅ (2026-10-31)
 
 - Fusion sans conflit (`f44ebdb`) ; test du dossier d'impression réaligné sur W4 (profil local).

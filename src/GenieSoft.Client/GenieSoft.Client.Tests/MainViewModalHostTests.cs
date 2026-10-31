@@ -39,7 +39,8 @@ public class MainViewModalHostTests
     {
         var vue = new MainView();
 
-        var grille = Assert.IsType<Grid>(vue.Content);
+        // Grille intérieure : la racine porte aussi l'écran de verrouillage, posé par-dessus l'écran et la modale.
+        var grille = Assert.IsType<Grid>(vue.Content).Children.OfType<Grid>().Single();
         var contentControls = grille.Children.OfType<ContentControl>().ToList();
         var contentControlEcran = Assert.Single(contentControls);
 

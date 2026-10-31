@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Auth.VerrouillageView"
+             x:DataType="vm:VerrouillageViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Enter" Command="{Binding DeverrouillerCommand}" />
+  </UserControl.KeyBindings>
+  <Border Background="{DynamicResource PaperBrush}">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="360" Spacing="{DynamicResource Space4}">
+      <TextBlock Classes="card-title" Text="Session verrouillée" HorizontalAlignment="Center" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                 Text="Ce poste est resté inactif. Votre travail en cours est conservé." />
+      <TextBlock Classes="small" HorizontalAlignment="Center" Text="{Binding NomComplet}" />
+      <controls:Field Label="Mot de passe" Error="{Binding Erreur}">
+        <TextBox x:Name="ChampMotDePasse" Text="{Binding MotDePasse}" PasswordChar="•" />
+      </controls:Field>
+      <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Content="Déverrouiller" Command="{Binding DeverrouillerCommand}" />
+      <Button Classes="ghost sm" HorizontalAlignment="Center" Content="Se déconnecter" Command="{Binding SeDeconnecterCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

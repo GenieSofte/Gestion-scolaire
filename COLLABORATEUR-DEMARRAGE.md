@@ -114,6 +114,10 @@ un menu refermé n'hérite plus du contexte de la ligne.
 `MotifBlocageLicence`, `ServiceAuthentification` et `AppShell`. **Règle :** ne pas accuser le réseau du poste quand le serveur n'a
 simplement pas pu être joint ; l'application ne sait pas lequel des deux est en cause.
 
+**EXCEPTION PONCTUELLE (2026-10-31, demandée par Sidikou) — Y11 et verrouillage après inactivité — ✅ fait :** `AppShell` (texte du compteur
+d'envoi), `MainView`, `MainViewModel`, nouvel écran `VerrouillageView`. **Règles :** une saisie ne part qu'avec le jeton de son auteur ; après
+15 minutes sans geste, la session se verrouille par-dessus le travail en cours et « Rester connecté » est retiré jusqu'au déverrouillage.
+
 **EXCEPTION PONCTUELLE (2026-10-31, demandée par Sidikou) — sortie des écrans de blocage et tarif par période — ✅ fait :**
 `AppareilBloqueView`, `EtablissementSuspenduView`, leurs ViewModels, `MainViewModel` (bouton « Retour à la connexion ») ;
 `AssignerFraisView` et `AssignerFraisViewModel` (bandeau `AvertissementTarif`). **Règle :** un montant pré-rempli par une suggestion se
@@ -745,6 +749,9 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-31** — **verrouillage après 15 minutes d'inactivité (S-2)** (dans ta zone, voir section 3) : écran `VerrouillageView` posé par `MainView`, mot de passe vérifié hors ligne par `IServiceReverificationMotDePasse`, relancer l'application ne le contourne pas.
+- **2026-10-31** — **Y11 : la file d'attente du poste connaît l'auteur de chaque saisie** : nouvelle migration locale `AjoutAuteurChangementSortant`, filtre dans `MoteurSynchronisation`, compteur du pied de barre latérale. Saisies de A retenues jusqu'à sa reconnexion, décision de Sidikou.
 
 - **2026-10-31** — **fusion de tes corrections d'audit (`f44ebdb`) et test d'impression réaligné** : sans conflit. `ImpressionBulletinsTests` attendait encore le dossier temporaire ; depuis W4 les impressions sont sous le profil local, le test le vérifie désormais. Aucun changement de code applicatif.
 

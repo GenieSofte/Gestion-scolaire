@@ -321,6 +321,70 @@ public partial class MainViewModel : ViewModelBase
     /// relai se contente de notifier MainView quand elle change.</summary>
     public object? ModalActif => ServiceModal.Instance.ModalActif;
 
+    /// <summary>AUDIT S-2 : écran de verrouillage en cours, ou null. Voir <see cref="VerifierInactivite"/>.</summary>
+    [ObservableProperty]
+    public partial VerrouillageViewModel? Verrouillage { get; set; }
+
+    /// <summary>Remplaçables par les tests, comme le reste des dépendances du poste.</summary>
+    public SurveillanceInactivite Inactivite { get; set; } = new(SurveillanceInactivite.DelaiParDefaut, () => DateTime.UtcNow);
+
+    public IServiceReverificationMotDePasse Reverification { get; set; } = new ServiceReverificationMotDePasse();
+
+    public IServiceSessionPersistante SessionPersistante { get; set; } = new ServiceSessionPersistante();
+
+    private Task<Guid?> _resterConnecteMisDeCote = Task.FromResult<Guid?>(null);
+
+    /// <summary>Contrôle d'abord le délai : au réveil du poste, le premier mouvement de souris arrive avant le contrôle périodique.</summary>
+    public void SignalerActivite()
+    {
+        VerifierInactivite();
+        if (Verrouillage is null) Inactivite.Signaler();
+    }
+
+    /// <summary>Appelée à intervalle régulier par MainView. Le temps passé sans session (écran de connexion) ne compte pas.</summary>
+    public void VerifierInactivite()
+    {
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            Inactivite.Signaler();
+            Verrouillage = null;
+            return;
+        }
+
+        if (Verrouillage is not null || !Inactivite.EstExpiree) return;
+
+        var verrouillage = new VerrouillageViewModel(Reverification, SessionUtilisateur.NomComplet ?? string.Empty);
+        verrouillage.Deverrouille += SurDeverrouillage;
+        verrouillage.DeconnexionDemandee += SurDeconnexionDepuisVerrouillage;
+        Verrouillage = verrouillage;
+        _resterConnecteMisDeCote = RetirerResterConnecteAsync();
+    }
+
+    /// <summary>Sinon, fermer et relancer l'application contournerait le verrouillage. Rendu au déverrouillage.</summary>
+    private async Task<Guid?> RetirerResterConnecteAsync()
+    {
+        var utilisateurId = await SessionPersistante.LireAsync(CancellationToken.None);
+        SessionPersistante.Effacer();
+        return utilisateurId;
+    }
+
+    private async void SurDeverrouillage(object? sender, EventArgs e)
+    {
+        Inactivite.Signaler();
+        Verrouillage = null;
+        if (await _resterConnecteMisDeCote is { } utilisateurId)
+        {
+            await SessionPersistante.EnregistrerAsync(utilisateurId, CancellationToken.None);
+        }
+    }
+
+    private void SurDeconnexionDepuisVerrouillage(object? sender, EventArgs e)
+    {
+        Verrouillage = null;
+        ServiceModal.Instance.ModalActif = null;   // une boîte restée ouverte derrière le verrou ne doit pas réapparaître sur la connexion
+        SurConditionsRefusees(sender, e);
+    }
+
     public MainViewModel()
     {
         Ecrans = ConstruireEcrans();
@@ -758,6 +822,8 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task OuvrirRechercheAsync()
     {
+        if (Verrouillage is not null) return;   // Ctrl+K est posé sur la fenêtre : il agit aussi derrière le verrou
+
         if (ServiceModal.Instance.ModalActif is RecherchePaletteViewModel dejaOuverte)
         {
             dejaOuverte.AnnulerCommand.Execute(null);
