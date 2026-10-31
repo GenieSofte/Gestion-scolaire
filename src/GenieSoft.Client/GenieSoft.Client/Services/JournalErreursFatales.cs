@@ -17,7 +17,8 @@ namespace GenieSoft.Client.Services;
 /// le diagnostic, là où il n'y en avait aucune.</summary>
 public static class JournalErreursFatales
 {
-    private static readonly TimeSpan DureeDeConservation = TimeSpan.FromDays(30);
+    /// <summary>AUDIT W15 : le texte d'une exception peut citer des données de l'école ; gardé 7 jours au lieu de 30.</summary>
+    private static readonly TimeSpan DureeDeConservation = TimeSpan.FromDays(7);
 
     public static void Installer()
     {

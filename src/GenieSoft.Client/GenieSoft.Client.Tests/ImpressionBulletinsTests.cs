@@ -110,6 +110,7 @@ public sealed class ImpressionBulletinsTests : IDisposable
     [Fact]
     public void Le_dossier_par_defaut_est_sous_GenieSoft_dans_le_profil_local()
     {
+        // AUDIT W4 : plus dans le dossier temporaire commun, mais sous %LOCALAPPDATA%\GenieSoft.
         var dossier = FichiersImpressionBulletins.DossierParDefaut;
 
         Assert.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), dossier, StringComparison.Ordinal);

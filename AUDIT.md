@@ -388,8 +388,14 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | Z2 | Corrigé : échec compté par un UPDATE atomique (20 échecs simultanés = 20 comptés, test Postgres) | `EfCompteurEchecsConnexion` |
 | Z3 | Corrigé : compteur remis à zéro à l'expiration du verrou | `Utilisateur.EnregistrerEchecConnexion`, `EfCompteurEchecsConnexion` |
 | Z4 | Corrigé : mot de passe d'amorçage temporaire (changement imposé, 72 h, délai validé) et règle `ReglesMotDePasse` appliquée | `AmorcerEtablissement*` |
+| Z5 | Corrigé : connexion réussie, échec et tentative sur un compte verrouillé tracés dans le journal d'audit de l'école (changements de rôle et désactivations l'étaient déjà) | `AuthentifierUtilisateurHandler`, `ActionsAudit` |
 | Z6 | Corrigé : une clé par capacité (`CleSuspension`, `CleReferentielPays`, `CleRecuperation`), repli sur `CleSecrete` tant qu'elles ne sont pas posées ; alerte au démarrage sous 32 caractères. Reste : notification de l'école lors d'une récupération assistée | `DashboardEtablissementsOptions`, `OptionsApiDashboardEtablissements` |
 | Z7 | Corrigé : jeton refusé dès que l'école est suspendue | `ValidationTamponSecurite` |
+| Z12 | Partiel : 210 000 itérations pour tout nouveau haché ; les anciens restent vérifiables. Reste : ré-hachage à la connexion | `PasswordHasher` |
+| Z13 | Corrigé : `ClockSkew` 30 s, seul `HS256` accepté ; `appsettings.Development.json` inoffensif hors dév. grâce à S1 | `Program.cs` |
+| Z14 | Corrigé : un compte verrouillé fait quand même la vérification du haché (même temps de réponse) | `AuthentifierUtilisateurHandler` |
+| Z15 | Différé : trousseau du système (Keychain, libsecret) hors Windows ; le poste de production est sous Windows (DPAPI) | — |
+| Z16 | Partiel : HSTS sur l'API hors dév., conteneurs Api et dashboard lancés en utilisateur non root (`USER $APP_UID`). Reste : poivre des codes de secours | `Program.cs`, `Dockerfile` |
 | Y4 | Corrigé : `visuelofficiel` réservé aux droits d'impression ou de signature, `photoeleve` à `eleve.consulter`, `CleVerificationCarte` aux droits d'émission de carte (filtrage par champ) | `TirerChangementsHandler` |
 | Y5 | Corrigé : au pull, un enseignant ne reçoit évaluations, notes, présences, bulletins, synthèses, appréciations et décisions que de ses classes. Postes enseignants existants : réinitialiser pour effacer l'ancien surplus | `TirerChangementsHandler.DansLePerimetreAsync` |
 | Y6 | Partiel : `TamponSecurite`, `TentativesEchec` et `VerrouilleJusquA` ne descendent plus. Le haché des autres comptes descend encore vers l'administrateur (connexion hors ligne d'un poste partagé) | `TirerChangementsHandler.ChampsReserves` |
@@ -397,6 +403,9 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | Y8 | Partiel : l'auteur d'une ligne du journal, d'un paiement ou d'un reçu doit être un compte de l'école ; périmètre enseignant déjà étendu (appréciations, historique, journal des notes). Reste : imposer le compte connecté (dépend de Y11), borner les textes | `PousserChangementsHandler.VerifierAuteurDansLEcoleAsync` |
 | Y9 | Corrigé : 5000 changements au plus par envoi, poste qui envoie par lots de 500, limite de 600 requêtes par minute et par compte sur `api/sync` (corps borné à 30 Mo par Kestrel) | `SyncController`, `Program.cs`, `MoteurSynchronisation` |
 | Y10 | Partiel : `Id`, `DateCreation`, `DateModification`, `SupprimeLe`, `SupprimeParId` jamais lus d'un poste ; date et auteur de l'archivage posés par le serveur. Reste : droit « archiver » distinct pour `EstSupprime` (le protocole ne distingue pas encore l'archivage) | `PousserChangementsHandler` |
+| Y11 | Différé : lier chaque changement en attente à son auteur demande une colonne et une migration de la base du poste | — |
+| Y12 | Différé : un délai de lecture retarderait tous les postes ; la bonne correction lit la visibilité des transactions Postgres | — |
+| Y13 | Partiel : changement sans identifiant refusé, erreurs internes masquées au poste. Reste : pull fermé quand `Permissions` est nul (sert aux tests internes), quarantaine | `PousserChangementsHandler` |
 | A1 | Corrigé : liste `deny` (suppressions, push forcé, `reset --hard`, `.env`, `appsettings.Production.json`, `PLAN/carte-scolaire`) | `.claude/settings.json` |
 | A2, A3 | Non retenu : les deux règles visent deux binaires différents (`dotnet` du système et `~/.dotnet`, utilisé par un collaborateur) | — |
 | A4 | Non retenu pour l'instant : les hooks du plugin ECC couvrent déjà ce poste | — |
@@ -412,9 +421,15 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | W6 | Différé : `SQLitePCLRaw.bundle_e_sqlcipher` n'est plus maintenu ; remplacer le moteur natif demande un changement de fournisseur et des essais sur Windows | — |
 | W7, W8 | Différé : signature obligatoire et version minimale exigée relèvent de la chaîne de publication (certificat, Inno Setup) | — |
 | W11 | Différé (infrastructure Render) : rôles séparés, `SSL Mode=Require`, sauvegardes chiffrées testées | — |
-| W12-W15, W17 | Ouverts (faibles) | — |
+| W12, W17 | Différés (faibles) : copie avant migration locale, effacement sûr de l'ancien SQLite | — |
+| W13 | Partiel : logo refusé au-delà de 10 Mo avant décodage. Reste : borne en pixels lue dans l'en-tête | `PreparateurLogo` |
+| W14 | Corrigé : nom de photo refusé s'il contient « : » ou n'est pas un simple nom de fichier | `ServicePhotoEleve.CheminSur` |
+| W15 | Partiel : journal des plantages gardé 7 jours au lieu de 30 | `JournalErreursFatales` |
 | W16 | Non retenu : refuser par défaut sans session bloquerait l'amorçage et les tests ; le serveur revérifie chaque écriture | — |
-| Z11 | Partiel : règle `ReglesMotDePasse` au changement de mot de passe côté serveur ; changement imposé toujours non appliqué côté serveur | `ChangerMonMotDePasseValidator` |
+| Z8 | Différé (chantier) : déconnexion serveur, jeton court + refresh lié à l'appareil. La révocation par tampon (changement de mot de passe, rôle, suspension) couvre déjà une partie du besoin | — |
+| Z9 | Corrigé : « Rester connecté » décoché par défaut, session gardée 12 h au lieu de 30 jours. Reste : verrouillage d'inactivité | `ConnexionViewModel`, `ServiceSessionPersistante` |
+| Z10 | Décidé (2026-10-31) : la tolérance hors ligne reste à 14 jours, pour les écoles mal connectées. Hachés des autres comptes : voir Y6 | — |
+| Z11 | Partiel : règle `ReglesMotDePasse` au changement de mot de passe côté serveur, identifiant ≤ 100 et mot de passe ≤ 1024 caractères à la connexion ; changement imposé toujours non appliqué côté serveur (le poste appelle licence et synchro avant l'écran de changement : un refus le déconnecterait) | `ChangerMonMotDePasseValidator` |
 
 ## Ordre de correction proposé
 

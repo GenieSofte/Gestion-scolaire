@@ -147,10 +147,12 @@ public sealed class ServicePhotoEleve : IServicePhotoEleve
     }
 
     /// <summary>Rejette tout nom contenant un séparateur de chemin ou « .. » avant le Path.Combine (RAPPORT.md §39.13) : la valeur arrive aussi par
-    /// synchronisation depuis un autre poste.</summary>
+    /// synchronisation depuis un autre poste. AUDIT W14 : aussi « : » (formes Windows « C:x » et flux NTFS « nom:flux »), et tout nom qui n'est
+    /// pas déjà un simple nom de fichier.</summary>
     private string? CheminSur(string? nomFichier)
     {
-        if (string.IsNullOrWhiteSpace(nomFichier) || nomFichier.Contains('/') || nomFichier.Contains('\\') || nomFichier.Contains(".."))
+        if (string.IsNullOrWhiteSpace(nomFichier) || nomFichier.Contains('/') || nomFichier.Contains('\\') || nomFichier.Contains("..")
+            || nomFichier.Contains(':') || Path.GetFileName(nomFichier) != nomFichier)
             return null;
 
         var chemin = Path.Combine(_dossierPhotos, nomFichier);

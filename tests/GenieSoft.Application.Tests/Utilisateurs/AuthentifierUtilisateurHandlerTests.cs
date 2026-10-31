@@ -21,7 +21,7 @@ public class AuthentifierUtilisateurHandlerTests
     private static (AuthentifierUtilisateurHandler handler, Mock<IUtilisateurRepository> utilisateurs, Mock<IUnitOfWork> uow) CreerHandler(
         Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null,
         IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null, Etablissement? etablissement = null,
-        Mock<IPasswordHasher>? hasher = null)
+        Mock<IPasswordHasher>? hasher = null, Mock<IJournalAuditRepository>? journal = null)
     {
         var utilisateurs = new Mock<IUtilisateurRepository>();
         utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -60,7 +60,7 @@ public class AuthentifierUtilisateurHandlerTests
 
         var handler = new AuthentifierUtilisateurHandler(
             utilisateurs.Object, utilisateurRoles.Object, permissionsRepo.Object, roles.Object,
-            hasher.Object, jwt.Object, horloge.Object, uow.Object, etablissements.Object);
+            hasher.Object, jwt.Object, horloge.Object, uow.Object, etablissements.Object, journalAudit: journal?.Object);
 
         return (handler, utilisateurs, uow);
     }
@@ -252,5 +252,37 @@ public class AuthentifierUtilisateurHandlerTests
         var resultat = await handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None);
 
         Assert.Null(resultat.RoleNom);
+    }
+
+    [Fact]
+    public async Task Une_connexion_et_un_echec_sont_traces_dans_le_journal()
+    {
+        // AUDIT Z5.
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        var journal = new Mock<IJournalAuditRepository>();
+        var (reussie, _, _) = CreerHandler(utilisateur, motDePasseValide: true, journal: journal);
+        await reussie.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None);
+
+        var (ratee, _, _) = CreerHandler(utilisateur, motDePasseValide: false, journal: journal);
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            ratee.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+
+        journal.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.Action == "connexion" && a.UtilisateurId == utilisateur.Id)), Times.Once);
+        journal.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.Action == "echec_connexion")), Times.Once);
+    }
+
+    [Fact]
+    public async Task Un_compte_verrouille_verifie_quand_meme_le_mot_de_passe()
+    {
+        // AUDIT Z14 : même coût de calcul, pour que le temps de réponse ne révèle pas le verrouillage.
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        for (var i = 0; i < 10; i++) utilisateur.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
+        var hasher = new Mock<IPasswordHasher>();
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true, hasher: hasher);
+
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+
+        hasher.Verify(h => h.Verifier(MotDePasseClair, HashValide), Times.Once);
     }
 }

@@ -34,7 +34,8 @@ public sealed class ServiceSessionPersistante : IServiceSessionPersistante
     private const string NomDossierCles = "cles-session";
     private const string NomFichier = "session-persistante.dat";
     private const string ObjectifProtection = "GenieSoft.Client.Services.ServiceSessionPersistante.v1";
-    private const int DureeValiditeJours = 30;
+    /// <summary>AUDIT Z9 : une journée de travail (12 h) au lieu de 30 jours.</summary>
+    private static readonly TimeSpan DureeValidite = TimeSpan.FromHours(12);
 
     private readonly string _dossierDonnees;
 
@@ -50,7 +51,7 @@ public sealed class ServiceSessionPersistante : IServiceSessionPersistante
 
     public async Task EnregistrerAsync(Guid utilisateurId, CancellationToken ct)
     {
-        var contenu = new SessionPersisteeDto(utilisateurId, ConfigurationClient.Actuelle.EtablissementId, DateTime.UtcNow.AddDays(DureeValiditeJours));
+        var contenu = new SessionPersisteeDto(utilisateurId, ConfigurationClient.Actuelle.EtablissementId, DateTime.UtcNow.Add(DureeValidite));
         var protege = ObtenirProtecteur().Protect(JsonSerializer.Serialize(contenu));
         await File.WriteAllTextAsync(CheminFichier(), protege, ct);
     }
