@@ -39,7 +39,7 @@ public sealed class ServiceRelaisReferentielPays
     private async Task<ResultatRelaisPays> EnvoyerAsync(HttpMethod methode, string chemin, object corps, CancellationToken ct)
     {
         var requete = new HttpRequestMessage(methode, $"{_options.UrlBase.TrimEnd('/')}/{chemin}") { Content = JsonContent.Create(corps) };
-        requete.Headers.Add("X-Cle-Dashboard-Etablissements", _options.CleSecrete);
+        requete.Headers.Add("X-Cle-Dashboard-Etablissements", _options.CleReferentielPaysEffective);
 
         HttpResponseMessage reponse;
         try

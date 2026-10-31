@@ -2,6 +2,7 @@ using GenieSoft.Application.Synchronisation.Queries.TirerChangements;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using Moq;
 
 namespace GenieSoft.Application.Tests.Synchronisation;
@@ -136,5 +137,99 @@ public class TirerChangementsHandlerTests
         Assert.Single(comptable.Changements);
         Assert.Equal("paiement", comptable.Changements[0].NomTable);
         Assert.Equal(lot[^1].NumeroSequence, comptable.NouveauCurseur);
+    }
+
+    [Fact]
+    public async Task La_signature_et_les_photos_ne_descendent_que_vers_qui_peut_les_utiliser()
+    {
+        // AUDIT Y4.
+        var etablissementId = Guid.NewGuid();
+        var lot = new List<ChangementServeur>
+        {
+            new(etablissementId, "visuelofficiel", Guid.NewGuid(), "Creation", Guid.NewGuid(), DateTime.UtcNow),
+            new(etablissementId, "photoeleve", Guid.NewGuid(), "Creation", Guid.NewGuid(), DateTime.UtcNow),
+        };
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        changementsServeur.Setup(r => r.ObtenirDepuisAsync(etablissementId, 0, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(lot);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, Guid _, CancellationToken _) => CreerEleveFactice(etablissementId));
+        var handler = new TirerChangementsHandler(changementsServeur.Object, registre.Object);
+
+        var comptable = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["paiement.consulter"], Guid.NewGuid()), CancellationToken.None);
+        var secretariat = await handler.Handle(
+            new TirerChangementsQuery(etablissementId, 0, ["eleve.consulter", "bulletin.consulter"], Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Empty(comptable.Changements);
+        Assert.Equal(2, secretariat.Changements.Count);
+    }
+
+    [Fact]
+    public async Task Le_tampon_de_securite_ne_descend_jamais()
+    {
+        // AUDIT Y6 : le tampon et les compteurs de verrouillage restent sur le serveur, le reste de la ligne descend.
+        var etablissementId = Guid.NewGuid();
+        var utilisateur = new Utilisateur(etablissementId, "moi", "hash", "Moi");
+        utilisateur.DefinirHorodatagesChamps(new Dictionary<string, DateTime>
+        {
+            [nameof(Utilisateur.NomComplet)] = DateTime.UtcNow,
+            [nameof(Utilisateur.TamponSecurite)] = DateTime.UtcNow,
+            [nameof(Utilisateur.TentativesEchec)] = DateTime.UtcNow,
+        });
+        var lot = new List<ChangementServeur> { new(etablissementId, "utilisateur", utilisateur.Id, "Creation", Guid.NewGuid(), DateTime.UtcNow) };
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        changementsServeur.Setup(r => r.ObtenirDepuisAsync(etablissementId, 0, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(lot);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("utilisateur", utilisateur.Id, It.IsAny<CancellationToken>())).ReturnsAsync(utilisateur);
+        var handler = new TirerChangementsHandler(changementsServeur.Object, registre.Object);
+
+        var resultat = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["utilisateur.consulter"], utilisateur.Id), CancellationToken.None);
+
+        var champs = Assert.Single(resultat.Changements).Champs;
+        Assert.Contains(nameof(Utilisateur.NomComplet), champs.Keys);
+        Assert.DoesNotContain(nameof(Utilisateur.TamponSecurite), champs.Keys);
+        Assert.DoesNotContain(nameof(Utilisateur.TentativesEchec), champs.Keys);
+    }
+
+    [Fact]
+    public async Task Un_enseignant_ne_recoit_que_les_evaluations_de_ses_classes()
+    {
+        // AUDIT Y5 : même périmètre qu'au push.
+        var etablissementId = Guid.NewGuid();
+        var utilisateurId = Guid.NewGuid();
+        var maClasse = Guid.NewGuid();
+        var matiere = Guid.NewGuid();
+        var role = new Role(PerimetreEnseignant.CodeRole, "Enseignant", true, null);
+        var fiche = new Enseignant(etablissementId, "Amadou", "Ibrahim", Guid.NewGuid());
+        var affectation = new AffectationEnseignant(etablissementId, fiche.Id, maClasse, matiere, Guid.NewGuid());
+        var chezMoi = new Evaluation(etablissementId, Guid.NewGuid(), maClasse, matiere, fiche.Id, Guid.NewGuid(), "Devoir 1", DateTime.UtcNow);
+        var ailleurs = new Evaluation(etablissementId, Guid.NewGuid(), Guid.NewGuid(), matiere, Guid.NewGuid(), Guid.NewGuid(), "Devoir 2", DateTime.UtcNow);
+
+        var lot = new List<ChangementServeur>
+        {
+            new(etablissementId, "evaluation", chezMoi.Id, "Creation", Guid.NewGuid(), DateTime.UtcNow),
+            new(etablissementId, "evaluation", ailleurs.Id, "Creation", Guid.NewGuid(), DateTime.UtcNow),
+        };
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        changementsServeur.Setup(r => r.ObtenirDepuisAsync(etablissementId, 0, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(lot);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("evaluation", chezMoi.Id, It.IsAny<CancellationToken>())).ReturnsAsync(chezMoi);
+        registre.Setup(r => r.ObtenirParIdAsync("evaluation", ailleurs.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ailleurs);
+        var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
+        utilisateurRoles.Setup(r => r.ObtenirParUtilisateurAsync(utilisateurId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new UtilisateurRole(etablissementId, utilisateurId, role.Id, true, null)]);
+        var roles = new Mock<IRoleRepository>();
+        roles.Setup(r => r.ObtenirParIdAsync(role.Id, It.IsAny<CancellationToken>())).ReturnsAsync(role);
+        var enseignants = new Mock<IEnseignantRepository>();
+        enseignants.Setup(r => r.ObtenirParUtilisateurAsync(utilisateurId, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(fiche);
+        var affectations = new Mock<IAffectationEnseignantRepository>();
+        affectations.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([affectation]);
+        var handler = new TirerChangementsHandler(
+            changementsServeur.Object, registre.Object, utilisateurRoles.Object, roles.Object, enseignants.Object, affectations.Object);
+
+        var resultat = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["evaluation.consulter"], utilisateurId), CancellationToken.None);
+
+        Assert.Equal(chezMoi.Id, Assert.Single(resultat.Changements).EnregistrementId);
+        Assert.Equal(lot[^1].NumeroSequence, resultat.NouveauCurseur);
     }
 }

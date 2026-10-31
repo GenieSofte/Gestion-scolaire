@@ -5,6 +5,7 @@ using GenieSoft.Application.Synchronisation.Queries.TirerChangements;
 using GenieSoft.Contracts.Synchronisation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GenieSoft.Api.Controllers;
 
@@ -13,8 +14,12 @@ namespace GenieSoft.Api.Controllers;
 /// route de synchronisation).</summary>
 [ApiController]
 [Route("api/sync")]
+[EnableRateLimiting("synchronisation")]
 public sealed class SyncController : ControllerBase
 {
+    /// <summary>AUDIT Y9 : plafond d'un envoi. Le poste envoie par lots de 500 ; la marge couvre les postes pas encore mis à jour.</summary>
+    public const int MaxChangementsParEnvoi = 5000;
+
     private readonly ISender _mediateur;
     private readonly ICurrentUserService _utilisateurCourant;
 
@@ -30,6 +35,9 @@ public sealed class SyncController : ControllerBase
     [RequierPermission("synchronisation.pousser")]
     public async Task<ActionResult<PousserChangementsReponseDto>> Pousser(PousserChangementsRequeteDto requete, CancellationToken ct)
     {
+        if (requete.Changements is null || requete.Changements.Count > MaxChangementsParEnvoi)
+            return BadRequest(new { erreur = $"Un envoi compte au plus {MaxChangementsParEnvoi} changements." });
+
         var commande = new PousserChangementsCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Changements, requete.VersionProtocole,
             _utilisateurCourant.UtilisateurId, _utilisateurCourant.Permissions);

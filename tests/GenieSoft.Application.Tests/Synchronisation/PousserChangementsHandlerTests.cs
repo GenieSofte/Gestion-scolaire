@@ -1019,12 +1019,17 @@ public class PousserChangementsHandlerTests
         public Mock<IJournalAuditRepository> JournalAudit { get; } = new();
         public PousserChangementsHandler Handler { get; }
 
+        /// <summary>École dont tout compte cité comme auteur fait partie (AUDIT Y8).</summary>
+        public Guid Ecole { get; } = Guid.NewGuid();
+
         public Contexte()
         {
             var horloge = new Mock<IDateTimeProvider>();
             horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
             Registre.Setup(r => r.ObtenirParIdAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((EntiteBase?)null);
+            Registre.Setup(r => r.ObtenirParIdAsync("utilisateur", It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() => new GenieSoft.Domain.Entities.Utilisateur(Ecole, "auteur", "hash", "Auteur"));
             Handler = new PousserChangementsHandler(
                 Registre.Object, new Mock<IChangementServeurRepository>().Object,
                 new Mock<IJournalConflitRepository>().Object, JournalAudit.Object, Uow.Object, horloge.Object);
@@ -1317,7 +1322,7 @@ public class PousserChangementsHandlerTests
         var eleveId = Guid.NewGuid();
         var enregistrePar = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+            c.Ecole, Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1371,7 +1376,7 @@ public class PousserChangementsHandlerTests
         var eleveId = Guid.NewGuid();
         var emisPar = Guid.NewGuid();
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationRecu(enregistrementId, eleveId, 15000m, emisPar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+            c.Ecole, Guid.NewGuid(), [CreationRecu(enregistrementId, eleveId, 15000m, emisPar)], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1389,12 +1394,13 @@ public class PousserChangementsHandlerTests
         var c = new Contexte();
         var enregistrementId = Guid.NewGuid();
         var eleveId = Guid.NewGuid();
+        var etablissementId = Guid.NewGuid();
         var paiementExistant = new GenieSoft.Domain.Entities.Paiement(
-            Guid.NewGuid(), eleveId, Guid.NewGuid(), 15000m, DateTime.UtcNow, Guid.NewGuid(), null, Guid.NewGuid());
+            etablissementId, eleveId, Guid.NewGuid(), 15000m, DateTime.UtcNow, Guid.NewGuid(), null, Guid.NewGuid());
         c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", enregistrementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(paiementExistant);
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+            etablissementId, Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1412,7 +1418,7 @@ public class PousserChangementsHandlerTests
         c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", idRejete, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DomainException("ligne défectueuse"));
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(),
+            c.Ecole, Guid.NewGuid(),
             [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejete, eleveId, 15000m, Guid.NewGuid())],
             VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
@@ -1454,7 +1460,7 @@ public class PousserChangementsHandlerTests
         c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
             .Returns(() => ++appels == 2 ? throw new InvalidOperationException("doublon") : Task.FromResult(0));
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(),
+            c.Ecole, Guid.NewGuid(),
             [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejeteApresAudit, eleveId, 15000m, Guid.NewGuid())],
             VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
@@ -1820,5 +1826,68 @@ public class PousserChangementsHandlerTests
 
         Assert.Equal(statutAttendu, resultats[0].Statut);
         if (!saClasse) Assert.Equal(GenieSoft.Domain.Regles.PerimetreEnseignant.MessageHorsPerimetre, resultats[0].Motif);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_creation_qui_reprend_l_identifiant_d_une_fiche_d_une_autre_ecole()
+    {
+        // AUDIT Y1 : la « création » répondait « Applique » puis était journalisée dans l'école de l'appelant, qui recevait la fiche au tirage.
+        var enregistrementId = Guid.NewGuid();
+        var eleveEtranger = new GenieSoft.Domain.Entities.Eleve(
+            Guid.NewGuid(), "NE-ETR-0002", "Autre", "Établissement", new DateTime(2012, 1, 1), Guid.NewGuid());
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>())).ReturnsAsync(eleveEtranger);
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, new Mock<IJournalConflitRepository>().Object,
+            new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(enregistrementId)], Permissions: ["eleve.creer"]);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public void BornerHorodatagesFuturs_ramene_a_l_heure_du_serveur_un_horodatage_trop_en_avance()
+    {
+        // AUDIT Y3 : un horodatage futur gagnait toutes les fusions suivantes et rendait le champ impossible à corriger.
+        var maintenant = new DateTime(2026, 10, 31, 12, 0, 0, DateTimeKind.Utc);
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "eleve", Guid.NewGuid(), "Modification",
+            new Dictionary<string, JsonElement> { ["Prenom"] = VersJsonElement("A"), ["Nom"] = VersJsonElement("B") },
+            new Dictionary<string, DateTime> { ["Prenom"] = maintenant.AddYears(10), ["Nom"] = maintenant.AddMinutes(2) });
+
+        var borne = PousserChangementsHandler.BornerHorodatagesFuturs(changement, maintenant);
+
+        Assert.Equal(maintenant, borne.HorodatagesChamps["Prenom"]);
+        Assert.Equal(maintenant.AddMinutes(2), borne.HorodatagesChamps["Nom"]);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_paiement_a_montant_nul()
+    {
+        // AUDIT Y7 : la création par réflexion contournait le constructeur.
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(
+            c.Ecole, Guid.NewGuid(), [CreationPaiement(Guid.NewGuid(), Guid.NewGuid(), 0m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_paiement_dont_l_auteur_est_d_une_autre_ecole()
+    {
+        // AUDIT Y8.
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(Guid.NewGuid(), Guid.NewGuid(), 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
     }
 }

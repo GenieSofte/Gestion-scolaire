@@ -92,6 +92,16 @@ builder.Services.AddRazorPages();
 
 var app = builder.Build();
 
+// AUDIT S1 et W18 : une clé ou un mot de passe de développement commité ne doit jamais servir ailleurs qu'en développement.
+if (!app.Environment.IsDevelopment())
+{
+    string[] marqueursDeDev = ["developpement-uniquement", "a-changer-immediatement"];
+    var cleDeDev = app.Configuration.AsEnumerable()
+        .FirstOrDefault(kv => kv.Value is { } valeur && marqueursDeDev.Any(m => valeur.Contains(m, StringComparison.OrdinalIgnoreCase)));
+    if (cleDeDev.Key is not null)
+        throw new InvalidOperationException($"Le réglage {cleDeDev.Key} contient une clé de développement : démarrage refusé hors développement.");
+}
+
 // Render (et tout hébergement PaaS équivalent) termine le TLS sur son propre proxy
 // avant d'atteindre ce conteneur : sans ça, RemoteIpAddress/le schéma vus par l'app
 // seraient ceux du proxy pour TOUTES les requêtes — le partitionnement par IP du

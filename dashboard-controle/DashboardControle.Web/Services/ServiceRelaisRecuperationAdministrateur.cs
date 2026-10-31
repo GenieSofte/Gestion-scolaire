@@ -42,7 +42,7 @@ public sealed class ServiceRelaisRecuperationAdministrateur
         {
             Content = JsonContent.Create(new { Motif = motif, Operateur = operateur }),
         };
-        requete.Headers.Add("X-Cle-Dashboard-Etablissements", _options.CleSecrete);
+        requete.Headers.Add("X-Cle-Dashboard-Etablissements", _options.CleRecuperationEffective);
 
         try
         {

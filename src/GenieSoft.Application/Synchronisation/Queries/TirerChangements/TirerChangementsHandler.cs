@@ -1,6 +1,9 @@
+using GenieSoft.Application.Utilisateurs;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Synchronisation.Queries.TirerChangements;
@@ -9,11 +12,31 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
 {
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IRegistreEntitesSynchronisables _registre;
+    private readonly IUtilisateurRoleRepository? _utilisateurRoles;
+    private readonly IRoleRepository? _roles;
+    private readonly IEnseignantRepository? _enseignants;
+    private readonly IAffectationEnseignantRepository? _affectations;
+    private readonly IInscriptionRepository? _inscriptions;
+    private bool _perimetreCalcule;
+    private PerimetreEnseignant? _perimetre;
+    private HashSet<Guid>? _elevesDuPerimetre;
 
-    public TirerChangementsHandler(IChangementServeurRepository changementsServeur, IRegistreEntitesSynchronisables registre)
+    public TirerChangementsHandler(
+        IChangementServeurRepository changementsServeur,
+        IRegistreEntitesSynchronisables registre,
+        IUtilisateurRoleRepository? utilisateurRoles = null,
+        IRoleRepository? roles = null,
+        IEnseignantRepository? enseignants = null,
+        IAffectationEnseignantRepository? affectations = null,
+        IInscriptionRepository? inscriptions = null)
     {
         _changementsServeur = changementsServeur;
         _registre = registre;
+        _utilisateurRoles = utilisateurRoles;
+        _roles = roles;
+        _enseignants = enseignants;
+        _affectations = affectations;
+        _inscriptions = inscriptions;
     }
 
     /// <summary>
@@ -56,7 +79,43 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
         ["alerteabsence"] = ["alerte_absence.consulter"],
         ["incidentdisciplinaire"] = ["incident_disciplinaire.consulter"],
         ["creneauedt"] = ["creneau_edt.consulter"],
+        // AUDIT Y4 : signature et cachet servent à imprimer bulletins, certificats et cartes ; photos réservées à qui consulte les élèves.
+        ["visuelofficiel"] = ["etablissement.signature_gerer", "bulletin.consulter", "document_genere.creer", "carte_scolaire.emettre", "carte_scolaire.remplacer"],
+        ["photoeleve"] = ["eleve.consulter"],
     };
+
+    /// <summary>
+    /// AUDIT Y4 et Y6 : champs retirés d'une ligne qui descend par ailleurs. Liste vide : le champ ne descend jamais.
+    /// La clé de contrôle des cartes permet d'en fabriquer de fausses ; le tampon de sécurité et les compteurs de verrouillage
+    /// sont l'affaire du serveur (le poste tient ses propres compteurs hors ligne).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string[]>> ChampsReserves =
+        new Dictionary<string, IReadOnlyDictionary<string, string[]>>
+        {
+            ["etablissement"] = new Dictionary<string, string[]>
+            {
+                [nameof(Etablissement.CleVerificationCarte)] = ["carte_scolaire.emettre", "carte_scolaire.remplacer"],
+            },
+            ["utilisateur"] = new Dictionary<string, string[]>
+            {
+                [nameof(Utilisateur.TamponSecurite)] = [],
+                [nameof(Utilisateur.TentativesEchec)] = [],
+                [nameof(Utilisateur.VerrouilleJusquA)] = [],
+            },
+        };
+
+    private static bool PeutLireChamp(TirerChangementsQuery request, string table, string champ)
+    {
+        if (!ChampsReserves.TryGetValue(table, out var champs) || !champs.TryGetValue(champ, out var exigees)) return true;
+        return request.Permissions is { } permissions && exigees.Any(permissions.Contains);
+    }
+
+    /// <summary>Tables dont un enseignant ne reçoit que les lignes de ses classes (AUDIT Y5) : même périmètre qu'au push.</summary>
+    private static readonly HashSet<string> TablesDuPerimetre =
+    [
+        "evaluation", "note", "journalauditnotes", "presence", "historiquepresence", "syntheseperiodeeleve",
+        "bulletin", "lignebulletin", "synthesebulletin", "appreciationmatiere", "decisionconseilclasse",
+    ];
 
     /// <summary>Un compte reçoit sa propre ligne « utilisateur » (connexion hors ligne) ; celles des autres seulement avec utilisateur.consulter.</summary>
     private static bool PeutLire(TirerChangementsQuery request, string table, Guid enregistrementId)
@@ -100,7 +159,22 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
                 continue;
             }
 
-            var horodatages = entite.ObtenirHorodatagesChamps();
+            // AUDIT Y1 : le registre cherche par clé seule ; une ligne d'une autre école n'est jamais envoyée, même si le journal la cite.
+            if (EntiteEtablissementHelper.ObtenirEtablissementId(entite) is { } etablissementEntite && etablissementEntite != request.EtablissementId)
+            {
+                continue;
+            }
+
+            if (TablesDuPerimetre.Contains(changementServeur.NomTable)
+                && await ObtenirPerimetreAsync(request, ct) is { } perimetre
+                && !await DansLePerimetreAsync(request, perimetre, entite, ct))
+            {
+                continue;
+            }
+
+            var horodatages = entite.ObtenirHorodatagesChamps()
+                .Where(h => PeutLireChamp(request, changementServeur.NomTable, h.Key))
+                .ToDictionary(h => h.Key, h => h.Value);
             var champs = FusionChampsHelper.ExtraireChamps(entite, horodatages.Keys);
 
             changementsSortants.Add(new ChangementEntrantDto(
@@ -109,5 +183,53 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
 
         var nouveauCurseur = changementsServeur.Count > 0 ? changementsServeur[^1].NumeroSequence : request.Curseur;
         return new TirerChangementsReponseDto(changementsSortants, nouveauCurseur, plusDeChangements);
+    }
+
+    private async Task<PerimetreEnseignant?> ObtenirPerimetreAsync(TirerChangementsQuery request, CancellationToken ct)
+    {
+        if (_perimetreCalcule) return _perimetre;
+        _perimetreCalcule = true;
+
+        if (_utilisateurRoles is null || _roles is null || _enseignants is null || _affectations is null || request.UtilisateurId is not { } utilisateurId)
+            return null;
+
+        var roleIds = (await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateurId, ct)).Select(r => r.RoleId);
+        if (!await PermissionsUtilisateur.EstEnseignantAsync(_roles, roleIds, ct)) return null;
+
+        var fiche = await _enseignants.ObtenirParUtilisateurAsync(utilisateurId, request.EtablissementId, ct);
+        _perimetre = fiche is null
+            ? PerimetreEnseignant.Vide
+            : PerimetreEnseignant.Calculer(fiche.Id, (await _affectations.ObtenirToutesAsync(request.EtablissementId, ct)).Where(a => a.EnseignantId == fiche.Id));
+        return _perimetre;
+    }
+
+    /// <summary>Une ligne scolaire est visible si sa classe est dans le périmètre ; à défaut de classe, on remonte à la ligne qu'elle décrit.</summary>
+    private async Task<bool> DansLePerimetreAsync(TirerChangementsQuery request, PerimetreEnseignant perimetre, object entite, CancellationToken ct)
+    {
+        switch (entite)
+        {
+            case Evaluation e: return perimetre.PeutVoirClasse(e.ClasseId);
+            case Presence p: return perimetre.PeutVoirClasse(p.ClasseId);
+            case SynthesePeriodeEleve s: return perimetre.PeutVoirClasse(s.ClasseId);
+            case Bulletin b: return perimetre.PeutVoirClasse(b.ClasseId);
+            case DecisionConseilClasse d: return perimetre.PeutVoirClasse(d.ClasseId);
+            case Note n:
+                return await _registre.ObtenirParIdAsync("evaluation", n.EvaluationId, ct) is Evaluation ev && perimetre.PeutVoirClasse(ev.ClasseId);
+            case HistoriquePresence h:
+                return await _registre.ObtenirParIdAsync("presence", h.PresenceId, ct) is Presence pr && perimetre.PeutVoirClasse(pr.ClasseId);
+            case JournalAuditNotes j:
+                return await _registre.ObtenirParIdAsync("note", j.NoteId, ct) is Note note && await DansLePerimetreAsync(request, perimetre, note, ct);
+            case LigneBulletin l:
+                return await _registre.ObtenirParIdAsync("bulletin", l.BulletinId, ct) is Bulletin bl && perimetre.PeutVoirClasse(bl.ClasseId);
+            case SyntheseBulletin sb:
+                return await _registre.ObtenirParIdAsync("bulletin", sb.BulletinId, ct) is Bulletin bs && perimetre.PeutVoirClasse(bs.ClasseId);
+            case AppreciationMatiere a:
+                if (_inscriptions is null) return false;
+                _elevesDuPerimetre ??= (await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct))
+                    .Where(i => !i.EstSupprime && perimetre.PeutVoirClasse(i.ClasseId)).Select(i => i.EleveId).ToHashSet();
+                return _elevesDuPerimetre.Contains(a.EleveId);
+            default:
+                return true;
+        }
     }
 }

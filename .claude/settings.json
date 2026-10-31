@@ -15,6 +15,17 @@
       "Bash(apt-cache policy *)",
       "Bash(~/.dotnet/dotnet build *)",
       "Bash(~/.dotnet/dotnet test *)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -fd *)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/appsettings.Production.json)",
+      "Read(./PLAN/carte-scolaire/**)"
     ]
   }
 }

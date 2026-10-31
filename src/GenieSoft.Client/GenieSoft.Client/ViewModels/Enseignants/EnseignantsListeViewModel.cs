@@ -411,10 +411,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 
-    private static string ChamperCsv(string valeur) =>
-        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
-            ? $"\"{valeur.Replace("\"", "\"\"")}\""
-            : valeur;
+    private static string ChamperCsv(string valeur) => Utilitaires.ChampCsv.Ecrire(valeur);
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;

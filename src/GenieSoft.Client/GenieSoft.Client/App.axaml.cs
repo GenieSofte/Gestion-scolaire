@@ -26,6 +26,8 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            PurgerImpressions();
+            desktop.ShutdownRequested += (_, _) => PurgerImpressions();
             desktop.MainWindow = new MainWindow
             {
                 DataContext = new MainViewModel()
@@ -52,6 +54,11 @@ public partial class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>AUDIT W4 : bulletins et codes de secours imprimés ne restent pas sur le disque d'une session à l'autre.</summary>
+    private static void PurgerImpressions() =>
+        Views.Documents.FichiersImpressionBulletins.PurgerTout(
+            Views.Documents.FichiersImpressionBulletins.DossierParDefaut, Views.Modals.GenererCodesSecoursView.DossierImpression);
 
     /// <summary>Applique le thème choisi dans Paramètres → Apparence, persisté
     /// dans "preferences.json" (voir <see cref="PreferencesLocales"/>) — dès

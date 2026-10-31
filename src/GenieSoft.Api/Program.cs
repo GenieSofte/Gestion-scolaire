@@ -24,6 +24,7 @@ builder.Services.Configure<GenieSoft.Api.Controllers.DashboardAppareilsOptions>(
 builder.Services.Configure<GenieSoft.Api.Controllers.DashboardEtablissementsOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardEtablissementsOptions.Section));
 
+var limitationSynchronisationPermitLimit = builder.Configuration.GetValue("LimitationDebit:Synchronisation:PermitLimit", 600);
 var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
 var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
 
@@ -96,6 +97,18 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationConnexionPermitLimit,
             Window = TimeSpan.FromMinutes(limitationConnexionFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    // AUDIT Y9 : push et pull, par compte (repli sur l'adresse). Large : un premier tirage d'une grande école enchaîne des centaines de pages.
+    options.AddPolicy("synchronisation", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.User.FindFirst("sub")?.Value
+            ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationSynchronisationPermitLimit,
+            Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
         }));
 
@@ -190,6 +203,27 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+// AUDIT S1 et W18 : une clé ou un mot de passe de développement commité ne doit jamais servir ailleurs qu'en développement.
+if (!app.Environment.IsDevelopment())
+{
+    string[] marqueursDeDev = ["developpement-uniquement", "a-changer-immediatement"];
+    var cleDeDev = app.Configuration.AsEnumerable()
+        .FirstOrDefault(kv => kv.Value is { } valeur && marqueursDeDev.Any(m => valeur.Contains(m, StringComparison.OrdinalIgnoreCase)));
+    if (cleDeDev.Key is not null)
+        throw new InvalidOperationException($"Le réglage {cleDeDev.Key} contient une clé de développement : démarrage refusé hors développement.");
+}
+
+// Audit Z6 : signaler au démarrage une clé du dashboard trop courte pour résister à une recherche exhaustive.
+{
+    var optionsEtablissements = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<GenieSoft.Api.Controllers.DashboardEtablissementsOptions>>().Value;
+    foreach (var capacite in Enum.GetValues<GenieSoft.Api.Controllers.CapaciteDashboard>())
+    {
+        var cle = optionsEtablissements.CleEffective(capacite);
+        if (cle.Length is > 0 and < 32)
+            app.Logger.LogWarning("Clé du dashboard pour {Capacite} trop courte ({Longueur} caractères, 32 minimum conseillés)", capacite, cle.Length);
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {

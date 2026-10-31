@@ -146,9 +146,13 @@ public class SyncIsolementEcolesTests
         var (_, _, administrateurB) = await ConnecterAdministrateurAvecIdAsync("isoleb5");
         var ecoleA = await CreerScolariteAsync(idA, "A-005");
 
-        var resultat = await PousserAsync(clientA, "eleve", ecoleA.EleveId, "Modification", new() { ["SupprimeParId"] = administrateurB });
+        await PousserAsync(clientA, "eleve", ecoleA.EleveId, "Modification", new() { ["SupprimeParId"] = administrateurB });
 
-        Assert.Equal("Rejete", resultat.Statut);
+        // AUDIT Y10 : SupprimeParId n'est plus lu d'un poste ; le serveur l'écarte au lieu de rejeter le changement.
+        using var portee = _fabrique.Services.CreateScope();
+        var contexte = portee.ServiceProvider.GetRequiredService<GenieSoftDbContext>();
+        var eleve = await contexte.Set<GenieSoft.Domain.Entities.Eleve>().AsNoTracking().SingleAsync(e => e.Id == ecoleA.EleveId);
+        Assert.NotEqual(administrateurB, eleve.SupprimeParId);
     }
 
     /// <summary>Garde-fou : une colonne qui désigne une fiche sans être une clé étrangère du schéma échapperait au contrôle. Toute nouvelle

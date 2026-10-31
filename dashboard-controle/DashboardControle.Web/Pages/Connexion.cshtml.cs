@@ -17,11 +17,15 @@ public sealed class ConnexionModel : PageModel
 {
     private readonly OptionsCompteAdmin _options;
     private readonly ILogger<ConnexionModel> _logger;
+    private readonly RegistreDoubleAuthentification _registre;
+    private readonly TimeProvider _horloge;
 
-    public ConnexionModel(IOptions<OptionsCompteAdmin> options, ILogger<ConnexionModel> logger)
+    public ConnexionModel(IOptions<OptionsCompteAdmin> options, ILogger<ConnexionModel> logger, RegistreDoubleAuthentification registre, TimeProvider horloge)
     {
         _options = options.Value;
         _logger = logger;
+        _registre = registre;
+        _horloge = horloge;
     }
 
     [BindProperty]
@@ -43,6 +47,14 @@ public sealed class ConnexionModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
+        var maintenant = _horloge.GetUtcNow();
+        if (_registre.EstVerrouilleGlobalement(maintenant))
+        {
+            _logger.LogWarning("Connexion au tableau de bord suspendue (trop d'échecs) ; essai depuis {AdresseIp}", HttpContext.Connection.RemoteIpAddress);
+            MessageErreur = "Trop d'échecs de connexion : le tableau de bord est verrouillé pendant 15 minutes.";
+            return Page();
+        }
+
         var hacheur = new PasswordHasher<object>();
         var motDePasseValide = !string.IsNullOrEmpty(_options.MotDePasseHache)
             && hacheur.VerifyHashedPassword(null!, _options.MotDePasseHache, MotDePasse) != PasswordVerificationResult.Failed;
@@ -51,6 +63,7 @@ public sealed class ConnexionModel : PageModel
         {
             // L'adresse retenue derrière les relais (S-5) : sur Render, elle doit être celle du poste qui essaie, pas celle d'un relais.
             _logger.LogWarning("Connexion au tableau de bord refusée depuis {AdresseIp}", HttpContext.Connection.RemoteIpAddress);
+            _registre.EnregistrerEchecGlobal(maintenant);
             MessageErreur = "Identifiants invalides.";
             return Page();
         }

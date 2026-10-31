@@ -67,16 +67,23 @@ public sealed class PousserChangementsHandler
         ["enseignant"] = new[] { nameof(Enseignant.UtilisateurId) },
     };
 
+    /// <summary>AUDIT Y10 : champs de base que le serveur seul pose, sur toutes les tables. L'archivage passe par EstSupprime ;
+    /// sa date et son auteur sont posés par <see cref="PoserTraceArchivage"/>.</summary>
+    private static readonly string[] ChampsDeBase =
+    [
+        nameof(EntiteBase.Id), nameof(EntiteBase.DateCreation), nameof(EntiteBase.DateModification),
+        nameof(EntiteBase.SupprimeLe), nameof(EntiteBase.SupprimeParId),
+    ];
+
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
         EcarterChampsServeurAuthoritatifs(
             string nomTable,
             IReadOnlyDictionary<string, JsonElement> champs,
             IReadOnlyDictionary<string, DateTime> horodatages)
     {
-        if (!ChampsServeurAuthoritatifsParTable.TryGetValue(nomTable, out var champsProteges))
-        {
-            return (champs, horodatages);
-        }
+        var champsProteges = ChampsServeurAuthoritatifsParTable.TryGetValue(nomTable, out var propres)
+            ? [.. ChampsDeBase, .. propres]
+            : ChampsDeBase;
 
         var champsFiltres = new Dictionary<string, JsonElement>(champs);
         var horodatagesFiltres = new Dictionary<string, DateTime>(horodatages);
@@ -247,17 +254,45 @@ public sealed class PousserChangementsHandler
         }
     }
 
+    /// <summary>Message renvoyé au poste pour un rejet. AUDIT Y13 : seules les erreurs prévues (règle métier, table non supportée,
+    /// ressource introuvable, droit manquant) gardent leur texte ; une erreur interne (base, réseau) n'expose plus son message.</summary>
     private static string MotifCourt(Exception ex)
     {
         var interne = ex;
         while (interne.InnerException is not null) interne = interne.InnerException;
+        var prevue = interne is DomainException or NotSupportedException
+            || interne.GetType().Namespace == typeof(RessourceReferenceeIntrouvableException).Namespace;
+        if (!prevue) return MotifErreurInterne;
+
         var message = interne.Message;
         return message.Length <= 300 ? message : message[..300];
+    }
+
+    public const string MotifErreurInterne = "Le serveur n'a pas pu appliquer ce changement.";
+
+    /// <summary>Tolérance d'horloge d'un poste : au-delà, l'horodatage poussé est ramené à l'heure du serveur.</summary>
+    public static readonly TimeSpan ToleranceHorlogePoste = TimeSpan.FromMinutes(5);
+
+    /// <summary>AUDIT Y3 : un horodatage dans le futur (poste à l'heure avancée ou trafiqué) gagnait toutes les fusions suivantes
+    /// et rendait le champ impossible à corriger. Il est ramené à l'heure du serveur ; le changement reste accepté.</summary>
+    public static ChangementEntrantDto BornerHorodatagesFuturs(ChangementEntrantDto changement, DateTime maintenant)
+    {
+        var limite = maintenant + ToleranceHorlogePoste;
+        if (changement.HorodatagesChamps is null || !changement.HorodatagesChamps.Values.Any(h => h > limite))
+            return changement;
+
+        var bornes = changement.HorodatagesChamps.ToDictionary(p => p.Key, p => p.Value > limite ? maintenant : p.Value);
+        return changement with { HorodatagesChamps = bornes };
     }
 
     private async Task<ResultatChangementDto> TraiterChangementAsync(
         PousserChangementsCommand request, ChangementEntrantDto changement, CancellationToken ct)
     {
+        // AUDIT Y13 : sans identifiant, l'idempotence ne protège plus contre un rejeu.
+        if (changement.IdChangementClient == Guid.Empty)
+            throw new DomainException("Changement sans identifiant.");
+
+        changement = BornerHorodatagesFuturs(changement, _horloge.Maintenant);
         var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
             ?? throw new NotSupportedException(MotifsRejetSynchronisation.TableNonSupportee(changement.NomTable));
 
@@ -334,6 +369,9 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is Presence presenceCreee) VerifierJustificationPresence(request.Permissions, presenceCreee, justificationAvant: null);
                 if (nouvelleEntite is Evaluation evaluationCreee) VerifierCycleEvaluation(request.Permissions, evaluationCreee, avant: null);
                 if (nouvelleEntite is Note noteCreee) await VerifierNoteModifiableAsync(request.Permissions, noteCreee, ct);
+                PoserTraceArchivage(nouvelleEntite, request.UtilisateurId, maintenant);
+                VerifierReglesMetier(nouvelleEntite);
+                await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
                 _registre.Ajouter(nouvelleEntite);
@@ -341,6 +379,13 @@ public sealed class PousserChangementsHandler
 
                 AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
                 AjouterAuditAcceptationConditions(request, changement, champs, maintenant);
+            }
+            else if (EntiteEtablissementHelper.ObtenirEtablissementId(entiteExistante) is { } etablissementExistant
+                     && etablissementExistant != request.EtablissementId)
+            {
+                // AUDIT Y1 : une « création » qui reprend l'identifiant d'une fiche d'une autre école était répondue « Applique »,
+                // puis journalisée dans l'école de l'appelant, qui recevait la fiche complète au tirage. Même réponse qu'« introuvable ».
+                throw new RessourceReferenceeIntrouvableException(changement.NomTable);
             }
 
             statut = "Applique";
@@ -403,6 +448,9 @@ public sealed class PousserChangementsHandler
             if (entite is Presence presenceModifiee) VerifierJustificationPresence(request.Permissions, presenceModifiee, justificationAvant);
             if (entite is Evaluation evaluationModifiee) VerifierCycleEvaluation(request.Permissions, evaluationModifiee, evaluationAvant);
             if (entite is Note noteModifiee) await VerifierNoteModifiableAsync(request.Permissions, noteModifiee, ct);
+            PoserTraceArchivage(entite, request.UtilisateurId, maintenant);
+            VerifierReglesMetier(entite);
+            await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
@@ -447,6 +495,52 @@ public sealed class PousserChangementsHandler
 
     /// <summary>Périmètre d'un compte Enseignant (RAPPORT.md §147) : la fusion générique contourne les services du poste, donc une note, une
     /// évaluation ou une présence poussée est revérifiée ici contre ses affectations, lues sur le serveur et jamais dans la charge utile.</summary>
+    /// <summary>AUDIT Y10 : date et auteur de l'archivage posés par le serveur, plus jamais lus dans la charge utile.</summary>
+    private static void PoserTraceArchivage(EntiteBase entite, Guid? utilisateurId, DateTime maintenant)
+    {
+        if (entite.EstSupprime == entite.SupprimeLe.HasValue) return;
+        typeof(EntiteBase).GetProperty(nameof(EntiteBase.SupprimeLe))!.SetValue(entite, entite.EstSupprime ? maintenant : null);
+        typeof(EntiteBase).GetProperty(nameof(EntiteBase.SupprimeParId))!.SetValue(entite, entite.EstSupprime ? utilisateurId : null);
+    }
+
+    /// <summary>AUDIT Y7 : la fusion par réflexion contourne les constructeurs ; on rejoue ici les règles qu'un poste trafiqué pourrait
+    /// contourner. Montants strictement positifs, valeurs d'énumération connues.</summary>
+    private static void VerifierReglesMetier(EntiteBase entite)
+    {
+        switch (entite)
+        {
+            case Paiement { Montant: <= 0 }:
+                throw new DomainException("Le montant du paiement doit être supérieur à zéro.");
+            case Recu { Montant: <= 0 }:
+                throw new DomainException("Le montant du reçu doit être supérieur à zéro.");
+        }
+
+        foreach (var propriete in entite.GetType().GetProperties())
+        {
+            var type = Nullable.GetUnderlyingType(propriete.PropertyType) ?? propriete.PropertyType;
+            if (!type.IsEnum || type.IsDefined(typeof(FlagsAttribute), false)) continue;
+            if (propriete.GetValue(entite) is { } valeur && !Enum.IsDefined(type, valeur))
+                throw new DomainException($"Valeur inconnue pour {propriete.Name}.");
+        }
+    }
+
+    /// <summary>AUDIT Y8 : l'auteur déclaré d'une ligne du journal, d'un paiement ou d'un reçu doit être un compte de l'école. Le poste
+    /// partagé pousse aussi les saisies hors ligne d'autres comptes (Y11) : on ne peut pas encore exiger le compte connecté.</summary>
+    private async Task VerifierAuteurDansLEcoleAsync(PousserChangementsCommand request, EntiteBase entite, CancellationToken ct)
+    {
+        Guid? auteur = entite switch
+        {
+            Domain.Entities.JournalAudit journal => journal.UtilisateurId,
+            Paiement paiement => paiement.EnregistrePar,
+            Recu recu => recu.EmisPar,
+            _ => null,
+        };
+        if (auteur is not { } auteurId) return;
+
+        if (await _registre.ObtenirParIdAsync("utilisateur", auteurId, ct) is not Utilisateur compte || compte.EtablissementId != request.EtablissementId)
+            throw new RessourceReferenceeIntrouvableException("utilisateur");
+    }
+
     private async Task VerifierPerimetreEnseignantAsync(PousserChangementsCommand request, object entite, CancellationToken ct)
     {
         if (entite is not (Note or Evaluation or Presence or AppreciationMatiere or HistoriquePresence or JournalAuditNotes)) return;

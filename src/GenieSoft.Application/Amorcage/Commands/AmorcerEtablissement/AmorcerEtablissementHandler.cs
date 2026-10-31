@@ -52,7 +52,9 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
             etablissement.Id,
             request.NomUtilisateurAdmin,
             _hasher.Hacher(request.MotDePasseAdmin),
-            request.NomCompletAdmin);
+            request.NomCompletAdmin,
+            // AUDIT Z4 : le mot de passe est saisi par l'opérateur GénieSoft ; le directeur doit le remplacer à sa première connexion.
+            doitChangerMotDePasse: true);
         _utilisateurs.Ajouter(utilisateur);
 
         var utilisateurRole = new UtilisateurRole(etablissement.Id, utilisateur.Id, roleAdministrateur.Id, rolePrincipal: true, attribuePar: null);
