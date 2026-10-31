@@ -16,6 +16,7 @@
       <TextBlock Classes="card-title" Text="{Binding Titre}" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
       <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Center"
                  Text="{Binding Message}" />
+      <Button Classes="ghost sm" HorizontalAlignment="Center" Content="Retour à la connexion" Command="{Binding RetourConnexionCommand}" />
     </StackPanel>
   </Border>
 </UserControl>

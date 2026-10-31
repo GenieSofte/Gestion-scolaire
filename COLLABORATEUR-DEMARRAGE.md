@@ -114,6 +114,11 @@ un menu refermé n'hérite plus du contexte de la ligne.
 `MotifBlocageLicence`, `ServiceAuthentification` et `AppShell`. **Règle :** ne pas accuser le réseau du poste quand le serveur n'a
 simplement pas pu être joint ; l'application ne sait pas lequel des deux est en cause.
 
+**EXCEPTION PONCTUELLE (2026-10-31, demandée par Sidikou) — sortie des écrans de blocage et tarif par période — ✅ fait :**
+`AppareilBloqueView`, `EtablissementSuspenduView`, leurs ViewModels, `MainViewModel` (bouton « Retour à la connexion ») ;
+`AssignerFraisView` et `AssignerFraisViewModel` (bandeau `AvertissementTarif`). **Règle :** un montant pré-rempli par une suggestion se
+retire quand la suggestion ne s'applique plus ; une saisie manuelle n'est jamais touchée.
+
 **EXCEPTION PONCTUELLE (2026-10-30, collègue prévenu) — relecture du lot Enseignant — ✅ fait (`e428fa5`) :**
 `PousserChangementsHandler` (que tu venais de modifier) : contrôle du cycle de vie des évaluations, des notes d'une évaluation
 verrouillée, et ton `VerifierPerimetreEnseignantAsync` étendu aux appréciations, à l'historique des présences et au journal des
@@ -740,6 +745,13 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-31** — **assignation des frais : plus de tarif d'une autre période ; écrans de blocage avec sortie** (dans ta zone, signalés
+  par Sidikou). Une période sans tarif gardait le montant pré-rempli pour Trimestre 1, et plusieurs périodes cochées prenaient le tarif de
+  la première. Le tarif est résolu pour chaque période cochée : pré-rempli seulement s'il est le même partout, sinon montant vidé et
+  bandeau `AvertissementTarif`. La saisie à la main reste possible (non bloquant). « Poste bloqué » et « Établissement suspendu » ont un
+  bouton « Retour à la connexion », qui fait le même nettoyage qu'une déconnexion. Suite client complète verte. Pas regardé dans
+  l'application lancée.
 
 - **2026-10-31** — **messages de serveur injoignable** (dans ta zone, signalé par Sidikou sur le premier poste Windows : l'écran disait
   de reconnecter le poste à internet alors que c'était Render qui ne répondait pas). Vérification du poste, connexion et synchronisation

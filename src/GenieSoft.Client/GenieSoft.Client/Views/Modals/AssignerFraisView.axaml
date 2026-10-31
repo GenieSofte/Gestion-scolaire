@@ -217,6 +217,15 @@
            tracée existe déjà pour descendre en-dessous, rien n'empêchait
            jusqu'ici de la dépasser sans la moindre trace. -->
       <controls:Banner Classes="warn"
+                        IsVisible="{Binding AvertissementTarif, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding AvertissementTarif}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <controls:Banner Classes="warn"
                         IsVisible="{Binding AvertissementMontantSuperieurGrille, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                         Icon="{DynamicResource IconAlertCircle}"
                         Text="{Binding AvertissementMontantSuperieurGrille}">

@@ -238,11 +238,13 @@ public partial class MainViewModel : ViewModelBase
         // ConnexionViewModel.EstAppareilBloque est vrai — jamais un item de sidebar (pas
         // d'AppShell ici), même convention que "Portail élève"/"Portail parent" ci-dessus
         // (écran autonome avec sa propre coquille/absence de coquille).
-        new("Poste bloqué", () => new AppareilBloqueView
+        new("Poste bloqué", () =>
         {
-            DataContext = new AppareilBloqueViewModel(
+            var blocage = new AppareilBloqueViewModel(
                 _connexionAbonnee?.MessageBlocageAppareil ?? MotifBlocageLicence.MessageRefus,
-                _connexionAbonnee?.TitreBlocageAppareil),
+                _connexionAbonnee?.TitreBlocageAppareil);
+            blocage.RetourConnexionDemande += SurConditionsRefusees;
+            return new AppareilBloqueView { DataContext = blocage };
         }),
         // Suspension d'établissement (voir
         // docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md) : écran
@@ -251,9 +253,11 @@ public partial class MainViewModel : ViewModelBase
         // "Poste bloqué" ci-dessus (pas un item de sidebar, pas d'AppShell), mais pour un
         // évènement DISTINCT (EtablissementSuspendu), déclenché depuis SeConnecter
         // lui-même, avant toute connexion réussie.
-        new("Établissement suspendu", () => new EtablissementSuspenduView
+        new("Établissement suspendu", () =>
         {
-            DataContext = new EtablissementSuspenduViewModel(_connexionAbonnee?.MessageSuspensionEtablissement ?? "Cet établissement est suspendu. Contactez le support."),
+            var suspension = new EtablissementSuspenduViewModel(_connexionAbonnee?.MessageSuspensionEtablissement ?? "Cet établissement est suspendu. Contactez le support.");
+            suspension.RetourConnexionDemande += SurConditionsRefusees;
+            return new EtablissementSuspenduView { DataContext = suspension };
         }),
     ];
 
@@ -661,7 +665,8 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>Refuser les conditions, c'est renoncer à utiliser le logiciel : même nettoyage qu'une déconnexion (session mémorisée
-    /// comprise), puis retour à l'écran de connexion.</summary>
+    /// comprise), puis retour à l'écran de connexion. Même sortie pour « Retour à la connexion » des écrans de blocage : la session
+    /// mémorisée effacée, le nouvel écran de connexion ne rouvre pas tout seul le blocage.</summary>
     private void SurConditionsRefusees(object? sender, EventArgs e)
     {
         ServiceDeconnexion.Nettoyer();

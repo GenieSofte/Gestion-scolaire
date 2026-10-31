@@ -599,6 +599,8 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 ## Messages de serveur injoignable — ✅ (2026-10-31)
 
 - Vérification du poste, connexion et synchronisation manuelle n'accusent plus le réseau du poste quand le serveur ne répond pas.
+- ✅ « Poste bloqué » et « Établissement suspendu » : bouton « Retour à la connexion ».
+- ✅ Assignation des frais : tarif résolu pour chaque période cochée ; une période sans tarif ou des tarifs différents vident le montant pré-rempli et le disent.
 
 ## Audit de sécurité d'avant le pilote — en cours (2026-10-30)
 

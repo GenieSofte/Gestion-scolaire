@@ -1,4 +1,6 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace GenieSoft.Client.ViewModels.Auth;
 
@@ -11,4 +13,10 @@ public sealed partial class EtablissementSuspenduViewModel : ViewModelBase
     public partial string Message { get; set; } = string.Empty;
 
     public EtablissementSuspenduViewModel(string message) => Message = message;
+
+    /// <summary>Levé par « Retour à la connexion » : sans ce bouton, il fallait fermer l'application pour sortir de cet écran (signalé le 2026-10-31).</summary>
+    public event EventHandler? RetourConnexionDemande;
+
+    [RelayCommand]
+    private void RetourConnexion() => RetourConnexionDemande?.Invoke(this, EventArgs.Empty);
 }

@@ -94,6 +94,9 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     /// automatique, empêchant toute suggestion future.</summary>
     private bool _enTrainDeSuggererMontant;
 
+    /// <summary>Numéro de la dernière résolution de tarif : une réponse plus ancienne, arrivée en retard, est ignorée.</summary>
+    private int _numeroSuggestion;
+
     public IReadOnlyList<EleveApiDto> ElevesDisponibles { get; }
 
     [ObservableProperty]
@@ -210,8 +213,6 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         }
     }
 
-    private PeriodeFraisApiDto? PremierePeriodeCochee => PeriodesChoix.FirstOrDefault(p => p.EstCochee)?.Periode;
-
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
 
@@ -224,6 +225,10 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     /// le montant suggéré reste toujours modifiable (bourse, cas particulier…).</summary>
     [ObservableProperty]
     public partial bool MontantEstSuggere { get; set; }
+
+    /// <summary>Période cochée sans tarif, ou périodes aux tarifs différents : le montant n'est pas pré-rempli, et voici pourquoi. Non bloquant.</summary>
+    [ObservableProperty]
+    public partial string? AvertissementTarif { get; set; }
 
     public string? TexteAideMontant => MontantEstSuggere
         ? "Montant suggéré automatiquement par la grille tarifaire — modifiable."
@@ -264,62 +269,78 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 
     partial void OnTypeSelectionneChanged(TypeFraisApiDto? value) => _ = SuggererMontantAsync();
 
-    /// <summary>Résout automatiquement le montant suggéré pour le type sélectionné et la
-    /// PREMIÈRE période cochée (Point 13.1 de l'audit — un seul montant partagé par toutes
-    /// les périodes assignées, voir la maquette) et la classe actuelle de l'élève
-    /// (RAPPORT.md §74) — priorité à la grille du niveau de cette classe, repli sur la
-    /// grille générique du secteur × type d'enseignement. N'écrase jamais une saisie
-    /// manuelle (<see cref="_montantModifieManuel"/>), et reste purement une commodité :
-    /// si la résolution échoue ou ne trouve rien, la saisie manuelle reste
-    /// pleinement possible — jamais bloquant, même esprit que
-    /// UtilisateursNouveauViewModel.ChargerRolesAsync.</summary>
+    /// <summary>Résout le tarif du type sélectionné pour CHAQUE période cochée et la classe actuelle de l'élève (RAPPORT.md §74) — priorité
+    /// à la grille du niveau de cette classe, repli sur la grille générique du secteur × type d'enseignement. Un seul montant étant partagé
+    /// par les périodes cochées, il n'est pré-rempli que si elles ont toutes le même tarif ; sinon <see cref="AvertissementTarif"/> dit
+    /// pourquoi. Signalé le 2026-10-31 : une période sans tarif gardait le montant pré-rempli pour une autre, enregistré sans que personne
+    /// ne le voie. N'écrase jamais une saisie manuelle, et ne bloque jamais : la saisie à la main reste possible (cas particulier, acompte).</summary>
     private async Task SuggererMontantAsync()
     {
-        var periode = PremierePeriodeCochee;
-        if (EleveSelectionne is null || TypeSelectionne is null || periode is null)
-        {
-            _montantReferenceGrille = null;
-            MettreAJourAvertissementDepassementGrille();
-            return;
-        }
+        var numero = ++_numeroSuggestion;
+        var periodes = PeriodesChoix.Where(p => p.EstCochee).Select(p => p.Periode).ToList();
+        var inscription = EleveSelectionne is null
+            ? null
+            : _inscriptions.Where(i => i.EleveId == EleveSelectionne.Id).OrderByDescending(i => i.DateCreation).FirstOrDefault();
 
-        var inscription = _inscriptions
-            .Where(i => i.EleveId == EleveSelectionne.Id)
-            .OrderByDescending(i => i.DateCreation)
-            .FirstOrDefault();
-        if (inscription is null)
+        if (TypeSelectionne is null || periodes.Count == 0 || inscription is null)
         {
-            _montantReferenceGrille = null;
-            MettreAJourAvertissementDepassementGrille();
+            AppliquerTarif(null, null);
             return;
         }
 
         try
         {
-            // Résolue même après une saisie manuelle (_montantModifieManuel) : seul le
-            // pré-remplissage automatique ci-dessous s'arrête alors, jamais la mise à jour
-            // de _montantReferenceGrille — AvertissementMontantSuperieurGrille doit rester
-            // exact si l'élève/le type/la période changent après coup.
-            var suggestion = await _serviceGrillesTarifaires.ResoudreMontantSuggereAsync(
-                TypeSelectionne.Id, periode.Id, inscription.ClasseId, CancellationToken.None);
-            _montantReferenceGrille = suggestion;
-
-            if (suggestion is not null && !_montantModifieManuel)
+            var tarifs = new List<(PeriodeFraisApiDto Periode, decimal? Montant)>();
+            foreach (var periode in periodes)
             {
-                _enTrainDeSuggererMontant = true;
-                Montant = suggestion;
-                _enTrainDeSuggererMontant = false;
-                MontantEstSuggere = true;
+                tarifs.Add((periode, await _serviceGrillesTarifaires.ResoudreMontantSuggereAsync(
+                    TypeSelectionne.Id, periode.Id, inscription.ClasseId, CancellationToken.None)));
+            }
+
+            // Une demande plus récente est partie pendant l'attente : c'est elle qui décide.
+            if (numero != _numeroSuggestion) return;
+
+            var sansTarif = tarifs.Where(t => t.Montant is null).Select(t => $"« {t.Periode.Libelle} »").ToList();
+            var montants = tarifs.Where(t => t.Montant is not null).Select(t => t.Montant!.Value).Distinct().ToList();
+
+            if (sansTarif.Count > 0)
+            {
+                AppliquerTarif(null, $"Aucun tarif n'est défini pour {string.Join(", ", sansTarif)} dans la classe de cet élève. "
+                    + "Saisissez le montant, ou ajoutez le tarif dans Paramètres › Frais.");
+            }
+            else if (montants.Count > 1)
+            {
+                var detail = string.Join(", ", tarifs.Select(t => $"{t.Periode.Libelle} : {FormaterFcfa(t.Montant!.Value)} FCFA"));
+                AppliquerTarif(null, $"Les périodes cochées n'ont pas le même tarif ({detail}). Assignez-les séparément pour respecter chaque tarif.");
+            }
+            else
+            {
+                AppliquerTarif(montants[0], null);
             }
         }
         catch (Exception)
         {
-            // Purement une commodité, voir le commentaire de tête.
+            // Purement une commodité : sans tarif lisible, pas de montant pré-rempli, et la saisie manuelle reste possible.
+            if (numero == _numeroSuggestion) AppliquerTarif(null, null);
         }
-        finally
+    }
+
+    /// <summary>Pose le tarif résolu : pré-remplit le montant, ou retire celui qu'une suggestion précédente avait mis. Une saisie manuelle
+    /// n'est jamais touchée, mais la référence de <see cref="AvertissementMontantSuperieurGrille"/> reste à jour.</summary>
+    private void AppliquerTarif(decimal? tarif, string? avertissement)
+    {
+        _montantReferenceGrille = tarif;
+        AvertissementTarif = avertissement;
+
+        if (!_montantModifieManuel && (tarif is not null || MontantEstSuggere))
         {
-            MettreAJourAvertissementDepassementGrille();
+            _enTrainDeSuggererMontant = true;
+            Montant = tarif;
+            _enTrainDeSuggererMontant = false;
+            MontantEstSuggere = tarif is not null;
         }
+
+        MettreAJourAvertissementDepassementGrille();
     }
 
     /// <summary>Bascule la réduction (2026-10-07, audit dédié) : répond au besoin de tracer

@@ -108,11 +108,15 @@ public class AssignerFraisViewModelTests
     {
         public decimal? MontantSuggere { get; set; }
 
+        /// <summary>Tarif propre à une période : l'emporte sur <see cref="MontantSuggere"/>, null voulant dire « aucun tarif ».</summary>
+        public Dictionary<Guid, decimal?> ParPeriode { get; } = [];
+
         public Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<GrilleTarifaireApiDto>>([]);
         public Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct) => Task.FromResult(MontantSuggere);
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct) =>
+            Task.FromResult(ParPeriode.TryGetValue(periodeFraisId, out var tarif) ? tarif : MontantSuggere);
     }
 
     private static readonly EleveApiDto Eleve = new(IdEleve, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true);
@@ -537,6 +541,93 @@ public class AssignerFraisViewModelTests
         Assert.Equal(150000m, vm.Montant);
         Assert.True(vm.MontantEstSuggere);
         Assert.NotNull(vm.TexteAideMontant);
+    }
+
+    private static (AssignerFraisViewModel Vm, PeriodeFraisApiDto T1, PeriodeFraisApiDto T2) VmDeuxPeriodes(decimal? tarifT1, decimal? tarifT2)
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var t1 = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var t2 = new PeriodeFraisApiDto(Guid.NewGuid(), "T2", "Trimestre 2", false, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository();
+        grilles.ParPeriode[t1.Id] = tarifT1;
+        grilles.ParPeriode[t2.Id] = tarifT2;
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type], [t1, t2], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        return (vm, t1, t2);
+    }
+
+    /// <summary>Signalé le 2026-10-31 : une période sans tarif gardait le montant pré-rempli pour Trimestre 1, enregistré tel quel.</summary>
+    [Fact]
+    public async Task Passer_a_une_periode_sans_tarif_retire_le_montant_suggere_et_le_dit()
+    {
+        var (vm, _, _) = VmDeuxPeriodes(150000m, null);
+        vm.PeriodesChoix[0].EstCochee = true;
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.PeriodesChoix[0].EstCochee = false;
+        vm.PeriodesChoix[1].EstCochee = true;
+        await AttendreAsync(() => vm.AvertissementTarif is not null);
+
+        Assert.Null(vm.Montant);
+        Assert.False(vm.MontantEstSuggere);
+        Assert.Contains("Aucun tarif", vm.AvertissementTarif);
+        Assert.Contains("Trimestre 2", vm.AvertissementTarif);
+    }
+
+    [Fact]
+    public async Task Cocher_aussi_une_periode_sans_tarif_ne_lui_applique_pas_le_tarif_de_l_autre()
+    {
+        var (vm, _, _) = VmDeuxPeriodes(150000m, null);
+        vm.PeriodesChoix[0].EstCochee = true;
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.PeriodesChoix[1].EstCochee = true;
+        await AttendreAsync(() => vm.AvertissementTarif is not null);
+
+        Assert.Null(vm.Montant);
+        Assert.Contains("Trimestre 2", vm.AvertissementTarif);
+        Assert.DoesNotContain("Trimestre 1", vm.AvertissementTarif);
+    }
+
+    [Fact]
+    public async Task Deux_periodes_aux_tarifs_differents_ne_prennent_pas_le_premier_montant()
+    {
+        var (vm, _, _) = VmDeuxPeriodes(150000m, 90000m);
+        vm.PeriodesChoix[0].EstCochee = true;
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.PeriodesChoix[1].EstCochee = true;
+        await AttendreAsync(() => vm.AvertissementTarif is not null);
+
+        Assert.Null(vm.Montant);
+        Assert.Contains("pas le même tarif", vm.AvertissementTarif);
+    }
+
+    [Fact]
+    public async Task Deux_periodes_au_meme_tarif_gardent_la_suggestion_sans_avertissement()
+    {
+        var (vm, _, _) = VmDeuxPeriodes(150000m, 150000m);
+        vm.PeriodesChoix[0].EstCochee = true;
+        vm.PeriodesChoix[1].EstCochee = true;
+        await AttendreAsync(() => vm.Montant is not null);
+        await Task.Delay(50);
+
+        Assert.Equal(150000m, vm.Montant);
+        Assert.True(vm.MontantEstSuggere);
+        Assert.Null(vm.AvertissementTarif);
+    }
+
+    /// <summary>Une saisie à la main reste possible sur une période sans tarif (cas particulier, acompte) et n'est jamais effacée.</summary>
+    [Fact]
+    public async Task Un_montant_saisi_a_la_main_reste_sur_une_periode_sans_tarif()
+    {
+        var (vm, _, _) = VmDeuxPeriodes(null, null);
+        vm.Montant = 75000m;
+        vm.PeriodesChoix[0].EstCochee = true;
+        await AttendreAsync(() => vm.AvertissementTarif is not null);
+
+        Assert.Equal(75000m, vm.Montant);
     }
 
     /// <summary>Une fois modifié à la main, le montant ne doit plus jamais être écrasé par une
