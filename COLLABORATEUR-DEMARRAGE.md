@@ -746,6 +746,8 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-31** — **fusion de tes corrections d'audit (`f44ebdb`) et test d'impression réaligné** : sans conflit. `ImpressionBulletinsTests` attendait encore le dossier temporaire ; depuis W4 les impressions sont sous le profil local, le test le vérifie désormais. Aucun changement de code applicatif.
+
 - **2026-10-31** — **assignation des frais : plus de tarif d'une autre période ; écrans de blocage avec sortie** (dans ta zone, signalés
   par Sidikou). Une période sans tarif gardait le montant pré-rempli pour Trimestre 1, et plusieurs périodes cochées prenaient le tarif de
   la première. Le tarif est résolu pour chaque période cochée : pré-rempli seulement s'il est le même partout, sinon montant vidé et

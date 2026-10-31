@@ -108,11 +108,11 @@ public sealed class ImpressionBulletinsTests : IDisposable
     }
 
     [Fact]
-    public void Le_dossier_par_defaut_est_sous_GenieSoft_dans_le_dossier_temporaire()
+    public void Le_dossier_par_defaut_est_sous_GenieSoft_dans_le_profil_local()
     {
         var dossier = FichiersImpressionBulletins.DossierParDefaut;
 
-        Assert.StartsWith(Path.GetTempPath(), dossier, StringComparison.Ordinal);
+        Assert.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), dossier, StringComparison.Ordinal);
         Assert.EndsWith(Path.Combine("GenieSoft", "impressions"), dossier, StringComparison.Ordinal);
     }
 
