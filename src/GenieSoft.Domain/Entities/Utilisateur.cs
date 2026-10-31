@@ -83,6 +83,13 @@ public sealed class Utilisateur : EntiteEtablissement
         if (seuilTentatives <= 0)
             throw new ArgumentOutOfRangeException(nameof(seuilTentatives), "Le seuil de tentatives doit être positif.");
 
+        // AUDIT Z3 : un verrouillage expiré remet le compteur à zéro ; sinon un seul échec toutes les 15 minutes gardait le compte bloqué.
+        if (VerrouilleJusquA.HasValue && VerrouilleJusquA.Value <= maintenant)
+        {
+            TentativesEchec = 0;
+            VerrouilleJusquA = null;
+        }
+
         TentativesEchec++;
         if (TentativesEchec >= seuilTentatives)
             VerrouilleJusquA = maintenant.Add(dureeVerrouillage);

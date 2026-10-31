@@ -19,6 +19,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
     private readonly IDateTimeProvider _horloge;
     private readonly IUnitOfWork _uow;
     private readonly IEtablissementRepository _etablissements;
+    private readonly ICompteurEchecsConnexion? _compteurEchecs;
 
     public AuthentifierUtilisateurHandler(
         IUtilisateurRepository utilisateurs,
@@ -29,7 +30,8 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         IJwtTokenGenerator jwt,
         IDateTimeProvider horloge,
         IUnitOfWork uow,
-        IEtablissementRepository etablissements)
+        IEtablissementRepository etablissements,
+        ICompteurEchecsConnexion? compteurEchecs = null)
     {
         _utilisateurs = utilisateurs;
         _utilisateurRoles = utilisateurRoles;
@@ -40,6 +42,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         _horloge = horloge;
         _uow = uow;
         _etablissements = etablissements;
+        _compteurEchecs = compteurEchecs;
     }
 
     public async Task<AuthentifierUtilisateurResult> Handle(AuthentifierUtilisateurCommand request, CancellationToken ct)
@@ -62,8 +65,15 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
 
         if (!_hasher.Verifier(request.MotDePasse, utilisateur.MotDePasseHash))
         {
-            utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
-            await _uow.EnregistrerAsync(ct);
+            if (_compteurEchecs is not null)
+            {
+                await _compteurEchecs.EnregistrerEchecAsync(utilisateur.Id, maintenant, SeuilTentatives, DureeVerrouillage, ct);
+            }
+            else
+            {
+                utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
+                await _uow.EnregistrerAsync(ct);
+            }
             throw new IdentifiantsInvalidesException();
         }
 

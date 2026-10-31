@@ -255,9 +255,25 @@ public sealed class PousserChangementsHandler
         return message.Length <= 300 ? message : message[..300];
     }
 
+    /// <summary>Tolérance d'horloge d'un poste : au-delà, l'horodatage poussé est ramené à l'heure du serveur.</summary>
+    public static readonly TimeSpan ToleranceHorlogePoste = TimeSpan.FromMinutes(5);
+
+    /// <summary>AUDIT Y3 : un horodatage dans le futur (poste à l'heure avancée ou trafiqué) gagnait toutes les fusions suivantes
+    /// et rendait le champ impossible à corriger. Il est ramené à l'heure du serveur ; le changement reste accepté.</summary>
+    public static ChangementEntrantDto BornerHorodatagesFuturs(ChangementEntrantDto changement, DateTime maintenant)
+    {
+        var limite = maintenant + ToleranceHorlogePoste;
+        if (changement.HorodatagesChamps is null || !changement.HorodatagesChamps.Values.Any(h => h > limite))
+            return changement;
+
+        var bornes = changement.HorodatagesChamps.ToDictionary(p => p.Key, p => p.Value > limite ? maintenant : p.Value);
+        return changement with { HorodatagesChamps = bornes };
+    }
+
     private async Task<ResultatChangementDto> TraiterChangementAsync(
         PousserChangementsCommand request, ChangementEntrantDto changement, CancellationToken ct)
     {
+        changement = BornerHorodatagesFuturs(changement, _horloge.Maintenant);
         var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
             ?? throw new NotSupportedException(MotifsRejetSynchronisation.TableNonSupportee(changement.NomTable));
 
@@ -341,6 +357,13 @@ public sealed class PousserChangementsHandler
 
                 AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
                 AjouterAuditAcceptationConditions(request, changement, champs, maintenant);
+            }
+            else if (EntiteEtablissementHelper.ObtenirEtablissementId(entiteExistante) is { } etablissementExistant
+                     && etablissementExistant != request.EtablissementId)
+            {
+                // AUDIT Y1 : une « création » qui reprend l'identifiant d'une fiche d'une autre école était répondue « Applique »,
+                // puis journalisée dans l'école de l'appelant, qui recevait la fiche complète au tirage. Même réponse qu'« introuvable ».
+                throw new RessourceReferenceeIntrouvableException(changement.NomTable);
             }
 
             statut = "Applique";

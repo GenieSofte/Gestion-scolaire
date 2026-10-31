@@ -1389,12 +1389,13 @@ public class PousserChangementsHandlerTests
         var c = new Contexte();
         var enregistrementId = Guid.NewGuid();
         var eleveId = Guid.NewGuid();
+        var etablissementId = Guid.NewGuid();
         var paiementExistant = new GenieSoft.Domain.Entities.Paiement(
-            Guid.NewGuid(), eleveId, Guid.NewGuid(), 15000m, DateTime.UtcNow, Guid.NewGuid(), null, Guid.NewGuid());
+            etablissementId, eleveId, Guid.NewGuid(), 15000m, DateTime.UtcNow, Guid.NewGuid(), null, Guid.NewGuid());
         c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", enregistrementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(paiementExistant);
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
+            etablissementId, Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2, Permissions: ["paiement.creer"]);
 
         var resultats = await c.Handler.Handle(commande, CancellationToken.None);
 
@@ -1820,5 +1821,42 @@ public class PousserChangementsHandlerTests
 
         Assert.Equal(statutAttendu, resultats[0].Statut);
         if (!saClasse) Assert.Equal(GenieSoft.Domain.Regles.PerimetreEnseignant.MessageHorsPerimetre, resultats[0].Motif);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_creation_qui_reprend_l_identifiant_d_une_fiche_d_une_autre_ecole()
+    {
+        // AUDIT Y1 : la « création » répondait « Applique » puis était journalisée dans l'école de l'appelant, qui recevait la fiche au tirage.
+        var enregistrementId = Guid.NewGuid();
+        var eleveEtranger = new GenieSoft.Domain.Entities.Eleve(
+            Guid.NewGuid(), "NE-ETR-0002", "Autre", "Établissement", new DateTime(2012, 1, 1), Guid.NewGuid());
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>())).ReturnsAsync(eleveEtranger);
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, new Mock<IJournalConflitRepository>().Object,
+            new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(enregistrementId)], Permissions: ["eleve.creer"]);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public void BornerHorodatagesFuturs_ramene_a_l_heure_du_serveur_un_horodatage_trop_en_avance()
+    {
+        // AUDIT Y3 : un horodatage futur gagnait toutes les fusions suivantes et rendait le champ impossible à corriger.
+        var maintenant = new DateTime(2026, 10, 31, 12, 0, 0, DateTimeKind.Utc);
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "eleve", Guid.NewGuid(), "Modification",
+            new Dictionary<string, JsonElement> { ["Prenom"] = VersJsonElement("A"), ["Nom"] = VersJsonElement("B") },
+            new Dictionary<string, DateTime> { ["Prenom"] = maintenant.AddYears(10), ["Nom"] = maintenant.AddMinutes(2) });
+
+        var borne = PousserChangementsHandler.BornerHorodatagesFuturs(changement, maintenant);
+
+        Assert.Equal(maintenant, borne.HorodatagesChamps["Prenom"]);
+        Assert.Equal(maintenant.AddMinutes(2), borne.HorodatagesChamps["Nom"]);
     }
 }

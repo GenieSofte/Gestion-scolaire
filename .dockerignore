@@ -27,3 +27,5 @@ tests/
 tools/
 PLAN/
 RAPPORT.md
+.backups/
+*.dump

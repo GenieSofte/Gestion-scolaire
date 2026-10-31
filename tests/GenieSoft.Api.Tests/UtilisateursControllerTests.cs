@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -246,6 +248,27 @@ public class UtilisateursControllerTests
         reinitialisation.EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await clientCible.GetAsync("/api/utilisateurs")).StatusCode);
+    }
+
+    /// <summary>AUDIT Z7 : la suspension d'une école coupe aussitôt les jetons déjà émis, pas seulement les prochaines connexions.</summary>
+    [Fact]
+    public async Task La_suspension_de_l_ecole_revoque_les_jetons_deja_emis()
+    {
+        var client = _fabrique.CreateClient();
+        var jeton = await ObtenirJetonAdministrateurAsync(client, "suspension");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/utilisateurs")).StatusCode);
+
+        var etablissementId = ObtenirEtablissementIdDepuisJeton(jeton);
+        using (var portee = _fabrique.Services.CreateScope())
+        {
+            var contexte = portee.ServiceProvider.GetRequiredService<GenieSoft.Infrastructure.Persistence.GenieSoftDbContext>();
+            var etablissement = await contexte.Etablissements.SingleAsync(e => e.Id == etablissementId);
+            etablissement.Suspendre("Test AUDIT Z7", DateTime.UtcNow);
+            await contexte.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/utilisateurs")).StatusCode);
     }
 
     [Fact]

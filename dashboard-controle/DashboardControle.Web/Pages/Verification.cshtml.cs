@@ -49,15 +49,23 @@ public sealed class VerificationModel : PageModel
         if (!_options.DoubleAuthentificationConfiguree) return RedirectToPage("/ActiverDoubleAuthentification");
 
         var idEtape = etape.FindFirstValue(DoubleAuthentification.RevendicationEtape) ?? string.Empty;
+        var maintenant = _horloge.GetUtcNow();
+        if (_registre.EstBrulee(idEtape, maintenant) || _registre.EstVerrouilleGlobalement(maintenant))
+        {
+            await HttpContext.SignOutAsync(DoubleAuthentification.SchemaEtapeDeux);
+            return Expiree();
+        }
+
         var periode = CodeTotp.Verifier(_options.SecretDoubleAuthentification, Code, _horloge.GetUtcNow());
 
         if (periode is null || !_registre.ReserverPeriode(periode.Value))
         {
             Code = string.Empty;
             var essais = _registre.CompterEchec(idEtape);
+            _registre.EnregistrerEchecGlobal(maintenant);
             if (essais >= DoubleAuthentification.EssaisMax)
             {
-                _registre.Oublier(idEtape);
+                _registre.Bruler(idEtape, maintenant);
                 await HttpContext.SignOutAsync(DoubleAuthentification.SchemaEtapeDeux);
                 MessageInformation = "Trop de codes incorrects. Par sécurité, recommencez la connexion depuis le mot de passe.";
                 return RedirectToPage("/Connexion");
@@ -69,7 +77,8 @@ public sealed class VerificationModel : PageModel
             return Page();
         }
 
-        _registre.Oublier(idEtape);
+        _registre.Bruler(idEtape, maintenant);
+        _registre.ReinitialiserEchecsGlobaux();
         await HttpContext.SignOutAsync(DoubleAuthentification.SchemaEtapeDeux);
         var identite = new ClaimsIdentity(
             [new Claim(ClaimTypes.Name, etape.Identity!.Name!), new Claim(DoubleAuthentification.RevendicationVerifiee, "totp")],

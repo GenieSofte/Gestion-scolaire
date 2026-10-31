@@ -375,6 +375,22 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 
 ---
 
+## Suivi des corrections (2026-10-31)
+
+| Constat | État | Où |
+|---|---|---|
+| W1 | Clos : dump retiré du suivi, `.backups/` et `*.dump` ignorés. Données fictives et dépôt privé : l'historique est conservé tel quel (décision du 2026-10-31) | `.gitignore`, `.dockerignore` |
+| W10 | Corrigé : Postgres de dév publié sur `127.0.0.1` seulement | `docker-compose.yml` |
+| Y1 | Corrigé : liens vers une autre école refusés (`6f2d10e`) ; création sur l'identifiant d'une fiche d'une autre école refusée, et le tirage n'envoie jamais une ligne d'une autre école | `PousserChangementsHandler`, `TirerChangementsHandler` |
+| Y2 | Corrigé (`e428fa5`) | `PousserChangementsHandler` |
+| Y3 | Corrigé : horodatage au-delà de 5 min dans le futur ramené à l'heure du serveur | `PousserChangementsHandler.BornerHorodatagesFuturs` |
+| Z1 | Corrigé : adresse réelle derrière les relais (`e8ea933`), étape 2 brûlée côté serveur, verrou global 10 échecs / 15 min | dashboard `RegistreDoubleAuthentification` |
+| Z2 | Corrigé : échec compté par un UPDATE atomique (20 échecs simultanés = 20 comptés, test Postgres) | `EfCompteurEchecsConnexion` |
+| Z3 | Corrigé : compteur remis à zéro à l'expiration du verrou | `Utilisateur.EnregistrerEchecConnexion`, `EfCompteurEchecsConnexion` |
+| Z4 | Corrigé : mot de passe d'amorçage temporaire (changement imposé, 72 h) et règle `ReglesMotDePasse` appliquée | `AmorcerEtablissement*` |
+| Z7 | Corrigé : jeton refusé dès que l'école est suspendue | `ValidationTamponSecurite` |
+| Z11 | Partiel : règle `ReglesMotDePasse` au changement de mot de passe côté serveur ; changement imposé toujours non appliqué côté serveur | `ChangerMonMotDePasseValidator` |
+
 ## Ordre de correction proposé
 
 1. **W1** (immédiat) : dump de base commité et poussé — trancher la nature des données, purger l'historique, ignorer `.backups/`.

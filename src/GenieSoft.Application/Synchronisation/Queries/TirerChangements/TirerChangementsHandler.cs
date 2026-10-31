@@ -100,6 +100,12 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
                 continue;
             }
 
+            // AUDIT Y1 : le registre cherche par clé seule ; une ligne d'une autre école n'est jamais envoyée, même si le journal la cite.
+            if (EntiteEtablissementHelper.ObtenirEtablissementId(entite) is { } etablissementEntite && etablissementEntite != request.EtablissementId)
+            {
+                continue;
+            }
+
             var horodatages = entite.ObtenirHorodatagesChamps();
             var champs = FusionChampsHelper.ExtraireChamps(entite, horodatages.Keys);
 

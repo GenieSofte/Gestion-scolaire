@@ -20,3 +20,7 @@ scripts/seed-demo/sortie/
 
 # Installateur Windows construit (installeur/construire-installeur.ps1)
 installeur/sortie/
+
+# Sauvegardes de base (données personnelles, jamais dans Git) — AUDIT W1
+.backups/
+*.dump
