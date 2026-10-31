@@ -76,7 +76,7 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         }
         catch (HttpRequestException)
         {
-            throw new ConnexionReseauIndisponibleException("Impossible de joindre le serveur. Vérifiez votre connexion.");
+            throw new ConnexionReseauIndisponibleException("Impossible de joindre le serveur. Si ce poste a bien internet, le serveur est peut-être en train de démarrer : réessayez dans une ou deux minutes.");
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {

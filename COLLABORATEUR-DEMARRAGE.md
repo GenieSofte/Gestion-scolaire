@@ -110,6 +110,10 @@ ci-dessus :** un bouton d'écriture reçoit sa propriété `PeutX`, et une propr
 gestionnaire de clic d'un menu déroulant, lire la ligne (`DataContext` du bouton) **avant** `EnregistrementExportBulletins.FermerMenu` :
 un menu refermé n'hérite plus du contexte de la ligne.
 
+**EXCEPTION PONCTUELLE (2026-10-31, demandée par Sidikou) — messages de serveur injoignable — ✅ fait :** textes seulement, dans
+`MotifBlocageLicence`, `ServiceAuthentification` et `AppShell`. **Règle :** ne pas accuser le réseau du poste quand le serveur n'a
+simplement pas pu être joint ; l'application ne sait pas lequel des deux est en cause.
+
 **EXCEPTION PONCTUELLE (2026-10-30, collègue prévenu) — relecture du lot Enseignant — ✅ fait (`e428fa5`) :**
 `PousserChangementsHandler` (que tu venais de modifier) : contrôle du cycle de vie des évaluations, des notes d'une évaluation
 verrouillée, et ton `VerifierPerimetreEnseignantAsync` étendu aux appréciations, à l'historique des présences et au journal des
@@ -736,6 +740,10 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-31** — **messages de serveur injoignable** (dans ta zone, signalé par Sidikou sur le premier poste Windows : l'écran disait
+  de reconnecter le poste à internet alors que c'était Render qui ne répondait pas). Vérification du poste, connexion et synchronisation
+  manuelle disent maintenant que le serveur démarre peut-être. Textes seulement. Pas regardé dans l'application lancée.
 
 - **2026-10-30** — **audit d'avant le pilote, constat S-5 : le tableau de bord lit l'adresse réelle derrière les trois relais de
   Render** (rien dans ta zone). Il gardait le réglage par défaut (un relais) : tous les visiteurs partageaient la limite de 10 essais

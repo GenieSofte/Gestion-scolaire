@@ -596,6 +596,10 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Messages de serveur injoignable — ✅ (2026-10-31)
+
+- Vérification du poste, connexion et synchronisation manuelle n'accusent plus le réseau du poste quand le serveur ne répond pas.
+
 ## Audit de sécurité d'avant le pilote — en cours (2026-10-30)
 
 - Rapport : 1 constat élevé, 4 moyens, 5 faibles, 5 réglages Render à vérifier.

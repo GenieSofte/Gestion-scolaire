@@ -25,8 +25,10 @@ public sealed record MotifBlocageLicence(string Titre, string Message)
     /// <summary>Message quand le serveur a répondu que ce poste est refusé.</summary>
     public const string MessageRefus = "Ce poste n'est pas autorisé à utiliser GenieSoft. Contactez le support.";
 
-    /// <summary>Message quand la vérification n'a pas pu avoir lieu faute de réseau.</summary>
-    public const string MessageReseau = "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+    /// <summary>Message quand le serveur n'a pas pu être joint. L'application ne sait pas qui est en cause : un serveur qui démarre coupe
+    /// aussi la connexion, et accuser le poste faisait chercher une panne d'internet qui n'existait pas (signalé le 2026-10-31).</summary>
+    public const string MessageReseau =
+        "Impossible de joindre le serveur. Si ce poste a bien internet, le serveur est peut-être en train de démarrer : patientez une ou deux minutes, puis fermez et relancez GénieSchool. Sinon, vérifiez la connexion de ce poste.";
 
     /// <summary>Message quand le serveur met trop de temps à répondre (hébergeur gratuit qui se réveille, réseau très lent).</summary>
     public const string MessageServeurTropLent =
@@ -58,7 +60,7 @@ public sealed record MotifBlocageLicence(string Titre, string Message)
         {
             // Pas de jeton valide : typiquement une connexion locale de repli (serveur injoignable au moment de se connecter).
             401 or 403 =>
-                "Ce poste n'a pas pu confirmer votre connexion auprès du serveur. Reconnectez-le à internet, puis connectez-vous de nouveau à GenieSoft.",
+                "Ce poste n'a pas pu confirmer votre connexion auprès du serveur. Patientez une ou deux minutes, vérifiez que le poste a bien internet, puis connectez-vous de nouveau à GénieSchool.",
             429 =>
                 "Le serveur a reçu trop de demandes en peu de temps. Patientez un instant, puis fermez et relancez GénieSchool.",
             // Hébergeur qui redémarre ou se réveille.

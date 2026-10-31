@@ -745,7 +745,7 @@ public class AppShell : TemplatedControl
 
             if (EtatSynchronisation.DernierCycleReussi == false)
             {
-                ErreurSynchroManuelle = service.DerniereErreur ?? "Synchronisation impossible pour le moment — vérifiez votre connexion.";
+                ErreurSynchroManuelle = service.DerniereErreur ?? "Synchronisation impossible pour le moment. Si ce poste a bien internet, le serveur est peut-être en train de démarrer : réessayez dans une ou deux minutes.";
                 SessionSynchroExpiree = service.DerniereErreurEstSessionExpiree;
             }
             else

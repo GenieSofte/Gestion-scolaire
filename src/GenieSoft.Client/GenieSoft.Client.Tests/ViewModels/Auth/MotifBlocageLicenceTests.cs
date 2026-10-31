@@ -25,7 +25,9 @@ public class MotifBlocageLicenceTests
         var motif = MotifBlocageLicence.Depuis(new HttpRequestException("Connection refused (localhost:5000)"));
 
         Assert.Equal(MotifBlocageLicence.TitreVerificationImpossible, motif.Titre);
-        Assert.Equal("Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.", motif.Message);
+        // Signalé le 2026-10-31 : un serveur qui démarre coupe aussi la connexion, le message ne doit pas accuser le seul poste.
+        Assert.StartsWith("Impossible de joindre le serveur.", motif.Message);
+        Assert.Contains("le serveur est peut-être en train de démarrer", motif.Message);
     }
 
     [Fact]
