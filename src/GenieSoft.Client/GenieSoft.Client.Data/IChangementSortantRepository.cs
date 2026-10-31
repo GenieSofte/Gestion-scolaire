@@ -19,4 +19,7 @@ public interface IChangementSortantRepository
     /// une projection complète : ce nombre est affiché à chaque navigation
     /// (AppShell recréé à chaque fois), il doit rester bon marché.</summary>
     Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct);
+
+    /// <summary>AUDIT Y11 : parmi eux, ceux d'un autre compte, qui attendent la reconnexion de leur auteur.</summary>
+    Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct);
 }

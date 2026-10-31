@@ -76,7 +76,7 @@ public sealed class OutboxSaveChangesInterceptor : SaveChangesInterceptor
 
             var changement = new ChangementSortant(
                 nomTable, entree.Entity.Id, typeOperation,
-                JsonSerializer.Serialize(champs), entree.Entity.HorodatagesChamps, maintenant);
+                JsonSerializer.Serialize(champs), entree.Entity.HorodatagesChamps, maintenant, AuteurSaisies.UtilisateurId);
 
             contexteLocal.ChangementsSortants.Add(changement);
         }

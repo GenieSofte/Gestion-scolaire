@@ -378,6 +378,8 @@ internal sealed class FauxChangementsNotes : IChangementsSortantsRepository
 
     public Task<IReadOnlyList<ElementQuarantaineDto>> ObtenirEnQuarantaineAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ElementQuarantaineDto>>([]);
 
+    public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) => Task.FromResult(0);
+
     public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) => Task.FromResult(EnAttente);
 }
 

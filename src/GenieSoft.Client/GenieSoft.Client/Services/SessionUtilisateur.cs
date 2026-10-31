@@ -55,6 +55,7 @@ public static class SessionUtilisateur
         ReinitialiseParSupportLe = reinitialiseParSupportLe;
         Jeton = jeton;
         UtilisateurId = utilisateurId;
+        GenieSoft.Client.Data.AuteurSaisies.UtilisateurId = utilisateurId;
         NomComplet = nomComplet;
         Permissions = permissions;
         DoitChangerMotDePasse = doitChangerMotDePasse;
@@ -84,6 +85,7 @@ public static class SessionUtilisateur
         ReinitialiseParSupportLe = null;
         Jeton = null;
         UtilisateurId = null;
+        GenieSoft.Client.Data.AuteurSaisies.UtilisateurId = null;
         NomComplet = null;
         Permissions = [];
         DoitChangerMotDePasse = false;

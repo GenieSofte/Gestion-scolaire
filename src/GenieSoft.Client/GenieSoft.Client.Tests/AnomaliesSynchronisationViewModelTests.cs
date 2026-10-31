@@ -50,6 +50,8 @@ public class AnomaliesSynchronisationViewModelTests
         public Task<IReadOnlyList<ElementQuarantaineDto>> ObtenirEnQuarantaineAsync(CancellationToken ct) =>
             EchecChargement is not null ? throw EchecChargement : Task.FromResult(Elements);
 
+        public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) => Task.FromResult(0);
+
         public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) => Task.FromResult(0);
     }
 

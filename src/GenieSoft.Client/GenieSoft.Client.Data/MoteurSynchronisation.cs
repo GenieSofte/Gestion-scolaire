@@ -195,13 +195,13 @@ public sealed class MoteurSynchronisation
         // plusieurs entités créées dans le même SaveChanges (ex. Paiement + Recu qu'il
         // référence via RecuId) peuvent partager le même DateEnregistrement, et l'ordre
         // seul ne garantit pas que Recu soit poussé avant Paiement.
-        var enAttente = (await _contexte.ChangementsSortants
+        var enAttente = SansSaisiesRetenues((await _contexte.ChangementsSortants
             .Where(c => !c.EstEnvoye && !c.EnQuarantaine)
             .OrderBy(c => c.DateEnregistrement)
             .ToListAsync(ct))
             .OrderBy(c => EntitesSynchronisables.ObtenirOrdre(c.NomTable))
             .Where(c => utilisateurConnecte is null || !EstAcceptationDUnAutre(c, utilisateurConnecte.Value))
-            .ToList();
+            .ToList(), utilisateurConnecte);
         var envoyesAvecSucces = 0;
         var conflits = 0;
         var rejetes = 0;
@@ -255,6 +255,48 @@ public sealed class MoteurSynchronisation
         }
 
         return (envoyesAvecSucces, conflits, rejetes);
+    }
+
+    /// <summary>AUDIT Y11 : une saisie ne part qu'avec le jeton de son auteur ; elle attend sa reconnexion. Une saisie de la personne
+    /// connectée attend avec elle si elle touche une fiche que le serveur ne connaît pas encore : envoyée, elle serait rejetée jusqu'à la
+    /// quarantaine. <paramref name="lignes"/> suit l'ordre de dépendance des tables : une fiche retenue est vue avant celles qui la citent.</summary>
+    private static List<ChangementSortant> SansSaisiesRetenues(List<ChangementSortant> lignes, Guid? utilisateurConnecte)
+    {
+        if (utilisateurConnecte is not { } connecte) return lignes;
+
+        bool DUnAutre(ChangementSortant c) => c.AuteurId is { } auteur && auteur != connecte;
+
+        if (!lignes.Any(DUnAutre)) return lignes;
+
+        var creationsRetenues = lignes.Where(c => DUnAutre(c) && c.TypeOperation == "Creation").Select(c => c.EnregistrementId).ToHashSet();
+        var aEnvoyer = new List<ChangementSortant>();
+        foreach (var ligne in lignes.Where(c => !DUnAutre(c)))
+        {
+            if (creationsRetenues.Contains(ligne.EnregistrementId) || CiteUneFicheRetenue(ligne, creationsRetenues))
+            {
+                if (ligne.TypeOperation == "Creation") creationsRetenues.Add(ligne.EnregistrementId);
+                continue;
+            }
+
+            aEnvoyer.Add(ligne);
+        }
+
+        return aEnvoyer;
+    }
+
+    private static bool CiteUneFicheRetenue(ChangementSortant ligne, HashSet<Guid> creationsRetenues)
+    {
+        if (creationsRetenues.Count == 0) return false;
+        try
+        {
+            using var champs = JsonDocument.Parse(ligne.ChampsJson);
+            return champs.RootElement.ValueKind == JsonValueKind.Object && champs.RootElement.EnumerateObject().Any(champ =>
+                champ.Value.ValueKind == JsonValueKind.String && champ.Value.TryGetGuid(out var id) && creationsRetenues.Contains(id));
+        }
+        catch (JsonException)
+        {
+            return false;   // illisible : envoyée telle quelle, le serveur tranchera
+        }
     }
 
     /// <summary>Changements par envoi : sous le plafond du serveur (SyncController.MaxChangementsParEnvoi).</summary>

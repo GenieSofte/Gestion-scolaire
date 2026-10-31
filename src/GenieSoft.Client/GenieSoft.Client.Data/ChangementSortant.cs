@@ -16,13 +16,16 @@ public sealed class ChangementSortant
     public DateTime DateEnregistrement { get; private set; }
     public bool EstEnvoye { get; private set; }
 
+    /// <summary>AUDIT Y11 : compte connecté au moment de la saisie. Null : ligne d'avant cette colonne, ou écrite sans session.</summary>
+    public Guid? AuteurId { get; private set; }
+
     private ChangementSortant()
     {
     }
 
     public ChangementSortant(
         string nomTable, Guid enregistrementId, string typeOperation,
-        string champsJson, string horodatagesChampsJson, DateTime dateEnregistrement)
+        string champsJson, string horodatagesChampsJson, DateTime dateEnregistrement, Guid? auteurId = null)
     {
         Id = Guid.NewGuid();
         NomTable = nomTable;
@@ -32,6 +35,7 @@ public sealed class ChangementSortant
         HorodatagesChampsJson = horodatagesChampsJson;
         DateEnregistrement = dateEnregistrement;
         EstEnvoye = false;
+        AuteurId = auteurId;
     }
 
     public void MarquerEnvoye() => EstEnvoye = true;

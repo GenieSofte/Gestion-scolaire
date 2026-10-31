@@ -23,6 +23,9 @@ namespace GenieSoft.Client.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("AuteurId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ChampsJson")
                         .IsRequired()
                         .HasColumnType("TEXT");

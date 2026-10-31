@@ -688,12 +688,10 @@ public class AppShell : TemplatedControl
             var repository = ConteneurApplication.Fournisseur.GetRequiredService<IChangementsSortantsRepository>();
 
             NombreChangementsEnAttente = await repository.ObtenirNombreEnAttenteAsync(CancellationToken.None);
-            ChangementsEnAttenteTexte = NombreChangementsEnAttente switch
-            {
-                0 => null,
-                1 => "1 changement en attente d'envoi",
-                _ => $"{NombreChangementsEnAttente} changements en attente d'envoi",
-            };
+            var autresComptes = SessionUtilisateur.UtilisateurId is { } connecte
+                ? await repository.ObtenirNombreEnAttenteAutresComptesAsync(connecte, CancellationToken.None)
+                : 0;
+            ChangementsEnAttenteTexte = TexteChangementsEnAttente(NombreChangementsEnAttente, autresComptes);
 
             var enQuarantaine = await repository.ObtenirEnQuarantaineAsync(CancellationToken.None);
             NombreAnomalies = enQuarantaine.Count;
@@ -709,6 +707,22 @@ public class AppShell : TemplatedControl
         {
             // Compteurs décoratifs seulement : jamais bloquants pour l'écran hôte.
         }
+    }
+
+    /// <summary>AUDIT Y11 : les saisies d'un autre compte ne partent qu'à sa reconnexion ; sans ce rappel, le compteur semble bloqué.</summary>
+    public static string? TexteChangementsEnAttente(int total, int autresComptes)
+    {
+        var texte = total switch
+        {
+            0 => null,
+            1 => "1 changement en attente d'envoi",
+            _ => $"{total} changements en attente d'envoi",
+        };
+        if (texte is null || autresComptes <= 0) return texte;
+
+        return autresComptes == 1
+            ? $"{texte}, dont 1 d'un autre compte : il partira quand ce compte se reconnectera en ligne"
+            : $"{texte}, dont {autresComptes} d'un autre compte : ils partiront quand ce compte se reconnectera en ligne";
     }
 
     private void AppliquerBadgeAnomalies(string badge) =>

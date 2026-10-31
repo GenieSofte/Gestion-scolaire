@@ -16,4 +16,7 @@ public interface IChangementsSortantsRepository
     /// synchronisation (RAPPORT.md §78) — voir le commentaire jumeau sur
     /// <see cref="GenieSoft.Client.Data.IChangementSortantRepository"/>.</summary>
     Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct);
+
+    /// <summary>AUDIT Y11 : parmi eux, ceux d'un autre compte, qui attendent la reconnexion de leur auteur.</summary>
+    Task<int> ObtenirNombreEnAttenteAutresComptesAsync(System.Guid utilisateurConnecte, CancellationToken ct);
 }

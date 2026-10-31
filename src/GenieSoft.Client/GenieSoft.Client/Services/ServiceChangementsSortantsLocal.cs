@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -26,5 +27,12 @@ public sealed class ServiceChangementsSortantsLocal : IChangementsSortantsReposi
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalChangementSortantRepository(contexte);
         return await repository.ObtenirNombreEnAttenteAsync(ct);
+    }
+
+    public async Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalChangementSortantRepository(contexte);
+        return await repository.ObtenirNombreEnAttenteAutresComptesAsync(utilisateurConnecte, ct);
     }
 }

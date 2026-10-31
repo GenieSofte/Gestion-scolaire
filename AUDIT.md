@@ -407,6 +407,7 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | W5 | Corrigé : un seul assistant `ChampCsv` (7 exports) préfixe `'` aux textes commençant par `= + - @` tabulation ou retour chariot | `Utilitaires/ChampCsv.cs` |
 | W9 | Corrigé : `dashboard_lecture` lit toutes les colonnes d'`etablissement` sauf `cle_verification_carte` (migration). Une colonne ajoutée plus tard doit lui être accordée explicitement | `20261031120000_RestreindreLectureEtablissementDashboard` |
 | W18 | Partiel : la valeur `a-changer-immediatement…` est refusée au démarrage hors `Development` (Api et dashboard). Reste : mot de passe du certificat hors ligne de commande | `Program.cs` |
+| Y11 | Corrigé : chaque saisie en attente porte son auteur (`changement_sortant.AuteurId`) et ne part qu'avec son jeton ; une saisie liée à une création retenue attend avec elle ; le pied de barre latérale le signale. Lignes d'avant la mise à jour : auteur inconnu, envoyées par la personne connectée | `MoteurSynchronisation.SansSaisiesRetenues` |
 | W2 | Différé (architecture) : jeton vérifiable hors ligne, comptes Windows individuels. En partie couvert par Y6 et par le serveur seul juge (Y2, Y7, Y8, Y10) | — |
 | W6 | Différé : `SQLitePCLRaw.bundle_e_sqlcipher` n'est plus maintenu ; remplacer le moteur natif demande un changement de fournisseur et des essais sur Windows | — |
 | W7, W8 | Différé : signature obligatoire et version minimale exigée relèvent de la chaîne de publication (certificat, Inno Setup) | — |

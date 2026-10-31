@@ -21,4 +21,7 @@ public sealed class LocalChangementSortantRepository : IChangementSortantReposit
 
     public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) =>
         _contexte.ChangementsSortants.CountAsync(c => !c.EstEnvoye && !c.EnQuarantaine, ct);
+
+    public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) =>
+        _contexte.ChangementsSortants.CountAsync(c => !c.EstEnvoye && !c.EnQuarantaine && c.AuteurId != null && c.AuteurId != utilisateurConnecte, ct);
 }
