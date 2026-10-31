@@ -750,6 +750,8 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-31** — **fusion de tes corrections Z5, Z9, Z11-Z16, W13-W15 (`9075db3`) et libellés du journal d'audit** : conflit réglé sur `ImpressionBulletinsTests` (assertion gardée sur le vrai dossier du profil local). `LibellesAudit` reçoit les 3 actions de connexion ajoutées par Z5, signalées par `PresentationSecuriteTests`. À chaque nouvelle action, pense à ce catalogue.
+
 - **2026-10-31** — **verrouillage après 15 minutes d'inactivité (S-2)** (dans ta zone, voir section 3) : écran `VerrouillageView` posé par `MainView`, mot de passe vérifié hors ligne par `IServiceReverificationMotDePasse`, relancer l'application ne le contourne pas.
 - **2026-10-31** — **Y11 : la file d'attente du poste connaît l'auteur de chaque saisie** : nouvelle migration locale `AjoutAuteurChangementSortant`, filtre dans `MoteurSynchronisation`, compteur du pied de barre latérale. Saisies de A retenues jusqu'à sa reconnexion, décision de Sidikou.
 

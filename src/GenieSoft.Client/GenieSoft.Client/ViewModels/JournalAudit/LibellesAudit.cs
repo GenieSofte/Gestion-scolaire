@@ -18,6 +18,9 @@ public static class LibellesAudit
     private static readonly IReadOnlyDictionary<string, (string Libelle, VarianteBadgeAudit Variante)> Actions =
         new Dictionary<string, (string, VarianteBadgeAudit)>(StringComparer.Ordinal)
         {
+            ["connexion"] = ("Connexion", VarianteBadgeAudit.Info),
+            ["echec_connexion"] = ("Échec de connexion", VarianteBadgeAudit.Warn),
+            ["tentative_compte_verrouille"] = ("Tentative sur un compte verrouillé", VarianteBadgeAudit.Warn),
             ["creation"] = ("Création", VarianteBadgeAudit.Success),
             ["modification"] = ("Modification", VarianteBadgeAudit.Info),
             ["archivage"] = ("Archivage", VarianteBadgeAudit.Warn),

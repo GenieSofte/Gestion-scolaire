@@ -596,6 +596,10 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Fusion de la deuxième série de corrections d'audit — ✅ (2026-10-31)
+
+- Fusion `9075db3`, un conflit de test réglé ; libellés des 3 nouvelles actions de connexion ajoutés au journal d'audit.
+
 ## Y11 et verrouillage après inactivité (S-2) — ✅ (2026-10-31)
 
 - Y11 : une saisie ne part qu'avec le jeton de son auteur. Reste : si l'auteur ne revient jamais, ses saisies restent sur le poste ; rien ne permet encore de les reprendre.
