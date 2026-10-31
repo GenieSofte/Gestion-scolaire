@@ -9,6 +9,11 @@ public static class ActionsAudit
     public const string Archivage = "archivage";
     public const string Restauration = "restauration";
     public const string ChangementMotDePasse = "changement_mot_de_passe";
+
+    /// <summary>AUDIT Z5 : connexions au serveur. Un échec sur un compte verrouillé a sa propre action, pour repérer une attaque en cours.</summary>
+    public const string Connexion = "connexion";
+    public const string EchecConnexion = "echec_connexion";
+    public const string TentativeCompteVerrouille = "tentative_compte_verrouille";
     public const string ReinitialisationMotDePasse = "reinitialisation_mot_de_passe";
 
     /// <summary>Codes de secours d'un administrateur (mot de passe oublié, lot 2) : nouvelle série, puis usage d'un code pour reprendre son compte.</summary>

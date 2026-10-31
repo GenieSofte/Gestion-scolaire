@@ -1,5 +1,7 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -20,6 +22,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
     private readonly IUnitOfWork _uow;
     private readonly IEtablissementRepository _etablissements;
     private readonly ICompteurEchecsConnexion? _compteurEchecs;
+    private readonly IJournalAuditRepository? _journalAudit;
 
     public AuthentifierUtilisateurHandler(
         IUtilisateurRepository utilisateurs,
@@ -31,8 +34,10 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         IDateTimeProvider horloge,
         IUnitOfWork uow,
         IEtablissementRepository etablissements,
-        ICompteurEchecsConnexion? compteurEchecs = null)
+        ICompteurEchecsConnexion? compteurEchecs = null,
+        IJournalAuditRepository? journalAudit = null)
     {
+        _journalAudit = journalAudit;
         _utilisateurs = utilisateurs;
         _utilisateurRoles = utilisateurRoles;
         _permissions = permissions;
@@ -61,17 +66,24 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         var maintenant = _horloge.Maintenant;
 
         if (utilisateur.EstVerrouille(maintenant))
+        {
+            // AUDIT Z14 : même coût qu'une vraie vérification, sinon la réponse rapide trahit un compte verrouillé.
+            _ = _hasher.Verifier(request.MotDePasse, utilisateur.MotDePasseHash);
+            await TracerAsync(utilisateur, ActionsAudit.TentativeCompteVerrouille, maintenant, ct);
             throw new IdentifiantsInvalidesException();
+        }
 
         if (!_hasher.Verifier(request.MotDePasse, utilisateur.MotDePasseHash))
         {
             if (_compteurEchecs is not null)
             {
                 await _compteurEchecs.EnregistrerEchecAsync(utilisateur.Id, maintenant, SeuilTentatives, DureeVerrouillage, ct);
+                await TracerAsync(utilisateur, ActionsAudit.EchecConnexion, maintenant, ct);
             }
             else
             {
                 utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
+                AjouterTrace(utilisateur, ActionsAudit.EchecConnexion, maintenant);
                 await _uow.EnregistrerAsync(ct);
             }
             throw new IdentifiantsInvalidesException();
@@ -88,6 +100,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
             throw new EtablissementSuspenduException(etablissement.MotifSuspension ?? "motif non précisé");
 
         utilisateur.EnregistrerConnexionReussie(maintenant);
+        AjouterTrace(utilisateur, ActionsAudit.Connexion, maintenant);
         await _uow.EnregistrerAsync(ct);
 
         var rolesUtilisateur = await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateur.Id, ct);
@@ -105,5 +118,17 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom,
             utilisateur.ReinitialiseParSupportLe,
             await PermissionsUtilisateur.EstEnseignantAsync(_roles, rolesUtilisateur.Select(r => r.RoleId), ct));
+    }
+
+    /// <summary>AUDIT Z5 : connexions, échecs et tentatives sur un compte verrouillé, dans le journal d'audit de l'école.</summary>
+    private void AjouterTrace(Utilisateur utilisateur, string action, DateTime maintenant) =>
+        _journalAudit?.Ajouter(new Domain.Entities.JournalAudit(
+            utilisateur.EtablissementId, utilisateur.Id, action, maintenant, ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id));
+
+    private async Task TracerAsync(Utilisateur utilisateur, string action, DateTime maintenant, CancellationToken ct)
+    {
+        if (_journalAudit is null) return;
+        AjouterTrace(utilisateur, action, maintenant);
+        await _uow.EnregistrerAsync(ct);
     }
 }

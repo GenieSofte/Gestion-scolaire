@@ -22,4 +22,7 @@ EXPOSE 8080
 ENV DOTNET_NOLOGO=true
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=true
 
+# AUDIT Z16 : l'image aspnet fournit l'utilisateur non privilégié « app » ; le port 8080 ne demande pas root.
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "DashboardControle.Web.dll"]

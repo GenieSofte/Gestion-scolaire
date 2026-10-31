@@ -132,8 +132,9 @@ public partial class ConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool MotDePasseVisible { get; set; }
 
+    /// <summary>AUDIT Z9 : décoché par défaut ; sur un poste partagé, rester connecté doit être un choix.</summary>
     [ObservableProperty]
-    public partial bool ResterConnecte { get; set; } = true;
+    public partial bool ResterConnecte { get; set; }
 
     [ObservableProperty]
     public partial bool ErreurVisible { get; set; }

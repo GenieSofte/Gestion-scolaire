@@ -154,7 +154,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtOptions.Emetteur,
             ValidAudience = jwtOptions.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.CleSecrete))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.CleSecrete)),
+            // AUDIT Z13 : un seul algorithme accepté (celui qui signe), et 30 s de tolérance d'horloge au lieu de 5 min.
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromSeconds(30),
         };
         options.Events = new JwtBearerEvents { OnTokenValidated = ValidationTamponSecurite.VerifierAsync };
     });
@@ -240,6 +243,9 @@ if (nombreRelais > 0)
     app.UseForwardedHeaders();
 
 app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
+// AUDIT Z16 : HSTS hors développement (le navigateur n'essaie plus jamais l'API en HTTP).
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();

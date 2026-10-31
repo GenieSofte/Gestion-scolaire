@@ -24,6 +24,11 @@ public static class PreparateurLogo
     /// <summary>Plus grand côté admis, en pixels.</summary>
     public const int DimensionMax = 512;
 
+    /// <summary>AUDIT W13 : taille maximale du fichier, vérifiée avant tout décodage (une image géante coûtait des centaines de Mo).</summary>
+    public const int OctetsMax = 10 * 1024 * 1024;
+
+    public const string MessageTropLourd = "Cette image est trop lourde (10 Mo au plus). Choisissez une image plus petite.";
+
     /// <summary>Message affiché quand le fichier n'est pas une image lisible.</summary>
     public const string MessageImageIllisible =
         "Ce fichier n'est pas une image lisible. Choisissez une image PNG, JPG ou WEBP valide.";
@@ -32,6 +37,12 @@ public static class PreparateurLogo
     public static byte[]? Preparer(byte[] contenu, out string? erreur)
     {
         erreur = null;
+        if (contenu.Length > OctetsMax)
+        {
+            erreur = MessageTropLourd;
+            return null;
+        }
+
         if (!ContenuComplet(contenu))
         {
             erreur = MessageImageIllisible;
