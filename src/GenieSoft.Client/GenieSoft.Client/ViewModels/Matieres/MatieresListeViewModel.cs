@@ -203,10 +203,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 
-    private static string ChamperCsv(string valeur) =>
-        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
-            ? $"\"{valeur.Replace("\"", "\"\"")}\""
-            : valeur;
+    private static string ChamperCsv(string valeur) => Utilitaires.ChampCsv.Ecrire(valeur);
 
     /// <summary>Ligne sélectionnée dans la ListBox : sélectionner une ligne
     /// ouvre la modale d'aperçu autonome, remise à null une fois refermée

@@ -224,10 +224,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 
-    private static string ChamperCsv(string valeur) =>
-        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
-            ? $"\"{valeur.Replace("\"", "\"\"")}\""
-            : valeur;
+    private static string ChamperCsv(string valeur) => Utilitaires.ChampCsv.Ecrire(valeur);
 
     public StagesListeViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<IStageRepository>(),

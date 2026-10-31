@@ -15,8 +15,35 @@ public static class FichiersImpressionBulletins
     /// <summary>Âge à partir duquel un ancien PDF d'impression est supprimé, au prochain dépôt.</summary>
     public static readonly TimeSpan DureeDeVie = TimeSpan.FromDays(1);
 
-    /// <summary>Dossier des impressions : le dossier temporaire du système, sous « GenieSoft ».</summary>
-    public static string DossierParDefaut => Path.Combine(Path.GetTempPath(), "GenieSoft", "impressions");
+    /// <summary>Dossier des impressions, sous le profil local de l'utilisateur (AUDIT W4 : plus dans le dossier temporaire commun).</summary>
+    public static string DossierParDefaut => Path.Combine(DossierRacine, "impressions");
+
+    /// <summary>Racine des fichiers d'impression : %LOCALAPPDATA%\GenieSoft, repli sur le dossier temporaire si le profil n'en a pas.</summary>
+    public static string DossierRacine
+    {
+        get
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(string.IsNullOrEmpty(local) ? Path.GetTempPath() : local, "GenieSoft");
+        }
+    }
+
+    /// <summary>AUDIT W4 : au démarrage et à l'arrêt, tout PDF d'impression laissé par une session précédente part, sans attendre la
+    /// prochaine impression. Un fichier encore ouvert dans un lecteur reste et partira la fois suivante.</summary>
+    public static void PurgerTout(params string[] dossiers)
+    {
+        foreach (var dossier in dossiers)
+        {
+            try
+            {
+                Purger(dossier, DateTimeOffset.MaxValue, TimeSpan.Zero);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Le démarrage et l'arrêt ne doivent jamais échouer pour un fichier d'impression.
+            }
+        }
+    }
 
     /// <summary>Écrit le contenu dans un nouveau sous-dossier et rend le chemin du fichier. Supprime d'abord les impressions de plus
     /// d'un jour. <paramref name="nomFichier"/> est réduit à un nom simple (jamais de chemin) ; vide, il devient « bulletins.pdf ».

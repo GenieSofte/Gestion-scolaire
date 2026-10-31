@@ -19,7 +19,7 @@ public partial class GenererCodesSecoursView : UserControl
     /// <summary>Le PDF à imprimer contient les codes en clair : dossier à part, effacé bien plus tôt que les bulletins.</summary>
     public static readonly TimeSpan DureeDeVieImpression = TimeSpan.FromMinutes(10);
 
-    public static string DossierImpression => Path.Combine(Path.GetTempPath(), "GenieSoft", "impressions-secours");
+    public static string DossierImpression => Path.Combine(FichiersImpressionBulletins.DossierRacine, "impressions-secours");
 
     public GenererCodesSecoursView()
     {

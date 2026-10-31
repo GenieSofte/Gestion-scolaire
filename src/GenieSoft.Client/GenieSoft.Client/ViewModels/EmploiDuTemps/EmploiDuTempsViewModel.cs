@@ -545,10 +545,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         return string.IsNullOrWhiteSpace(creneau.Salle) ? $"{matiere} ({sousTitre})" : $"{matiere} ({sousTitre}, {creneau.Salle})";
     }
 
-    private static string ChamperCsv(string valeur) =>
-        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
-            ? $"\"{valeur.Replace("\"", "\"\"")}\""
-            : valeur;
+    private static string ChamperCsv(string valeur) => Utilitaires.ChampCsv.Ecrire(valeur);
 
     private static string Slugifier(string texte)
     {

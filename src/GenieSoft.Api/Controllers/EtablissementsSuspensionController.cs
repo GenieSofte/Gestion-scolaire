@@ -17,8 +17,34 @@ public sealed class DashboardEtablissementsOptions
 {
     public const string Section = "DashboardEtablissements";
 
+    /// <summary>Clé commune, repli de transition quand la clé de la capacité n'est pas posée.</summary>
     public string CleSecrete { get; set; } = string.Empty;
+
+    /// <summary>Une clé par capacité (audit Z6) : la fuite de l'une n'ouvre pas les autres.</summary>
+    public string CleSuspension { get; set; } = string.Empty;
+    public string CleReferentielPays { get; set; } = string.Empty;
+    public string CleRecuperation { get; set; } = string.Empty;
+
+    public string CleEffective(CapaciteDashboard capacite)
+    {
+        var dediee = capacite switch
+        {
+            CapaciteDashboard.Suspension => CleSuspension,
+            CapaciteDashboard.ReferentielPays => CleReferentielPays,
+            _ => CleRecuperation,
+        };
+        return string.IsNullOrEmpty(dediee) ? CleSecrete : dediee;
+    }
+
+    public bool CleValide(CapaciteDashboard capacite, string? fournie)
+    {
+        var attendue = CleEffective(capacite);
+        return !string.IsNullOrEmpty(attendue) && fournie is not null &&
+            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(fournie), Encoding.UTF8.GetBytes(attendue));
+    }
 }
+
+public enum CapaciteDashboard { Suspension, ReferentielPays, Recuperation }
 
 /// <summary>Suspend ou réactive un établissement — SEULE écriture possible sur ce statut.
 /// Jamais accessible via le compte JWT de l'établissement (sinon un établissement
@@ -51,10 +77,7 @@ public sealed class EtablissementsSuspensionController : ControllerBase
         ChangerSuspensionRequeteApi requete,
         CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(_options.CleSecrete) || cleDashboard is null ||
-            !CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(cleDashboard),
-                Encoding.UTF8.GetBytes(_options.CleSecrete)))
+        if (!_options.CleValide(CapaciteDashboard.Suspension, cleDashboard))
         {
             _logger.LogWarning(
                 "Tentative de changement de suspension avec clé invalide ou manquante depuis {AdresseIp}",

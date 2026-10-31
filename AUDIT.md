@@ -387,8 +387,32 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | Z1 | Corrigé : adresse réelle derrière les relais (`e8ea933`), étape 2 brûlée côté serveur, verrou global 10 échecs / 15 min | dashboard `RegistreDoubleAuthentification` |
 | Z2 | Corrigé : échec compté par un UPDATE atomique (20 échecs simultanés = 20 comptés, test Postgres) | `EfCompteurEchecsConnexion` |
 | Z3 | Corrigé : compteur remis à zéro à l'expiration du verrou | `Utilisateur.EnregistrerEchecConnexion`, `EfCompteurEchecsConnexion` |
-| Z4 | Corrigé : mot de passe d'amorçage temporaire (changement imposé, 72 h) et règle `ReglesMotDePasse` appliquée | `AmorcerEtablissement*` |
+| Z4 | Corrigé : mot de passe d'amorçage temporaire (changement imposé, 72 h, délai validé) et règle `ReglesMotDePasse` appliquée | `AmorcerEtablissement*` |
+| Z6 | Corrigé : une clé par capacité (`CleSuspension`, `CleReferentielPays`, `CleRecuperation`), repli sur `CleSecrete` tant qu'elles ne sont pas posées ; alerte au démarrage sous 32 caractères. Reste : notification de l'école lors d'une récupération assistée | `DashboardEtablissementsOptions`, `OptionsApiDashboardEtablissements` |
 | Z7 | Corrigé : jeton refusé dès que l'école est suspendue | `ValidationTamponSecurite` |
+| Y4 | Corrigé : `visuelofficiel` réservé aux droits d'impression ou de signature, `photoeleve` à `eleve.consulter`, `CleVerificationCarte` aux droits d'émission de carte (filtrage par champ) | `TirerChangementsHandler` |
+| Y5 | Corrigé : au pull, un enseignant ne reçoit évaluations, notes, présences, bulletins, synthèses, appréciations et décisions que de ses classes. Postes enseignants existants : réinitialiser pour effacer l'ancien surplus | `TirerChangementsHandler.DansLePerimetreAsync` |
+| Y6 | Partiel : `TamponSecurite`, `TentativesEchec` et `VerrouilleJusquA` ne descendent plus. Le haché des autres comptes descend encore vers l'administrateur (connexion hors ligne d'un poste partagé) | `TirerChangementsHandler.ChampsReserves` |
+| Y7 | Partiel : montant > 0 pour paiements et reçus, valeurs d'énumération inconnues refusées. Reste : synthèse financière recalculée, bornes de l'établissement | `PousserChangementsHandler.VerifierReglesMetier` |
+| Y8 | Partiel : l'auteur d'une ligne du journal, d'un paiement ou d'un reçu doit être un compte de l'école ; périmètre enseignant déjà étendu (appréciations, historique, journal des notes). Reste : imposer le compte connecté (dépend de Y11), borner les textes | `PousserChangementsHandler.VerifierAuteurDansLEcoleAsync` |
+| Y9 | Corrigé : 5000 changements au plus par envoi, poste qui envoie par lots de 500, limite de 600 requêtes par minute et par compte sur `api/sync` (corps borné à 30 Mo par Kestrel) | `SyncController`, `Program.cs`, `MoteurSynchronisation` |
+| Y10 | Partiel : `Id`, `DateCreation`, `DateModification`, `SupprimeLe`, `SupprimeParId` jamais lus d'un poste ; date et auteur de l'archivage posés par le serveur. Reste : droit « archiver » distinct pour `EstSupprime` (le protocole ne distingue pas encore l'archivage) | `PousserChangementsHandler` |
+| A1 | Corrigé : liste `deny` (suppressions, push forcé, `reset --hard`, `.env`, `appsettings.Production.json`, `PLAN/carte-scolaire`) | `.claude/settings.json` |
+| A2, A3 | Non retenu : les deux règles visent deux binaires différents (`dotnet` du système et `~/.dotnet`, utilisé par un collaborateur) | — |
+| A4 | Non retenu pour l'instant : les hooks du plugin ECC couvrent déjà ce poste | — |
+| S1 | Corrigé : l'Api et le dashboard refusent de démarrer hors `Development` si un réglage contient « developpement-uniquement » | `Program.cs` (Api, dashboard) |
+| S2 | À faire en CI : `dotnet workload restore` puis vérification des paquets Browser, iOS, Android | — |
+| W3 | Partiel : une base chiffrée dont la clé a disparu est renommée `.illisible-<date>` avant toute nouvelle clé ; le poste repart vide et se resynchronise. Reste : écran qui l'explique, copie avant migration (W12), `PRAGMA integrity_check` | `ChiffrementBaseLocale.MettreDeCoteBaseSansCle` |
+| W4 | Corrigé : PDF d'impression sous `%LOCALAPPDATA%\GenieSoft`, purgés au démarrage et à l'arrêt. Reste : presse-papiers vidé après 60 s | `FichiersImpressionBulletins`, `App.axaml.cs` |
+| W5 | Corrigé : un seul assistant `ChampCsv` (7 exports) préfixe `'` aux textes commençant par `= + - @` tabulation ou retour chariot | `Utilitaires/ChampCsv.cs` |
+| W9 | Corrigé : `dashboard_lecture` lit toutes les colonnes d'`etablissement` sauf `cle_verification_carte` (migration). Une colonne ajoutée plus tard doit lui être accordée explicitement | `20261031120000_RestreindreLectureEtablissementDashboard` |
+| W18 | Partiel : la valeur `a-changer-immediatement…` est refusée au démarrage hors `Development` (Api et dashboard). Reste : mot de passe du certificat hors ligne de commande | `Program.cs` |
+| W2 | Différé (architecture) : jeton vérifiable hors ligne, comptes Windows individuels. En partie couvert par Y6 et par le serveur seul juge (Y2, Y7, Y8, Y10) | — |
+| W6 | Différé : `SQLitePCLRaw.bundle_e_sqlcipher` n'est plus maintenu ; remplacer le moteur natif demande un changement de fournisseur et des essais sur Windows | — |
+| W7, W8 | Différé : signature obligatoire et version minimale exigée relèvent de la chaîne de publication (certificat, Inno Setup) | — |
+| W11 | Différé (infrastructure Render) : rôles séparés, `SSL Mode=Require`, sauvegardes chiffrées testées | — |
+| W12-W15, W17 | Ouverts (faibles) | — |
+| W16 | Non retenu : refuser par défaut sans session bloquerait l'amorçage et les tests ; le serveur revérifie chaque écriture | — |
 | Z11 | Partiel : règle `ReglesMotDePasse` au changement de mot de passe côté serveur ; changement imposé toujours non appliqué côté serveur | `ChangerMonMotDePasseValidator` |
 
 ## Ordre de correction proposé

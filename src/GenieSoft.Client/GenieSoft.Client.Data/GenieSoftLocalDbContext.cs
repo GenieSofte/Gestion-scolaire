@@ -250,6 +250,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     {
         var dossier = DossierDonneesLocal.Resoudre();
         var chemin = Path.Combine(dossier, "geniesoft-local.db");
+        ChiffrementBaseLocale.MettreDeCoteBaseSansCle(dossier, chemin);
         var cle = ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
 
         VerifierUneSeuleFoisParProcessus(chemin, cle);

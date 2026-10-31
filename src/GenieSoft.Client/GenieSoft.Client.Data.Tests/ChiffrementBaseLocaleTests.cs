@@ -215,4 +215,31 @@ public class ChiffrementBaseLocaleTests
             Directory.Delete(dossier, recursive: true);
         }
     }
+
+    [Fact]
+    public void Une_base_chiffree_sans_cle_est_mise_de_cote_et_une_base_avec_cle_reste()
+    {
+        // AUDIT W3 : sans ce renommage, une nouvelle clé était générée et la base restait illisible à chaque démarrage.
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var chemin = Path.Combine(dossier, "geniesoft-local.db");
+            File.WriteAllBytes(chemin, new byte[64]);   // ni en-tête SQLite en clair, ni clé : chiffrée par une clé perdue
+
+            var miseDeCote = ChiffrementBaseLocale.MettreDeCoteBaseSansCle(dossier, chemin);
+
+            Assert.NotNull(miseDeCote);
+            Assert.False(File.Exists(chemin));
+            Assert.True(File.Exists(miseDeCote));
+
+            ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
+            File.WriteAllBytes(chemin, new byte[64]);
+            Assert.Null(ChiffrementBaseLocale.MettreDeCoteBaseSansCle(dossier, chemin));
+            Assert.True(File.Exists(chemin));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
 }

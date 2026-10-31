@@ -211,46 +211,54 @@ public sealed class MoteurSynchronisation
             return (0, 0, 0);
         }
 
-        var changementsDto = enAttente.Select(c => new ChangementEntrantDto(
-            c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
-            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.ChampsJson)!,
-            JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!)).ToList();
-
-        var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto, VersionProtocole: 2), ct);
-        reponsePush.EnsureSuccessStatusCode();
-        var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
-            ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
-
-        // Chaque ligne est traitée une seule fois ; si le serveur renvoie deux résultats pour un même id, "Rejete" fait foi.
-        foreach (var groupe in resultatPush.Resultats.GroupBy(r => r.IdChangementClient))
+        // AUDIT Y9 : le serveur plafonne la taille d'un envoi ; une longue période hors ligne part en plusieurs lots, dans l'ordre.
+        foreach (var lot in enAttente.Chunk(TailleLotPush))
         {
-            var ligne = enAttente.FirstOrDefault(c => c.Id == groupe.Key);
-            if (ligne is null) continue;   // id inattendu : ignoré, jamais une exception
+            var changementsDto = lot.Select(c => new ChangementEntrantDto(
+                c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
+                JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.ChampsJson)!,
+                JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!)).ToList();
 
-            var rejet = groupe.FirstOrDefault(r => r.Statut == "Rejete");
-            var resultat = rejet ?? groupe.First();
+            var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto, VersionProtocole: 2), ct);
+            reponsePush.EnsureSuccessStatusCode();
+            var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
 
-            if (rejet is not null && MotifsRejetSynchronisation.EstTemporaire(rejet.Motif))
+            // Chaque ligne est traitée une seule fois ; si le serveur renvoie deux résultats pour un même id, "Rejete" fait foi.
+            foreach (var groupe in resultatPush.Resultats.GroupBy(r => r.IdChangementClient))
             {
-                ligne.EnregistrerRefusTemporaire(rejet.Motif!);
-                rejetes++;
-                continue;
+                var ligne = lot.FirstOrDefault(c => c.Id == groupe.Key);
+                if (ligne is null) continue;   // id inattendu : ignoré, jamais une exception
+
+                var rejet = groupe.FirstOrDefault(r => r.Statut == "Rejete");
+                var resultat = rejet ?? groupe.First();
+
+                if (rejet is not null && MotifsRejetSynchronisation.EstTemporaire(rejet.Motif))
+                {
+                    ligne.EnregistrerRefusTemporaire(rejet.Motif!);
+                    rejetes++;
+                    continue;
+                }
+
+                if (rejet is not null)
+                {
+                    ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
+                    rejetes++;
+                    continue;
+                }
+
+                ligne.MarquerEnvoye();
+                if (resultat.Statut == "Conflit") conflits++; else envoyesAvecSucces++;
             }
 
-            if (rejet is not null)
-            {
-                ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
-                rejetes++;
-                continue;
-            }
-
-            ligne.MarquerEnvoye();
-            if (resultat.Statut == "Conflit") conflits++; else envoyesAvecSucces++;
+            await _contexte.SaveChangesAsync(ct);   // un lot suivant en échec ne fait pas renvoyer celui-ci
         }
 
-        await _contexte.SaveChangesAsync(ct);
         return (envoyesAvecSucces, conflits, rejetes);
     }
+
+    /// <summary>Changements par envoi : sous le plafond du serveur (SyncController.MaxChangementsParEnvoi).</summary>
+    private const int TailleLotPush = 500;
 
     private const string TableAcceptationConditions = "acceptationconditions";
 

@@ -92,6 +92,31 @@ public static class ChiffrementBaseLocale
         }
     }
 
+    /// <summary>AUDIT W3 : une base chiffrée dont la clé a disparu (mot de passe Windows réinitialisé, profil recréé) est illisible pour
+    /// toujours. Avant qu'une nouvelle clé ne soit générée, elle est renommée (avec ses fichiers -wal et -shm) au lieu d'être rouverte
+    /// en vain : le poste repart d'une base vide et se resynchronise. Rend le nouveau chemin, ou null s'il n'y avait rien à faire.</summary>
+    public static string? MettreDeCoteBaseSansCle(string dossierDonnees, string cheminBase) =>
+        MettreDeCoteBaseSansCle(dossierDonnees, cheminBase, TrousseauClesPoste.Actuel, DateTime.UtcNow);
+
+    public static string? MettreDeCoteBaseSansCle(string dossierDonnees, string cheminBase, TrousseauClesPoste trousseau, DateTime maintenant)
+    {
+        lock (VerrouChiffrement)
+        {
+            var cleConnue = File.Exists(Path.Combine(dossierDonnees, trousseau.Nommer(NomFichierCle)))
+                || (trousseau.EstScelle && File.Exists(Path.Combine(dossierDonnees, NomFichierCle)));
+            if (cleConnue || !File.Exists(cheminBase) || EstEnClair(cheminBase)) return null;
+
+            var miseDeCote = $"{cheminBase}.illisible-{maintenant:yyyyMMddHHmmss}";
+            File.Move(cheminBase, miseDeCote);
+            foreach (var suffixe in new[] { "-wal", "-shm" })
+            {
+                if (File.Exists(cheminBase + suffixe)) File.Move(cheminBase + suffixe, miseDeCote + suffixe);
+            }
+
+            return miseDeCote;
+        }
+    }
+
     private static string? LireCleDuTrousseauEnClair(string dossierDonnees)
     {
         var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);

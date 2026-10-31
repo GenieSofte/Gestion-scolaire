@@ -40,8 +40,7 @@ public sealed class RecuperationAssisteeController : ControllerBase
         RecuperationAssisteeRequeteApi requete,
         CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(_options.CleSecrete) || cleDashboard is null ||
-            !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(cleDashboard), Encoding.UTF8.GetBytes(_options.CleSecrete)))
+        if (!_options.CleValide(CapaciteDashboard.Recuperation, cleDashboard))
         {
             _logger.LogWarning("Récupération assistée refusée : clé invalide ou manquante depuis {AdresseIp}", HttpContext.Connection.RemoteIpAddress);
             return Unauthorized();

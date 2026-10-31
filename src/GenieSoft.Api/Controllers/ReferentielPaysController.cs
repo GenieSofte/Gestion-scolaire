@@ -69,8 +69,7 @@ public sealed class ReferentielPaysController : ControllerBase
 
     private bool CleValide(string? cleDashboard)
     {
-        if (!string.IsNullOrEmpty(_options.CleSecrete) && cleDashboard is not null &&
-            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(cleDashboard), Encoding.UTF8.GetBytes(_options.CleSecrete)))
+        if (_options.CleValide(CapaciteDashboard.ReferentielPays, cleDashboard))
             return true;
 
         _logger.LogWarning(
