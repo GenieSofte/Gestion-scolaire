@@ -207,4 +207,71 @@ public class EnseignantsNouveauViewModelTests
         }
         finally { SessionUtilisateur.Fermer(); }
     }
+
+    [Fact]
+    public async Task Ajouter_envoie_le_numero_de_carte_d_identite_et_les_annees_d_experience()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var enseignants = new FakeEnseignantRepository();
+            var vm = await CreerEtAttendreChargementAsync(enseignants);
+            vm.Prenom = "Amadou";
+            vm.Nom = "Ibrahim";
+            vm.StatutSelectionne = vm.StatutsDisponibles[0];
+            vm.NumeroCarteIdentite = "  NE-1234567 ";
+            vm.AnneesExperience = 6;
+
+            await vm.AjouterCommand.ExecuteAsync(null);
+
+            var requete = Assert.Single(enseignants.Creations);
+            Assert.Equal("NE-1234567", requete.NumeroCarteIdentite);
+            Assert.Equal(6, requete.AnneesExperience);
+            Assert.Equal(string.Empty, vm.NumeroCarteIdentite);
+            Assert.Null(vm.AnneesExperience);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Sans_numero_ni_experience_les_deux_champs_partent_vides()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var enseignants = new FakeEnseignantRepository();
+            var vm = await CreerEtAttendreChargementAsync(enseignants);
+            vm.Prenom = "Amadou";
+            vm.Nom = "Ibrahim";
+            vm.StatutSelectionne = vm.StatutsDisponibles[0];
+
+            await vm.AjouterCommand.ExecuteAsync(null);
+
+            var requete = Assert.Single(enseignants.Creations);
+            Assert.Null(requete.NumeroCarteIdentite);
+            Assert.Null(requete.AnneesExperience);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Un_numero_de_carte_d_identite_trop_long_bloque_l_enregistrement()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var enseignants = new FakeEnseignantRepository();
+            var vm = await CreerEtAttendreChargementAsync(enseignants);
+            vm.Prenom = "Amadou";
+            vm.Nom = "Ibrahim";
+            vm.StatutSelectionne = vm.StatutsDisponibles[0];
+
+            vm.NumeroCarteIdentite = new string('1', 51);
+            await vm.AjouterCommand.ExecuteAsync(null);
+
+            Assert.Equal("Le numéro de carte d'identité ne doit pas dépasser 50 caractères.", vm.NumeroCarteIdentiteErreur);
+            Assert.Empty(enseignants.Creations);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

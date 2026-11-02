@@ -2029,6 +2029,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("actif");
 
+                    b.Property<int?>("AnneesExperience")
+                        .HasColumnType("integer")
+                        .HasColumnName("annees_experience");
+
                     b.Property<string>("CodeEnseignant")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -2069,6 +2073,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nom");
+
+                    b.Property<string>("NumeroCarteIdentite")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("numero_carte_identite");
 
                     b.Property<string>("Prenom")
                         .IsRequired()

@@ -272,4 +272,49 @@ public class ModifierEnseignantViewModelTests
         Assert.False(resultat);
         Assert.Empty(enseignants.Modifications);
     }
+
+    [Fact]
+    public async Task Le_numero_de_carte_d_identite_et_les_annees_d_experience_sont_preremplis_et_renvoyes()
+    {
+        var enseignants = new FakeEnseignantRepository();
+        var ligne = new EnseignantLigne(Guid.NewGuid(), "Fatima", "Souley", IdStatut, actif: true,
+            numeroCarteIdentite: "NE-1234567", anneesExperience: 11);
+        var vm = await CreerEtAttendreChargementAsync(ligne, enseignants);
+
+        Assert.Equal("NE-1234567", vm.NumeroCarteIdentite);
+        Assert.Equal(11, vm.AnneesExperience);
+
+        vm.AnneesExperience = 12;
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        var (_, requete) = Assert.Single(enseignants.Modifications);
+        Assert.Equal("NE-1234567", requete.NumeroCarteIdentite);
+        Assert.Equal(12, requete.AnneesExperience);
+    }
+
+    [Fact]
+    public async Task Vider_le_numero_de_carte_d_identite_l_efface()
+    {
+        var enseignants = new FakeEnseignantRepository();
+        var ligne = new EnseignantLigne(Guid.NewGuid(), "Fatima", "Souley", IdStatut, actif: true, numeroCarteIdentite: "NE-1234567");
+        var vm = await CreerEtAttendreChargementAsync(ligne, enseignants);
+
+        vm.NumeroCarteIdentite = "   ";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Null(Assert.Single(enseignants.Modifications).Requete.NumeroCarteIdentite);
+    }
+
+    [Fact]
+    public async Task Un_numero_de_carte_d_identite_trop_long_est_signale_et_rien_n_est_envoye()
+    {
+        var enseignants = new FakeEnseignantRepository();
+        var vm = await CreerEtAttendreChargementAsync(enseignants: enseignants);
+
+        vm.NumeroCarteIdentite = new string('1', 51);
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le numéro de carte d'identité ne doit pas dépasser 50 caractères.", vm.NumeroCarteIdentiteErreur);
+        Assert.Empty(enseignants.Modifications);
+    }
 }

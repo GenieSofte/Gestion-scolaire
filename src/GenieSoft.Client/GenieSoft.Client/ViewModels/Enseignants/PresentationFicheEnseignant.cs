@@ -108,6 +108,15 @@ public static class PresentationFicheEnseignant
 
     public static bool EstRenseigne(string? texte) => !string.IsNullOrWhiteSpace(texte);
 
+    /// <summary>« Moins d'un an », « 1 an », « 14 ans » ; non renseigné si l'école ne l'a pas saisi.</summary>
+    public static string Experience(int? annees) => annees switch
+    {
+        null => NonRenseigne,
+        0 => "Moins d'un an",
+        1 => "1 an",
+        _ => $"{annees} ans",
+    };
+
     public static string EffectifTexte(int n) => n switch
     {
         <= 0 => "Aucun élève",

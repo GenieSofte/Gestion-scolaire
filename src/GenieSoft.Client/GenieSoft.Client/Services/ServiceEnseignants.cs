@@ -11,7 +11,8 @@ namespace GenieSoft.Client.Services;
 public sealed record EnseignantApiDto(
     Guid Id, string Prenom, string Nom, Guid StatutEnseignantId, bool Actif,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null, Guid? UtilisateurId = null)
+    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null, Guid? UtilisateurId = null,
+    string? NumeroCarteIdentite = null, int? AnneesExperience = null)
 {
     public IReadOnlyList<Guid> MatiereIds { get; init; } = MatiereIds ?? [];
 }
@@ -20,14 +21,14 @@ public sealed record EnseignantApiDto(
 public sealed record CreerEnseignantApiRequest(
     string Prenom, string Nom, Guid StatutEnseignantId,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email, IReadOnlyList<Guid>? MatiereIds);
+    string? Email, IReadOnlyList<Guid>? MatiereIds, string? NumeroCarteIdentite = null, int? AnneesExperience = null);
 
 /// <summary>Corps de la requête PUT /api/enseignants/{id}. MatiereIds à
 /// <c>null</c> laisse les matières enseignées inchangées ; une liste non
 /// nulle (même vide) les remplace intégralement.</summary>
 public sealed record ModifierEnseignantApiRequest(
     string Prenom, string Nom, Guid StatutEnseignantId, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email, IReadOnlyList<Guid>? MatiereIds);
+    string? Email, IReadOnlyList<Guid>? MatiereIds, string? NumeroCarteIdentite = null, int? AnneesExperience = null);
 
 /// <summary>Appelle les endpoints de gestion des enseignants de l'Api GénieSchool.</summary>
 public sealed class ServiceEnseignants : ServiceApiBase, IEnseignantRepository

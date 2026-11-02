@@ -49,7 +49,9 @@ public sealed class CreerEnseignantHandler : IRequestHandler<CreerEnseignantComm
             request.Telephone,
             request.Qualification,
             request.Specialite,
-            request.Email);
+            request.Email,
+            request.NumeroCarteIdentite,
+            request.AnneesExperience);
 
         _enseignants.Ajouter(enseignant);
 

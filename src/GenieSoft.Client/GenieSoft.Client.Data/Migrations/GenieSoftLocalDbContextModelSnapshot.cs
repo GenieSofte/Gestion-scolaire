@@ -1950,6 +1950,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("actif");
 
+                    b.Property<int?>("AnneesExperience")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("annees_experience");
+
                     b.Property<string>("CodeEnseignant")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT")
@@ -1990,6 +1994,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .HasColumnName("nom");
+
+                    b.Property<string>("NumeroCarteIdentite")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("numero_carte_identite");
 
                     b.Property<string>("Prenom")
                         .IsRequired()

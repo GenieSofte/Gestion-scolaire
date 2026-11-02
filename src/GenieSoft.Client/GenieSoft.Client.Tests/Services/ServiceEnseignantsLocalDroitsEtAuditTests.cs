@@ -242,4 +242,35 @@ public class ServiceEnseignantsLocalDroitsEtAuditTests : IDisposable
 
         Assert.Equal("Enseignant introuvable.", ex.Message);
     }
+
+    // ----- Numéro de carte d'identité et années d'expérience -----
+
+    [Fact]
+    public async Task La_creation_enregistre_le_numero_de_carte_d_identite_et_les_annees_d_experience()
+    {
+        var poste = await PreparerAsync(permissions: [CodesPermission.EnseignantCreer]);
+
+        var id = await Service.CreerEnseignantAsync(new CreerEnseignantApiRequest("Amadou", "Ibrahim", poste.StatutId, null, null, null, null, null, null, null,
+            NumeroCarteIdentite: "NE-1234567", AnneesExperience: 4), Ct);
+
+        var enseignant = await LireAsync(id);
+        Assert.Equal("NE-1234567", enseignant.NumeroCarteIdentite);
+        Assert.Equal(4, enseignant.AnneesExperience);
+    }
+
+    [Fact]
+    public async Task La_modification_du_numero_de_carte_d_identite_n_ecrit_que_le_nom_du_champ_dans_le_journal()
+    {
+        var poste = await PreparerAsync(permissions: [CodesPermission.EnseignantModifier]);
+
+        await Service.ModifierEnseignantAsync(poste.EnseignantId, Modification(poste) with { NumeroCarteIdentite = "NE-1234567", AnneesExperience = 7 }, Ct);
+
+        var enseignant = await LireAsync(poste.EnseignantId);
+        Assert.Equal("NE-1234567", enseignant.NumeroCarteIdentite);
+        Assert.Equal(7, enseignant.AnneesExperience);
+        var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Enseignant"] = "Zeinabou Moussa", ["Champs"] = "Numéro de carte d'identité, Années d'expérience" }),
+            entree.NouvellesValeurs);
+        Assert.DoesNotContain("NE-1234567", entree.NouvellesValeurs);
+    }
 }

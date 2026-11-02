@@ -21,6 +21,8 @@ public sealed class EnseignantConfiguration : IEntityTypeConfiguration<Enseignan
         builder.Property(e => e.StatutEnseignantId).HasColumnName("statut_enseignant_id").IsRequired();
         builder.Property(e => e.Specialite).HasColumnName("specialite").HasMaxLength(100);
         builder.Property(e => e.Email).HasColumnName("email").HasMaxLength(150);
+        builder.Property(e => e.NumeroCarteIdentite).HasColumnName("numero_carte_identite").HasMaxLength(50);
+        builder.Property(e => e.AnneesExperience).HasColumnName("annees_experience");
         builder.Property(e => e.Actif).HasColumnName("actif").IsRequired();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");

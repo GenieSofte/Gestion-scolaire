@@ -49,7 +49,7 @@
         <TextBox Text="{Binding CodeEnseignantAffiche}" IsReadOnly="True" />
       </controls:Field>
 
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto"
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
             ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -103,6 +103,15 @@
 
         <controls:Field Grid.Column="1" Grid.Row="3" Label="Email" Error="{Binding EmailErreur}">
           <TextBox Text="{Binding Email}" MaxLength="150" PlaceholderText="ex. prenom.nom@gmail.com" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="4" Label="N° de carte d'identité" Error="{Binding NumeroCarteIdentiteErreur}">
+          <TextBox Text="{Binding NumeroCarteIdentite}" MaxLength="50" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="4" Label="Années d'expérience">
+          <NumericUpDown Value="{Binding AnneesExperience}" Minimum="0" Maximum="60" Increment="1" FormatString="0" HorizontalAlignment="Stretch"
+                         PlaceholderText="ex. 5" AutomationProperties.Name="Années d'expérience" />
         </controls:Field>
       </Grid>
 

@@ -177,4 +177,21 @@ public class ModifierEnseignantHandlerTests
             new ModifierEnseignantCommand(etablissementId, Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, null),
             CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Handle_met_a_jour_le_numero_de_carte_d_identite_et_les_annees_d_experience()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var enseignant = CreerEnseignant(etablissementId, statutId);
+        var (_, _, _, _, _, handler) = CreerHandler(etablissementId, enseignant, statutId);
+
+        await handler.Handle(
+            new ModifierEnseignantCommand(etablissementId, enseignant.Id, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null,
+                NumeroCarteIdentite: "NE-1234567", AnneesExperience: 12),
+            CancellationToken.None);
+
+        Assert.Equal("NE-1234567", enseignant.NumeroCarteIdentite);
+        Assert.Equal(12, enseignant.AnneesExperience);
+    }
 }

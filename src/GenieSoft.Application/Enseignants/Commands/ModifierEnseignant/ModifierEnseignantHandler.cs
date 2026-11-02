@@ -43,7 +43,8 @@ public sealed class ModifierEnseignantHandler : IRequestHandler<ModifierEnseigna
 
         enseignant.Modifier(
             request.Prenom, request.Nom, request.StatutEnseignantId, request.Sexe, request.Telephone,
-            request.Qualification, request.Specialite, request.Email, _horloge.Maintenant);
+            request.Qualification, request.Specialite, request.Email,
+            request.NumeroCarteIdentite, request.AnneesExperience, _horloge.Maintenant);
 
         if (request.MatiereIds is { } matiereIds)
         {

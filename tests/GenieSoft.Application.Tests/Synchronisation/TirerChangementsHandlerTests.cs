@@ -165,6 +165,33 @@ public class TirerChangementsHandlerTests
     }
 
     [Fact]
+    public async Task Le_numero_de_carte_d_identite_ne_descend_que_vers_qui_peut_creer_ou_modifier_un_enseignant()
+    {
+        var etablissementId = Guid.NewGuid();
+        var enseignant = new Enseignant(etablissementId, "Amadou", "Ibrahim", Guid.NewGuid(), numeroCarteIdentite: "NE-1234567", anneesExperience: 9);
+        enseignant.DefinirHorodatagesChamps(new Dictionary<string, DateTime>
+        {
+            [nameof(Enseignant.Nom)] = DateTime.UtcNow,
+            [nameof(Enseignant.NumeroCarteIdentite)] = DateTime.UtcNow,
+            [nameof(Enseignant.AnneesExperience)] = DateTime.UtcNow,
+        });
+        var lot = new List<ChangementServeur> { new(etablissementId, "enseignant", enseignant.Id, "Creation", Guid.NewGuid(), DateTime.UtcNow) };
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        changementsServeur.Setup(r => r.ObtenirDepuisAsync(etablissementId, 0, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(lot);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("enseignant", enseignant.Id, It.IsAny<CancellationToken>())).ReturnsAsync(enseignant);
+        var handler = new TirerChangementsHandler(changementsServeur.Object, registre.Object);
+
+        var lecture = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["enseignant.consulter"], Guid.NewGuid()), CancellationToken.None);
+        var gestion = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["enseignant.consulter", "enseignant.modifier"], Guid.NewGuid()), CancellationToken.None);
+
+        var champsLecture = Assert.Single(lecture.Changements).Champs;
+        Assert.DoesNotContain(nameof(Enseignant.NumeroCarteIdentite), champsLecture.Keys);
+        Assert.Contains(nameof(Enseignant.AnneesExperience), champsLecture.Keys);
+        Assert.Contains(nameof(Enseignant.NumeroCarteIdentite), Assert.Single(gestion.Changements).Champs.Keys);
+    }
+
+    [Fact]
     public async Task Le_tampon_de_securite_ne_descend_jamais()
     {
         // AUDIT Y6 : le tampon et les compteurs de verrouillage restent sur le serveur, le reste de la ligne descend.

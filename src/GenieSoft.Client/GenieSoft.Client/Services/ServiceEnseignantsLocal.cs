@@ -27,7 +27,7 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         return enseignants.Select(e => new EnseignantApiDto(
             e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif,
             e.CodeEnseignant, e.Sexe, e.Telephone, e.Qualification, e.Specialite,
-            e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, []), e.UtilisateurId)).ToList();
+            e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, []), e.UtilisateurId, e.NumeroCarteIdentite, e.AnneesExperience)).ToList();
     }
 
     public async Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)
@@ -40,7 +40,8 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         var enseignant = new Enseignant(
             ConfigurationClient.Actuelle.EtablissementId,
             requete.Prenom, requete.Nom, requete.StatutEnseignantId,
-            requete.CodeEnseignant, requete.Sexe, requete.Telephone, requete.Qualification, requete.Specialite, requete.Email);
+            requete.CodeEnseignant, requete.Sexe, requete.Telephone, requete.Qualification, requete.Specialite, requete.Email,
+            requete.NumeroCarteIdentite, requete.AnneesExperience);
 
         repository.Ajouter(enseignant);
         foreach (var matiereId in (requete.MatiereIds ?? []).Distinct())
@@ -70,7 +71,8 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
 
         enseignant.Modifier(
             requete.Prenom, requete.Nom, requete.StatutEnseignantId, requete.Sexe,
-            requete.Telephone, requete.Qualification, requete.Specialite, requete.Email, DateTime.UtcNow);
+            requete.Telephone, requete.Qualification, requete.Specialite, requete.Email,
+            requete.NumeroCarteIdentite, requete.AnneesExperience, DateTime.UtcNow);
 
         if (requete.MatiereIds is { } nouveauxIds)
         {
@@ -131,6 +133,8 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         if (Vide(enseignant.Qualification) != Vide(requete.Qualification)) champs.Add("Qualification");
         if (Vide(enseignant.Specialite) != Vide(requete.Specialite)) champs.Add("Spécialité");
         if (Vide(enseignant.Email) != Vide(requete.Email)) champs.Add("Email");
+        if (Vide(enseignant.NumeroCarteIdentite) != Vide(requete.NumeroCarteIdentite)) champs.Add("Numéro de carte d'identité");
+        if (enseignant.AnneesExperience != requete.AnneesExperience) champs.Add("Années d'expérience");
         if (requete.MatiereIds is { } nouvelles
             && !nouvelles.Distinct().ToHashSet().SetEquals(matieresExistantes.Select(m => m.MatiereId)))
         {

@@ -433,6 +433,8 @@ public sealed class PousserChangementsHandler
                 changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
             (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
                 changement.NomTable, champsModification, horodatagesModification);
+            (champsModification, horodatagesModification) = GarderStatutActifSeul(
+                request.Permissions, changement.NomTable, champsModification, horodatagesModification);
 
             // Périmètre vérifié avant la fusion (la ligne existante) et après (la ligne obtenue) : on ne déplace pas une note vers sa classe.
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
@@ -505,10 +507,27 @@ public sealed class PousserChangementsHandler
 
     /// <summary>AUDIT Y7 : la fusion par réflexion contourne les constructeurs ; on rejoue ici les règles qu'un poste trafiqué pourrait
     /// contourner. Montants strictement positifs, valeurs d'énumération connues.</summary>
+    /// <summary>« enseignant.desactiver » autorise une Modification de la table (archiver, réactiver) : sans « enseignant.modifier »,
+    /// seul le statut actif est appliqué, jamais le profil ni le numéro de carte d'identité.</summary>
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages) GarderStatutActifSeul(
+        IReadOnlyList<string>? permissions, string nomTable,
+        IReadOnlyDictionary<string, JsonElement> champs, IReadOnlyDictionary<string, DateTime> horodatages)
+    {
+        if (nomTable != "enseignant" || permissions is null || permissions.Contains("enseignant.modifier")) return (champs, horodatages);
+
+        return (champs.Where(c => c.Key == nameof(Enseignant.Actif)).ToDictionary(),
+            horodatages.Where(h => h.Key == nameof(Enseignant.Actif)).ToDictionary());
+    }
+
     private static void VerifierReglesMetier(EntiteBase entite)
     {
         switch (entite)
         {
+            case Enseignant { NumeroCarteIdentite.Length: > 50 }:
+                throw new DomainException("Le numéro de carte d'identité de l'enseignant ne doit pas dépasser 50 caractères.");
+            case Enseignant enseignant:
+                Enseignant.VerifierAnneesExperience(enseignant.AnneesExperience);
+                break;
             case Paiement { Montant: <= 0 }:
                 throw new DomainException("Le montant du paiement doit être supérieur à zéro.");
             case Recu { Montant: <= 0 }:

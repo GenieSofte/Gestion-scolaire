@@ -25,7 +25,8 @@ public sealed class ObtenirEnseignantsHandler : IRequestHandler<ObtenirEnseignan
             .Select(e => new EnseignantDto(
                 e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif,
                 e.CodeEnseignant, e.Sexe, e.Telephone, e.Qualification, e.Specialite,
-                e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, [])))
+                e.Email, matieresParEnseignant.GetValueOrDefault(e.Id, []),
+                request.VoitNumeroCarteIdentite ? e.NumeroCarteIdentite : null, e.AnneesExperience))
             .ToList();
     }
 }

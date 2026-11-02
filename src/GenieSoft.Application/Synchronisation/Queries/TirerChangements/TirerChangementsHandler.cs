@@ -1,3 +1,4 @@
+using GenieSoft.Application.Enseignants;
 using GenieSoft.Application.Utilisateurs;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
@@ -95,6 +96,10 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
             ["etablissement"] = new Dictionary<string, string[]>
             {
                 [nameof(Etablissement.CleVerificationCarte)] = ["carte_scolaire.emettre", "carte_scolaire.remplacer"],
+            },
+            ["enseignant"] = new Dictionary<string, string[]>
+            {
+                [nameof(Enseignant.NumeroCarteIdentite)] = AccesNumeroCarteIdentite.Permissions,
             },
             ["utilisateur"] = new Dictionary<string, string[]>
             {

@@ -21,7 +21,9 @@ public sealed record IdentiteEnseignant(
     string? Specialite,
     string? Email,
     IReadOnlyList<Guid> MatiereIds,
-    DateTime DateCreation);
+    DateTime DateCreation,
+    string? NumeroCarteIdentite = null,
+    int? AnneesExperience = null);
 
 /// <summary>Année scolaire de l'établissement (la fiche et le tableau de bord travaillent « par année »).</summary>
 public sealed record AnneeFiche(Guid Id, string Libelle, DateTime Debut, DateTime Fin)

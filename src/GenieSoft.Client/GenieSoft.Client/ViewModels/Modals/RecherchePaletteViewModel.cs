@@ -221,9 +221,7 @@ public sealed partial class RecherchePaletteViewModel : ModalViewModelBase<strin
 
     private void SelectionnerEnseignant(EnseignantApiDto dto)
     {
-        ContexteFicheEnseignant.Prochain = new EnseignantLigne(
-            dto.Id, dto.Prenom, dto.Nom, dto.StatutEnseignantId, dto.Actif,
-            dto.CodeEnseignant, dto.Sexe, dto.Telephone, dto.Qualification, dto.Specialite, dto.Email, dto.MatiereIds);
+        ContexteFicheEnseignant.Prochain = EnseignantLigne.De(dto);
         Fermer("enseignants-fiche");
     }
 

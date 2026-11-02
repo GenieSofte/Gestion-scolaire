@@ -325,10 +325,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
             Lignes.Clear();
             foreach (var enseignant in tacheEnseignants.Result)
             {
-                var ligne = new EnseignantLigne(
-                    enseignant.Id, enseignant.Prenom, enseignant.Nom, enseignant.StatutEnseignantId, enseignant.Actif,
-                    enseignant.CodeEnseignant, enseignant.Sexe, enseignant.Telephone, enseignant.Qualification, enseignant.Specialite,
-                    enseignant.Email, enseignant.MatiereIds);
+                var ligne = EnseignantLigne.De(enseignant);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EnseignantLigne.EstSelectionne)) RecalculerSelection();

@@ -246,6 +246,15 @@
                           <TextBlock Classes="xs" Text="Spécialité" />
                           <TextBlock Classes="body" Text="{Binding SpecialiteAffichee}" TextWrapping="Wrap" />
                         </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Expérience" />
+                          <TextBlock Classes="body" Text="{Binding ExperienceAffichee}" />
+                        </StackPanel>
+                        <!-- Réservé aux comptes qui créent ou modifient un enseignant : les autres postes ne le reçoivent pas. -->
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0" IsVisible="{Binding VoitNumeroCarteIdentite}">
+                          <TextBlock Classes="xs" Text="N° de carte d'identité" />
+                          <TextBlock Classes="body" Text="{Binding NumeroCarteIdentiteAffiche}" TextWrapping="Wrap" />
+                        </StackPanel>
                       </WrapPanel>
                     </StackPanel>
                   </Border>

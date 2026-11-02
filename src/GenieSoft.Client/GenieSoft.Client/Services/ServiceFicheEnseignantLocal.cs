@@ -34,7 +34,7 @@ public sealed class ServiceFicheEnseignantLocal : IServiceFicheEnseignant
 
         return new IdentiteEnseignant(
             e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, statut?.Libelle, e.Actif, e.CodeEnseignant, e.Sexe, e.Telephone,
-            e.Qualification, e.Specialite, e.Email, matiereIds, e.DateCreation);
+            e.Qualification, e.Specialite, e.Email, matiereIds, e.DateCreation, e.NumeroCarteIdentite, e.AnneesExperience);
     }
 
     public async Task<IReadOnlyList<MatiereEnseignee>> ObtenirMatieresEnseigneesAsync(Guid enseignantId, CancellationToken ct)

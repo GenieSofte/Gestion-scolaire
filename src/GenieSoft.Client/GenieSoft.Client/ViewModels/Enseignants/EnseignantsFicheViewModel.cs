@@ -85,6 +85,12 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     public partial string SpecialiteAffichee { get; set; }
 
     [ObservableProperty]
+    public partial string NumeroCarteIdentiteAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string ExperienceAffichee { get; set; }
+
+    [ObservableProperty]
     public partial string DossierCreeLe { get; set; }
 
     /// <summary>« ENS-0042 · Mathématiques » sous le nom : le code et la spécialité quand ils existent.</summary>
@@ -152,6 +158,9 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     // ---------- Droits (les ACTIONS seulement : la consultation est ouverte à tous les rôles) ----------
 
     public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EnseignantModifier);
+
+    /// <summary>Même règle que le serveur : seuls les comptes qui créent ou modifient un enseignant reçoivent son numéro de carte d'identité.</summary>
+    public bool VoitNumeroCarteIdentite { get; } = GardeDroits.AutoriseUnDe(CodesPermission.EnseignantCreer, CodesPermission.EnseignantModifier);
     // Sections selon les droits (RAPPORT.md §148) : le Comptable ne voit que l'identité, les matières, l'historique et le statut.
     public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
     public bool VoitClasses { get; } = GardeDroits.Autorise(CodesPermission.AffectationEnseignantConsulter);
@@ -207,6 +216,8 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         EmailAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.Email);
         QualificationAffichee = PresentationFicheEnseignant.Valeur(_enseignant?.Qualification);
         SpecialiteAffichee = PresentationFicheEnseignant.Valeur(_enseignant?.Specialite);
+        NumeroCarteIdentiteAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.NumeroCarteIdentite);
+        ExperienceAffichee = PresentationFicheEnseignant.Experience(_enseignant?.AnneesExperience);
         DossierCreeLe = string.Empty;
         ResumeEntete = string.Empty;
         TelephoneRenseigne = PresentationFicheEnseignant.EstRenseigne(_enseignant?.Telephone);
@@ -350,9 +361,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         }
 
         _identite = identite;
-        _enseignant = new EnseignantLigne(
-            identite.Id, identite.Prenom, identite.Nom, identite.StatutEnseignantId, identite.Actif, identite.CodeEnseignant, identite.Sexe,
-            identite.Telephone, identite.Qualification, identite.Specialite, identite.Email, identite.MatiereIds);
+        _enseignant = EnseignantLigne.De(identite);
         AppliquerIdentite(identite);
         return true;
     }
@@ -369,6 +378,8 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         EmailAffiche = PresentationFicheEnseignant.Valeur(i.Email);
         QualificationAffichee = PresentationFicheEnseignant.Valeur(i.Qualification);
         SpecialiteAffichee = PresentationFicheEnseignant.Valeur(i.Specialite);
+        NumeroCarteIdentiteAffiche = PresentationFicheEnseignant.Valeur(i.NumeroCarteIdentite);
+        ExperienceAffichee = PresentationFicheEnseignant.Experience(i.AnneesExperience);
         DossierCreeLe = PresentationFicheEnseignant.DossierCreeLe(i.DateCreation);
         TelephoneRenseigne = PresentationFicheEnseignant.EstRenseigne(i.Telephone);
         EmailRenseigne = PresentationFicheEnseignant.EstRenseigne(i.Email);

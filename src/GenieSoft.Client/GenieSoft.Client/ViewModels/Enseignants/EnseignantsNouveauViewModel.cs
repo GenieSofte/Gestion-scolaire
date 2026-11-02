@@ -138,6 +138,16 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
     [ObservableProperty]
     public partial string? EmailErreur { get; set; }
 
+    [ObservableProperty]
+    public partial string NumeroCarteIdentite { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? NumeroCarteIdentiteErreur { get; set; }
+
+    /// <summary>Lié à un NumericUpDown borné de 0 à <see cref="GenieSoft.Domain.Entities.Enseignant.AnneesExperienceMax"/> ; vide = non renseigné.</summary>
+    [ObservableProperty]
+    public partial decimal? AnneesExperience { get; set; }
+
     // ---------- Barre d'action (enseignants-nouveau.html:152-158) ----------
 
     [ObservableProperty]
@@ -152,6 +162,8 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
     partial void OnQualificationChanged(string value) { ValiderQualification(); ApresChangementChamp(); }
     partial void OnSpecialiteChanged(string value) { ValiderSpecialite(); ApresChangementChamp(); }
     partial void OnEmailChanged(string value) { ValiderEmail(); ApresChangementChamp(); }
+    partial void OnNumeroCarteIdentiteChanged(string value) { ValiderNumeroCarteIdentite(); ApresChangementChamp(); }
+    partial void OnAnneesExperienceChanged(decimal? value) => ApresChangementChamp();
 
     private void ApresChangementChamp() => StatutFormulaire = "Modifications non enregistrées";
 
@@ -179,6 +191,9 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
 
     private void ValiderSpecialite() =>
         SpecialiteErreur = Specialite.Trim().Length > 100 ? "La spécialité ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderNumeroCarteIdentite() =>
+        NumeroCarteIdentiteErreur = NumeroCarteIdentite.Trim().Length > 50 ? "Le numéro de carte d'identité ne doit pas dépasser 50 caractères." : null;
 
     private void ValiderEmail()
     {
@@ -288,9 +303,11 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
         ValiderQualification();
         ValiderSpecialite();
         ValiderEmail();
+        ValiderNumeroCarteIdentite();
 
         if (PrenomErreur is not null || NomErreur is not null || CodeEnseignantErreur is not null || StatutErreur is not null
-            || TelephoneErreur is not null || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null)
+            || TelephoneErreur is not null || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null
+            || NumeroCarteIdentiteErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
             return;
@@ -307,6 +324,8 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
         var qualification = string.IsNullOrWhiteSpace(Qualification) ? null : Qualification.Trim();
         var specialite = string.IsNullOrWhiteSpace(Specialite) ? null : Specialite.Trim();
         var email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
+        var numeroCarteIdentite = string.IsNullOrWhiteSpace(NumeroCarteIdentite) ? null : NumeroCarteIdentite.Trim();
+        var anneesExperience = AnneesExperience is { } annees ? (int?)decimal.ToInt32(annees) : null;
         var matiereIds = MatieresDisponibles.Where(m => m.EstCoche).Select(m => m.Id).ToList();
 
         EstEnvoiEnCours = true;
@@ -315,7 +334,7 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
         {
             var requete = new CreerEnseignantApiRequest(
                 Prenom, Nom, StatutSelectionne!.Id,
-                codeEnseignant, sexe, telephone, qualification, specialite, email, matiereIds);
+                codeEnseignant, sexe, telephone, qualification, specialite, email, matiereIds, numeroCarteIdentite, anneesExperience);
             await _serviceEnseignants.CreerEnseignantAsync(requete, CancellationToken.None);
 
             // nomComplet capturé AVANT la remise à zéro ci-dessous (même
@@ -332,6 +351,8 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
             Qualification = string.Empty;
             Specialite = string.Empty;
             Email = string.Empty;
+            NumeroCarteIdentite = string.Empty;
+            AnneesExperience = null;
             foreach (var matiere in MatieresDisponibles) matiere.EstCoche = false;
             StatutFormulaire = $"{nomComplet} ajouté avec succès.";
         }

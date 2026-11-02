@@ -128,6 +128,16 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
     public partial string? EmailErreur { get; set; }
 
     [ObservableProperty]
+    public partial string NumeroCarteIdentite { get; set; }
+
+    [ObservableProperty]
+    public partial string? NumeroCarteIdentiteErreur { get; set; }
+
+    /// <summary>Lié à un NumericUpDown borné de 0 à <see cref="GenieSoft.Domain.Entities.Enseignant.AnneesExperienceMax"/> ; vide = non renseigné.</summary>
+    [ObservableProperty]
+    public partial decimal? AnneesExperience { get; set; }
+
+    [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -140,6 +150,7 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
     partial void OnQualificationChanged(string value) => ValiderQualification();
     partial void OnSpecialiteChanged(string value) => ValiderSpecialite();
     partial void OnEmailChanged(string value) => ValiderEmail();
+    partial void OnNumeroCarteIdentiteChanged(string value) => ValiderNumeroCarteIdentite();
 
     private void ValiderPrenom() =>
         PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
@@ -168,6 +179,9 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
     private void ValiderSpecialite() =>
         SpecialiteErreur = Specialite.Trim().Length > 100 ? "La spécialité ne doit pas dépasser 100 caractères." : null;
 
+    private void ValiderNumeroCarteIdentite() =>
+        NumeroCarteIdentiteErreur = NumeroCarteIdentite.Trim().Length > 50 ? "Le numéro de carte d'identité ne doit pas dépasser 50 caractères." : null;
+
     private void ValiderEmail()
     {
         var email = Email.Trim();
@@ -194,6 +208,8 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
         Qualification = enseignant.Qualification ?? string.Empty;
         Specialite = enseignant.Specialite ?? string.Empty;
         Email = enseignant.Email ?? string.Empty;
+        NumeroCarteIdentite = enseignant.NumeroCarteIdentite ?? string.Empty;
+        AnneesExperience = enseignant.AnneesExperience;
 
         _ = ChargerMatieresAsync();
     }
@@ -239,9 +255,10 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
         ValiderQualification();
         ValiderSpecialite();
         ValiderEmail();
+        ValiderNumeroCarteIdentite();
 
         if (PrenomErreur is not null || NomErreur is not null || StatutErreur is not null || TelephoneErreur is not null
-            || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null)
+            || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null || NumeroCarteIdentiteErreur is not null)
         {
             return;
         }
@@ -268,7 +285,9 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
                     string.IsNullOrWhiteSpace(Telephone) ? null : Telephone.Trim(),
                     string.IsNullOrWhiteSpace(Qualification) ? null : Qualification.Trim(),
                     string.IsNullOrWhiteSpace(Specialite) ? null : Specialite.Trim(),
-                    email, matiereIds),
+                    email, matiereIds,
+                    string.IsNullOrWhiteSpace(NumeroCarteIdentite) ? null : NumeroCarteIdentite.Trim(),
+                    AnneesExperience is { } annees ? decimal.ToInt32(annees) : null),
                 CancellationToken.None);
 
             Fermer(true);

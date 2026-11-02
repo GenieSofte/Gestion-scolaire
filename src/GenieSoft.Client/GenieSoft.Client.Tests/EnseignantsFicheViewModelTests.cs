@@ -45,6 +45,39 @@ public class EnseignantsFicheViewModelTests
     }
 
     [Fact]
+    public async Task Le_numero_de_carte_d_identite_ne_s_affiche_qu_a_qui_peut_modifier_un_enseignant()
+    {
+        try
+        {
+            var (gestion, _, _, _, _) = await CreerAsync(s => s.Identite = s.Identite! with { NumeroCarteIdentite = "NE-1234567" },
+                permissions: [CodesPermission.EnseignantModifier]);
+            Assert.True(gestion.VoitNumeroCarteIdentite);
+            Assert.Equal("NE-1234567", gestion.NumeroCarteIdentiteAffiche);
+            Nettoyer();
+
+            var (lecture, _, _, _, _) = await CreerAsync(s => s.Identite = s.Identite! with { NumeroCarteIdentite = "NE-1234567" });
+            Assert.False(lecture.VoitNumeroCarteIdentite);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Theory]
+    [InlineData(null, "Non renseigné")]
+    [InlineData(0, "Moins d'un an")]
+    [InlineData(1, "1 an")]
+    [InlineData(14, "14 ans")]
+    public async Task Les_annees_d_experience_s_affichent_en_toutes_lettres(int? annees, string attendu)
+    {
+        try
+        {
+            var (vm, _, _, _, _) = await CreerAsync(s => s.Identite = s.Identite! with { AnneesExperience = annees });
+
+            Assert.Equal(attendu, vm.ExperienceAffichee);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
     public async Task L_identite_est_relue_en_base_et_remplace_celle_du_contexte()
     {
         try

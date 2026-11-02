@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Enseignants;
 using GenieSoft.Application.Enseignants.Commands.ChangerStatutActifEnseignant;
 using GenieSoft.Application.Enseignants.Commands.CreerEnseignant;
 using GenieSoft.Application.Enseignants.Commands.ModifierEnseignant;
@@ -31,7 +32,8 @@ public sealed class EnseignantsController : ControllerBase
     [RequierPermission("enseignant.consulter")]
     public async Task<ActionResult<IReadOnlyList<EnseignantDto>>> ObtenirListe(CancellationToken ct)
     {
-        var resultat = await _mediateur.Send(new ObtenirEnseignantsQuery(_utilisateurCourant.EtablissementId!.Value), ct);
+        var resultat = await _mediateur.Send(new ObtenirEnseignantsQuery(
+            _utilisateurCourant.EtablissementId!.Value, AccesNumeroCarteIdentite.Autorise(_utilisateurCourant.Permissions)), ct);
         return Ok(resultat);
     }
 
@@ -46,7 +48,7 @@ public sealed class EnseignantsController : ControllerBase
         var commande = new CreerEnseignantCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.Prenom, requete.Nom, requete.StatutEnseignantId,
             requete.CodeEnseignant, requete.Sexe, requete.Telephone, requete.Qualification, requete.Specialite,
-            requete.Email, requete.MatiereIds);
+            requete.Email, requete.MatiereIds, requete.NumeroCarteIdentite, requete.AnneesExperience);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -64,7 +66,7 @@ public sealed class EnseignantsController : ControllerBase
         var commande = new ModifierEnseignantCommand(
             _utilisateurCourant.EtablissementId!.Value, id, requete.Prenom, requete.Nom, requete.StatutEnseignantId,
             requete.Sexe, requete.Telephone, requete.Qualification, requete.Specialite,
-            requete.Email, requete.MatiereIds);
+            requete.Email, requete.MatiereIds, requete.NumeroCarteIdentite, requete.AnneesExperience);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -97,14 +99,14 @@ public sealed class EnseignantsController : ControllerBase
 public sealed record CreerEnseignantRequeteApi(
     string Prenom, string Nom, Guid StatutEnseignantId,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null);
+    string? Email = null, IReadOnlyList<Guid>? MatiereIds = null, string? NumeroCarteIdentite = null, int? AnneesExperience = null);
 
 /// <summary>Corps de la requête pour modifier un enseignant. MatiereIds à
 /// <c>null</c> laisse les matières enseignées inchangées ; une liste non
 /// nulle (même vide) les remplace intégralement.</summary>
 public sealed record ModifierEnseignantRequeteApi(
     string Prenom, string Nom, Guid StatutEnseignantId, string? Sexe, string? Telephone, string? Qualification, string? Specialite,
-    string? Email, IReadOnlyList<Guid>? MatiereIds);
+    string? Email, IReadOnlyList<Guid>? MatiereIds, string? NumeroCarteIdentite = null, int? AnneesExperience = null);
 
 /// <summary>Corps de la requête pour activer/désactiver un enseignant.</summary>
 public sealed record ChangerStatutActifEnseignantRequeteApi(bool Actif);

@@ -498,10 +498,12 @@ public static class MigrationsLocales
 
     /// <summary>Compte Enseignant (RAPPORT.md §143) : la migration CompteEnseignant ajoute "utilisateur_id" et son index à "enseignant".
     /// Une base très ancienne peut ne pas avoir cette table : elle est créée ici SANS cette colonne ni son index, que la migration pose
-    /// ensuite une seule fois, comme Etape17.</summary>
+    /// ensuite une seule fois, comme Etape17. Même chose pour le numéro de carte d'identité et les années d'expérience (migration
+    /// InformationsEnseignant).</summary>
     private static void Etape19(DbConnection cx, string scriptCreation)
     {
-        CreerTableSiAbsente(cx, scriptCreation, "enseignant", RetirerColonnes("utilisateur_id"), indexesAIgnorer: ["IX_enseignant_utilisateur_id"]);
+        CreerTableSiAbsente(cx, scriptCreation, "enseignant", RetirerColonnes("utilisateur_id", "numero_carte_identite", "annees_experience"),
+            indexesAIgnorer: ["IX_enseignant_utilisateur_id"]);
     }
 
     /// <summary>Retire du CREATE TABLE généré depuis le modèle courant les colonnes qu'une migration postérieure à InitialCreate

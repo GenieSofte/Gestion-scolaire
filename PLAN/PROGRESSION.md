@@ -596,6 +596,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Enseignant : n° de carte d'identité et années d'expérience — ✅ (2026-11-02)
+
+- Deux champs facultatifs à la création et à la modification, affichés sur la fiche. Le numéro (50 caractères au plus) ne descend que vers les comptes qui créent ou modifient un enseignant ; l'expérience va de 0 à 60 ans.
+- Au push : un compte qui n'a que « enseignant.desactiver » ne change plus que le statut actif (avant, il pouvait réécrire tout le profil) ; les deux valeurs sont revérifiées.
+- Reste : salaires des enseignants dans Finances > Dépenses (spec à écrire).
+
 ## Fusion de la deuxième série de corrections d'audit — ✅ (2026-10-31)
 
 - Fusion `9075db3`, un conflit de test réglé ; libellés des 3 nouvelles actions de connexion ajoutés au journal d'audit.

@@ -140,7 +140,7 @@ public class EnseignantTests
         var nouveauStatutId = Guid.NewGuid();
         var maintenant = DateTime.UtcNow;
 
-        enseignant.Modifier("Moussa", "Garba", nouveauStatutId, "M", "91000000", "Licence", "Physique", "moussa@ecole.ne", maintenant);
+        enseignant.Modifier("Moussa", "Garba", nouveauStatutId, "M", "91000000", "Licence", "Physique", "moussa@ecole.ne", "NE-1234567", 8, maintenant);
 
         Assert.Equal("Moussa", enseignant.Prenom);
         Assert.Equal("Garba", enseignant.Nom);
@@ -150,6 +150,8 @@ public class EnseignantTests
         Assert.Equal("Licence", enseignant.Qualification);
         Assert.Equal("Physique", enseignant.Specialite);
         Assert.Equal("moussa@ecole.ne", enseignant.Email);
+        Assert.Equal("NE-1234567", enseignant.NumeroCarteIdentite);
+        Assert.Equal(8, enseignant.AnneesExperience);
         Assert.Equal(maintenant, enseignant.DateModification);
     }
 
@@ -160,7 +162,7 @@ public class EnseignantTests
         var emailTropLong = new string('a', 151);
 
         Assert.Throws<DomainException>(() => enseignant.Modifier(
-            "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, emailTropLong, DateTime.UtcNow));
+            "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, emailTropLong, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -169,6 +171,51 @@ public class EnseignantTests
         var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
 
         Assert.Throws<DomainException>(() => enseignant.Modifier(
-            "", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, DateTime.UtcNow));
+            "", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Le_numero_de_carte_d_identite_et_les_annees_d_experience_sont_facultatifs()
+    {
+        var sans = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+        var avec = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), numeroCarteIdentite: "NE-1234567", anneesExperience: 0);
+
+        Assert.Null(sans.NumeroCarteIdentite);
+        Assert.Null(sans.AnneesExperience);
+        Assert.Equal("NE-1234567", avec.NumeroCarteIdentite);
+        Assert.Equal(0, avec.AnneesExperience);
+    }
+
+    [Fact]
+    public void Un_numero_de_carte_d_identite_de_plus_de_50_caracteres_est_refuse()
+    {
+        var tropLong = new string('1', 51);
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), numeroCarteIdentite: tropLong));
+        Assert.Throws<DomainException>(() => enseignant.Modifier(
+            "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, tropLong, null, DateTime.UtcNow));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(61)]
+    public void Des_annees_d_experience_hors_de_0_a_60_sont_refusees(int annees)
+    {
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), anneesExperience: annees));
+        Assert.Throws<DomainException>(() => enseignant.Modifier(
+            "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, null, annees, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Un_numero_de_carte_d_identite_vide_est_enregistre_comme_absent()
+    {
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), numeroCarteIdentite: "  NE-1234567 ");
+
+        enseignant.Modifier("Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, "   ", 3, DateTime.UtcNow);
+
+        Assert.Null(enseignant.NumeroCarteIdentite);
     }
 }

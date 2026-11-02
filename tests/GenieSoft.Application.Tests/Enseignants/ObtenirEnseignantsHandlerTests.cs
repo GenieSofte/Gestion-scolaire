@@ -41,4 +41,23 @@ public class ObtenirEnseignantsHandlerTests
         var dto2 = Assert.Single(resultat, d => d.Id == enseignant2.Id);
         Assert.Empty(dto2.MatiereIds);
     }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "NE-1234567")]
+    public async Task Le_numero_de_carte_d_identite_n_est_rendu_qu_a_qui_peut_le_voir(bool voitNumero, string? attendu)
+    {
+        var etablissementId = Guid.NewGuid();
+        var enseignant = new Enseignant(etablissementId, "Amadou", "Ibrahim", Guid.NewGuid(), numeroCarteIdentite: "NE-1234567", anneesExperience: 7);
+        var enseignants = new Mock<IEnseignantRepository>();
+        enseignants.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([enseignant]);
+        var enseignantsMatieres = new Mock<IEnseignantMatiereRepository>();
+        enseignantsMatieres.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        var handler = new ObtenirEnseignantsHandler(enseignants.Object, enseignantsMatieres.Object);
+
+        var dto = Assert.Single(await handler.Handle(new ObtenirEnseignantsQuery(etablissementId, voitNumero), CancellationToken.None));
+
+        Assert.Equal(attendu, dto.NumeroCarteIdentite);
+        Assert.Equal(7, dto.AnneesExperience);
+    }
 }

@@ -80,6 +80,13 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-11-02, demandée par Sidikou) — ✅ fait (voir journal) — n° de carte d'identité et années d'expérience de l'enseignant :**
+`EnseignantsNouveauView`, `ModifierEnseignantView`, `EnseignantsFicheView`, leurs ViewModels (`EnseignantsNouveauViewModel`,
+`ModifierEnseignantViewModel`, `EnseignantsFicheViewModel`, `PresentationFicheEnseignant`), `ServiceEnseignants*`,
+`ServiceFicheEnseignantLocal`, `ModelesFicheEnseignant` et leurs tests. Deux champs facultatifs ajoutés, rien d'autre ne bouge.
+Le numéro de carte d'identité n'est visible que des comptes qui peuvent créer ou modifier un enseignant. **Ensuite (lot suivant,
+spec d'abord) :** salaires des enseignants dans Finances > Dépenses.
+
 **EXCEPTION PONCTUELLE (2026-10-28, demandée par Sidikou) — boutons masqués sans le droit — ✅ fait (voir journal) :**
 `ElevesListeView`, `TableauDeBordView`, `EnseignantsListeView`, `FinancesView`, `PresencesView`, `ClassesFicheView` et leurs
 ViewModels (+ tests) : une propriété `PeutX` par droit, sur le modèle de `ElevesFicheViewModel.PeutEnregistrerPaiement`, liée par
@@ -749,6 +756,8 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-11-02** — **n° de carte d'identité et années d'expérience de l'enseignant** (dans ta zone, voir section 3) : formulaire « Nouvel enseignant », modale « Modifier », fiche. Migrations serveur et poste `InformationsEnseignant` (36 migrations locales attendues ; si tu en ajoutes une, rebase d'abord). Les écrans bâtissent leur `EnseignantLigne` par `EnseignantLigne.De(...)` : un champ oublié serait effacé par la modale. Au push, sans « enseignant.modifier », seul le statut actif d'un enseignant est appliqué.
 
 - **2026-10-31** — **fusion de tes corrections Z5, Z9, Z11-Z16, W13-W15 (`9075db3`) et libellés du journal d'audit** : conflit réglé sur `ImpressionBulletinsTests` (assertion gardée sur le vrai dossier du profil local). `LibellesAudit` reçoit les 3 actions de connexion ajoutées par Z5, signalées par `PresentationSecuriteTests`. À chaque nouvelle action, pense à ce catalogue.
 

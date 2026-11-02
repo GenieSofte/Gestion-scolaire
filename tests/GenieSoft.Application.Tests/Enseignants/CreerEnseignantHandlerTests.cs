@@ -150,4 +150,23 @@ public class CreerEnseignantHandlerTests
 
         repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Handle_enregistre_le_numero_de_carte_d_identite_et_les_annees_d_experience()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var repo = new Mock<IEnseignantRepository>();
+        var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
+        statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatutEnseignant("TITULAIRE", "Titulaire", systeme: true, etablissementId: null));
+        var handler = CreerHandler(repo, statutsEnseignants, uow: new Mock<IUnitOfWork>());
+
+        await handler.Handle(
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null, null,
+                NumeroCarteIdentite: "NE-1234567", AnneesExperience: 5),
+            CancellationToken.None);
+
+        repo.Verify(r => r.Ajouter(It.Is<Enseignant>(e => e.NumeroCarteIdentite == "NE-1234567" && e.AnneesExperience == 5)), Times.Once);
+    }
 }
