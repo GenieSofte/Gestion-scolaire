@@ -20,13 +20,21 @@ public sealed class Depense : EntiteEtablissement
     public bool Annulee { get; private set; }
     public string? MotifAnnulation { get; private set; }
 
+    /// <summary>Paiement d'un salaire (spec 2026-11-03) : l'enseignant payé, le mois payé (1er jour, UTC), les heures d'un salaire horaire.</summary>
+    public Guid? EnseignantId { get; private set; }
+    public DateTime? MoisPaye { get; private set; }
+    public decimal? NombreHeures { get; private set; }
+
+    public const decimal NombreHeuresMax = 400m;
+
     private Depense()
     {
     }
 
     public Depense(
         Guid etablissementId, Guid categorieDepenseId, Guid modePaiementId, decimal montant, DateTime dateDepense,
-        string fournisseur, string? referenceFacture, string? cheminJustificatif, string? description, Guid? enregistrePar)
+        string fournisseur, string? referenceFacture, string? cheminJustificatif, string? description, Guid? enregistrePar,
+        Guid? enseignantId = null, DateTime? moisPaye = null, decimal? nombreHeures = null)
     {
         if (categorieDepenseId == Guid.Empty)
             throw new DomainException("La catégorie de la dépense est obligatoire.");
@@ -41,6 +49,7 @@ public sealed class Depense : EntiteEtablissement
         Garde.Longueur(referenceFacture, 50, "La référence de facture");
         Garde.Longueur(cheminJustificatif, 500, "Le chemin du justificatif");
         Garde.Longueur(description, 250, "La description");
+        VerifierSalaire(categorieDepenseId, enseignantId, moisPaye, nombreHeures);
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -53,8 +62,33 @@ public sealed class Depense : EntiteEtablissement
         CheminJustificatif = cheminJustificatif;
         Description = description;
         EnregistrePar = enregistrePar;
+        EnseignantId = enseignantId;
+        MoisPaye = moisPaye is { } mois ? DateTime.SpecifyKind(mois, DateTimeKind.Utc) : null;
+        NombreHeures = nombreHeures;
         Annulee = false;
         DateCreation = DateTime.UtcNow;
+    }
+
+    /// <summary>Cohérence catégorie / enseignant / mois / heures, rejouée par le serveur au push (la fusion contourne le constructeur).</summary>
+    public static void VerifierSalaire(Guid categorieDepenseId, Guid? enseignantId, DateTime? moisPaye, decimal? nombreHeures)
+    {
+        var estSalaire = categorieDepenseId == CategorieDepense.IdSalairesEnseignants;
+        if (estSalaire && (enseignantId is null || enseignantId == Guid.Empty))
+            throw new DomainException("Un salaire doit indiquer l'enseignant payé.");
+        if (!estSalaire && enseignantId is not null)
+            throw new DomainException("Seule la catégorie « Salaires des enseignants » désigne un enseignant.");
+        if (!estSalaire && (moisPaye is not null || nombreHeures is not null))
+            throw new DomainException("Le mois payé et les heures ne concernent que les salaires des enseignants.");
+        if (estSalaire && moisPaye is null)
+            throw new DomainException("Un salaire doit indiquer le mois payé.");
+        if (moisPaye is { } mois && (mois.Day != 1 || mois.TimeOfDay != TimeSpan.Zero))
+            throw new DomainException("Le mois payé doit être le premier jour du mois.");
+        if (nombreHeures is { } heures)
+        {
+            if (heures < 0 || heures > NombreHeuresMax)
+                throw new DomainException($"Le nombre d'heures doit être compris entre 0 et {NombreHeuresMax:0}.");
+            Garde.Montant(heures, 6, 2, "Le nombre d'heures");
+        }
     }
 
     public void Annuler(string motifAnnulation, DateTime maintenant)

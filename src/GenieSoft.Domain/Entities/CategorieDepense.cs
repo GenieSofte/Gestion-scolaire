@@ -5,6 +5,10 @@ namespace GenieSoft.Domain.Entities;
 
 public sealed class CategorieDepense : EntiteBase, IEntiteHybrideEtablissement
 {
+    /// <summary>Catégorie système « Salaires des enseignants » (spec 2026-11-03), posée par migration sur le serveur et sur le poste.</summary>
+    public static readonly Guid IdSalairesEnseignants = Guid.Parse("00000000-0000-0000-0006-000000000001");
+    public const string NomSalairesEnseignants = "Salaires des enseignants";
+
     public string Nom { get; private set; } = null!;
     public bool Systeme { get; private set; }
     public Guid? EtablissementId { get; private set; }
