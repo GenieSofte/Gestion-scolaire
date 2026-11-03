@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:services="using:GenieSoft.Client.Services"
+             x:Class="GenieSoft.Client.Views.Modals.PayerSalaireView"
+             x:DataType="vm:PayerSalaireViewModel">
+  <!-- Modale "Payer le salaire" (spec 2026-11-03) — même gabarit qu'EnregistrerDepenseView (ModalWLg). Enseignant et mois fixés
+       par la ligne de l'onglet Salaires ; la confirmation d'un deuxième paiement est en ligne, jamais une seconde modale. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+
+      <controls:Banner Classes="info" Icon="{DynamicResource IconAlertCircle}" Text="{Binding DejaPayeAffiche}"
+                       IsVisible="{Binding DejaPayeAffiche, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding PrevuAffiche}"
+                       IsVisible="{Binding PrevuAffiche, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Nombre d'heures" Error="{Binding ErreurHeures}" IsVisible="{Binding EstHoraire}">
+          <NumericUpDown Value="{Binding NombreHeures}" Minimum="0" Maximum="400" Increment="1" FormatString="0.##" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <!-- Maximum aligné sur la borne Domain (Depense, 9 999 999 999,99). -->
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
+          <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Date du paiement" Error="{Binding ErreurDate}" IsRequired="True">
+          <DatePicker SelectedDate="{Binding DatePaiement}" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Mode de paiement" Error="{Binding ErreurMode}" IsRequired="True">
+          <ComboBox ItemsSource="{Binding ModesDisponibles}" SelectedItem="{Binding ModeSelectionne}"
+                    PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate DataType="services:ModePaiementApiDto">
+                <TextBlock Text="{Binding Libelle}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="2" Label="Référence">
+          <TextBox Text="{Binding Reference}" MaxLength="50" PlaceholderText="ex. n° de virement" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="2" Label="Description">
+          <TextBox Text="{Binding Description}" MaxLength="250" PlaceholderText="ex. Avance sur salaire" />
+        </controls:Field>
+      </Grid>
+
+      <Border IsVisible="{Binding DemandeConfirmationDoublePaiement}"
+              Background="{DynamicResource DangerTintBrush}"
+              CornerRadius="{DynamicResource RadiusCard}">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="Le salaire de ce mois est déjà entièrement payé. Enregistrer quand même ce paiement ?" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="destructive sm" Content="Payer quand même" Command="{Binding ConfirmerDoublePaiementCommand}" />
+            <Button Classes="secondary sm" Content="Ne pas payer" Command="{Binding AnnulerDoublePaiementCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Enregistrer le paiement" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

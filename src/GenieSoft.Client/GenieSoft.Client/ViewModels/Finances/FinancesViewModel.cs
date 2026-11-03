@@ -27,7 +27,7 @@ public enum FiltreStatutPaiement { Tous, AJour, EnRetard, Impaye }
 /// une impasse réelle du tableau "Paiements" : un élève jamais assigné à aucun frais n'y apparaît
 /// dans aucune ligne (ce tableau ne groupe que sur les échéanciers existants), ce qui rendait
 /// impossible de repérer les oublis d'assignation en début d'année.</summary>
-public enum OngletFinances { Paiements, Depenses, Assignations }
+public enum OngletFinances { Paiements, Depenses, Assignations, Salaires }
 
 /// <summary>
 /// Alimente FinancesView : le tableau réel des élèves ayant des frais
@@ -82,6 +82,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private readonly IRecuRepository _serviceRecus;
     private readonly ICategorieDepenseRepository _serviceCategoriesDepense;
     private readonly IDepenseRepository _serviceDepenses;
+    private readonly ISalairesRepository? _serviceSalaires;
+    private readonly IEnseignantRepository? _serviceEnseignants;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
@@ -146,11 +148,13 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(EstOngletPaiements))]
     [NotifyPropertyChangedFor(nameof(EstOngletDepenses))]
     [NotifyPropertyChangedFor(nameof(EstOngletAssignations))]
+    [NotifyPropertyChangedFor(nameof(EstOngletSalaires))]
     public partial OngletFinances OngletActif { get; set; } = OngletFinances.Paiements;
 
     public bool EstOngletPaiements => OngletActif == OngletFinances.Paiements;
     public bool EstOngletDepenses => OngletActif == OngletFinances.Depenses;
     public bool EstOngletAssignations => OngletActif == OngletFinances.Assignations;
+    public bool EstOngletSalaires => OngletActif == OngletFinances.Salaires;
 
     [RelayCommand]
     private void AfficherOngletPaiements() => OngletActif = OngletFinances.Paiements;
@@ -160,6 +164,96 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     [RelayCommand]
     private void AfficherOngletAssignations() => OngletActif = OngletFinances.Assignations;
+
+    [RelayCommand]
+    private void AfficherOngletSalaires() => OngletActif = OngletFinances.Salaires;
+
+    // ---------- Onglet Salaires (spec 2026-11-03) ----------
+
+    /// <summary>Salaires prévus et payés : réservés à qui consulte les dépenses (les autres postes ne reçoivent pas ces lignes).</summary>
+    public bool VoitSalaires { get; }
+
+    public bool PeutPayerSalaire { get; }
+
+    private IReadOnlyList<RemunerationApiDto> _remunerations = [];
+    private IReadOnlyList<EnseignantSalaire> _enseignantsSalaires = [];
+
+    public ObservableCollection<SalaireLigne> LignesSalaires { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LibelleMoisSalaires))]
+    public partial DateTime MoisSalaires { get; set; } = CalculSalaires.Mois(DateTime.Today);
+
+    partial void OnMoisSalairesChanged(DateTime value) => RafraichirLignesSalaires();
+
+    public string LibelleMoisSalaires
+    {
+        get
+        {
+            var texte = MoisSalaires.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+            return char.ToUpperInvariant(texte[0]) + texte[1..];
+        }
+    }
+
+    [ObservableProperty]
+    public partial string TotalPrevuSalaires { get; set; } = SalaireLigne.Fcfa(0);
+
+    [ObservableProperty]
+    public partial string TotalPayeSalaires { get; set; } = SalaireLigne.Fcfa(0);
+
+    [ObservableProperty]
+    public partial string TotalResteSalaires { get; set; } = SalaireLigne.Fcfa(0);
+
+    [ObservableProperty]
+    public partial string? ErreurSalaires { get; set; }
+
+    public bool EstVideSalaires => LignesSalaires.Count == 0;
+
+    [RelayCommand]
+    private void MoisPrecedentSalaires() => MoisSalaires = MoisSalaires.AddMonths(-1);
+
+    [RelayCommand]
+    private void MoisSuivantSalaires() => MoisSalaires = MoisSalaires.AddMonths(1);
+
+    private async Task ChargerSalairesAsync()
+    {
+        if (!VoitSalaires) return;
+        try
+        {
+            var tacheRemunerations = _serviceSalaires!.ObtenirRemunerationsAsync(CancellationToken.None);
+            var tacheEnseignants = _serviceEnseignants!.ObtenirEnseignantsAsync(CancellationToken.None);
+            await Task.WhenAll(tacheRemunerations, tacheEnseignants);
+            _remunerations = tacheRemunerations.Result;
+            _enseignantsSalaires = tacheEnseignants.Result.Select(e => new EnseignantSalaire(e.Id, $"{e.Prenom} {e.Nom}", e.Actif)).ToList();
+            ErreurSalaires = null;
+        }
+        catch (Exception ex) when (ex is AppelApiEchoueException or GenieSoft.Domain.Exceptions.DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurSalaires = ex is AppelApiEchoueException or GenieSoft.Domain.Exceptions.DomainException ? ex.Message : TraducteurErreurs.VersMessageHumain(ex);
+        }
+
+        RafraichirLignesSalaires();
+    }
+
+    private void RafraichirLignesSalaires()
+    {
+        if (!VoitSalaires) return;
+        var lignes = CalculSalaires.Lignes(MoisSalaires, _enseignantsSalaires, _remunerations, _depenses);
+        LignesSalaires.Clear();
+        foreach (var ligne in lignes) LignesSalaires.Add(new SalaireLigne(ligne));
+        TotalPrevuSalaires = SalaireLigne.Fcfa(lignes.Where(l => l.Remuneration?.Mode == GenieSoft.Domain.Enums.ModeRemuneration.Mensuel).Sum(l => l.Remuneration!.Montant));
+        TotalPayeSalaires = SalaireLigne.Fcfa(lignes.Sum(l => l.Paye));
+        TotalResteSalaires = SalaireLigne.Fcfa(lignes.Where(l => l.Reste > 0).Sum(l => l.Reste!.Value));
+        OnPropertyChanged(nameof(EstVideSalaires));
+    }
+
+    [RelayCommand]
+    private async Task PayerSalairePourLigneAsync(SalaireLigne ligne)
+    {
+        if (!PeutPayerSalaire) return;
+        var vm = new PayerSalaireViewModel(ligne.Ligne, MoisSalaires, _modesPaiement, _serviceSalaires!);
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true) await RechargerDonneesAsync();
+    }
 
     public ObservableCollection<PaiementLigne> Lignes { get; } = [];
     public ObservableCollection<PaiementLigne> LignesAffichees { get; } = [];
@@ -388,7 +482,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ICategorieDepenseRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IDepenseRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IDepenseRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<ISalairesRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {
     }
 
@@ -397,7 +492,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires,
         IModePaiementRepository serviceModesPaiement,
         IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus,
-        ICategorieDepenseRepository serviceCategoriesDepense, IDepenseRepository serviceDepenses)
+        ICategorieDepenseRepository serviceCategoriesDepense, IDepenseRepository serviceDepenses,
+        ISalairesRepository? serviceSalaires = null, IEnseignantRepository? serviceEnseignants = null)
     {
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
@@ -411,6 +507,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _serviceRecus = serviceRecus;
         _serviceCategoriesDepense = serviceCategoriesDepense;
         _serviceDepenses = serviceDepenses;
+        _serviceSalaires = serviceSalaires;
+        _serviceEnseignants = serviceEnseignants;
+        VoitSalaires = serviceSalaires is not null && serviceEnseignants is not null && GardeDroits.Autorise(CodesPermission.DepenseConsulter);
+        PeutPayerSalaire = VoitSalaires && GardeDroits.Autorise(CodesPermission.DepenseCreer);
 
         _classesParId = [];
         _ = ChargerDonneesInitialesAsync();
@@ -472,6 +572,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             RafraichirLignesDepenses();
             RafraichirLignesAssignations();
             RecalculerStats();
+            await ChargerSalairesAsync();
         }
         catch (AppelApiEchoueException ex)
         {
@@ -862,6 +963,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         RafraichirLignesDepenses();
         RafraichirLignesAssignations();
         RecalculerStats();
+        RafraichirLignesSalaires();
     }
 
     /// <summary>Bouton d'en-tête "Enregistrer un paiement" : aucun élève

@@ -195,6 +195,8 @@
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Depenses}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Assignations"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Assignations}}" />
+          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Salaires" IsVisible="{Binding VoitSalaires}"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Salaires}}" />
         </StackPanel>
 
         <!-- ================= Onglet Paiements ================= -->
@@ -1013,6 +1015,157 @@
               </Button>
             </StackPanel>
           </Grid>
+        </StackPanel>
+
+        <!-- ================= Onglet Salaires (spec 2026-11-03) =================
+             Un mois à la fois : une ligne par enseignant actif (plus les archivés payés ce mois-là), avec le salaire prévu, ce qui a
+             été payé et ce qui reste. « Payer » enregistre une dépense de la catégorie « Salaires des enseignants ». Réservé à qui
+             consulte les dépenses. -->
+        <StackPanel IsVisible="{Binding EstOngletSalaires}" Spacing="{DynamicResource Space4}">
+
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding MoisPrecedentSalairesCommand}" ToolTip.Tip="Mois précédent">
+              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
+            <TextBlock Classes="card-title" VerticalAlignment="Center" MinWidth="160" TextAlignment="Center" Text="{Binding LibelleMoisSalaires}" />
+            <Button Classes="ghost icon sm" Command="{Binding MoisSuivantSalairesCommand}" ToolTip.Tip="Mois suivant">
+              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </StackPanel>
+
+          <UniformGrid Columns="3" ColumnSpacing="{DynamicResource Space4}">
+            <Border Classes="card card-pad">
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <TextBlock Classes="xs" Text="Prévu ce mois (salaires mensuels)" />
+                <TextBlock Classes="card-title" Text="{Binding TotalPrevuSalaires}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card card-pad">
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <TextBlock Classes="xs" Text="Payé ce mois" />
+                <TextBlock Classes="card-title" Text="{Binding TotalPayeSalaires}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card card-pad">
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <TextBlock Classes="xs" Text="Reste à payer" />
+                <TextBlock Classes="card-title" Text="{Binding TotalResteSalaires}" />
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+
+          <controls:Banner Classes="danger" IsVisible="{Binding ErreurSalaires, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Icon="{DynamicResource IconAlertCircle}" Text="{Binding ErreurSalaires}" />
+
+          <controls:EmptyState IsVisible="{Binding EstVideSalaires}" Icon="{DynamicResource IconWallet}"
+                                Title="Aucun enseignant à payer ce mois-ci"
+                                Text="Les enseignants actifs apparaissent ici ; définissez leur salaire prévu depuis leur fiche." />
+
+          <Border IsVisible="{Binding !EstVideSalaires}"
+                  MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True">
+            <StackPanel>
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid ColumnDefinitions="2*,1.2*,1.2*,1.4*,1.1*,Auto">
+                  <Border Grid.Column="0" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Enseignant" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="1" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Prévu" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Payé ce mois" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="3" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Reste" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="4" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="État" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="5" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <ListBox x:Name="ListeSalaires"
+                       ItemsSource="{Binding LignesSalaires}"
+                       ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
+                       Background="Transparent"
+                       BorderThickness="0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:SalaireLigne">
+                    <Border Classes="data-row"
+                            Height="{DynamicResource RowHeightComfortable}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="2*,1.2*,1.2*,1.4*,1.1*,Auto">
+                        <Border Grid.Column="0" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                        </Border>
+                        <Border Grid.Column="1" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding PrevuAffiche}" />
+                        </Border>
+                        <Border Grid.Column="2" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding PayeAffiche}" />
+                        </Border>
+                        <Border Grid.Column="3" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding ResteAffiche}" />
+                        </Border>
+                        <Border Grid.Column="4" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <controls:Badge HorizontalAlignment="Left" Classes.success="{Binding EstPaye}" Classes.warn="{Binding EstPartiel}" Classes.danger="{Binding EstEnAlerte}" Content="{Binding EtatAffiche}" />
+                        </Border>
+                        <Border Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <Button Classes="ghost sm" Content="Payer"
+                                  Command="{Binding ((vm:FinancesViewModel)DataContext).PayerSalairePourLigneCommand, ElementName=ListeSalaires}"
+                                  IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutPayerSalaire, ElementName=ListeSalaires}"
+                                  CommandParameter="{Binding}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
       </StackPanel>

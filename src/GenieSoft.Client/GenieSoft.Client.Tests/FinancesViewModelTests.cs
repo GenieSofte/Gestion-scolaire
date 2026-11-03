@@ -591,4 +591,104 @@ public class FinancesViewModelTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    // ----- Onglet « Salaires » (spec 2026-11-03) -----
+
+    private sealed class FakeEnseignantSalairesRepository : IEnseignantRepository
+    {
+        public List<EnseignantApiDto> Enseignants { get; } = [];
+        public int NombreLectures { get; private set; }
+        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct)
+        {
+            NombreLectures++;
+            return Task.FromResult<IReadOnlyList<EnseignantApiDto>>(Enseignants.ToList());
+        }
+        public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static readonly Guid IdAmadou = Guid.NewGuid();
+    private static readonly Guid IdZeinabou = Guid.NewGuid();
+
+    private static async Task<(FinancesViewModel Vm, FakeSalairesRepository Salaires, FakeEnseignantSalairesRepository Enseignants)> CreerAvecSalairesAsync(
+        string[] permissions, IEnumerable<DepenseApiDto>? depenses = null)
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", permissions);
+        var salaires = new FakeSalairesRepository();
+        salaires.Remunerations.Add(new RemunerationApiDto(IdAmadou, GenieSoft.Domain.Enums.ModeRemuneration.Mensuel, 150_000m));
+        salaires.Remunerations.Add(new RemunerationApiDto(IdZeinabou, GenieSoft.Domain.Enums.ModeRemuneration.Mensuel, 100_000m));
+        var enseignants = new FakeEnseignantSalairesRepository();
+        enseignants.Enseignants.Add(new EnseignantApiDto(IdAmadou, "Amadou", "Ibrahim", Guid.NewGuid(), true, null, null, null, null, null));
+        enseignants.Enseignants.Add(new EnseignantApiDto(IdZeinabou, "Zeinabou", "Moussa", Guid.NewGuid(), true, null, null, null, null, null));
+        var repositoryDepenses = new FakeDepenseRepository { Depenses = depenses?.ToList() ?? [] };
+        var vm = new FinancesViewModel(
+            new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
+            new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), new FakeEcheancierRepository(),
+            new FakePaiementRepository(), new FakeRecuRepository(), new FakeCategorieDepenseRepository(), repositoryDepenses, salaires, enseignants);
+        for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+        return (vm, salaires, enseignants);
+    }
+
+    private static DepenseApiDto SalairePaye(Guid enseignantId, decimal montant, DateTime mois) =>
+        new(Guid.NewGuid(), GenieSoft.Domain.Entities.CategorieDepense.IdSalairesEnseignants, IdModePaiement, montant, mois.AddDays(3), "x",
+            null, null, null, null, false, null, enseignantId, CalculSalaires.Mois(mois), null);
+
+    [Fact]
+    public async Task Sans_depense_consulter_l_onglet_salaires_est_masque_et_rien_n_est_lu()
+    {
+        try
+        {
+            var (vm, salaires, enseignants) = await CreerAvecSalairesAsync([CodesPermission.PaiementConsulter]);
+
+            Assert.False(vm.VoitSalaires);
+            Assert.Equal(0, salaires.NombreLectures);
+            Assert.Equal(0, enseignants.NombreLectures);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task L_onglet_liste_les_enseignants_du_mois_avec_leurs_totaux()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAvecSalairesAsync([CodesPermission.DepenseConsulter], [SalairePaye(IdAmadou, 100_000m, DateTime.Today)]);
+
+            Assert.True(vm.VoitSalaires);
+            Assert.Equal(["Amadou Ibrahim", "Zeinabou Moussa"], vm.LignesSalaires.Select(l => l.Nom).ToArray());
+            Assert.Equal("Partiel", vm.LignesSalaires[0].EtatAffiche);
+            Assert.Equal("50 000 FCFA", vm.LignesSalaires[0].ResteAffiche);
+            Assert.Equal("250 000 FCFA", vm.TotalPrevuSalaires);
+            Assert.Equal("100 000 FCFA", vm.TotalPayeSalaires);
+            Assert.Equal("150 000 FCFA", vm.TotalResteSalaires);
+            Assert.False(vm.PeutPayerSalaire);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Changer_de_mois_recalcule_les_lignes()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAvecSalairesAsync([CodesPermission.DepenseConsulter], [SalairePaye(IdAmadou, 150_000m, DateTime.Today)]);
+            Assert.Equal("Payé", vm.LignesSalaires[0].EtatAffiche);
+
+            vm.MoisPrecedentSalairesCommand.Execute(null);
+
+            Assert.Equal("Non payé", vm.LignesSalaires[0].EtatAffiche);
+            Assert.Equal("0 FCFA", vm.TotalPayeSalaires);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
 }
