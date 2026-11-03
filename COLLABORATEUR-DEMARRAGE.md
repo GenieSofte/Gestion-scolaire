@@ -80,19 +80,18 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
-**EXCEPTION PONCTUELLE (2026-11-03, demandée par Sidikou) — 🔧 EN COURS — salaires des enseignants :**
+**EXCEPTION PONCTUELLE (2026-11-03, demandée par Sidikou) — ✅ fait (voir journal) — salaires des enseignants :**
 `FinancesView`/`FinancesViewModel` (4e onglet « Salaires »), `EnseignantsFicheView`/`EnseignantsFicheViewModel` (carte
 « Rémunération »), `PresentationFicheEnseignant`, `EnregistrerDepenseViewModel` (la catégorie « Salaires des enseignants » n'y est
 plus proposée), deux nouvelles modales `DefinirRemunerationView` et `PayerSalaireView` (+ ViewModels) et leurs tests. Spec :
-`docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`. Merci de ne pas modifier ces fichiers tant que la mention
-reste « EN COURS ».
+`docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`.
 
 **EXCEPTION PONCTUELLE (2026-11-02, demandée par Sidikou) — ✅ fait (voir journal) — n° de carte d'identité et années d'expérience de l'enseignant :**
 `EnseignantsNouveauView`, `ModifierEnseignantView`, `EnseignantsFicheView`, leurs ViewModels (`EnseignantsNouveauViewModel`,
 `ModifierEnseignantViewModel`, `EnseignantsFicheViewModel`, `PresentationFicheEnseignant`), `ServiceEnseignants*`,
 `ServiceFicheEnseignantLocal`, `ModelesFicheEnseignant` et leurs tests. Deux champs facultatifs ajoutés, rien d'autre ne bouge.
 Le numéro de carte d'identité n'est visible que des comptes qui peuvent créer ou modifier un enseignant. **Ensuite (lot suivant,
-spec d'abord) :** salaires des enseignants dans Finances > Dépenses.
+spec d'abord) :** salaires des enseignants dans Finances > Dépenses — fait le 2026-11-03, exception ci-dessus.
 
 **EXCEPTION PONCTUELLE (2026-10-28, demandée par Sidikou) — boutons masqués sans le droit — ✅ fait (voir journal) :**
 `ElevesListeView`, `TableauDeBordView`, `EnseignantsListeView`, `FinancesView`, `PresencesView`, `ClassesFicheView` et leurs
@@ -764,6 +763,7 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-11-03** — **salaires des enseignants** (dans ta zone, voir section 3), commits `7ca7373` à `affbc13` : salaire prévu par enseignant (mensuel ou horaire, nouvelle table synchronisée `remunerationenseignant`, dont l'identifiant est celui de l'enseignant) ; un salaire payé est une dépense de la catégorie système « Salaires des enseignants » (identifiant fixe, posée par la migration), avec l'enseignant, le mois et les heures. Fiche enseignant : carte « Rémunération » ; Finances : 4e onglet « Salaires » (mois, prévu, payé, reste, état, « Payer ») et modale « Payer le salaire » ; la catégorie n'est plus proposée dans « Enregistrer une dépense » et son nom ne peut pas être repris par une catégorie personnalisée. Droits : `depense.consulter` pour voir, `depense.creer` pour définir et payer, aucun nouveau code. Migrations serveur et poste `SalairesEnseignants` (**37 migrations locales attendues**). `FinancesViewModel` et `EnseignantsFicheViewModel` prennent deux paramètres facultatifs de plus en fin de constructeur.
 - **2026-11-02** — **n° de carte d'identité et années d'expérience de l'enseignant** (dans ta zone, voir section 3) : formulaire « Nouvel enseignant », modale « Modifier », fiche. Migrations serveur et poste `InformationsEnseignant` (36 migrations locales attendues ; si tu en ajoutes une, rebase d'abord). Les écrans bâtissent leur `EnseignantLigne` par `EnseignantLigne.De(...)` : un champ oublié serait effacé par la modale. Au push, sans « enseignant.modifier », seul le statut actif d'un enseignant est appliqué.
 
 - **2026-10-31** — **fusion de tes corrections Z5, Z9, Z11-Z16, W13-W15 (`9075db3`) et libellés du journal d'audit** : conflit réglé sur `ImpressionBulletinsTests` (assertion gardée sur le vrai dossier du profil local). `LibellesAudit` reçoit les 3 actions de connexion ajoutées par Z5, signalées par `PresentationSecuriteTests`. À chaque nouvelle action, pense à ce catalogue.

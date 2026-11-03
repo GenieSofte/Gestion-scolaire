@@ -596,11 +596,19 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Salaires des enseignants — ✅ (2026-11-03)
+
+- Spec `docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`, plan `docs/superpowers/plans/2026-11-03-salaires-enseignants.md`, commits `7ca7373` à `affbc13`.
+- Salaire prévu par enseignant, mensuel ou horaire (table `remunerationenseignant`, une ligne par enseignant). Paiement = dépense de la catégorie système « Salaires des enseignants », avec l'enseignant, le mois payé et les heures.
+- Écrans : carte « Rémunération » de la fiche enseignant, onglet « Salaires » de Finances, modale « Payer le salaire » (montant proposé, confirmation si le mois est déjà payé).
+- Droits : voir avec `depense.consulter`, définir et payer avec `depense.creer` ; le salaire prévu ne descend pas sur les autres postes ; le serveur rejoue les règles au push (montant, mode, cohérence catégorie / enseignant / mois, heures de 0 à 400).
+- Limites : pas de « reste » pour un salaire horaire ; deux postes hors ligne peuvent payer deux fois le même mois (affiché « Trop payé », corrigé en annulant une dépense) ; préexistant, un compte `depense.annuler` peut pousser la modification d'autres champs d'une dépense.
+
 ## Enseignant : n° de carte d'identité et années d'expérience — ✅ (2026-11-02)
 
 - Deux champs facultatifs à la création et à la modification, affichés sur la fiche. Le numéro (50 caractères au plus) ne descend que vers les comptes qui créent ou modifient un enseignant ; l'expérience va de 0 à 60 ans.
 - Au push : un compte qui n'a que « enseignant.desactiver » ne change plus que le statut actif (avant, il pouvait réécrire tout le profil) ; les deux valeurs sont revérifiées.
-- Reste : salaires des enseignants dans Finances > Dépenses (spec à écrire).
+- Suite : salaires des enseignants, ci-dessous.
 
 ## Fusion de la deuxième série de corrections d'audit — ✅ (2026-10-31)
 
