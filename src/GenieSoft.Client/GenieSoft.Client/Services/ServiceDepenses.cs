@@ -11,7 +11,8 @@ namespace GenieSoft.Client.Services;
 public sealed record DepenseApiDto(
     Guid Id, Guid CategorieDepenseId, Guid ModePaiementId, decimal Montant, DateTime DateDepense,
     string Fournisseur, string? ReferenceFacture, string? CheminJustificatif, string? Description,
-    Guid? EnregistrePar, bool Annulee, string? MotifAnnulation);
+    Guid? EnregistrePar, bool Annulee, string? MotifAnnulation,
+    Guid? EnseignantId = null, DateTime? MoisPaye = null, decimal? NombreHeures = null);
 
 /// <summary>Corps de la requête POST /api/depenses.</summary>
 public sealed record CreerDepenseApiRequest(
