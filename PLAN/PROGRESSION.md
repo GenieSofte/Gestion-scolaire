@@ -596,6 +596,12 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - Vérifié ici : la publication win-x64 (moteur SQLCipher présent, aucune donnée de développement embarquée). Pas vérifié : la compilation Inno Setup et le script PowerShell (Windows uniquement).
 - Reste : mises à jour automatiques (aujourd'hui, réinstaller la nouvelle version par-dessus).
 
+## Données de démonstration pour une école paramétrée — ✅ (2026-11-03)
+
+- `scripts/seed-demo-epp-aigle.sh` (modules dans `scripts/seed-demo/epp-aigle.sh`), pensé pour la démo d'EPP AIGLE : lit l'année, les périodes, les niveaux, les filières, les statuts, les types d'évaluation, les frais et les tarifs de l'école sans rien modifier, puis crée une classe par niveau (si l'année n'en a pas), les matières et coefficients manquants, des formateurs `FORM-xx`, ~50 élèves `EPPA26-xxx` avec tuteurs et inscriptions, deux devoirs verrouillés par matière et les bulletins de la période en cours, les échéanciers (réductions de 25 % et 10 % avec motif), des paiements soldés et partiels et des impayés, une session par examen associé à un niveau.
+- Vérifié sur l'Api locale avec une école paramétrée comme EPP AIGLE : 622 créations, 0 échec ; relancé sur la même école : 0 création, 0 doublon.
+- Limites : le salaire prévu des formateurs n'a pas de route Api (il passe par la synchronisation), à saisir sur le poste ; aucune session d'examen si aucun niveau n'est associé à un examen.
+
 ## Salaires des enseignants — ✅ (2026-11-03)
 
 - Spec `docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`, plan `docs/superpowers/plans/2026-11-03-salaires-enseignants.md`, commits `7ca7373` à `affbc13`.
