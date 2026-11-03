@@ -80,6 +80,13 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-11-03, demandée par Sidikou) — 🔧 EN COURS — salaires des enseignants :**
+`FinancesView`/`FinancesViewModel` (4e onglet « Salaires »), `EnseignantsFicheView`/`EnseignantsFicheViewModel` (carte
+« Rémunération »), `PresentationFicheEnseignant`, `EnregistrerDepenseViewModel` (la catégorie « Salaires des enseignants » n'y est
+plus proposée), deux nouvelles modales `DefinirRemunerationView` et `PayerSalaireView` (+ ViewModels) et leurs tests. Spec :
+`docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`. Merci de ne pas modifier ces fichiers tant que la mention
+reste « EN COURS ».
+
 **EXCEPTION PONCTUELLE (2026-11-02, demandée par Sidikou) — ✅ fait (voir journal) — n° de carte d'identité et années d'expérience de l'enseignant :**
 `EnseignantsNouveauView`, `ModifierEnseignantView`, `EnseignantsFicheView`, leurs ViewModels (`EnseignantsNouveauViewModel`,
 `ModifierEnseignantViewModel`, `EnseignantsFicheViewModel`, `PresentationFicheEnseignant`), `ServiceEnseignants*`,
