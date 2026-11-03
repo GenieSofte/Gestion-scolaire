@@ -973,6 +973,17 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId");
 
                     b.ToTable("categorie_depense", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0006-000000000001"),
+                            DateCreation = new DateTime(2026, 11, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Salaires des enseignants",
+                            Systeme = true
+                        });
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.ChangementServeur", b =>
@@ -1483,6 +1494,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enregistre_par");
 
+                    b.Property<Guid?>("EnseignantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_id");
+
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1510,6 +1525,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("mode_paiement_id");
 
+                    b.Property<DateTime?>("MoisPaye")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mois_paye");
+
                     b.Property<decimal>("Montant")
                         .HasColumnType("decimal(12,2)")
                         .HasColumnName("montant");
@@ -1518,6 +1537,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)")
                         .HasColumnName("motif_annulation");
+
+                    b.Property<decimal?>("NombreHeures")
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("nombre_heures");
 
                     b.Property<string>("ReferenceFacture")
                         .HasMaxLength(50)
@@ -1538,9 +1561,13 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EnregistrePar");
 
+                    b.HasIndex("EnseignantId");
+
                     b.HasIndex("ModePaiementId");
 
                     b.HasIndex("EtablissementId", "DateDepense");
+
+                    b.HasIndex("EtablissementId", "EnseignantId", "MoisPaye");
 
                     b.ToTable("depense", (string)null);
                 });
@@ -6411,6 +6438,67 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.ToTable("recu", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.RemunerationEnseignant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("remuneration_enseignant_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EnseignantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
+
+                    b.Property<decimal>("Montant")
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("montant");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnseignantId")
+                        .IsUnique();
+
+                    b.HasIndex("EtablissementId");
+
+                    b.ToTable("remuneration_enseignant", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11271,6 +11359,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EnregistrePar")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("GenieSoft.Domain.Entities.Enseignant", null)
+                        .WithMany()
+                        .HasForeignKey("EnseignantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
                         .WithMany()
                         .HasForeignKey("EtablissementId")
@@ -11974,6 +12067,21 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("EmisPar")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.RemunerationEnseignant", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Enseignant", null)
+                        .WithMany()
+                        .HasForeignKey("EnseignantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
                         .WithMany()

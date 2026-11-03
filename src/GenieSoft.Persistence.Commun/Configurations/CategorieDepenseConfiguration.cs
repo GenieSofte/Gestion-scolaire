@@ -19,5 +19,20 @@ public sealed class CategorieDepenseConfiguration : IEntityTypeConfiguration<Cat
         builder.ConfigurerColonnesSynchronisation();
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(c => c.EtablissementId).OnDelete(DeleteBehavior.Restrict);
+
+        // Salaires des enseignants (spec 2026-11-03) : seule catégorie fournie d'office, posée par migration sur le serveur et sur le poste.
+        builder.HasData(new
+        {
+            Id = CategorieDepense.IdSalairesEnseignants,
+            Nom = CategorieDepense.NomSalairesEnseignants,
+            Systeme = true,
+            EtablissementId = (Guid?)null,
+            DateCreation = new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc),
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}",
+        });
     }
 }

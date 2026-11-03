@@ -98,6 +98,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     public DbSet<Paiement> Paiements => Set<Paiement>();
     public DbSet<CategorieDepense> CategoriesDepense => Set<CategorieDepense>();
     public DbSet<Depense> Depenses => Set<Depense>();
+    public DbSet<RemunerationEnseignant> RemunerationsEnseignants => Set<RemunerationEnseignant>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
     public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
     public DbSet<Bulletin> Bulletins => Set<Bulletin>();
@@ -641,6 +642,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         modelBuilder.ApplyConfiguration(new PaiementConfiguration());
         modelBuilder.ApplyConfiguration(new CategorieDepenseConfiguration());
         modelBuilder.ApplyConfiguration(new DepenseConfiguration());
+        modelBuilder.ApplyConfiguration(new RemunerationEnseignantConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseFinanciereEleveConfiguration());
         modelBuilder.ApplyConfiguration(new GabaritBulletinConfiguration());
         modelBuilder.ApplyConfiguration(new BulletinConfiguration());

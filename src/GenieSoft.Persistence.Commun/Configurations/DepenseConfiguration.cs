@@ -23,15 +23,20 @@ public sealed class DepenseConfiguration : IEntityTypeConfiguration<Depense>
         builder.Property(d => d.EnregistrePar).HasColumnName("enregistre_par");
         builder.Property(d => d.Annulee).HasColumnName("annulee").IsRequired();
         builder.Property(d => d.MotifAnnulation).HasColumnName("motif_annulation").HasMaxLength(250);
+        builder.Property(d => d.EnseignantId).HasColumnName("enseignant_id");
+        builder.Property(d => d.MoisPaye).HasColumnName("mois_paye");
+        builder.Property(d => d.NombreHeures).HasColumnName("nombre_heures").HasColumnType("decimal(6,2)");
         builder.Property(d => d.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(d => d.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(d => new { d.EtablissementId, d.DateDepense });
+        builder.HasIndex(d => new { d.EtablissementId, d.EnseignantId, d.MoisPaye });
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(d => d.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CategorieDepense>().WithMany().HasForeignKey(d => d.CategorieDepenseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ModePaiement>().WithMany().HasForeignKey(d => d.ModePaiementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Utilisateur>().WithMany().HasForeignKey(d => d.EnregistrePar).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Enseignant>().WithMany().HasForeignKey(d => d.EnseignantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
