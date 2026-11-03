@@ -130,6 +130,13 @@ public sealed partial class EnregistrerDepenseViewModel : ModalViewModelBase<boo
         }
 
         var nom = NouvelleCategorieNom.Trim();
+        // La catégorie système est retirée de la liste : sans ce contrôle, on pouvait en créer une homonyme, sans enseignant ni mois.
+        if (NormaliserPourComparaison(nom) == NormaliserPourComparaison(GenieSoft.Domain.Entities.CategorieDepense.NomSalairesEnseignants))
+        {
+            ErreurCategorie = $"« {GenieSoft.Domain.Entities.CategorieDepense.NomSalairesEnseignants} » est réservé aux salaires, payés depuis l'onglet Salaires. Choisissez un autre nom.";
+            return;
+        }
+
         if (CategoriesDisponibles.Any(c => NormaliserPourComparaison(c.Nom) == NormaliserPourComparaison(nom)))
         {
             ErreurCategorie = $"Une catégorie nommée « {nom} » existe déjà — sélectionnez-la dans la liste.";

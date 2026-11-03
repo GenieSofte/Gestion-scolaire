@@ -151,4 +151,18 @@ public class EnregistrerDepenseViewModelTests
         Assert.DoesNotContain(vm.CategoriesDisponibles, c => c.Id == GenieSoft.Domain.Entities.CategorieDepense.IdSalairesEnseignants);
         Assert.Equal(CategorieEau.Id, vm.CategorieSelectionnee?.Id);
     }
+
+    [Theory]
+    [InlineData("Salaires des enseignants")]
+    [InlineData("  salaires   DES enseignants ")]
+    public async Task Une_categorie_ne_peut_pas_reprendre_le_nom_de_la_categorie_des_salaires(string nom)
+    {
+        var vm = CreerViewModel(new FakeDepenseRepository(), out _);
+        vm.NouvelleCategorieNom = nom;
+
+        await vm.AjouterCategorieCommand.ExecuteAsync(null);
+
+        Assert.Equal("« Salaires des enseignants » est réservé aux salaires, payés depuis l'onglet Salaires. Choisissez un autre nom.", vm.ErreurCategorie);
+        Assert.DoesNotContain(vm.CategoriesDisponibles, c => c.Nom.Trim().ToUpperInvariant().Contains("SALAIRES"));
+    }
 }
