@@ -403,7 +403,6 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | Y8 | Partiel : l'auteur d'une ligne du journal, d'un paiement ou d'un reçu doit être un compte de l'école ; périmètre enseignant déjà étendu (appréciations, historique, journal des notes). Reste : imposer le compte connecté (dépend de Y11), borner les textes | `PousserChangementsHandler.VerifierAuteurDansLEcoleAsync` |
 | Y9 | Corrigé : 5000 changements au plus par envoi, poste qui envoie par lots de 500, limite de 600 requêtes par minute et par compte sur `api/sync` (corps borné à 30 Mo par Kestrel) | `SyncController`, `Program.cs`, `MoteurSynchronisation` |
 | Y10 | Partiel : `Id`, `DateCreation`, `DateModification`, `SupprimeLe`, `SupprimeParId` jamais lus d'un poste ; date et auteur de l'archivage posés par le serveur. Reste : droit « archiver » distinct pour `EstSupprime` (le protocole ne distingue pas encore l'archivage) | `PousserChangementsHandler` |
-| Y11 | Différé : lier chaque changement en attente à son auteur demande une colonne et une migration de la base du poste | — |
 | Y12 | Différé : un délai de lecture retarderait tous les postes ; la bonne correction lit la visibilité des transactions Postgres | — |
 | Y13 | Partiel : changement sans identifiant refusé, erreurs internes masquées au poste. Reste : pull fermé quand `Permissions` est nul (sert aux tests internes), quarantaine | `PousserChangementsHandler` |
 | A1 | Corrigé : liste `deny` (suppressions, push forcé, `reset --hard`, `.env`, `appsettings.Production.json`, `PLAN/carte-scolaire`) | `.claude/settings.json` |
@@ -427,7 +426,7 @@ Revue du code en lecture seule (agent de sécurité), sous Linux : tout ce qui t
 | W15 | Partiel : journal des plantages gardé 7 jours au lieu de 30 | `JournalErreursFatales` |
 | W16 | Non retenu : refuser par défaut sans session bloquerait l'amorçage et les tests ; le serveur revérifie chaque écriture | — |
 | Z8 | Différé (chantier) : déconnexion serveur, jeton court + refresh lié à l'appareil. La révocation par tampon (changement de mot de passe, rôle, suspension) couvre déjà une partie du besoin | — |
-| Z9 | Corrigé : « Rester connecté » décoché par défaut, session gardée 12 h au lieu de 30 jours. Reste : verrouillage d'inactivité | `ConnexionViewModel`, `ServiceSessionPersistante` |
+| Z9 | Corrigé : « Rester connecté » décoché par défaut, session gardée 12 h au lieu de 30 jours, verrouillage de la session après 15 minutes d'inactivité (`31f5272`) | `ConnexionViewModel`, `ServiceSessionPersistante` |
 | Z10 | Décidé (2026-10-31) : la tolérance hors ligne reste à 14 jours, pour les écoles mal connectées. Hachés des autres comptes : voir Y6 | — |
 | Z11 | Partiel : règle `ReglesMotDePasse` au changement de mot de passe côté serveur, identifiant ≤ 100 et mot de passe ≤ 1024 caractères à la connexion ; changement imposé toujours non appliqué côté serveur (le poste appelle licence et synchro avant l'écran de changement : un refus le déconnecterait) | `ChangerMonMotDePasseValidator` |
 
