@@ -109,7 +109,9 @@ public sealed partial class EnregistrerDepenseViewModel : ModalViewModelBase<boo
         _serviceCategoriesDepense = serviceCategoriesDepense;
         _serviceDepenses = serviceDepenses;
 
-        CategoriesDisponibles = new ObservableCollection<CategorieDepenseApiDto>(categoriesDepense.Where(c => !c.EstArchive));
+        // Un salaire ne passe que par « Payer » (onglet Salaires), qui garantit l'enseignant et le mois (spec 2026-11-03).
+        CategoriesDisponibles = new ObservableCollection<CategorieDepenseApiDto>(
+            categoriesDepense.Where(c => !c.EstArchive && c.Id != GenieSoft.Domain.Entities.CategorieDepense.IdSalairesEnseignants));
         CategorieSelectionnee = CategoriesDisponibles.FirstOrDefault();
 
         ModesDisponibles = new ObservableCollection<ModePaiementApiDto>(modesPaiement.Where(m => !m.EstArchive));

@@ -138,4 +138,17 @@ public class EnregistrerDepenseViewModelTests
 
         Assert.False(vm.ArchiverCategorieCommand.CanExecute(null));
     }
+
+    /// <summary>Spec 2026-11-03 : un salaire ne passe que par « Payer » (onglet Salaires), qui garantit l'enseignant et le mois.</summary>
+    [Fact]
+    public void La_categorie_des_salaires_n_est_pas_proposee()
+    {
+        var salaires = new CategorieDepenseApiDto(
+            GenieSoft.Domain.Entities.CategorieDepense.IdSalairesEnseignants, GenieSoft.Domain.Entities.CategorieDepense.NomSalairesEnseignants, Systeme: true, EtablissementId: null);
+
+        var vm = new EnregistrerDepenseViewModel([salaires, CategorieEau], [ModeEspeces], new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+
+        Assert.DoesNotContain(vm.CategoriesDisponibles, c => c.Id == GenieSoft.Domain.Entities.CategorieDepense.IdSalairesEnseignants);
+        Assert.Equal(CategorieEau.Id, vm.CategorieSelectionnee?.Id);
+    }
 }
