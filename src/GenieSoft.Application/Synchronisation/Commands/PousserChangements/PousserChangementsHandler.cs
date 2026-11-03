@@ -532,6 +532,12 @@ public sealed class PousserChangementsHandler
                 throw new DomainException("Le montant du paiement doit être supérieur à zéro.");
             case Recu { Montant: <= 0 }:
                 throw new DomainException("Le montant du reçu doit être supérieur à zéro.");
+            case RemunerationEnseignant remuneration:
+                RemunerationEnseignant.Verifier(remuneration.Id, remuneration.EnseignantId, remuneration.Mode, remuneration.Montant);
+                break;
+            case Depense depense:
+                Depense.VerifierSalaire(depense.CategorieDepenseId, depense.EnseignantId, depense.MoisPaye, depense.NombreHeures);
+                break;
         }
 
         foreach (var propriete in entite.GetType().GetProperties())

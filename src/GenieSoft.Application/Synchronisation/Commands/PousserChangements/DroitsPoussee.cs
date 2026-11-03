@@ -48,6 +48,8 @@ public static class DroitsPoussee
         ["stage"] = ["stage.creer"],
         ["echeancier"] = ["echeancier.creer"],
         ["depense"] = ["depense.creer"],
+        // Salaire prévu (spec 2026-11-03) : ServiceSalairesLocal.DefinirRemunerationAsync, sous le droit de créer une dépense.
+        ["remunerationenseignant"] = ["depense.creer"],
         ["categoriedepense"] = ["categorie_depense.creer"],
         ["modepaiement"] = ["mode_paiement.creer"],
         ["creneauedt"] = ["creneau_edt.creer"],
@@ -121,6 +123,7 @@ public static class DroitsPoussee
         ["stage"] = ["stage.modifier", "stage.archiver"],
         ["echeancier"] = ["echeancier.modifier"],
         ["depense"] = ["depense.annuler"],
+        ["remunerationenseignant"] = ["depense.creer"],
         ["categoriedepense"] = ["categorie_depense.archiver"],
         ["modepaiement"] = ["mode_paiement.archiver"],
         ["creneauedt"] = ["creneau_edt.modifier", "creneau_edt.archiver"],

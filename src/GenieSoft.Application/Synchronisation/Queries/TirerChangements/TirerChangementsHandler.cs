@@ -54,6 +54,8 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
         ["synthesefinanciereeleve"] = ["synthese_financiere.consulter", "paiement.consulter"],
         ["depense"] = ["depense.consulter"],
         ["categoriedepense"] = ["categorie_depense.consulter", "depense.consulter"],
+        // Salaire prévu des enseignants (spec 2026-11-03) : réservé à qui voit les dépenses, comme les paiements de salaire.
+        ["remunerationenseignant"] = ["depense.consulter"],
         ["tuteur"] = ["tuteur.consulter"],
         ["elevetuteur"] = ["eleve_tuteur.consulter", "tuteur.consulter"],
         ["documenteleve"] = ["document_eleve.consulter"],

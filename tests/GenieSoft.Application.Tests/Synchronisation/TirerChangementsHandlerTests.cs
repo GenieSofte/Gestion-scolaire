@@ -165,6 +165,30 @@ public class TirerChangementsHandlerTests
     }
 
     [Fact]
+    public async Task Le_salaire_prevu_ne_descend_que_vers_qui_consulte_les_depenses()
+    {
+        // Salaires des enseignants (spec 2026-11-03) : ni l'enseignant ni le secrétariat ne reçoivent les salaires prévus.
+        var etablissementId = Guid.NewGuid();
+        var lot = new List<ChangementServeur>
+        {
+            new(etablissementId, "remunerationenseignant", Guid.NewGuid(), "Creation", Guid.NewGuid(), DateTime.UtcNow),
+        };
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        changementsServeur.Setup(r => r.ObtenirDepuisAsync(etablissementId, 0, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(lot);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, Guid _, CancellationToken _) => CreerEleveFactice(etablissementId));
+        var handler = new TirerChangementsHandler(changementsServeur.Object, registre.Object);
+
+        var secretariat = await handler.Handle(
+            new TirerChangementsQuery(etablissementId, 0, ["enseignant.consulter", "enseignant.modifier", "paiement.consulter"], Guid.NewGuid()), CancellationToken.None);
+        var comptable = await handler.Handle(new TirerChangementsQuery(etablissementId, 0, ["depense.consulter"], Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Empty(secretariat.Changements);
+        Assert.Single(comptable.Changements);
+    }
+
+    [Fact]
     public async Task Le_numero_de_carte_d_identite_ne_descend_que_vers_qui_peut_creer_ou_modifier_un_enseignant()
     {
         var etablissementId = Guid.NewGuid();
