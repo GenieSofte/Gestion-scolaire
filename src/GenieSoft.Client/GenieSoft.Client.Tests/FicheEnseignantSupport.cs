@@ -186,7 +186,8 @@ internal static class FicheEnseignantFabrique
 
     /// <summary>Construit une fiche prête : session ouverte, enseignant transmis, lecture initiale terminée.</summary>
     public static async Task<(EnseignantsFicheViewModel Vm, FauxServiceFicheEnseignant Service, FauxEnseignantRepositoryFiche Enseignants, FauxDocumentEnseignantRepositoryFiche Documents, IdentiteEnseignant Identite)> CreerAsync(
-        Action<FauxServiceFicheEnseignant>? preparer = null, bool actif = true, string[]? permissions = null, StatutEnseignantApiDto[]? statuts = null, Action<FauxDocumentEnseignantRepositoryFiche>? preparerDocuments = null)
+        Action<FauxServiceFicheEnseignant>? preparer = null, bool actif = true, string[]? permissions = null, StatutEnseignantApiDto[]? statuts = null, Action<FauxDocumentEnseignantRepositoryFiche>? preparerDocuments = null,
+        ISalairesRepository? salaires = null)
     {
         SessionUtilisateur.Fermer();
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", permissions ?? []);
@@ -198,7 +199,7 @@ internal static class FicheEnseignantFabrique
         preparerDocuments?.Invoke(documents);
         ContexteFicheEnseignant.Prochain = Ligne(identite);
         var vm = new EnseignantsFicheViewModel(
-            service, enseignants, new FauxStatutEnseignantRepositoryFiche(statuts ?? [new StatutEnseignantApiDto(identite.StatutEnseignantId, "PERMANENT", "Permanent", true)]), new FausseMatiereRepositoryFiche(), documents, () => Maintenant);
+            service, enseignants, new FauxStatutEnseignantRepositoryFiche(statuts ?? [new StatutEnseignantApiDto(identite.StatutEnseignantId, "PERMANENT", "Permanent", true)]), new FausseMatiereRepositoryFiche(), documents, () => Maintenant, salaires);
         await vm.ChargementInitial;
         return (vm, service, enseignants, documents, identite);
     }

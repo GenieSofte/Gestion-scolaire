@@ -43,6 +43,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     private readonly IDocumentEnseignantRepository _documents;
     private readonly ChangementStatutEnseignant _changementStatut;
     private readonly Func<DateTime> _maintenant;
+    private readonly ISalairesRepository? _salaires;
 
     private EnseignantLigne? _enseignant;
     private IdentiteEnseignant? _identite;
@@ -161,6 +162,49 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
 
     /// <summary>Même règle que le serveur : seuls les comptes qui créent ou modifient un enseignant reçoivent son numéro de carte d'identité.</summary>
     public bool VoitNumeroCarteIdentite { get; } = GardeDroits.AutoriseUnDe(CodesPermission.EnseignantCreer, CodesPermission.EnseignantModifier);
+
+    // ---------- Rémunération (spec 2026-11-03) : salaire prévu, réservé à qui consulte les dépenses ----------
+
+    public bool VoitRemuneration { get; }
+
+    public bool PeutDefinirRemuneration { get; }
+
+    private RemunerationApiDto? _remuneration;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LibelleBoutonRemuneration))]
+    public partial string RemunerationAffichee { get; set; } = PresentationFicheEnseignant.Remuneration(null);
+
+    public string LibelleBoutonRemuneration => _remuneration is null ? "Définir" : "Modifier";
+
+    [ObservableProperty]
+    public partial string? ErreurRemuneration { get; set; }
+
+    private async Task ChargerRemunerationAsync()
+    {
+        if (!VoitRemuneration || _salaires is null || _enseignant is null) return;
+        try
+        {
+            _remuneration = await _salaires.ObtenirRemunerationAsync(IdEnseignant, CancellationToken.None);
+            ErreurRemuneration = null;
+        }
+        catch (Exception)
+        {
+            _remuneration = null;
+            ErreurRemuneration = "Le salaire prévu n'a pas pu être chargé.";
+        }
+
+        RemunerationAffichee = PresentationFicheEnseignant.Remuneration(_remuneration);
+        OnPropertyChanged(nameof(LibelleBoutonRemuneration));
+    }
+
+    [RelayCommand]
+    private async Task DefinirRemunerationAsync()
+    {
+        if (!PeutDefinirRemuneration || _salaires is null || _enseignant is null) return;
+        var vm = new Modals.DefinirRemunerationViewModel(IdEnseignant, NomAffiche, _remuneration, _salaires);
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true) await ChargerRemunerationAsync();
+    }
     // Sections selon les droits (RAPPORT.md §148) : le Comptable ne voit que l'identité, les matières, l'historique et le statut.
     public bool VoitEmploiDuTemps { get; } = GardeDroits.Autorise(CodesPermission.CreneauEdtConsulter);
     public bool VoitClasses { get; } = GardeDroits.Autorise(CodesPermission.AffectationEnseignantConsulter);
@@ -186,13 +230,15 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEnseignantRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEnseignantRepository>(),
+               salaires: ConteneurApplication.Fournisseur.GetRequiredService<ISalairesRepository>())
     {
     }
 
     public EnseignantsFicheViewModel(
         IServiceFicheEnseignant fiche, IEnseignantRepository enseignants, IStatutEnseignantRepository statuts,
-        IMatiereRepository matieres, IDocumentEnseignantRepository documents, Func<DateTime>? maintenant = null)
+        IMatiereRepository matieres, IDocumentEnseignantRepository documents, Func<DateTime>? maintenant = null,
+        ISalairesRepository? salaires = null)
     {
         _fiche = fiche;
         _enseignants = enseignants;
@@ -200,6 +246,9 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         _matieres = matieres;
         _documents = documents;
         _maintenant = maintenant ?? (() => DateTime.Now);
+        _salaires = salaires;
+        VoitRemuneration = salaires is not null && GardeDroits.Autorise(CodesPermission.DepenseConsulter);
+        PeutDefinirRemuneration = VoitRemuneration && GardeDroits.Autorise(CodesPermission.DepenseCreer);
         _changementStatut = new ChangementStatutEnseignant(enseignants, fiche, () => _maintenant().Date);
 
         _enseignant = ContexteFicheEnseignant.Prochain;
@@ -324,7 +373,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
             }
 
             // Sections locales : chacune attrape ses propres erreurs, aucune n'empêche les autres.
-            await Task.WhenAll(Matieres.ChargerAsync(), Classes.ChargerAsync(), Planning.ChargerAsync());
+            await Task.WhenAll(Matieres.ChargerAsync(), Classes.ChargerAsync(), Planning.ChargerAsync(), ChargerRemunerationAsync());
             await Alertes.ChargerAsync();
         }
         finally

@@ -370,6 +370,20 @@
                     </StackPanel>
                   </Border>
 
+                  <!-- Rémunération (spec 2026-11-03) : salaire prévu, réservé à qui consulte les dépenses (les autres postes ne le reçoivent pas). -->
+                  <Border Classes="card card-pad" IsVisible="{Binding VoitRemuneration}">
+                    <StackPanel Spacing="{DynamicResource Space3}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Classes="card-title" Text="Rémunération" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost sm" Content="{Binding LibelleBoutonRemuneration}"
+                                Command="{Binding DefinirRemunerationCommand}" IsVisible="{Binding PeutDefinirRemuneration}" />
+                      </Grid>
+                      <TextBlock Classes="body" Text="{Binding RemunerationAffichee}" TextWrapping="Wrap" />
+                      <TextBlock Classes="small" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" Text="{Binding ErreurRemuneration}"
+                                 IsVisible="{Binding ErreurRemuneration, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </Border>
+
                   <!-- Alertes : calculées, chacune avec son lien vers l'onglet où la traiter. -->
                   <Border Classes="card card-pad">
                     <StackPanel Spacing="{DynamicResource Space4}">

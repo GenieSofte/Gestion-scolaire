@@ -117,6 +117,14 @@ public static class PresentationFicheEnseignant
         _ => $"{annees} ans",
     };
 
+    /// <summary>« 150 000 FCFA par mois », « 2 000 FCFA de l'heure », ou « Aucun salaire prévu » (spec 2026-11-03).</summary>
+    public static string Remuneration(Services.RemunerationApiDto? remuneration) => remuneration switch
+    {
+        null => "Aucun salaire prévu",
+        { Mode: GenieSoft.Domain.Enums.ModeRemuneration.Horaire } r => $"{Eleves.PresentationFicheEleve.FormaterFcfa(r.Montant)} FCFA de l'heure",
+        { } r => $"{Eleves.PresentationFicheEleve.FormaterFcfa(r.Montant)} FCFA par mois",
+    };
+
     public static string EffectifTexte(int n) => n switch
     {
         <= 0 => "Aucun élève",

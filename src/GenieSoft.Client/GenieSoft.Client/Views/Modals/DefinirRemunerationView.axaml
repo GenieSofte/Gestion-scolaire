@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.DefinirRemunerationView"
+             x:DataType="vm:DefinirRemunerationViewModel">
+  <!-- Modale "Salaire prévu" (spec 2026-11-03) — même gabarit qu'AnnulerDepenseView (ModalW). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+        <StackPanel.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </StackPanel.Margin>
+        <RadioButton GroupName="ModeRemuneration" Content="Salaire mensuel" IsChecked="{Binding !EstHoraire}" />
+        <RadioButton GroupName="ModeRemuneration" Content="Payé à l'heure" IsChecked="{Binding EstHoraire}" />
+      </StackPanel>
+
+      <controls:Field Label="{Binding LibelleMontant}" Error="{Binding ErreurMontant}" IsRequired="True">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="N0"
+                       ShowButtonSpinner="False" PlaceholderText="ex. 150 000" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

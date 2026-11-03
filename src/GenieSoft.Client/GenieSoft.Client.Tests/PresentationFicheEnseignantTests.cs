@@ -13,6 +13,16 @@ public class PresentationFicheEnseignantTests
     // ----- Formats -----
 
     [Theory]
+    [InlineData(GenieSoft.Domain.Enums.ModeRemuneration.Mensuel, 150000, "150 000 FCFA par mois")]
+    [InlineData(GenieSoft.Domain.Enums.ModeRemuneration.Horaire, 2000, "2 000 FCFA de l'heure")]
+    public void La_remuneration_s_affiche_selon_le_mode(GenieSoft.Domain.Enums.ModeRemuneration mode, int montant, string attendu) =>
+        Assert.Equal(attendu, PresentationFicheEnseignant.Remuneration(new RemunerationApiDto(Guid.NewGuid(), mode, montant)));
+
+    [Fact]
+    public void Sans_salaire_prevu_la_fiche_le_dit() =>
+        Assert.Equal("Aucun salaire prévu", PresentationFicheEnseignant.Remuneration(null));
+
+    [Theory]
     [InlineData(null, "Non renseigné")]
     [InlineData("", "Non renseigné")]
     [InlineData("   ", "Non renseigné")]
