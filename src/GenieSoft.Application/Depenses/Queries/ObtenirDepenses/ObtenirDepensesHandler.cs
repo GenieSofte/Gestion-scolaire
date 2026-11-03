@@ -14,6 +14,6 @@ public sealed class ObtenirDepensesHandler : IRequestHandler<ObtenirDepensesQuer
         var depenses = await _depenses.ObtenirTousAsync(request.EtablissementId, ct);
         return depenses.Select(d => new DepenseDto(
             d.Id, d.CategorieDepenseId, d.ModePaiementId, d.Montant, d.DateDepense, d.Fournisseur, d.ReferenceFacture,
-            d.CheminJustificatif, d.Description, d.EnregistrePar, d.Annulee, d.MotifAnnulation)).ToList();
+            d.CheminJustificatif, d.Description, d.EnregistrePar, d.Annulee, d.MotifAnnulation, d.EnseignantId, d.MoisPaye, d.NombreHeures)).ToList();
     }
 }

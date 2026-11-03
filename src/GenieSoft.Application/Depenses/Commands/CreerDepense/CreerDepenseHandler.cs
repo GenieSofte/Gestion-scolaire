@@ -14,16 +14,18 @@ public sealed class CreerDepenseHandler : IRequestHandler<CreerDepenseCommand, G
     private readonly IModePaiementRepository _modesPaiement;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IEnseignantRepository _enseignants;
 
     public CreerDepenseHandler(
         IDepenseRepository depenses, ICategorieDepenseRepository categories, IModePaiementRepository modesPaiement,
-        IJournalAuditRepository journalAudit, IUnitOfWork uow)
+        IJournalAuditRepository journalAudit, IUnitOfWork uow, IEnseignantRepository enseignants)
     {
         _depenses = depenses;
         _categories = categories;
         _modesPaiement = modesPaiement;
         _journalAudit = journalAudit;
         _uow = uow;
+        _enseignants = enseignants;
     }
 
     public async Task<Guid> Handle(CreerDepenseCommand request, CancellationToken ct)
@@ -40,11 +42,17 @@ public sealed class CreerDepenseHandler : IRequestHandler<CreerDepenseCommand, G
         if (modePaiement.EstSupprime)
             throw new ErreurValidationException([$"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour une nouvelle dépense."]);
 
+        // Salaire (spec 2026-11-03) : l'enseignant payé doit être de l'école ; le domaine vérifie la catégorie, le mois et les heures.
+        if (request.EnseignantId is { } enseignantId
+            && await _enseignants.ObtenirParIdAsync(enseignantId, request.EtablissementId, ct) is null)
+            throw new RessourceReferenceeIntrouvableException("enseignant");
+
         var maintenant = DateTime.UtcNow;
 
         var depense = new Depense(
             request.EtablissementId, request.CategorieDepenseId, request.ModePaiementId, request.Montant, request.DateDepense,
-            request.Fournisseur, request.ReferenceFacture, request.CheminJustificatif, request.Description, request.EnregistrePar);
+            request.Fournisseur, request.ReferenceFacture, request.CheminJustificatif, request.Description, request.EnregistrePar,
+            request.EnseignantId, request.MoisPaye, request.NombreHeures);
         _depenses.Ajouter(depense);
 
         if (request.EnregistrePar is { } enregistrePar && enregistrePar != Guid.Empty)
@@ -54,6 +62,8 @@ public sealed class CreerDepenseHandler : IRequestHandler<CreerDepenseCommand, G
                 depense.Montant,
                 depense.CategorieDepenseId,
                 depense.Fournisseur,
+                depense.EnseignantId,
+                depense.MoisPaye,
             });
             _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, enregistrePar, ActionsAudit.Creation, maintenant,

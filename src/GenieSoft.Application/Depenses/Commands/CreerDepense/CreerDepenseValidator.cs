@@ -1,4 +1,5 @@
 using FluentValidation;
+using GenieSoft.Domain.Entities;
 
 namespace GenieSoft.Application.Depenses.Commands.CreerDepense;
 
@@ -16,5 +17,6 @@ public sealed class CreerDepenseValidator : AbstractValidator<CreerDepenseComman
         RuleFor(x => x.ReferenceFacture).MaximumLength(50);
         RuleFor(x => x.CheminJustificatif).MaximumLength(500);
         RuleFor(x => x.Description).MaximumLength(250);
+        RuleFor(x => x.NombreHeures).InclusiveBetween(0, Depense.NombreHeuresMax).When(x => x.NombreHeures.HasValue);
     }
 }

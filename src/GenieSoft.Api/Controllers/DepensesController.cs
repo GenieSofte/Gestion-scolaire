@@ -39,7 +39,7 @@ public sealed class DepensesController : ControllerBase
         var commande = new CreerDepenseCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.CategorieDepenseId, requete.ModePaiementId, requete.Montant,
             requete.DateDepense, requete.Fournisseur, requete.ReferenceFacture, requete.CheminJustificatif, requete.Description,
-            _utilisateurCourant.UtilisateurId);
+            _utilisateurCourant.UtilisateurId, requete.EnseignantId, requete.MoisPaye, requete.NombreHeures);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -64,9 +64,13 @@ public sealed class DepensesController : ControllerBase
 /// <param name="ReferenceFacture">Référence de la facture du fournisseur (optionnel).</param>
 /// <param name="CheminJustificatif">Chemin du fichier justificatif (optionnel).</param>
 /// <param name="Description">Description ou motif libre (optionnel).</param>
+/// <param name="EnseignantId">Enseignant payé, pour la catégorie « Salaires des enseignants » seulement.</param>
+/// <param name="MoisPaye">Premier jour du mois payé (UTC), obligatoire pour un salaire.</param>
+/// <param name="NombreHeures">Heures payées, pour un salaire horaire (0 à 400).</param>
 public sealed record CreerDepenseRequeteApi(
     Guid CategorieDepenseId, Guid ModePaiementId, decimal Montant, DateTime DateDepense,
-    string Fournisseur, string? ReferenceFacture, string? CheminJustificatif, string? Description);
+    string Fournisseur, string? ReferenceFacture, string? CheminJustificatif, string? Description,
+    Guid? EnseignantId = null, DateTime? MoisPaye = null, decimal? NombreHeures = null);
 
 /// <summary>Corps de la requête pour annuler une dépense.</summary>
 /// <param name="MotifAnnulation">Motif de l'annulation (obligatoire).</param>
