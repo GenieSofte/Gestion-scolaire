@@ -128,30 +128,29 @@ module_structure() {
   exiger_annee || return 1
   [ "${#NIVEAUX[@]}" -eq 0 ] && { manque "aucun niveau : créez-les dans Paramètres › Académique › Niveaux et filières."; return 1; }
 
-  # Une classe par niveau si l'année n'en a encore aucune ; sinon on garde celles de l'école.
-  local k=0 nid nom fils n fid fnom corps
-  if [ "${#CLASSES[@]}" -eq 0 ]; then
-    for nid in "${NIVEAUX[@]}"; do
-      nom="${NIVEAU_NOM[$nid]}"
-      type_filiere_du_niveau "$nom"
-      fid=""; fnom=""
-      if [ -n "$TYPE_FIL" ]; then
-        mapfile -t fils < <(lecture /api/filieres | jq -r --arg t "$TYPE_FIL" '[.[]? | select(.typeFiliereId == $t)] | sort_by(.nom)[] | [.id, .nom] | @tsv' 2>/dev/null)
-        n=${#fils[@]}
-        [ "$n" -gt 0 ] && IFS=$'\t' read -r fid fnom <<<"${fils[$((k % n))]}"
-      fi
-      k=$((k + 1))
-      alea 6
-      corps=$(jq -nc --arg n "$nom${fnom:+ $fnom}" --arg ni "$nid" --arg a "$ANNEE_ID" --argjson c "${NIVEAU_CYCLE[$nid]}" --argjson t "$TYPE_ENS" \
-        --arg f "$fid" --arg s "Salle $((k))" --argjson cap $((25 + R)) \
-        '{nom:$n,niveauClasseId:$ni,anneeScolaireId:$a,cycle:$c,typeEnseignement:$t,capacite:$cap,salle:$s} + (if $f != "" then {filiereId:$f} else {} end)')
-      creer "classe $nom${fnom:+ $fnom}" /api/classes "$corps"
-    done
-    charger_contexte
-  else
-    MOD_EXISTANTS=$((MOD_EXISTANTS + ${#CLASSES[@]}))
-    sous_etape "${C_DIM}${#CLASSES[@]} classe(s) déjà créée(s) pour $ANNEE_LIB : elles sont gardées telles quelles${C_0}"
-  fi
+  # Une classe pour chaque niveau qui n'en a pas encore cette année ; les classes de l'école sont gardées telles quelles.
+  local k=0 nid nom fils n fid fnom corps cid
+  declare -A niveau_a_classe=()
+  for cid in "${CLASSES[@]}"; do niveau_a_classe[${CLASSE_NIVEAU[$cid]}]=1; done
+  MOD_EXISTANTS=$((MOD_EXISTANTS + ${#CLASSES[@]}))
+  for nid in "${NIVEAUX[@]}"; do
+    k=$((k + 1))   # rang du niveau : filière et salle restent les mêmes d'un lancement à l'autre
+    [ -n "${niveau_a_classe[$nid]:-}" ] && continue
+    nom="${NIVEAU_NOM[$nid]}"
+    type_filiere_du_niveau "$nom"
+    fid=""; fnom=""
+    if [ -n "$TYPE_FIL" ]; then
+      mapfile -t fils < <(lecture /api/filieres | jq -r --arg t "$TYPE_FIL" '[.[]? | select(.typeFiliereId == $t)] | sort_by(.nom)[] | [.id, .nom] | @tsv' 2>/dev/null)
+      n=${#fils[@]}
+      [ "$n" -gt 0 ] && IFS=$'\t' read -r fid fnom <<<"${fils[$(((k - 1) % n))]}"
+    fi
+    alea 6
+    corps=$(jq -nc --arg n "$nom${fnom:+ $fnom}" --arg ni "$nid" --arg a "$ANNEE_ID" --argjson c "${NIVEAU_CYCLE[$nid]}" --argjson t "$TYPE_ENS" \
+      --arg f "$fid" --arg s "Salle $k" --argjson cap $((25 + R)) \
+      '{nom:$n,niveauClasseId:$ni,anneeScolaireId:$a,cycle:$c,typeEnseignement:$t,capacite:$cap,salle:$s} + (if $f != "" then {filiereId:$f} else {} end)')
+    creer "classe $nom${fnom:+ $fnom}" /api/classes "$corps"
+  done
+  charger_contexte
 
   # Matières et coefficients : seulement pour un niveau qui n'a encore aucun coefficient cette année.
   local cid ligne code mnom coef filiere_nom
