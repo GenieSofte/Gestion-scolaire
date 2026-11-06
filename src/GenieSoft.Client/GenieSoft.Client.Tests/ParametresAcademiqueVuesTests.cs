@@ -301,12 +301,13 @@ public class ParametresAcademiqueVuesTests : IDisposable
         try
         {
             var champs = vue.GetVisualDescendants().OfType<NumericUpDown>().ToList();
-            Assert.Equal([10m, 5m], champs.Select(c => c.Value!.Value).ToArray());
+            // Seuil de passage, note de conduite par défaut (vide : la conduite se note par des évaluations), délai de justification.
+            Assert.Equal([10m, null, 5m], champs.Select(c => c.Value).ToArray());
             Assert.All(champs, c => Assert.True(c.IsEnabled));
 
             var textes = Textes(vue);
             Assert.DoesNotContain("Pas encore appliqué", textes);
-            Assert.Equal(3, textes.Count(t => t == "Appliqué")); // seuil de passage, délai de justification, blocage du bulletin
+            Assert.Equal(4, textes.Count(t => t == "Appliqué")); // seuil de passage, conduite, délai de justification, blocage du bulletin
             Assert.DoesNotContain(textes, t => t.StartsWith("Capacité maximale", StringComparison.Ordinal));
             Assert.Contains("Saisie manuelle", vue.GetVisualDescendants().OfType<GenieSoft.Client.Controls.Banner>().Select(b => b.Title).ToArray());
             // Sans service de numérotation, le choix Manuel / Automatique (RAPPORT.md §139) n'est pas proposé.
