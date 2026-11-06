@@ -603,6 +603,14 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - 2026-11-04 : crée une classe pour chaque niveau qui n'en a pas, même si l'école a déjà des classes (avant, une seule classe existante recevait les 50 élèves).
 - Limites : le salaire prévu des formateurs n'a pas de route Api (il passe par la synchronisation), à saisir sur le poste ; aucune session d'examen si aucun niveau n'est associé à un examen.
 
+## Note de conduite par défaut — ✅ (2026-11-06)
+
+- Spec `docs/superpowers/specs/2026-11-06-conduite-par-defaut-design.md`, plan `docs/superpowers/plans/2026-11-06-conduite-par-defaut.md`, commits `7fbbb95` à `fadaeac`.
+- Un seul réglage pour l'école (Paramètres › Académique › Règles), vide = comportement d'avant. Rempli : la matière Conduite vaut la note du conseil de classe (plafonnée au défaut), sinon le défaut ; les évaluations de conduite ne comptent plus.
+- Conseil de classe : baisse seulement, motif obligatoire, tracée au journal d'audit ; absences non justifiées et sanctions de la période affichées, aucune baisse automatique.
+- Même calcul sur le poste (aperçu, impression) et sur le serveur (synthèses) ; le serveur refuse à la poussée une note hors bornes, une baisse sans motif, une note sans défaut d'école, un défaut hors de 0 à 20.
+- Limite : il faut une matière Conduite avec un coefficient dans chaque niveau, le réglage ne la crée pas.
+
 ## Salaires des enseignants — ✅ (2026-11-03)
 
 - Spec `docs/superpowers/specs/2026-11-03-salaires-enseignants-design.md`, plan `docs/superpowers/plans/2026-11-03-salaires-enseignants.md`, commits `7ca7373` à `affbc13`.
