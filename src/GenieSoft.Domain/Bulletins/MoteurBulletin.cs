@@ -21,12 +21,16 @@ public sealed record EvaluationCalcul(
 /// <summary>Une note : valeur, absence (compte 0) ou rien (non noté, exclu) — mêmes règles que <see cref="ReglesNote"/>.</summary>
 public sealed record NoteCalcul(Guid EleveId, Guid EvaluationId, decimal? Valeur, bool Absent);
 
+/// <summary><paramref name="NoteConduiteParDefaut"/> (spec 2026-11-06) : renseignée, la matière Conduite vaut la note du conseil
+/// (<paramref name="NotesConduiteConseil"/>, plafonnée au défaut) ou le défaut ; ses évaluations ne comptent plus.</summary>
 public sealed record EntreeCalculBulletin(
     ReglesCalculBulletin Regles,
     IReadOnlyList<EleveCalcul> Eleves,
     IReadOnlyList<MatiereCalcul> Matieres,
     IReadOnlyList<EvaluationCalcul> Evaluations,
-    IReadOnlyList<NoteCalcul> Notes);
+    IReadOnlyList<NoteCalcul> Notes,
+    decimal? NoteConduiteParDefaut = null,
+    IReadOnlyDictionary<Guid, decimal>? NotesConduiteConseil = null);
 
 /// <summary>Moyenne d'une composante pour un élève, sur 20 (null = aucune note dans cette composante).</summary>
 public sealed record ComposanteCalculee(string Code, string Libelle, decimal? Moyenne);
@@ -124,7 +128,7 @@ public static class MoteurBulletin
 
         var lignesParEleve = entree.Eleves.ToDictionary(
             e => e.Id,
-            e => matieres.Select(m => CalculerLigne(regles, m, evaluationsParMatiere[m.Id].ToList(), notesParEleve[e.Id].ToList())).ToList());
+            e => matieres.Select(m => CalculerLigne(regles, m, evaluationsParMatiere[m.Id].ToList(), notesParEleve[e.Id].ToList(), ConduiteImposee(entree, e.Id))).ToList());
 
         var classables = entree.Eleves.Where(e => e.Classable).Select(e => e.Id).ToHashSet();
 
@@ -269,7 +273,8 @@ public static class MoteurBulletin
         ReglesClassement.Arrondir(valeur).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
     private static LigneMatiereCalculee CalculerLigne(
-        ReglesCalculBulletin regles, MatiereCalcul matiere, IReadOnlyList<EvaluationCalcul> evaluations, IReadOnlyList<NoteCalcul> notesEleve)
+        ReglesCalculBulletin regles, MatiereCalcul matiere, IReadOnlyList<EvaluationCalcul> evaluations, IReadOnlyList<NoteCalcul> notesEleve,
+        (decimal Note, string Origine)? conduiteImposee)
     {
         var coefficient = matiere.Coefficient!.Value;
         var notesParEvaluation = notesEleve.ToLookup(n => n.EvaluationId);
@@ -280,9 +285,17 @@ public static class MoteurBulletin
         if (matiere.Nature == NatureMatiere.Conduite)
         {
             composantes = [];
-            var (m, d) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
-            moyenne = m;
-            detail = d;
+            if (conduiteImposee is { } imposee)
+            {
+                moyenne = imposee.Note;
+                detail = $"{Format(imposee.Note)} ({imposee.Origine})";
+            }
+            else
+            {
+                var (m, d) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
+                moyenne = m;
+                detail = d;
+            }
         }
         else
         {
@@ -323,6 +336,19 @@ public static class MoteurBulletin
         return new LigneMatiereCalculee(
             matiere.Id, matiere.Nom, matiere.Nature, composantes, moyenne, nonClasse, coefficient, compte, points, null, detail,
             matiere.Ordre, matiere.Groupe);
+    }
+
+    /// <summary>Conduite imposée à l'élève quand l'école a une note par défaut : celle du conseil (jamais au-dessus du défaut), sinon le défaut.</summary>
+    private static (decimal Note, string Origine)? ConduiteImposee(EntreeCalculBulletin entree, Guid eleveId)
+    {
+        if (entree.NoteConduiteParDefaut is not { } defaut)
+        {
+            return null;
+        }
+
+        return entree.NotesConduiteConseil is { } conseil && conseil.TryGetValue(eleveId, out var note)
+            ? (Math.Min(note, defaut), "fixée au conseil de classe")
+            : (defaut, "note par défaut");
     }
 
     /// <summary>Moyenne sur 20 d'un ensemble d'évaluations pour un élève, avec son détail (« 9,00 (Devoir 1 : 9/20) »).</summary>

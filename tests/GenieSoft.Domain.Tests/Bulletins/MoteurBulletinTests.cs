@@ -46,6 +46,9 @@ public class MoteurBulletinTests
 
         public ResultatCalculBulletin Calculer(DefinitionModeleBulletin modele) =>
             MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, Eleves, Matieres, Evaluations, Notes));
+
+        public ResultatCalculBulletin Calculer(DefinitionModeleBulletin modele, decimal? conduiteParDefaut, IReadOnlyDictionary<Guid, decimal>? conduiteConseil = null) =>
+            MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, Eleves, Matieres, Evaluations, Notes, conduiteParDefaut, conduiteConseil));
     }
 
     private static ReglesCalculBulletin College => ModelesBulletinPrets.CollegeLycee.Calcul;
@@ -421,5 +424,93 @@ public class MoteurBulletinTests
             Presentation = modele.Presentation with { LignesEntete = [new string('x', 81)] },
         };
         Assert.NotNull(ReglesModeleBulletin.Valider("M", enteteTropLong, []).Erreur(ReglesModeleBulletin.ChampEntete));
+    }
+
+    // ---------- Conduite par défaut (spec 2026-11-06) ----------
+
+    /// <summary>Une matière à 12 (coefficient 2) et une conduite (coefficient 1) notée 9 par une évaluation.</summary>
+    private static (Classe Classe, Guid Eleve) ClasseAvecConduite()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        var maths = classe.Matiere("Mathématiques", 2);
+        classe.NoteSimple(eleve, maths, CategorieEvaluation.Devoir, 12);
+        var conduite = classe.Matiere("Conduite", 1, NatureMatiere.Conduite);
+        classe.Note(eleve, classe.Evaluation(conduite, CategorieEvaluation.Autre), 9);
+        return (classe, eleve);
+    }
+
+    [Fact]
+    public void Sans_conduite_par_defaut_le_calcul_ne_change_pas()
+    {
+        var (classe, eleve) = ClasseAvecConduite();
+
+        var resultat = classe.Calculer(ModelesBulletinPrets.FormationProfessionnelle, null, new Dictionary<Guid, decimal> { [eleve] = 5m }).Eleve(eleve)!;
+
+        Assert.Equal(9m, resultat.Lignes.Single(l => l.Nature == NatureMatiere.Conduite).Moyenne);
+        Assert.Equal(11m, resultat.MoyenneGenerale); // (12×2 + 9) ÷ 3
+    }
+
+    [Fact]
+    public void Avec_une_conduite_par_defaut_l_eleve_la_recoit_et_ses_notes_de_conduite_ne_comptent_pas()
+    {
+        var (classe, eleve) = ClasseAvecConduite();
+
+        var resultat = classe.Calculer(ModelesBulletinPrets.FormationProfessionnelle, 18m).Eleve(eleve)!;
+
+        var ligne = resultat.Lignes.Single(l => l.Nature == NatureMatiere.Conduite);
+        Assert.Equal(18m, ligne.Moyenne);
+        Assert.Equal("18,00 (note par défaut)", ligne.Detail);
+        Assert.Equal(14m, resultat.MoyenneGenerale); // (12×2 + 18) ÷ 3
+    }
+
+    [Fact]
+    public void La_note_du_conseil_remplace_le_defaut()
+    {
+        var (classe, eleve) = ClasseAvecConduite();
+
+        var resultat = classe.Calculer(ModelesBulletinPrets.FormationProfessionnelle, 18m, new Dictionary<Guid, decimal> { [eleve] = 12m }).Eleve(eleve)!;
+
+        var ligne = resultat.Lignes.Single(l => l.Nature == NatureMatiere.Conduite);
+        Assert.Equal(12m, ligne.Moyenne);
+        Assert.Equal("12,00 (fixée au conseil de classe)", ligne.Detail);
+        Assert.Equal(12m, resultat.MoyenneGenerale);
+    }
+
+    [Fact]
+    public void Une_note_du_conseil_ne_depasse_jamais_un_defaut_baisse_depuis()
+    {
+        var (classe, eleve) = ClasseAvecConduite();
+
+        var resultat = classe.Calculer(ModelesBulletinPrets.FormationProfessionnelle, 16m, new Dictionary<Guid, decimal> { [eleve] = 17m }).Eleve(eleve)!;
+
+        Assert.Equal(16m, resultat.Lignes.Single(l => l.Nature == NatureMatiere.Conduite).Moyenne);
+    }
+
+    [Fact]
+    public void Un_niveau_sans_matiere_conduite_n_a_pas_de_conduite()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        classe.NoteSimple(eleve, classe.Matiere("Mathématiques", 2), CategorieEvaluation.Devoir, 12);
+
+        var resultat = classe.Calculer(ModelesBulletinPrets.FormationProfessionnelle, 18m).Eleve(eleve)!;
+
+        Assert.DoesNotContain(resultat.Lignes, l => l.Nature == NatureMatiere.Conduite);
+        Assert.Equal(12m, resultat.MoyenneGenerale);
+    }
+
+    [Fact]
+    public void La_conduite_retenue_compte_pour_une_distinction_a_conduite_minimale()
+    {
+        var (classe, eleve) = ClasseAvecConduite();
+        classe.NoteSimple(eleve, classe.Matieres[0].Id, CategorieEvaluation.Devoir, 20); // mathématiques : 16 de moyenne
+        var modele = ModelesBulletinPrets.CollegeLycee with
+        {
+            Calcul = College with { Distinctions = [new DefinitionDistinction("Félicitations", 14m, ConduiteMinimale: 14m)] },
+        };
+
+        Assert.Null(classe.Calculer(modele, 18m, new Dictionary<Guid, decimal> { [eleve] = 10m }).Eleve(eleve)!.DistinctionProposee);
+        Assert.Equal("Félicitations", classe.Calculer(modele, 18m).Eleve(eleve)!.DistinctionProposee);
     }
 }
