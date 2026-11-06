@@ -26,7 +26,8 @@ public class ConstructeurDocumentBulletinTests
     /// <summary>La classe du bulletin 1 : l'élève et quelques camarades plus forts ou plus faibles (pour les rangs et
     /// les statistiques de la classe).</summary>
     internal static (ApercuBulletinClasse Apercu, Guid EleveId) Bulletin1(
-        int numeroPeriode = 1, int nombrePeriodes = 2, decimal? moyenneAnnuelle = null, bool redoublant = false)
+        int numeroPeriode = 1, int nombrePeriodes = 2, decimal? moyenneAnnuelle = null, bool redoublant = false,
+        decimal? conduiteParDefaut = null, decimal? coefficientConduite = null)
     {
         var eleves = new List<EleveCalcul>();
         var matieres = new List<MatiereCalcul>();
@@ -82,7 +83,8 @@ public class ConstructeurDocumentBulletinTests
         }
 
         var modele = ModelesBulletinPrets.CollegeLycee;
-        var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, eleves, matieres, evaluations, notes));
+        var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(
+            modele.Calcul, eleves, matieres, evaluations, notes, conduiteParDefaut, null, coefficientConduite));
         var annuelles = moyenneAnnuelle is { } a ? new Dictionary<Guid, decimal?> { [eleve] = a } : new Dictionary<Guid, decimal?>();
         return (new ApercuBulletinClasse(
             modele, resultat, numeroPeriode, nombrePeriodes, annuelles,
@@ -175,6 +177,7 @@ public class ConstructeurDocumentBulletinTests
         Assert.Equal("MOYENNE DU SEMESTRE", tableau.LibelleMoyennePeriode);
         Assert.Equal("10,99", tableau.MoyennePeriode);
         Assert.Equal(("4", "e"), (tableau.Rang.Nombre, tableau.Rang.Suffixe));
+        Assert.Null(tableau.Conduite);
         Assert.Equal("6", tableau.Effectif);
         Assert.Equal(" élèves classés", tableau.SuiteEffectif);
         Assert.Equal("15,32", tableau.PlusForte);
@@ -230,12 +233,30 @@ public class ConstructeurDocumentBulletinTests
         Assert.Equal("Moyenne des 2 semestres", tableau.NoteAnnuelle.Avant);
     }
 
+    /// <summary>Note de conduite par défaut (16, coefficient 2) : la conduite quitte les matières pour une ligne grisée au-dessus du
+    /// TOTAL, comptée dans le total (27 − 1 + 2 coefficients ; 296,625 − 18 + 32 points).</summary>
+    [Fact]
+    public void La_conduite_automatique_est_une_ligne_a_part_au_dessus_du_total()
+    {
+        var (apercu, eleve) = Bulletin1(conduiteParDefaut: 16m, coefficientConduite: 2m);
+
+        var tableau = ConstructeurDocumentBulletin.Construire(Entree(apercu, eleve)).Tableau;
+
+        Assert.DoesNotContain(tableau.Lignes, l => l.Discipline == "Conduite");
+        Assert.NotNull(tableau.Conduite);
+        Assert.Equal(("CONDUITE", "2", "32,00", "32,00", "note par défaut de l'école"),
+            (tableau.Conduite.Discipline, tableau.Conduite.Coefficient, tableau.Conduite.Moyenne, tableau.Conduite.Points, tableau.Conduite.Appreciation));
+        Assert.True(tableau.AUneConduite);
+        Assert.Equal("28", tableau.TotalCoefficients);
+        Assert.Equal("310,63", tableau.TotalPoints);
+    }
+
     /// <summary>Le quadrillage reste aligné : chaque colonne commence à la même abscisse sur l'en-tête, chaque ligne et
     /// les totaux (RAPPORT.md §114.8, « test automatique d'alignement »), et la page garde la taille d'une feuille A4.</summary>
     [AvaloniaFact]
     public void La_page_A4_garde_ses_colonnes_alignees_sur_toutes_les_lignes()
     {
-        var (apercu, eleve) = Bulletin1();
+        var (apercu, eleve) = Bulletin1(conduiteParDefaut: 18m);
         var page = new DocumentBulletinView { DataContext = ConstructeurDocumentBulletin.Construire(Entree(apercu, eleve)) };
         var fenetre = new Window { Width = 900, Height = 1300, Content = page };
         fenetre.Show();

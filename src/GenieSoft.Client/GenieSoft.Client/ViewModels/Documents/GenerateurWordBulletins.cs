@@ -374,12 +374,25 @@ public static partial class GenerateurWordBulletins
             : Paragraphe(new Para("center"), Texte(LigneDocumentBulletin.Vide, pale));
 
         var encreFine = new Bord(Encre, 0.67);
+        var hautTotal = CadreEpais;
+        if (tableau.Conduite is { } conduite)
+        {
+            // Conduite automatique (note de conduite par défaut de l'école), grisée, juste au-dessus du TOTAL.
+            rangees.Add(Rangee(null,
+                Total(0, 1, CadreEpais, null, Paragraphe(new Para(), Texte(conduite.Discipline, libelleTotal))),
+                Total(1, 1, CadreEpais, null, Paragraphe(new Para("center"), Texte(conduite.Coefficient, gras))),
+                Total(2, 2, CadreEpais, null, Paragraphe(new Para())),
+                Total(4, 1, CadreEpais, null, Paragraphe(new Para("right", RetraitDroit: 3), Texte(conduite.Moyenne, gras))),
+                Total(5, 3, CadreEpais, null, Paragraphe(new Para(), Texte(conduite.Appreciation, paleTotal)))));
+            hautTotal = encreFine;
+        }
+
         rangees.Add(Rangee(null,
-            Total(0, 1, CadreEpais, encreFine, Paragraphe(new Para(), Texte("TOTAL", libelleTotal))),
-            Total(1, 1, CadreEpais, encreFine, Paragraphe(new Para("center"), Texte(tableau.TotalCoefficients, gras))),
-            Total(2, 2, CadreEpais, encreFine, Paragraphe(new Para())),
-            Total(4, 1, CadreEpais, encreFine, Paragraphe(new Para("right", RetraitDroit: 3), Texte(tableau.TotalPoints, gras))),
-            Total(5, 3, CadreEpais, encreFine, Paragraphe(new Para(), Texte("points (somme des moyennes × coeff.)", paleTotal)))));
+            Total(0, 1, hautTotal, encreFine, Paragraphe(new Para(), Texte("TOTAL", libelleTotal))),
+            Total(1, 1, hautTotal, encreFine, Paragraphe(new Para("center"), Texte(tableau.TotalCoefficients, gras))),
+            Total(2, 2, hautTotal, encreFine, Paragraphe(new Para())),
+            Total(4, 1, hautTotal, encreFine, Paragraphe(new Para("right", RetraitDroit: 3), Texte(tableau.TotalPoints, gras))),
+            Total(5, 3, hautTotal, encreFine, Paragraphe(new Para(), Texte("points (somme des moyennes × coeff.)", paleTotal)))));
 
         rangees.Add(Rangee(null,
             Total(0, 1, null, TraitFin, Paragraphe(new Para(), Texte(tableau.LibelleMoyennePeriode, libelleTotal))),
@@ -606,7 +619,7 @@ public static partial class GenerateurWordBulletins
             hauteur += 7.2 + contenu + 0.7;
         }
 
-        hauteur += 4 * (7.2 + L(12.67) + 0.7) + 1.3;
+        hauteur += (tableau.AUneConduite ? 5 : 4) * (7.2 + L(12.67) + 0.7) + 1.3;
         var legende = tableau.Legende.Debut + tableau.Legende.Gras + tableau.Legende.Fin;
         hauteur += 2 + Lignes(legende, 9.2, 704) * L(9.2) + 8.3;
 

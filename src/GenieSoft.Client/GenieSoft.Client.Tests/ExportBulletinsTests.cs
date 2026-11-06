@@ -106,6 +106,26 @@ public class ExportBulletinsTests
         Assert.Contains("CACHET", docx.MainDocumentPart.Document.Body!.InnerText);
     }
 
+    /// <summary>Conduite automatique : la ligne grisée « CONDUITE » est écrite juste avant le TOTAL, et le fichier reste conforme.</summary>
+    [Fact]
+    public void La_conduite_automatique_est_ecrite_au_dessus_du_total_dans_le_Word()
+    {
+        var (apercu, eleve) = ConstructeurDocumentBulletinTests.Bulletin1(conduiteParDefaut: 18m);
+        var page = ConstructeurDocumentBulletin.Construire(ConstructeurDocumentBulletinTests.Entree(apercu, eleve));
+        using var memoire = new MemoryStream();
+
+        GenerateurWordBulletins.Ecrire([page], memoire, "Bulletin", new ImagesBulletinWord(null, null));
+
+        memoire.Position = 0;
+        using var docx = WordprocessingDocument.Open(memoire, false);
+        Assert.Empty(new OpenXmlValidator(FileFormatVersions.Office2013).Validate(docx));
+        var textes = docx.MainDocumentPart!.Document.Body!.Descendants<Run>().Select(r => r.InnerText).ToList();
+        var conduite = textes.IndexOf("CONDUITE");
+        Assert.True(conduite >= 0, "Ligne CONDUITE absente du Word.");
+        Assert.Equal("TOTAL", textes.Skip(conduite).First(t => t is "TOTAL" or "Conduite"));
+        Assert.Contains("note par défaut de l'école", textes);
+    }
+
     /// <summary>15 matières aux noms longs : comme le PDF réduit la page entière, le Word réduit ses mesures verticales pour que
     /// le bulletin tienne sur sa feuille (sans cela, le cadre des signatures passait seul sur une seconde page).</summary>
     [Fact]

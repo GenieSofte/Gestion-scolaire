@@ -180,11 +180,23 @@ public static partial class GenerateurWordBulletins
             ? Paragraphe(new Para("right", RetraitDroit: 9), Texte(valeur, gras), Texte(" /20", surVingt))
             : Paragraphe(new Para("right", RetraitDroit: 9), Texte(LigneDocumentBulletin.Vide, pale));
 
+        var hautTotal = CadreEpais;
+        if (tableau.Conduite is { } conduite)
+        {
+            // Conduite automatique (note de conduite par défaut de l'école), grisée, juste au-dessus du TOTAL.
+            rangees.Add(Rangee(null,
+                Total(0, 1, CadreEpais, null, Paragraphe(new Para(), Texte(conduite.Discipline, libelleTotal))),
+                Total(1, 1, CadreEpais, null, Paragraphe(new Para("center"), Texte(conduite.Coefficient, gras))),
+                Total(2, 1, CadreEpais, null, Paragraphe(new Para("right", RetraitDroit: 9), Texte(conduite.Moyenne, normal))),
+                Total(3, 1, CadreEpais, null, Paragraphe(new Para("right", RetraitDroit: 9), Texte(conduite.Points, gras)))));
+            hautTotal = encreFine;
+        }
+
         rangees.Add(Rangee(null,
-            Total(0, 1, CadreEpais, encreFine, Paragraphe(new Para(), Texte("TOTAL", libelleTotal))),
-            Total(1, 1, CadreEpais, encreFine, Paragraphe(new Para("center"), Texte(tableau.TotalCoefficients, gras))),
-            Total(2, 1, CadreEpais, encreFine, Paragraphe(new Para())),
-            Total(3, 1, CadreEpais, encreFine, Paragraphe(new Para("right", RetraitDroit: 9), Texte(tableau.TotalPoints, gras)))));
+            Total(0, 1, hautTotal, encreFine, Paragraphe(new Para(), Texte("TOTAL", libelleTotal))),
+            Total(1, 1, hautTotal, encreFine, Paragraphe(new Para("center"), Texte(tableau.TotalCoefficients, gras))),
+            Total(2, 1, hautTotal, encreFine, Paragraphe(new Para())),
+            Total(3, 1, hautTotal, encreFine, Paragraphe(new Para("right", RetraitDroit: 9), Texte(tableau.TotalPoints, gras)))));
 
         rangees.Add(Rangee(null,
             Total(0, 1, null, TraitFin, Paragraphe(new Para(), Texte(tableau.LibelleMoyennePeriode, libelleTotal))),
@@ -308,7 +320,7 @@ public static partial class GenerateurWordBulletins
             hauteur += 9.2 + Lignes(ligne.Discipline, 13.2, 314) * L(13.2) + 0.7;
         }
 
-        hauteur += 3 * (9.2 + L(13.2) + 0.7) + 1.3;
+        hauteur += (tableau.AUneConduite ? 4 : 3) * (9.2 + L(13.2) + 0.7) + 1.3;
         hauteur += 2 + Lignes(tableau.Legende.Debut + tableau.Legende.Gras + tableau.Legende.Fin, 9.6, 704) * L(9.6) + 9;
 
         // Appréciations : le titre, puis conduite, travail et décision, au moins aussi hautes que le cachet (158,7 px) qu'elles portent.

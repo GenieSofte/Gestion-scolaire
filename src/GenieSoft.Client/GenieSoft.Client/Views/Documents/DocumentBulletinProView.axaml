@@ -293,6 +293,16 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <!-- Conduite automatique (note de conduite par défaut de l'école), grisée, juste au-dessus du TOTAL -->
+        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0" IsVisible="{Binding Tableau.AUneConduite}">
+          <Grid ColumnDefinitions="330,85,145,*">
+            <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.Conduite.Discipline}" /></Border>
+            <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.Conduite.Coefficient}" /></Border>
+            <Border Grid.Column="2" Classes="tf"><TextBlock Classes="n" Text="{Binding Tableau.Conduite.Moyenne}" /></Border>
+            <Border Grid.Column="3" Classes="tf derniere"><TextBlock Classes="n f" Text="{Binding Tableau.Conduite.Points}" /></Border>
+          </Grid>
+        </Border>
+
         <!-- Totaux : TOTAL, moyenne de la période avec son calcul, moyenne annuelle avec son calcul -->
         <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
           <Grid ColumnDefinitions="330,85,145,*">

@@ -100,8 +100,12 @@ public sealed record TableauDocumentBulletin(
     TexteGras Legende,
     string LibelleMoyenneAnnuelle = "MOYENNE ANNUELLE",
     string FormulePeriode = "",
-    string FormuleAnnuelle = "")
+    string FormuleAnnuelle = "",
+    LigneDocumentBulletin? Conduite = null)
 {
+    /// <summary>Vrai quand l'école donne une note de conduite par défaut : la ligne grisée « CONDUITE » s'affiche au-dessus du TOTAL.</summary>
+    public bool AUneConduite => Conduite is not null;
+
     public bool MoyennePeriodeConnue => MoyennePeriode != LigneDocumentBulletin.Vide;
 
     /// <summary>« MOYENNE SEMESTRIELLE » : le libellé de la moyenne de la période sans son sigle (« (MS2) »), pour l'encadré de l'identité.</summary>

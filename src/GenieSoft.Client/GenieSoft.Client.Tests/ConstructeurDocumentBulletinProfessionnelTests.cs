@@ -42,7 +42,7 @@ public class ConstructeurDocumentBulletinProfessionnelTests
 
     /// <summary>La classe du bulletin 2 : une élève et le calcul du moteur avec le modèle « Formation professionnelle ».</summary>
     internal static (ApercuBulletinClasse Apercu, Guid EleveId) Bulletin2(
-        DefinitionModeleBulletin? modele = null, int numeroPeriode = 2, int nombrePeriodes = 2)
+        DefinitionModeleBulletin? modele = null, int numeroPeriode = 2, int nombrePeriodes = 2, decimal? conduiteParDefaut = null)
     {
         modele ??= ModelesBulletinPrets.FormationProfessionnelle;
         var eleve = Guid.NewGuid();
@@ -62,7 +62,7 @@ public class ConstructeurDocumentBulletinProfessionnelTests
         }
 
         var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(
-            modele.Calcul, [new EleveCalcul(eleve, true)], matieres, evaluations, notes));
+            modele.Calcul, [new EleveCalcul(eleve, true)], matieres, evaluations, notes, conduiteParDefaut));
         var ms2 = resultat.Eleve(eleve)!.MoyenneGenerale;
         var annuelle = MoteurBulletin.CalculerMoyenneAnnuelle(modele.Calcul, [9.14m, ms2]);
 
@@ -225,6 +225,28 @@ public class ConstructeurDocumentBulletinProfessionnelTests
         Assert.Contains("CACHET ET SIGNATURE", texte);
         Assert.Contains("Résultats faibles", texte);
         Assert.DoesNotContain("DISCIPLINES", texte);
+    }
+
+    /// <summary>Conduite automatique à 13 (coefficient 1) : elle quitte les matières pour la ligne grisée au-dessus du TOTAL, le calcul de
+    /// la maquette ne change pas (115,50 ÷ 26), et le Word reste conforme.</summary>
+    [Fact]
+    public void La_conduite_automatique_est_une_ligne_a_part_dans_la_mise_en_page_professionnelle()
+    {
+        var (apercu, eleve) = Bulletin2(conduiteParDefaut: 13m);
+        var document = Document(apercu, eleve);
+
+        Assert.DoesNotContain(document.Tableau.Lignes, l => l.Discipline == "Conduite");
+        Assert.Equal(("CONDUITE", "1", "13,00", "13,00"),
+            (document.Tableau.Conduite!.Discipline, document.Tableau.Conduite.Coefficient, document.Tableau.Conduite.Moyenne, document.Tableau.Conduite.Points));
+        Assert.Equal("115,50 ÷ 26", document.Tableau.FormulePeriode);
+
+        using var memoire = new MemoryStream();
+        GenerateurWordBulletins.Ecrire([document], memoire, "Bulletin", new ImagesBulletinWord(null, null));
+        memoire.Position = 0;
+        using var docx = WordprocessingDocument.Open(memoire, false);
+        Assert.Empty(new OpenXmlValidator(FileFormatVersions.Office2013).Validate(docx));
+        var textes = docx.MainDocumentPart!.Document.Body!.Descendants<DocumentFormat.OpenXml.Wordprocessing.Run>().Select(r => r.InnerText).ToList();
+        Assert.True(textes.IndexOf("CONDUITE") < textes.IndexOf("TOTAL"), "La conduite doit précéder le TOTAL.");
     }
 
     [Fact]

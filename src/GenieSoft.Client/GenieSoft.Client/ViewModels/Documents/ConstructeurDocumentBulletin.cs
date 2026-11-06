@@ -139,6 +139,22 @@ public static class ConstructeurDocumentBulletin
             })
             .ToList();
 
+        // Conduite automatique (note de conduite par défaut de l'école) : hors des matières, ligne grisée au-dessus du TOTAL.
+        LigneDocumentBulletin? conduite = null;
+        if (calcul.Conduite is { Moyenne: { } noteConduite } ligneConduite)
+        {
+            var fixee = ConseilDe(entree)?.NoteConduite is not null;
+            conduite = new LigneDocumentBulletin(
+                "CONDUITE",
+                ReglesNote.FormaterNombre(ligneConduite.Coefficient),
+                LigneDocumentBulletin.Vide,
+                LigneDocumentBulletin.Vide,
+                MoteurBulletin.Format(multiplie ? ligneConduite.Points : noteConduite),
+                RangDocument.Aucun,
+                fixee ? "fixée au conseil de classe" : "note par défaut de l'école",
+                MoteurBulletin.Format(ligneConduite.Points));
+        }
+
         var formule = composantes.Count > 1 && composantes.All(c => c.Poids == composantes[0].Poids)
             ? $"Moyenne de la matière = ({string.Join(" + ", composantes.Select(c => c.Libelle.ToLower(Francais)))}) ÷ {composantes.Count}"
             : "Moyenne de la matière = moyenne pondérée de ses composantes";
@@ -192,7 +208,8 @@ public static class ConstructeurDocumentBulletin
             legende,
             libelleAnnuelle,
             formulePeriode,
-            formuleAnnuelle);
+            formuleAnnuelle,
+            conduite);
     }
 
     /// <summary>Le calcul de la moyenne annuelle, écrit comme sur le papier : « (MS1 + MS2) ÷ 2 = (9,14 + 4,44) ÷ 2 ». Avant la dernière
@@ -274,7 +291,7 @@ public static class ConstructeurDocumentBulletin
         // Tableau d'honneur : la distinction retenue par le conseil si elle a été enregistrée, sinon la proposition du moteur d'après les
         // seuils du modèle (« Inscrit » = la distinction la plus basse, « Non inscrit » en dessous).
         var distinctions = regles.Distinctions.OrderByDescending(d => d.Seuil).ToList();
-        var conduiteNote = calcul.Lignes.FirstOrDefault(l => l.Nature == NatureMatiere.Conduite)?.Moyenne;
+        var conduiteNote = (calcul.Conduite ?? calcul.Lignes.FirstOrDefault(l => l.Nature == NatureMatiere.Conduite))?.Moyenne;
         var proposee = conseil is not null
             ? distinctions.FirstOrDefault(d => MemeChoix(d.Libelle, conseil.Distinction))?.Libelle
             : MoteurBulletin.ProposerDistinction(regles, calcul.MoyenneGenerale, conduiteNote);
