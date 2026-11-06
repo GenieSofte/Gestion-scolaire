@@ -603,6 +603,15 @@ Avant : l'école créée au tableau de bord n'avait aucun moyen d'arriver sur le
 - 2026-11-04 : crée une classe pour chaque niveau qui n'en a pas, même si l'école a déjà des classes (avant, une seule classe existante recevait les 50 élèves).
 - Limites : le salaire prévu des formateurs n'a pas de route Api (il passe par la synchronisation), à saisir sur le poste ; aucune session d'examen si aucun niveau n'est associé à un examen.
 
+## Conduite automatique sur le bulletin — ✅ (2026-11-06)
+
+- Demande de Sidikou après essai : la conduite doit apparaître seule, sans créer de matière, dans la zone grisée juste au-dessus du TOTAL. Commits `12a8b17` à la mise à jour des journaux.
+- Avec une note de conduite par défaut, le moteur donne à chaque élève une conduite à part (`ResultatEleveCalcul.Conduite`), comptée dans le total avec le coefficient de l'école (nouveau réglage `CoefficientConduite`, vide = 1). Une matière Conduite et ses évaluations sont alors écartées. Sans note dans les matières, pas de moyenne : la conduite seule n'en fait pas une.
+- Bulletin : ligne grisée « CONDUITE » au-dessus de TOTAL à l'écran, en mise en page professionnelle et dans les deux exports Word (« note par défaut de l'école » ou « fixée au conseil de classe »).
+- Serveur : synthèses avec le coefficient (la conduite n'entre pas dans les moyennes par matière, que la génération des bulletins exige avec un coefficient de niveau) ; poussée refusée pour un coefficient hors de 0 (exclu) à 20.
+- Migrations serveur et poste `CoefficientConduite` (**39 migrations locales attendues**).
+- Limites : les lignes enregistrées du bulletin serveur (`LigneBulletin`) n'ont pas de ligne Conduite, la moyenne générale enregistrée la compte ; un poste pas encore mis à jour calcule l'ancienne façon jusqu'à sa mise à jour.
+
 ## Note de conduite par défaut — ✅ (2026-11-06)
 
 - Spec `docs/superpowers/specs/2026-11-06-conduite-par-defaut-design.md`, plan `docs/superpowers/plans/2026-11-06-conduite-par-defaut.md`, commits `7fbbb95` à `fadaeac`.

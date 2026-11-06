@@ -11,6 +11,13 @@ Date : 2026-11-06. Demandé par Sidikou. Décisions prises avec lui :
 Hors périmètre : barème automatique (points retirés par absence ou sanction), défaut différent par cycle ou par modèle de bulletin,
 note de conduite au-dessus du défaut, suggestion de l'appréciation (« Bien », « Passable »…) d'après la note.
 
+> **Révision du 2026-11-06 (après essai de Sidikou)** : la conduite ne passe plus par une matière. Avec une note par défaut, le moteur
+> donne à chaque élève une conduite automatique hors des matières (`ResultatEleveCalcul.Conduite`), comptée dans le total avec un
+> nouveau réglage `Etablissement.CoefficientConduite` (vide = 1, de 0 exclu à 20). Une matière Conduite et ses évaluations sont alors
+> écartées. Un élève sans aucune note dans les matières n'a pas de moyenne. Sur le bulletin, la conduite est une ligne grisée
+> « CONDUITE » juste au-dessus de « TOTAL ». Les sections 2 (« un niveau sans matière Conduite n'a pas de conduite ») et 3.3 ci-dessous
+> sont remplacées par cette révision.
+
 ## 1. Données
 
 ### 1.1 Réglage de l'école
