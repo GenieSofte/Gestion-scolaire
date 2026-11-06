@@ -47,7 +47,8 @@ Quand `NoteConduiteParDefaut` est renseignée, pour la matière de nature `Condu
 - moyenne de l'élève = `min(note du conseil, défaut)` si le conseil en a fixé une, sinon le défaut ;
   le `min` couvre une école qui baisse son défaut après coup : une ancienne note du conseil ne dépasse jamais le nouveau défaut ;
 - les évaluations de la matière Conduite sont ignorées (elles ne figurent pas non plus dans le détail du calcul) ;
-- le détail affiché devient « Conduite : 18,00 (note par défaut) » ou « Conduite : 14,00 (conseil de classe : <motif>) » ;
+- le détail du calcul devient « 18,00 (note par défaut) » ou « 14,00 (fixée au conseil de classe) » ; le motif reste dans la décision et le
+  journal d'audit ;
 - la conduite entre dans la moyenne générale avec son coefficient et sert aux distinctions à conduite minimale, comme aujourd'hui ;
 - un niveau sans matière Conduite avec coefficient n'a pas de conduite : le réglage ne crée rien.
 
