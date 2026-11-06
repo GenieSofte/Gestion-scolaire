@@ -23,6 +23,8 @@ public sealed class DecisionConseilClasseConfiguration : IEntityTypeConfiguratio
         builder.Property(d => d.Decision).HasColumnName("decision").HasMaxLength(80);
         builder.Property(d => d.AppreciationGenerale).HasColumnName("appreciation_generale").HasMaxLength(300);
         builder.Property(d => d.MotifEcart).HasColumnName("motif_ecart").HasMaxLength(300);
+        builder.Property(d => d.NoteConduite).HasColumnName("note_conduite").HasColumnType("decimal(4,2)");
+        builder.Property(d => d.MotifConduite).HasColumnName("motif_conduite").HasMaxLength(200);
         builder.Property(d => d.AuteurId).HasColumnName("auteur_id");
         builder.Property(d => d.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(d => d.DateModification).HasColumnName("date_modification");

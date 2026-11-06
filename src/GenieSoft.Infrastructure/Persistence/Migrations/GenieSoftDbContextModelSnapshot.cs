@@ -1416,10 +1416,19 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("{}")
                         .HasColumnName("horodatages_champs");
 
+                    b.Property<string>("MotifConduite")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motif_conduite");
+
                     b.Property<string>("MotifEcart")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("motif_ecart");
+
+                    b.Property<decimal?>("NoteConduite")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("note_conduite");
 
                     b.Property<Guid>("PeriodeId")
                         .HasColumnType("uuid")
@@ -2394,6 +2403,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("nom_signataire");
+
+                    b.Property<decimal?>("NoteConduiteParDefaut")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("note_conduite_par_defaut");
 
                     b.Property<string>("NumeroAgrement")
                         .HasMaxLength(100)
