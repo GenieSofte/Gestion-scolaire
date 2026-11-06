@@ -2175,6 +2175,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cle_verification_carte");
 
+                    b.Property<decimal?>("CoefficientConduite")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("coefficient_conduite");
+
                     b.Property<string>("CouleurCarte")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

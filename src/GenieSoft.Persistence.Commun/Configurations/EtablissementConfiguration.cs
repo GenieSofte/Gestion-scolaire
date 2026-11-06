@@ -32,6 +32,7 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.NumeroAgrement).HasColumnName("numero_agrement").HasMaxLength(100);
         builder.Property(e => e.SeuilMoyennePassage).HasColumnName("seuil_moyenne_passage").HasColumnType("decimal(4,2)").IsRequired();
         builder.Property(e => e.NoteConduiteParDefaut).HasColumnName("note_conduite_par_defaut").HasColumnType("decimal(4,2)");
+        builder.Property(e => e.CoefficientConduite).HasColumnName("coefficient_conduite").HasColumnType("decimal(4,2)");
         builder.Property(e => e.DelaiJustificationAbsenceJours).HasColumnName("delai_justification_absence_jours").IsRequired();
         builder.Property(e => e.CapaciteMaxClasse).HasColumnName("capacite_max_classe").IsRequired();
         builder.Property(e => e.BlocageBulletinSiImpaye).HasColumnName("blocage_bulletin_si_impaye").IsRequired();

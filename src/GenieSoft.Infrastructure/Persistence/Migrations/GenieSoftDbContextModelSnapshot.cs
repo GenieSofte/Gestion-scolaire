@@ -2254,6 +2254,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("cle_verification_carte");
 
+                    b.Property<decimal?>("CoefficientConduite")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("coefficient_conduite");
+
                     b.Property<string>("CouleurCarte")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

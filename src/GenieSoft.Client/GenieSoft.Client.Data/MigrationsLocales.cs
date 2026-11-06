@@ -188,6 +188,7 @@ public static class MigrationsLocales
         "matricule_annee", "matricule_automatique_verrouille", "matricule_chiffres", "matricule_numero_depart", "matricule_prefixe",
         "matricule_remise_annuelle",
         "note_conduite_par_defaut",
+        "coefficient_conduite",
     ];
 
     /// <summary>SessionExamen et CandidatExamen rejoignent la synchronisation
