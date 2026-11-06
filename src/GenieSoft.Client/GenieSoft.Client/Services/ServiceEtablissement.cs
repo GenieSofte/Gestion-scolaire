@@ -35,7 +35,9 @@ public sealed record EtablissementApiDto(
     // Clé du code de contrôle des cartes (RAPPORT.md §127.7, lot 6) : jamais affichée ; null tant que le poste ne l'a pas reçue du serveur.
     string? CleVerificationCarte = null,
     // Note de conduite donnée d'office à chaque élève (spec 2026-11-06) ; null : la conduite se note par des évaluations.
-    decimal? NoteConduiteParDefaut = null);
+    decimal? NoteConduiteParDefaut = null,
+    // Coefficient de cette conduite dans la moyenne générale ; null = 1.
+    decimal? CoefficientConduite = null);
 
 /// <summary>Corps de la requête PUT /api/etablissement/identite. Sans <paramref name="Mentions"/>, les mentions officielles
 /// restent inchangées ; sans <paramref name="CouleurCarte"/>, la couleur de la carte scolaire aussi.</summary>
@@ -51,7 +53,8 @@ public sealed record MentionsOfficiellesApi(
 /// <summary>Corps de la requête PUT /api/etablissement/parametres-academiques.</summary>
 public sealed record ModifierParametresAcademiquesEtablissementApiRequest(
     decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
-    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null);
+    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null,
+    decimal? CoefficientConduite = null);
 
 /// <summary>Abstraction des opérations sur l'identité de l'établissement, portée aujourd'hui par
 /// <see cref="ServiceEtablissement"/> (appel HTTP réel).</summary>

@@ -301,8 +301,9 @@ public class ParametresAcademiqueVuesTests : IDisposable
         try
         {
             var champs = vue.GetVisualDescendants().OfType<NumericUpDown>().ToList();
-            // Seuil de passage, note de conduite par défaut (vide : la conduite se note par des évaluations), délai de justification.
-            Assert.Equal([10m, null, 5m], champs.Select(c => c.Value).ToArray());
+            // Seuil de passage, note de conduite par défaut (vide : la conduite se note par des évaluations), coefficient de la conduite
+            // (1 tant que l'école n'en a pas choisi), délai de justification.
+            Assert.Equal([10m, null, 1m, 5m], champs.Select(c => c.Value).ToArray());
             Assert.All(champs, c => Assert.True(c.IsEnabled));
 
             var textes = Textes(vue);

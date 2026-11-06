@@ -147,7 +147,8 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var modele = choix.Definition;
 
         // Conduite par défaut (spec 2026-11-06) : mêmes entrées que les synthèses du serveur.
-        var noteConduiteParDefaut = _etablissement is null ? null : (await _etablissement.ObtenirEtablissementAsync(ct)).NoteConduiteParDefaut;
+        var etablissement = _etablissement is null ? null : await _etablissement.ObtenirEtablissementAsync(ct);
+        var noteConduiteParDefaut = etablissement?.NoteConduiteParDefaut;
 
         async Task<IReadOnlyDictionary<Guid, decimal>?> NotesConduite(Guid idPeriode)
         {
@@ -206,7 +207,8 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                 .Where(n => !n.Neutralisee)
                 .Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent))
                 .ToList();
-            return MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, elevesCalcul, matieres, evaluationsCalcul, notes, noteConduiteParDefaut, notesConduite));
+            return MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, elevesCalcul, matieres, evaluationsCalcul, notes, noteConduiteParDefaut, notesConduite,
+                etablissement?.CoefficientConduite));
         }
 
         var resultat = Calculer(periodeId, await NotesConduite(periodeId));

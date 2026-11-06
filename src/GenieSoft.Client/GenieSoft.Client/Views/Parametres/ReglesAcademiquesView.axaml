@@ -62,10 +62,16 @@
 
         <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space2}">
           <controls:Field Label="Note de conduite par défaut (sur 20)" Error="{Binding NoteConduiteErreur}"
-                          Help="Laissez vide pour noter la conduite par des évaluations. Si vous la remplissez, chaque élève reçoit cette note, que le conseil de classe peut baisser. Chaque niveau doit avoir une matière Conduite avec un coefficient.">
+                          Help="Laissez vide pour noter la conduite par des évaluations. Si vous la remplissez, chaque élève reçoit cette note, que le conseil de classe peut baisser ; une matière Conduite n'est alors plus utilisée.">
             <NumericUpDown Value="{Binding NoteConduiteParDefaut}" Minimum="0" Maximum="20" Increment="0.5" FormatString="0.##"
                            ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
                            AutomationProperties.Name="Note de conduite par défaut, sur 20" />
+          </controls:Field>
+          <controls:Field Label="Coefficient de la conduite" Error="{Binding CoefficientConduiteErreur}"
+                          Help="Poids de la conduite dans la moyenne générale, comme le coefficient d'une matière.">
+            <NumericUpDown Value="{Binding CoefficientConduite}" Minimum="0" Maximum="20" Increment="1" FormatString="0.##"
+                           ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
+                           AutomationProperties.Name="Coefficient de la conduite" />
           </controls:Field>
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
             <controls:Badge Classes="success" Content="Appliqué" VerticalAlignment="Center" />

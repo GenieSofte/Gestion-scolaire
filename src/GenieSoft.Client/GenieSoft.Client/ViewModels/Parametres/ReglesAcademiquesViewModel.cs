@@ -33,7 +33,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
 
     private readonly IEtablissementRepository _etablissement;
 
-    private sealed record EtatEnregistre(decimal? Seuil, decimal? Delai, bool Blocage, decimal? Conduite);
+    private sealed record EtatEnregistre(decimal? Seuil, decimal? Delai, bool Blocage, decimal? Conduite, decimal? CoefficientConduite);
 
     private EtatEnregistre? _enregistre;
 
@@ -85,6 +85,15 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
 
     partial void OnNoteConduiteParDefautChanged(decimal? value) => SurSaisie(ReglesParametresAcademiques.ChampNoteConduite);
 
+    /// <summary>Coefficient de cette conduite dans la moyenne générale ; 1 tant que l'école n'en a pas choisi.</summary>
+    [ObservableProperty]
+    public partial decimal? CoefficientConduite { get; set; } = 1m;
+
+    [ObservableProperty]
+    public partial string? CoefficientConduiteErreur { get; set; }
+
+    partial void OnCoefficientConduiteChanged(decimal? value) => SurSaisie(ReglesParametresAcademiques.ChampCoefficientConduite);
+
     /// <summary>Mode de matricule tel qu'enregistré : relu juste avant d'écrire, jamais modifié depuis cet écran.</summary>
     private bool _matriculeAutomatiqueEnregistre = true;
 
@@ -97,7 +106,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
 
     public string AppliqueTexteDelai => "Appliqué : au-delà de ce délai, une absence ne peut plus être justifiée, sauf par la direction (noté au journal d'audit). Les tableaux de bord s'en servent aussi pour repérer les absences à justifier.";
 
-    public string AppliqueTexteConduite => "Appliqué aux bulletins : chaque élève reçoit cette note en conduite, que le conseil de classe peut baisser avec un motif.";
+    public string AppliqueTexteConduite => "Appliqué aux bulletins : une ligne « Conduite » s'ajoute au-dessus du total et compte dans la moyenne générale ; le conseil de classe peut baisser la note avec un motif.";
 
     public string AppliqueTexteBlocage => "Appliqué à l'export et à l'impression des bulletins : un élève qui a une échéance échue non réglée en est retiré, avec le montant dû.";
 
@@ -116,7 +125,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
                 DelaiJustificationAbsenceJours = etablissement.DelaiJustificationAbsenceJours;
                 BlocageBulletinImpaye = etablissement.BlocageBulletinSiImpaye;
                 NoteConduiteParDefaut = etablissement.NoteConduiteParDefaut;
-                SeuilErreur = DelaiErreur = NoteConduiteErreur = null;
+                CoefficientConduite = etablissement.CoefficientConduite ?? 1m;
+                SeuilErreur = DelaiErreur = NoteConduiteErreur = CoefficientConduiteErreur = null;
             }
             finally
             {
@@ -144,7 +154,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     [ObservableProperty]
     public partial bool AChangementsNonEnregistres { get; set; }
 
-    private EtatEnregistre Instantane() => new(SeuilMoyennePassage, DelaiJustificationAbsenceJours, BlocageBulletinImpaye, NoteConduiteParDefaut);
+    private EtatEnregistre Instantane() =>
+        new(SeuilMoyennePassage, DelaiJustificationAbsenceJours, BlocageBulletinImpaye, NoteConduiteParDefaut, CoefficientConduite);
 
     private void RecalculerEtat()
     {
@@ -174,13 +185,16 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     {
         var resultat = Evaluer();
         var conduite = ReglesParametresAcademiques.ValiderNoteConduiteParDefaut(NoteConduiteParDefaut);
+        var coefficient = ReglesParametresAcademiques.ValiderCoefficientConduite(CoefficientConduite);
         if (champ is null or ReglesParametresAcademiques.ChampSeuil)
             SeuilErreur = resultat.Erreur(ReglesParametresAcademiques.ChampSeuil);
         if (champ is null or ReglesParametresAcademiques.ChampDelai)
             DelaiErreur = resultat.Erreur(ReglesParametresAcademiques.ChampDelai);
         if (champ is null or ReglesParametresAcademiques.ChampNoteConduite)
             NoteConduiteErreur = conduite.Erreur(ReglesParametresAcademiques.ChampNoteConduite);
-        return resultat.EstValide && conduite.EstValide;
+        if (champ is null or ReglesParametresAcademiques.ChampCoefficientConduite)
+            CoefficientConduiteErreur = coefficient.Erreur(ReglesParametresAcademiques.ChampCoefficientConduite);
+        return resultat.EstValide && conduite.EstValide && coefficient.EstValide;
     }
 
     /// <summary>Vrai si la barre d'enregistrement doit dire « vous avez des modifications non enregistrées » (et non un message de résultat).</summary>
@@ -217,7 +231,7 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
 
             await _etablissement.ModifierParametresAcademiquesAsync(new ModifierParametresAcademiquesEtablissementApiRequest(
                 instantane.Seuil!.Value, (int)instantane.Delai!.Value, courant.CapaciteMaxClasse, instantane.Blocage,
-                courant.GenerationMatriculeAutomatique, instantane.Conduite), CancellationToken.None);
+                courant.GenerationMatriculeAutomatique, instantane.Conduite, instantane.CoefficientConduite), CancellationToken.None);
 
             var resume = DecrireModifications(_enregistre!, instantane);
             _enregistre = instantane;
@@ -251,6 +265,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             morceaux.Add(apres.Conduite is { } c
                 ? $"note de conduite par défaut {c.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))}/20"
                 : "note de conduite par défaut retirée");
+        if (avant.CoefficientConduite != apres.CoefficientConduite)
+            morceaux.Add($"coefficient de la conduite {(apres.CoefficientConduite ?? 1m).ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))}");
 
         return morceaux.Count == 0 ? string.Empty : " : " + string.Join(", ", morceaux);
     }
@@ -272,7 +288,8 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
             DelaiJustificationAbsenceJours = etat.Delai;
             BlocageBulletinImpaye = etat.Blocage;
             NoteConduiteParDefaut = etat.Conduite;
-            SeuilErreur = DelaiErreur = NoteConduiteErreur = null;
+            CoefficientConduite = etat.CoefficientConduite;
+            SeuilErreur = DelaiErreur = NoteConduiteErreur = CoefficientConduiteErreur = null;
         }
         finally
         {

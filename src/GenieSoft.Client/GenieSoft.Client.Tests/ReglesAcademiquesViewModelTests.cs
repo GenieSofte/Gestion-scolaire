@@ -251,4 +251,32 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
         Assert.Empty(etab.ModificationsAcademiques);
     }
+
+    [Fact]
+    public async Task Le_coefficient_de_la_conduite_vaut_1_par_defaut_et_s_enregistre()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Direction", [CodesPermission.EtablissementModifier]);
+        var (vm, etab) = await CreerAsync(e => e.Etablissement = e.Etablissement with { NoteConduiteParDefaut = 18m, CoefficientConduite = null });
+        Assert.Equal(1m, vm.CoefficientConduite);
+        Assert.False(vm.AChangementsNonEnregistres);
+
+        vm.CoefficientConduite = 2m;
+        await vm.EnregistrerReglesCommand.ExecuteAsync(null);
+
+        Assert.Equal(2m, etab.DerniereModificationAcademique!.CoefficientConduite);
+        Assert.Contains("coefficient de la conduite 2", vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task Un_coefficient_de_conduite_nul_est_signale_et_rien_n_est_enregistre()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Direction", [CodesPermission.EtablissementModifier]);
+        var (vm, etab) = await CreerAsync();
+
+        vm.CoefficientConduite = 0m;
+
+        Assert.Equal("Le coefficient de la conduite doit être supérieur à 0 et ne peut pas dépasser 20.", vm.CoefficientConduiteErreur);
+        await vm.EnregistrerReglesCommand.ExecuteAsync(null);
+        Assert.Empty(etab.ModificationsAcademiques);
+    }
 }

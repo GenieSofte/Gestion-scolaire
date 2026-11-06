@@ -529,7 +529,7 @@ public class ServicesAcademiqueTests : IDisposable
         Assert.Equal(ModulesAudit.Academique, audit.Module);
         Assert.Equal(
             Json(new Dictionary<string, object?> { ["Seuil"] = 12.5m, ["DelaiJustificationJours"] = 7, ["CapaciteMaxClasse"] = 45, ["BlocageBulletinSiImpaye"] = false,
-                ["NoteConduiteParDefaut"] = null }),
+                ["NoteConduiteParDefaut"] = null, ["CoefficientConduite"] = null }),
             audit.NouvellesValeurs);
         Assert.Equal(
             Json(new Dictionary<string, object?>
@@ -539,6 +539,7 @@ public class ServicesAcademiqueTests : IDisposable
                 ["CapaciteMaxClasse"] = avant.CapaciteMaxClasse,
                 ["BlocageBulletinSiImpaye"] = avant.BlocageBulletinSiImpaye,
                 ["NoteConduiteParDefaut"] = avant.NoteConduiteParDefaut,
+                ["CoefficientConduite"] = avant.CoefficientConduite,
             }),
             audit.AnciennesValeurs);
     }
