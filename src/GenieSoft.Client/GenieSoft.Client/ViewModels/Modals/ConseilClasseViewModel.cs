@@ -188,11 +188,14 @@ public sealed partial class ConseilClasseViewModel : ModalViewModelBase<string?>
             var tacheEtablissement = _etablissement.ObtenirEtablissementAsync(ct);
             var tacheDecisions = _conseil.ObtenirDecisionsAsync(_classeId, _periodeId, ct);
             var tacheAppreciations = _conseil.ObtenirAppreciationsAsync(_periodeId, ct);
-            await Task.WhenAll(tacheEleves, tacheMatieres, tacheEtablissement, tacheDecisions, tacheAppreciations);
+            var tacheSanctions = _conseil.CompterSanctionsAsync(_classeId, _periodeId, ct);
+            await Task.WhenAll(tacheEleves, tacheMatieres, tacheEtablissement, tacheDecisions, tacheAppreciations, tacheSanctions);
 
             var elevesParId = tacheEleves.Result.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
             var decisions = tacheDecisions.Result.GroupBy(d => d.EleveId).ToDictionary(g => g.Key, g => g.First());
             var seuil = tacheEtablissement.Result.SeuilMoyennePassage;
+            var defautConduite = tacheEtablissement.Result.NoteConduiteParDefaut;
+            var sanctions = tacheSanctions.Result;
             var regles = apercu.Modele.Calcul;
             var presentation = apercu.Modele.Presentation;
             var distinctions = regles.Distinctions.OrderByDescending(d => d.Seuil).Select(d => d.Libelle).ToList();
@@ -218,7 +221,8 @@ public sealed partial class ConseilClasseViewModel : ModalViewModelBase<string?>
                     calcul.MoyenneGenerale is { } moyenne ? MoteurBulletin.Format(moyenne) : "—",
                     assiduite.Absences.ToString(CultureInfo.InvariantCulture),
                     presentation.ChoixConduite, presentation.ChoixTravail, distinctions, decisionsPossibles,
-                    distinctionProposee, decisionProposee, enregistree));
+                    distinctionProposee, decisionProposee, enregistree,
+                    defautConduite, assiduite.Absences - assiduite.AbsencesJustifiees, sanctions.TryGetValue(calcul.EleveId, out var s) ? s : 0));
             }
 
             foreach (var ligne in Lignes)
@@ -280,7 +284,9 @@ public sealed partial class ConseilClasseViewModel : ModalViewModelBase<string?>
             var premiere = invalides[0];
             MessageErreur = premiere.MotifErreur is { } motif && motif.StartsWith("Indiquez pourquoi", StringComparison.Ordinal)
                 ? $"Indiquez pourquoi {premiere.SujetEcart} {De(premiere.Nom)} diffère de la proposition."
-                : "Corrigez les champs signalés en rouge, puis réessayez.";
+                : premiere.MotifConduiteErreur is not null && premiere.NoteConduiteErreur is null && premiere.MotifErreur is null && premiere.AppreciationErreur is null
+                    ? $"Indiquez le motif de la baisse de conduite {De(premiere.Nom)}."
+                    : "Corrigez les champs signalés en rouge, puis réessayez.";
             return;
         }
 

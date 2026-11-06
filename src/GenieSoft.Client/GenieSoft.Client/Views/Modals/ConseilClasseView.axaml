@@ -89,6 +89,21 @@
                                     IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
                                     AutomationProperties.Name="Décision" />
                         </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" IsVisible="{Binding AConduiteParDefaut}">
+                          <controls:Field Label="Conduite /20" Error="{Binding NoteConduiteErreur}" Width="140">
+                            <NumericUpDown Value="{Binding NoteConduite}" Minimum="0" Maximum="20" Increment="0.5" FormatString="0.##"
+                                           ShowButtonSpinner="False"
+                                           IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                           AutomationProperties.Name="Note de conduite sur 20" />
+                          </controls:Field>
+                          <TextBlock Classes="xs" Text="{Binding ResumeVieScolaire}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <controls:Field Label="Motif de la baisse de conduite" Error="{Binding MotifConduiteErreur}" IsRequired="True"
+                                        IsVisible="{Binding EstBaisseConduite}">
+                          <TextBox Text="{Binding MotifConduite}" MaxLength="200" TextWrapping="Wrap"
+                                   IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"
+                                   AutomationProperties.Name="Motif de la baisse de conduite" />
+                        </controls:Field>
                         <controls:Field Label="Appréciation générale" Error="{Binding AppreciationErreur}">
                           <TextBox Text="{Binding AppreciationGenerale}" MaxLength="300" AcceptsReturn="False" TextWrapping="Wrap"
                                    IsEnabled="{Binding $parent[UserControl].((vm:ConseilClasseViewModel)DataContext).PeutDecider}"

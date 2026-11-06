@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Services;
@@ -18,7 +19,8 @@ public sealed partial class LigneConseil : ObservableObject
     public LigneConseil(
         Guid eleveId, string nom, string rang, string moyenne, string absences,
         IReadOnlyList<string> choixConduite, IReadOnlyList<string> choixTravail, IReadOnlyList<string> choixDistinction, IReadOnlyList<string> choixDecision,
-        string? distinctionProposee, string? decisionProposee, DecisionConseilApiDto? enregistree)
+        string? distinctionProposee, string? decisionProposee, DecisionConseilApiDto? enregistree,
+        decimal? noteConduiteParDefaut = null, int absencesNonJustifiees = 0, int sanctions = 0)
     {
         EleveId = eleveId;
         Nom = nom;
@@ -42,7 +44,46 @@ public sealed partial class LigneConseil : ObservableObject
         Decision = decision;
         AppreciationGenerale = enregistree?.AppreciationGenerale ?? string.Empty;
         MotifEcart = enregistree?.MotifEcart ?? string.Empty;
+
+        _noteConduiteParDefaut = noteConduiteParDefaut;
+        NoteConduite = noteConduiteParDefaut is null ? null : enregistree?.NoteConduite ?? noteConduiteParDefaut;
+        MotifConduite = enregistree?.MotifConduite ?? string.Empty;
+        ResumeVieScolaire = $"{Compte(absencesNonJustifiees, "absence non justifiée", "absences non justifiées")} · {Compte(sanctions, "sanction", "sanctions")}";
     }
+
+    private readonly decimal? _noteConduiteParDefaut;
+
+    /// <summary>L'école a une note de conduite par défaut (spec 2026-11-06) : la ligne propose la note de conduite et son motif.</summary>
+    public bool AConduiteParDefaut => _noteConduiteParDefaut.HasValue;
+
+    /// <summary>« 2 absences non justifiées · 1 sanction » sur la période : de quoi décider d'une baisse, jamais appliqué automatiquement.</summary>
+    public string ResumeVieScolaire { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstBaisseConduite))]
+    public partial decimal? NoteConduite { get; set; }
+
+    [ObservableProperty]
+    public partial string MotifConduite { get; set; }
+
+    [ObservableProperty]
+    public partial string? NoteConduiteErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? MotifConduiteErreur { get; set; }
+
+    /// <summary>La note est sous le défaut : le motif devient visible et obligatoire.</summary>
+    public bool EstBaisseConduite => _noteConduiteParDefaut is { } d && NoteConduite is { } n && n < d;
+
+    partial void OnNoteConduiteChanged(decimal? value) => NoteConduiteErreur = null;
+
+    partial void OnMotifConduiteChanged(string value) => MotifConduiteErreur = null;
+
+    /// <summary>La note à enregistrer : vide quand elle vaut le défaut (ce n'est pas une baisse).</summary>
+    private decimal? NoteConduiteRetenue => AConduiteParDefaut && NoteConduite != _noteConduiteParDefaut ? NoteConduite : null;
+
+    private static string Compte(int n, string singulier, string pluriel) =>
+        $"{n.ToString(CultureInfo.InvariantCulture)} {(n > 1 ? pluriel : singulier)}";
 
     public Guid EleveId { get; }
 
@@ -114,12 +155,22 @@ public sealed partial class LigneConseil : ObservableObject
     {
         AppreciationErreur = ReglesConseilClasse.ValiderAppreciationGenerale(AppreciationGenerale).Erreur(ReglesConseilClasse.ChampAppreciationGenerale);
         MotifErreur = ReglesConseilClasse.ValiderMotifEcart(EstEcart, MotifEcart).Erreur(ReglesConseilClasse.ChampMotifEcart);
-        return AppreciationErreur is null && MotifErreur is null;
+        if (AConduiteParDefaut)
+        {
+            var conduite = NoteConduite is null ? null : ReglesConseilClasse.ValiderNoteConduite(NoteConduiteRetenue, MotifConduite, _noteConduiteParDefaut);
+            NoteConduiteErreur = conduite is null
+                ? $"Indiquez la note de conduite (de 0 à {_noteConduiteParDefaut!.Value.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))})."
+                : conduite.Erreur(ReglesConseilClasse.ChampNoteConduite);
+            MotifConduiteErreur = conduite?.Erreur(ReglesConseilClasse.ChampMotifConduite);
+        }
+
+        return AppreciationErreur is null && MotifErreur is null && NoteConduiteErreur is null && MotifConduiteErreur is null;
     }
 
     /// <summary>Les choix tels que le service les enregistre (« — » devient rien ; le motif ne se garde que s'il y a un écart).</summary>
     public DecisionConseilSaisie VersSaisie() =>
-        new(EleveId, Nul(Conduite), Nul(Travail), Nul(Distinction), Nul(Decision), Nul(AppreciationGenerale), EstEcart ? Nul(MotifEcart) : null);
+        new(EleveId, Nul(Conduite), Nul(Travail), Nul(Distinction), Nul(Decision), Nul(AppreciationGenerale), EstEcart ? Nul(MotifEcart) : null,
+            NoteConduiteRetenue, NoteConduiteRetenue is null ? null : Nul(MotifConduite));
 
     private static string Libelle(string? valeur) => string.IsNullOrWhiteSpace(valeur) ? Aucun : valeur.Trim();
 

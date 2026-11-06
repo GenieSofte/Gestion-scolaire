@@ -549,6 +549,87 @@ public class ConseilClasseViewModelTests : IDisposable
         public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    // =====================================================================================================
+    // La note de conduite (spec 2026-11-06)
+    // =====================================================================================================
+
+    private static void AvecConduite(Banc b) => b.Etablissement.Etablissement = b.Etablissement.Etablissement with { NoteConduiteParDefaut = 18m };
+
+    [Fact]
+    public async Task Sans_conduite_par_defaut_la_note_de_conduite_n_apparait_pas()
+    {
+        var banc = await OuvrirBancAsync(Direction);
+
+        Assert.False(banc.Ligne(1).AConduiteParDefaut);
+        Assert.Null(banc.Ligne(1).VersSaisie().NoteConduite);
+    }
+
+    [Fact]
+    public async Task Avec_un_defaut_la_note_part_du_defaut_et_la_vie_scolaire_est_resumee()
+    {
+        var banc = await OuvrirBancAsync(Direction, b =>
+        {
+            AvecConduite(b);
+            b.Conseil.Sanctions[b.Eleve(1)] = 1;
+        });
+
+        var moussa = banc.Ligne(1);
+        Assert.True(moussa.AConduiteParDefaut);
+        Assert.Equal(18m, moussa.NoteConduite);
+        Assert.False(moussa.EstBaisseConduite);
+        Assert.Equal("0 absence non justifiée · 1 sanction", moussa.ResumeVieScolaire);
+        Assert.Null(moussa.VersSaisie().NoteConduite);
+    }
+
+    [Fact]
+    public async Task Une_baisse_sans_motif_bloque_l_enregistrement_puis_part_avec_son_motif()
+    {
+        var banc = await OuvrirBancAsync(Direction, AvecConduite);
+        var moussa = banc.Ligne(1);
+
+        moussa.NoteConduite = 14m;
+        await banc.Vm.EnregistrerConseilCommand.ExecuteAsync(null);
+
+        Assert.True(moussa.EstBaisseConduite);
+        Assert.Equal("Indiquez le motif de la baisse de conduite.", moussa.MotifConduiteErreur);
+        Assert.Equal("Indiquez le motif de la baisse de conduite de Moussa Ali.", banc.Vm.MessageErreur);
+        Assert.Empty(banc.Conseil.DecisionsEnregistrees);
+
+        moussa.MotifConduite = "Exclusion de trois jours";
+        await banc.Vm.EnregistrerConseilCommand.ExecuteAsync(null);
+
+        var saisie = Assert.Single(banc.Conseil.DecisionsEnregistrees).Single(s => s.EleveId == banc.Eleve(1));
+        Assert.Equal((14m, "Exclusion de trois jours"), (saisie.NoteConduite, saisie.MotifConduite));
+    }
+
+    [Fact]
+    public async Task Une_note_de_conduite_au_dessus_du_defaut_est_refusee_sous_son_champ()
+    {
+        var banc = await OuvrirBancAsync(Direction, AvecConduite);
+        var moussa = banc.Ligne(1);
+
+        moussa.NoteConduite = 19m;
+        await banc.Vm.EnregistrerConseilCommand.ExecuteAsync(null);
+
+        Assert.Equal("La note de conduite doit être comprise entre 0 et 18.", moussa.NoteConduiteErreur);
+        Assert.Empty(banc.Conseil.DecisionsEnregistrees);
+    }
+
+    [Fact]
+    public async Task Une_baisse_de_conduite_deja_enregistree_est_reprise()
+    {
+        var banc = await OuvrirBancAsync(Direction, b =>
+        {
+            AvecConduite(b);
+            b.Conseil.Decisions.Add(new DecisionConseilApiDto(Guid.NewGuid(), b.Eleve(1), Guid.NewGuid(), Guid.NewGuid(), null, null, "Encouragements", "Passe",
+                null, null, NoteConduite: 12m, MotifConduite: "Absences répétées"));
+        });
+
+        var moussa = banc.Ligne(1);
+        Assert.Equal((12m, "Absences répétées"), (moussa.NoteConduite, moussa.MotifConduite));
+        Assert.True(moussa.EstBaisseConduite);
+    }
+
     private sealed class FauxConseil : IConseilClasseRepository
     {
         public List<DecisionConseilApiDto> Decisions { get; } = [];
@@ -561,6 +642,11 @@ public class ConseilClasseViewModelTests : IDisposable
 
         public Task<IReadOnlyList<DecisionConseilApiDto>> ObtenirDecisionsAsync(Guid classeId, Guid periodeId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DecisionConseilApiDto>>(Decisions);
+
+        public Dictionary<Guid, int> Sanctions { get; } = [];
+
+        public Task<IReadOnlyDictionary<Guid, int>> CompterSanctionsAsync(Guid classeId, Guid periodeId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, int>>(Sanctions);
 
         public Task<IReadOnlyList<AppreciationMatiereApiDto>> ObtenirAppreciationsAsync(Guid periodeId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<AppreciationMatiereApiDto>>(Appreciations);
