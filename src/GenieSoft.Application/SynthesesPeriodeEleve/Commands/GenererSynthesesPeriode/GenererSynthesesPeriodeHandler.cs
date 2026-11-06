@@ -134,7 +134,8 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             })
             .ToList();
         // Conduite par défaut (spec 2026-11-06) : mêmes entrées que l'aperçu du poste, donc même chiffre.
-        var noteConduiteParDefaut = _etablissements is null ? null : (await _etablissements.ObtenirParIdAsync(request.EtablissementId, ct))?.NoteConduiteParDefaut;
+        var etablissement = _etablissements is null ? null : await _etablissements.ObtenirParIdAsync(request.EtablissementId, ct);
+        var noteConduiteParDefaut = etablissement?.NoteConduiteParDefaut;
         IReadOnlyDictionary<Guid, decimal>? notesConduiteConseil = null;
         if (noteConduiteParDefaut is not null && _decisions is not null)
         {
@@ -152,7 +153,8 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             evaluationsCalcul,
             notesPertinentes.Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent)).ToList(),
             noteConduiteParDefaut,
-            notesConduiteConseil));
+            notesConduiteConseil,
+            etablissement?.CoefficientConduite));
 
         if (!resultat.EstCalculable)
         {

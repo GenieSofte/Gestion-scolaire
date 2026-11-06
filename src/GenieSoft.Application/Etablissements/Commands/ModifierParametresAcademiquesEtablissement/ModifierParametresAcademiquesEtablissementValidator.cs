@@ -11,5 +11,6 @@ public sealed class ModifierParametresAcademiquesEtablissementValidator : Abstra
         RuleFor(x => x.DelaiJustificationAbsenceJours).GreaterThanOrEqualTo(0);
         RuleFor(x => x.CapaciteMaxClasse).GreaterThan(0);
         RuleFor(x => x.NoteConduiteParDefaut).InclusiveBetween(0m, 20m).When(x => x.NoteConduiteParDefaut.HasValue);
+        RuleFor(x => x.CoefficientConduite).GreaterThan(0m).LessThanOrEqualTo(20m).When(x => x.CoefficientConduite.HasValue);
     }
 }

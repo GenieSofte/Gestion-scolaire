@@ -591,6 +591,28 @@ public class PousserChangementsHandlerTests
         Assert.Equal(GenieSoft.Domain.Regles.ReglesMatricule.MessageRetourManuelInterdit, ex.Message);
     }
 
+    [Theory]
+    [InlineData(nameof(GenieSoft.Domain.Entities.Etablissement.CoefficientConduite), 0)]
+    [InlineData(nameof(GenieSoft.Domain.Entities.Etablissement.NoteConduiteParDefaut), 21)]
+    public async Task TraiterChangementAsync_un_poste_ne_peut_pas_pousser_une_conduite_hors_bornes(string champ, int valeur)
+    {
+        // Spec 2026-11-06 : la fusion par réflexion contourne ModifierParametresAcademiques, le serveur rejoue donc les bornes.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, CreerMockUow().Object, horloge.Object);
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "etablissement", etablissement.Id, "Modification",
+            new Dictionary<string, JsonElement> { [champ] = VersJsonElement((decimal)valeur) },
+            new Dictionary<string, DateTime> { [champ] = DateTime.UtcNow.AddDays(1) });
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+            new PousserChangementsCommand(etablissement.Id, Guid.NewGuid(), [changement], Permissions: ["etablissement.modifier"]), CancellationToken.None));
+    }
+
     [Fact]
     public async Task TraiterChangementAsync_modifier_les_reglages_de_l_etablissement_sans_etablissement_modifier_est_refuse()
     {

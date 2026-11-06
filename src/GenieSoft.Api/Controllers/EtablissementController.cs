@@ -58,7 +58,8 @@ public sealed class EtablissementController : ControllerBase
     {
         var commande = new ModifierParametresAcademiquesEtablissementCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
-            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, requete.NoteConduiteParDefaut);
+            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, requete.NoteConduiteParDefaut,
+            requete.CoefficientConduite);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -74,4 +75,5 @@ public sealed record ModifierIdentiteEtablissementRequeteApi(
 /// <summary>Corps de la requête pour modifier les paramètres académiques de l'établissement.</summary>
 public sealed record ModifierParametresAcademiquesEtablissementRequeteApi(
     decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
-    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null);
+    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null,
+    decimal? CoefficientConduite = null);

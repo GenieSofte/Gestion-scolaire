@@ -131,6 +131,33 @@ public class GenererSynthesesPeriodeHandlerTests
         syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x => x.EleveId == eleve && x.MoyenneGenerale == 14m)), Times.Once);
     }
 
+    /// <summary>Conduite automatique sans matière Conduite : mathématiques 15 (coefficient 1), conduite 18 (coefficient 2 de l'école),
+    /// moyenne (15 + 36) ÷ 3 = 17. Les moyennes par matière ne contiennent que les matières : la génération des bulletins exige un
+    /// coefficient de niveau pour chacune.</summary>
+    [Fact]
+    public async Task Handle_compte_la_conduite_automatique_avec_le_coefficient_de_l_ecole()
+    {
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var maths = new Matiere(ctx.EtablissementId, "Mathématiques");
+        var devoir = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, maths.Id, Guid.NewGuid(), Guid.NewGuid(), "Devoir 1", DateTime.UtcNow, noteMaximale: 20);
+        devoir.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        devoir.Valider(Guid.NewGuid(), DateTime.UtcNow);
+        var etablissement = new Etablissement(Guid.NewGuid(), "EPP test", Secteur.Prive);
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, 2m);
+        var handler = CreerHandler(ctx, out var syntheses,
+            inscriptions: [new Inscription(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle)],
+            evaluations: [devoir],
+            notes: [new Note(ctx.EtablissementId, devoir.Id, eleve, valeur: 15m)],
+            coefficients: [new CoefficientMatiere(ctx.EtablissementId, maths.Id, ctx.NiveauClasseId, ctx.AnneeScolaireId, 1m)],
+            matieres: [maths], etablissement: etablissement, decisions: []);
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x =>
+            x.EleveId == eleve && x.MoyenneGenerale == 17m && !x.MoyennesMatieres!.Contains(Guid.Empty.ToString()))), Times.Once);
+    }
+
     /// <summary>Aucun modèle de bulletin enregistré : le moteur retombe sur le modèle intégré « Collège / lycée » (ChoixModeleBulletin).</summary>
     private static IGabaritBulletinRepository GabaritsVides(Guid etablissementId)
     {

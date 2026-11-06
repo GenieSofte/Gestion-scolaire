@@ -545,6 +545,7 @@ public sealed class PousserChangementsHandler
                 break;
             case Etablissement etablissement:
                 ReglesParametresAcademiques.ValiderNoteConduiteParDefaut(etablissement.NoteConduiteParDefaut).LeverSiInvalide();
+                ReglesParametresAcademiques.ValiderCoefficientConduite(etablissement.CoefficientConduite).LeverSiInvalide();
                 break;
         }
 
