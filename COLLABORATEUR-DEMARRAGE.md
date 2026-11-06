@@ -80,6 +80,11 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-11-06, demandée par Sidikou) — en cours — note de conduite par défaut :**
+`ReglesAcademiquesView`/`ReglesAcademiquesViewModel` (carte « Conduite »), `ConseilClasseView`/`ConseilClasseViewModel`/`LignesConseil`
+(note de conduite, motif, absences non justifiées et sanctions), `AidesTestParametres` (faux établissement) et leurs tests. Spec :
+`docs/superpowers/specs/2026-11-06-conduite-par-defaut-design.md`.
+
 **EXCEPTION PONCTUELLE (2026-11-03, demandée par Sidikou) — ✅ fait (voir journal) — salaires des enseignants :**
 `FinancesView`/`FinancesViewModel` (4e onglet « Salaires »), `EnseignantsFicheView`/`EnseignantsFicheViewModel` (carte
 « Rémunération »), `PresentationFicheEnseignant`, `EnregistrerDepenseViewModel` (la catégorie « Salaires des enseignants » n'y est
