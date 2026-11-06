@@ -36,7 +36,7 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
             etablissement.NomPays, etablissement.ListeRegionsPays, etablissement.CouleursDrapeau,
             etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
             etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
-            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.CleVerificationCarte);
+            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.CleVerificationCarte, etablissement.NoteConduiteParDefaut);
     }
 
     public async Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct)
@@ -73,13 +73,14 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
         await contexte.SaveChangesAsync(ct);
     }
 
-    private static IReadOnlyDictionary<string, object?> ValeursReglages(decimal seuil, int delai, int capacite, bool blocage) =>
+    private static IReadOnlyDictionary<string, object?> ValeursReglages(decimal seuil, int delai, int capacite, bool blocage, decimal? conduite) =>
         new Dictionary<string, object?>
         {
             ["Seuil"] = seuil,
             ["DelaiJustificationJours"] = delai,
             ["CapaciteMaxClasse"] = capacite,
             ["BlocageBulletinSiImpaye"] = blocage,
+            ["NoteConduiteParDefaut"] = conduite,
         };
 
     /// <summary>Enregistre les réglages académiques : droit <c>etablissement.modifier</c>, bornes du Domaine (seuil de 0 à 20 par pas de
@@ -89,6 +90,7 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
     {
         GardeDroits.Exiger(CodesPermission.EtablissementModifier, GardeDroits.MessageRefus("modifier les réglages académiques"));
         ReglesParametresAcademiques.Valider(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours, requete.CapaciteMaxClasse).LeverSiInvalide();
+        ReglesParametresAcademiques.ValiderNoteConduiteParDefaut(requete.NoteConduiteParDefaut).LeverSiInvalide();
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEtablissementRepository(contexte);
@@ -98,16 +100,17 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
         var aChange = etablissement.SeuilMoyennePassage != requete.SeuilMoyennePassage
             || etablissement.DelaiJustificationAbsenceJours != requete.DelaiJustificationAbsenceJours
             || etablissement.CapaciteMaxClasse != requete.CapaciteMaxClasse
-            || etablissement.BlocageBulletinSiImpaye != requete.BlocageBulletinSiImpaye;
+            || etablissement.BlocageBulletinSiImpaye != requete.BlocageBulletinSiImpaye
+            || etablissement.NoteConduiteParDefaut != requete.NoteConduiteParDefaut;
         var anciennes = ValeursReglages(etablissement.SeuilMoyennePassage, etablissement.DelaiJustificationAbsenceJours,
-            etablissement.CapaciteMaxClasse, etablissement.BlocageBulletinSiImpaye);
+            etablissement.CapaciteMaxClasse, etablissement.BlocageBulletinSiImpaye, etablissement.NoteConduiteParDefaut);
         etablissement.ModifierParametresAcademiques(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
-            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, DateTime.UtcNow);
+            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, DateTime.UtcNow, requete.NoteConduiteParDefaut);
 
         if (aChange)
         {
             var nouvelles = ValeursReglages(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
-                requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye);
+                requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.NoteConduiteParDefaut);
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Domain.Entities.Etablissement), etablissement.Id,
                 nouvelles, anciennes, ModulesAudit.Academique);
         }

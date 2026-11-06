@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +33,8 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
             .GroupBy(d => d.EleveId)
             .Select(g => g.OrderByDescending(Recence).First())
             .Select(d => new DecisionConseilApiDto(
-                d.Id, d.EleveId, d.ClasseId, d.PeriodeId, d.Conduite, d.Travail, d.Distinction, d.Decision, d.AppreciationGenerale, d.MotifEcart))
+                d.Id, d.EleveId, d.ClasseId, d.PeriodeId, d.Conduite, d.Travail, d.Distinction, d.Decision, d.AppreciationGenerale, d.MotifEcart,
+                d.NoteConduite, d.MotifConduite))
             .ToList();
     }
 
@@ -62,6 +65,7 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
             throw new DomainException("Classe introuvable.");
         if (!await contexte.PeriodesNotation.AnyAsync(p => p.Id == periodeId && p.EtablissementId == etablissementId, ct))
             throw new DomainException("Période introuvable.");
+        var defautConduite = (await contexte.Etablissements.AsNoTracking().FirstOrDefaultAsync(e => e.Id == etablissementId, ct))?.NoteConduiteParDefaut;
 
         var inscrits = (await contexte.Inscriptions.AsNoTracking()
                 .Where(i => i.EtablissementId == etablissementId && i.ClasseId == classeId && !i.EstSupprime)
@@ -82,9 +86,10 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
 
             if (existantes.TryGetValue(saisie.EleveId, out var decision))
             {
-                var avant = Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart);
-                decision.Enregistrer(saisie.Conduite, saisie.Travail, saisie.Distinction, saisie.Decision, saisie.AppreciationGenerale, saisie.MotifEcart, par, maintenant);
-                var apres = Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart);
+                var avant = Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart, decision.NoteConduite, decision.MotifConduite);
+                decision.Enregistrer(saisie.Conduite, saisie.Travail, saisie.Distinction, saisie.Decision, saisie.AppreciationGenerale, saisie.MotifEcart, par, maintenant,
+                    saisie.NoteConduite, saisie.MotifConduite, defautConduite);
+                var apres = Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart, decision.NoteConduite, decision.MotifConduite);
                 var (anciennes, nouvelles) = Differences(avant, apres);
                 if (nouvelles.Count == 0)
                     continue;
@@ -95,11 +100,12 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
             {
                 decision = new DecisionConseilClasse(
                     etablissementId, saisie.EleveId, classeId, periodeId,
-                    saisie.Conduite, saisie.Travail, saisie.Distinction, saisie.Decision, saisie.AppreciationGenerale, saisie.MotifEcart, par);
+                    saisie.Conduite, saisie.Travail, saisie.Distinction, saisie.Decision, saisie.AppreciationGenerale, saisie.MotifEcart, par,
+                    saisie.NoteConduite, saisie.MotifConduite, defautConduite);
                 contexte.DecisionsConseilClasse.Add(decision);
                 var (_, nouvelles) = Differences(
-                    Champs(null, null, null, null, null, null),
-                    Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart));
+                    Champs(null, null, null, null, null, null, null, null),
+                    Champs(decision.Conduite, decision.Travail, decision.Distinction, decision.Decision, decision.AppreciationGenerale, decision.MotifEcart, decision.NoteConduite, decision.MotifConduite));
                 nouvelles["Eleve"] = saisie.EleveId;
                 nouvelles["Classe"] = classeId;
                 nouvelles["Periode"] = periodeId;
@@ -157,10 +163,35 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
         await contexte.SaveChangesAsync(ct);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CompterSanctionsAsync(Guid classeId, Guid periodeId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var periode = await contexte.PeriodesNotation.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodeId && p.EtablissementId == etablissementId, ct);
+        if (periode is null)
+            return new Dictionary<Guid, int>();
+
+        var inscrits = (await contexte.Inscriptions.AsNoTracking()
+                .Where(i => i.EtablissementId == etablissementId && i.ClasseId == classeId && !i.EstSupprime)
+                .Select(i => i.EleveId)
+                .ToListAsync(ct))
+            .ToHashSet();
+        var sanctions = await contexte.Sanctions.AsNoTracking()
+            .Where(s => s.EtablissementId == etablissementId && !s.EstSupprime && s.Statut != StatutSanction.Annulee)
+            .Select(s => new { s.EleveId, Date = s.DateDebut ?? s.DateCreation })
+            .ToListAsync(ct);
+
+        return sanctions
+            .Where(s => inscrits.Contains(s.EleveId) && s.Date.Date >= periode.DateDebut.Date && s.Date.Date <= periode.DateFin.Date)
+            .GroupBy(s => s.EleveId)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
     private static DateTime Recence(EntiteBase entite) => entite.DateModification ?? entite.DateCreation;
 
     private static Dictionary<string, string?> Champs(
-        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart) =>
+        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart,
+        decimal? noteConduite, string? motifConduite) =>
         new()
         {
             ["Conduite"] = conduite,
@@ -169,6 +200,8 @@ public sealed class ServiceConseilClasseLocal : IConseilClasseRepository
             ["Decision"] = decision,
             ["AppreciationGenerale"] = appreciationGenerale,
             ["MotifEcart"] = motifEcart,
+            ["NoteConduite"] = noteConduite?.ToString(CultureInfo.InvariantCulture),
+            ["MotifConduite"] = motifConduite,
         };
 
     /// <summary>Les seuls champs qui changent, avant et après (un champ vidé apparaît avec la valeur null).</summary>

@@ -84,15 +84,17 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
     private readonly INiveauClasseRepository _niveaux;
     private readonly IGabaritBulletinRepository _gabarits;
     private readonly IConseilClasseRepository _conseil;
+    private readonly IEtablissementRepository? _etablissement;
 
     public ServiceApercuBulletin(
         IClasseRepository classes, IPeriodeNotationRepository periodes, IAnneeScolaireRepository annees,
         IInscriptionRepository inscriptions, IEleveRepository eleves, IMatiereRepository matieres,
         ICoefficientMatiereRepository coefficients, IEvaluationRepository evaluations, ITypeEvaluationRepository types,
         INoteRepository notes, IPresenceRepository presences, INiveauClasseRepository niveaux, IGabaritBulletinRepository gabarits,
-        IConseilClasseRepository conseil)
+        IConseilClasseRepository conseil, IEtablissementRepository? etablissement = null)
     {
         _conseil = conseil;
+        _etablissement = etablissement;
         _classes = classes;
         _periodes = periodes;
         _annees = annees;
@@ -143,6 +145,18 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
             tacheGabarits.Result.Select(g => new ModeleCandidat(
                 g.Id, g.Famille, g.Version, g.Systeme, g.EtablissementId, g.ParDefaut, g.Archive, g.DefinitionTypee)));
         var modele = choix.Definition;
+
+        // Conduite par défaut (spec 2026-11-06) : mêmes entrées que les synthèses du serveur.
+        var noteConduiteParDefaut = _etablissement is null ? null : (await _etablissement.ObtenirEtablissementAsync(ct)).NoteConduiteParDefaut;
+
+        async Task<IReadOnlyDictionary<Guid, decimal>?> NotesConduite(Guid idPeriode)
+        {
+            if (noteConduiteParDefaut is null)
+                return null;
+
+            var decisions = idPeriode == periodeId ? tacheConseil.Result : await _conseil.ObtenirDecisionsAsync(classeId, idPeriode, ct);
+            return decisions.Where(d => d.NoteConduite.HasValue).GroupBy(d => d.EleveId).ToDictionary(g => g.Key, g => g.First().NoteConduite!.Value);
+        }
         var inscriptions = tacheInscriptions.Result;
         var roster = inscriptions.Where(i => i.ClasseId == classeId).Select(i => i.EleveId).Distinct().ToList();
         var elevesParId = tacheEleves.Result.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
@@ -162,7 +176,7 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
             .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && e.Statut == StatutEvaluationApi.Validee && !e.Annulee)
             .ToList();
 
-        ResultatCalculBulletin Calculer(Guid idPeriode)
+        ResultatCalculBulletin Calculer(Guid idPeriode, IReadOnlyDictionary<Guid, decimal>? notesConduite)
         {
             var evaluations = EvaluationsRetenues(idPeriode);
             var matieres = coefficients.Keys
@@ -192,10 +206,10 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                 .Where(n => !n.Neutralisee)
                 .Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent))
                 .ToList();
-            return MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, elevesCalcul, matieres, evaluationsCalcul, notes));
+            return MoteurBulletin.Calculer(new EntreeCalculBulletin(modele.Calcul, elevesCalcul, matieres, evaluationsCalcul, notes, noteConduiteParDefaut, notesConduite));
         }
 
-        var resultat = Calculer(periodeId);
+        var resultat = Calculer(periodeId, await NotesConduite(periodeId));
 
         var periodesAnnee = periodes.Where(p => p.AnneeScolaireId == periode.AnneeScolaireId).OrderBy(p => p.DateDebut).ToList();
         var numeroPeriode = periodesAnnee.FindIndex(p => p.Id == periodeId) + 1;
@@ -204,7 +218,12 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         if (resultat.EstCalculable && numeroPeriode > 0 && numeroPeriode == periodesAnnee.Count
             && modele.Calcul.MoyenneAnnuelle != ModeMoyenneAnnuelle.Aucune)
         {
-            var resultatsAnnee = periodesAnnee.Select(p => p.Id == periodeId ? resultat : Calculer(p.Id)).ToList();
+            var resultatsAnnee = new List<ResultatCalculBulletin>();
+            foreach (var p in periodesAnnee)
+            {
+                resultatsAnnee.Add(p.Id == periodeId ? resultat : Calculer(p.Id, await NotesConduite(p.Id)));
+            }
+
             foreach (var eleve in resultat.Eleves)
             {
                 var parPeriode = resultatsAnnee.Select(r => r.Eleve(eleve.EleveId)?.MoyenneGenerale).ToList();

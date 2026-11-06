@@ -338,4 +338,71 @@ public class ServiceConseilClasseLocalTests : IDisposable
         Assert.Equal("Matière introuvable.", matiere.Message);
         Assert.Equal("Période introuvable.", periode.Message);
     }
+
+    // =====================================================================================================
+    // La note de conduite (spec 2026-11-06)
+    // =====================================================================================================
+
+    private static async Task DefinirConduiteParDefautAsync(Guid etablissementId, decimal? defaut)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissement = await contexte.Etablissements.SingleAsync(e => e.Id == etablissementId, Ct);
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, defaut);
+        await contexte.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Une_baisse_de_conduite_est_enregistree_relue_et_tracee()
+    {
+        var monde = await CreerMondeAsync(Direction);
+        await DefinirConduiteParDefautAsync(monde.EtablissementId, 18m);
+
+        await Conseil.EnregistrerDecisionsAsync(monde.ClasseId, monde.PeriodeId,
+            [Saisie(monde.Aminata) with { NoteConduite = 14m, MotifConduite = "Exclusion de trois jours" }], Ct);
+
+        var relue = Assert.Single(await Conseil.ObtenirDecisionsAsync(monde.ClasseId, monde.PeriodeId, Ct));
+        Assert.Equal((14m, "Exclusion de trois jours"), (relue.NoteConduite, relue.MotifConduite));
+        var audit = Assert.Single(await LireAuditAsync(monde.EtablissementId));
+        Assert.Contains("NoteConduite", audit.NouvellesValeurs);
+        Assert.Contains("Exclusion de trois jours", audit.NouvellesValeurs);
+    }
+
+    [Fact]
+    public async Task Une_note_de_conduite_au_dessus_du_defaut_n_enregistre_rien()
+    {
+        var monde = await CreerMondeAsync(Direction);
+        await DefinirConduiteParDefautAsync(monde.EtablissementId, 18m);
+
+        var erreur = await Assert.ThrowsAsync<DomainException>(() => Conseil.EnregistrerDecisionsAsync(monde.ClasseId, monde.PeriodeId,
+            [Saisie(monde.Aminata) with { NoteConduite = 19m, MotifConduite = "Exemplaire" }], Ct));
+
+        Assert.Equal("La note de conduite doit être comprise entre 0 et 18.", erreur.Message);
+        Assert.Empty(await LireLignesConseilAsync(monde.EtablissementId));
+    }
+
+    [Fact]
+    public async Task Les_sanctions_de_la_periode_sont_comptees_par_eleve()
+    {
+        var monde = await CreerMondeAsync(Direction);
+        await using (var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut())
+        {
+            var typeIncident = new TypeIncident($"I{Guid.NewGuid():N}"[..10], "Bagarre", false, monde.EtablissementId);
+            var typeSanction = new TypeSanction($"S{Guid.NewGuid():N}"[..10], "Retenue", false, monde.EtablissementId);
+            contexte.TypesIncident.Add(typeIncident);
+            contexte.TypesSanction.Add(typeSanction);
+            var incident = new IncidentDisciplinaire(monde.EtablissementId, monde.Aminata, typeIncident.Id, new DateTime(2026, 10, 5));
+            contexte.IncidentsDisciplinaires.Add(incident);
+            contexte.Sanctions.AddRange(
+                new Sanction(monde.EtablissementId, incident.Id, monde.Aminata, typeSanction.Id, new DateTime(2026, 10, 6)),
+                new Sanction(monde.EtablissementId, incident.Id, monde.Aminata, typeSanction.Id, new DateTime(2027, 1, 10)),
+                new Sanction(monde.EtablissementId, incident.Id, monde.Zeinabou, typeSanction.Id, new DateTime(2026, 10, 6)));
+            await contexte.SaveChangesAsync(Ct);
+        }
+
+        var comptes = await Conseil.CompterSanctionsAsync(monde.ClasseId, monde.PeriodeId, Ct);
+
+        Assert.Equal(1, comptes[monde.Aminata]);
+        Assert.False(comptes.ContainsKey(monde.Boubacar));
+        Assert.False(comptes.ContainsKey(monde.Zeinabou));
+    }
 }
