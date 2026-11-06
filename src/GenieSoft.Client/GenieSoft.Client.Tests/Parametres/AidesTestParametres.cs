@@ -89,6 +89,7 @@ internal sealed class FauxEtablissement : IEtablissementRepository
             SeuilMoyennePassage = requete.SeuilMoyennePassage, DelaiJustificationAbsenceJours = requete.DelaiJustificationAbsenceJours,
             CapaciteMaxClasse = requete.CapaciteMaxClasse, BlocageBulletinSiImpaye = requete.BlocageBulletinSiImpaye,
             GenerationMatriculeAutomatique = requete.GenerationMatriculeAutomatique,
+            NoteConduiteParDefaut = requete.NoteConduiteParDefaut,
         };
         return Task.CompletedTask;
     }

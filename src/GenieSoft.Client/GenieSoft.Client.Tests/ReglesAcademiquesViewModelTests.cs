@@ -216,4 +216,39 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         Assert.Equal("Appliqué à l'export et à l'impression des bulletins : un élève qui a une échéance échue non réglée en est retiré, avec le montant dû.", vm.AppliqueTexteBlocage);
         Assert.DoesNotContain("Pas encore appliqué", vm.AppliqueTexteDelai);
     }
+
+    // ---------- Note de conduite par défaut (spec 2026-11-06) ----------
+
+    [Fact]
+    public async Task La_note_de_conduite_par_defaut_se_charge_s_enregistre_et_s_efface()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Direction", [CodesPermission.EtablissementModifier]);
+        var (vm, etab) = await CreerAsync(e => e.Etablissement = e.Etablissement with { NoteConduiteParDefaut = null });
+        Assert.Null(vm.NoteConduiteParDefaut);
+
+        vm.NoteConduiteParDefaut = 18m;
+        await vm.EnregistrerReglesCommand.ExecuteAsync(null);
+
+        Assert.Equal(18m, etab.DerniereModificationAcademique!.NoteConduiteParDefaut);
+        Assert.Contains("note de conduite par défaut 18/20", vm.MessageSucces);
+
+        vm.NoteConduiteParDefaut = null;
+        await vm.EnregistrerReglesCommand.ExecuteAsync(null);
+
+        Assert.Null(etab.DerniereModificationAcademique!.NoteConduiteParDefaut);
+        Assert.Contains("note de conduite par défaut retirée", vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task Une_note_de_conduite_hors_bornes_est_signalee_et_rien_n_est_enregistre()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Direction", [CodesPermission.EtablissementModifier]);
+        var (vm, etab) = await CreerAsync();
+
+        vm.NoteConduiteParDefaut = 25m;
+
+        Assert.Equal("La note de conduite par défaut doit être comprise entre 0 et 20.", vm.NoteConduiteErreur);
+        await vm.EnregistrerReglesCommand.ExecuteAsync(null);
+        Assert.Empty(etab.ModificationsAcademiques);
+    }
 }
