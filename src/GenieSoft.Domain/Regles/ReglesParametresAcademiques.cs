@@ -31,6 +31,29 @@ public static class ReglesParametresAcademiques
         return resultat;
     }
 
+    public const string ChampCoefficientConduite = "CoefficientConduite";
+
+    /// <summary>Coefficient de la conduite automatique : vide (= 1), ou supérieur à 0 et au plus 20, à deux décimales.</summary>
+    public static ResultatValidation ValiderCoefficientConduite(decimal? coefficient)
+    {
+        var resultat = new ResultatValidation();
+        if (coefficient is not { } c)
+        {
+            return resultat;
+        }
+
+        if (c <= 0 || c > SeuilMax)
+        {
+            resultat.AjouterErreur(ChampCoefficientConduite, "Le coefficient de la conduite doit être supérieur à 0 et ne peut pas dépasser 20.");
+        }
+        else if (decimal.Round(c, 2) != c)
+        {
+            resultat.AjouterErreur(ChampCoefficientConduite, "Le coefficient de la conduite a deux décimales au plus.");
+        }
+
+        return resultat;
+    }
+
     public const decimal SeuilMax = 20m;
     public const int DelaiMaxJours = 365;
     public const int CapaciteMin = 1;

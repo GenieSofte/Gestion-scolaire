@@ -21,8 +21,9 @@ public sealed record EvaluationCalcul(
 /// <summary>Une note : valeur, absence (compte 0) ou rien (non noté, exclu) — mêmes règles que <see cref="ReglesNote"/>.</summary>
 public sealed record NoteCalcul(Guid EleveId, Guid EvaluationId, decimal? Valeur, bool Absent);
 
-/// <summary><paramref name="NoteConduiteParDefaut"/> (spec 2026-11-06) : renseignée, la matière Conduite vaut la note du conseil
-/// (<paramref name="NotesConduiteConseil"/>, plafonnée au défaut) ou le défaut ; ses évaluations ne comptent plus.</summary>
+/// <summary><paramref name="NoteConduiteParDefaut"/> (spec 2026-11-06) : renseignée, chaque élève reçoit une conduite automatique, hors des
+/// matières, qui vaut la note du conseil (<paramref name="NotesConduiteConseil"/>, plafonnée au défaut) ou le défaut, et compte dans le total
+/// avec <paramref name="CoefficientConduite"/> (vide = 1) ; les matières de nature Conduite et leurs évaluations ne comptent plus.</summary>
 public sealed record EntreeCalculBulletin(
     ReglesCalculBulletin Regles,
     IReadOnlyList<EleveCalcul> Eleves,
@@ -30,7 +31,8 @@ public sealed record EntreeCalculBulletin(
     IReadOnlyList<EvaluationCalcul> Evaluations,
     IReadOnlyList<NoteCalcul> Notes,
     decimal? NoteConduiteParDefaut = null,
-    IReadOnlyDictionary<Guid, decimal>? NotesConduiteConseil = null);
+    IReadOnlyDictionary<Guid, decimal>? NotesConduiteConseil = null,
+    decimal? CoefficientConduite = null);
 
 /// <summary>Moyenne d'une composante pour un élève, sur 20 (null = aucune note dans cette composante).</summary>
 public sealed record ComposanteCalculee(string Code, string Libelle, decimal? Moyenne);
@@ -53,6 +55,8 @@ public sealed record LigneMatiereCalculee(
     int Ordre = 0,
     string? Groupe = null);
 
+/// <summary><paramref name="Conduite"/> : la conduite automatique (note de conduite par défaut de l'école), hors de
+/// <paramref name="Lignes"/> mais comptée dans le total ; null quand l'école note la conduite par des évaluations.</summary>
 public sealed record ResultatEleveCalcul(
     Guid EleveId,
     IReadOnlyList<LigneMatiereCalculee> Lignes,
@@ -61,7 +65,8 @@ public sealed record ResultatEleveCalcul(
     decimal? MoyenneGenerale,
     Rang? Rang,
     string? DistinctionProposee,
-    string Detail);
+    string Detail,
+    LigneMatiereCalculee? Conduite = null);
 
 /// <summary>Moyenne de la classe, plus forte et plus faible, pour une matière (élèves classables notés).</summary>
 public sealed record StatistiquesMatiere(Guid MatiereId, decimal? Moyenne, decimal? PlusForte, decimal? PlusFaible);
@@ -101,7 +106,12 @@ public static class MoteurBulletin
         var evaluationsParId = entree.Evaluations.ToDictionary(e => e.Id);
         var evaluationsParMatiere = entree.Evaluations.ToLookup(e => e.MatiereId);
 
-        var matieresSansCoefficient = entree.Matieres
+        // Conduite automatique : une matière Conduite ferait double emploi, elle est écartée avec ses évaluations.
+        var matieresRetenues = entree.NoteConduiteParDefaut.HasValue
+            ? entree.Matieres.Where(m => m.Nature != NatureMatiere.Conduite).ToList()
+            : entree.Matieres;
+
+        var matieresSansCoefficient = matieresRetenues
             .Where(m => !m.Coefficient.HasValue && evaluationsParMatiere[m.Id].Any())
             .Select(m => m.Nom)
             .OrderBy(n => n, StringComparer.CurrentCulture)
@@ -121,14 +131,15 @@ public static class MoteurBulletin
         }
 
         // Une matière figure au bulletin dès qu'elle a un coefficient pour ce niveau.
-        var matieres = entree.Matieres.Where(m => m.Coefficient.HasValue).ToList();
+        var matieres = matieresRetenues.Where(m => m.Coefficient.HasValue).ToList();
         var notesParEleve = entree.Notes
             .Where(n => evaluationsParId.ContainsKey(n.EvaluationId))
             .ToLookup(n => n.EleveId);
 
         var lignesParEleve = entree.Eleves.ToDictionary(
             e => e.Id,
-            e => matieres.Select(m => CalculerLigne(regles, m, evaluationsParMatiere[m.Id].ToList(), notesParEleve[e.Id].ToList(), ConduiteImposee(entree, e.Id))).ToList());
+            e => matieres.Select(m => CalculerLigne(regles, m, evaluationsParMatiere[m.Id].ToList(), notesParEleve[e.Id].ToList())).ToList());
+        var conduites = entree.Eleves.ToDictionary(e => e.Id, e => LigneConduite(entree, e.Id));
 
         var classables = entree.Eleves.Where(e => e.Classable).Select(e => e.Id).ToHashSet();
 
@@ -161,7 +172,7 @@ public static class MoteurBulletin
             }
         }
 
-        var totaux = entree.Eleves.ToDictionary(e => e.Id, e => Totaliser(lignesParEleve[e.Id]));
+        var totaux = entree.Eleves.ToDictionary(e => e.Id, e => Totaliser(lignesParEleve[e.Id], conduites[e.Id]));
 
         var moyennesClassables = totaux
             .Where(kv => classables.Contains(kv.Key) && kv.Value.Moyenne.HasValue)
@@ -175,7 +186,7 @@ public static class MoteurBulletin
         {
             var lignes = lignesParEleve[e.Id];
             var (points, coefficients, moyenne) = totaux[e.Id];
-            var conduite = lignes.FirstOrDefault(l => l.Nature == NatureMatiere.Conduite)?.Moyenne;
+            var conduite = (conduites[e.Id] ?? lignes.FirstOrDefault(l => l.Nature == NatureMatiere.Conduite))?.Moyenne;
             return new ResultatEleveCalcul(
                 e.Id,
                 lignes,
@@ -186,7 +197,8 @@ public static class MoteurBulletin
                 ProposerDistinction(regles, moyenne, conduite),
                 moyenne.HasValue
                     ? $"{Format(moyenne.Value)} = {Format(points)} points ÷ {ReglesNote.FormaterNombre(coefficients)} coefficients"
-                    : "Aucune note : moyenne non calculée");
+                    : "Aucune note : moyenne non calculée",
+                conduites[e.Id]);
         }).ToList();
 
         return new ResultatCalculBulletin(
@@ -273,8 +285,7 @@ public static class MoteurBulletin
         ReglesClassement.Arrondir(valeur).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
     private static LigneMatiereCalculee CalculerLigne(
-        ReglesCalculBulletin regles, MatiereCalcul matiere, IReadOnlyList<EvaluationCalcul> evaluations, IReadOnlyList<NoteCalcul> notesEleve,
-        (decimal Note, string Origine)? conduiteImposee)
+        ReglesCalculBulletin regles, MatiereCalcul matiere, IReadOnlyList<EvaluationCalcul> evaluations, IReadOnlyList<NoteCalcul> notesEleve)
     {
         var coefficient = matiere.Coefficient!.Value;
         var notesParEvaluation = notesEleve.ToLookup(n => n.EvaluationId);
@@ -285,17 +296,9 @@ public static class MoteurBulletin
         if (matiere.Nature == NatureMatiere.Conduite)
         {
             composantes = [];
-            if (conduiteImposee is { } imposee)
-            {
-                moyenne = imposee.Note;
-                detail = $"{Format(imposee.Note)} ({imposee.Origine})";
-            }
-            else
-            {
-                var (m, d) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
-                moyenne = m;
-                detail = d;
-            }
+            var (m, d) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
+            moyenne = m;
+            detail = d;
         }
         else
         {
@@ -338,17 +341,21 @@ public static class MoteurBulletin
             matiere.Ordre, matiere.Groupe);
     }
 
-    /// <summary>Conduite imposée à l'élève quand l'école a une note par défaut : celle du conseil (jamais au-dessus du défaut), sinon le défaut.</summary>
-    private static (decimal Note, string Origine)? ConduiteImposee(EntreeCalculBulletin entree, Guid eleveId)
+    /// <summary>Conduite automatique de l'élève quand l'école a une note par défaut : celle du conseil (jamais au-dessus du défaut), sinon
+    /// le défaut, avec le coefficient de l'école (1 s'il est vide). Null sans note par défaut.</summary>
+    private static LigneMatiereCalculee? LigneConduite(EntreeCalculBulletin entree, Guid eleveId)
     {
         if (entree.NoteConduiteParDefaut is not { } defaut)
         {
             return null;
         }
 
-        return entree.NotesConduiteConseil is { } conseil && conseil.TryGetValue(eleveId, out var note)
-            ? (Math.Min(note, defaut), "fixée au conseil de classe")
+        var (note, origine) = entree.NotesConduiteConseil is { } conseil && conseil.TryGetValue(eleveId, out var fixee)
+            ? (Math.Min(fixee, defaut), "fixée au conseil de classe")
             : (defaut, "note par défaut");
+        var coefficient = entree.CoefficientConduite ?? 1m;
+        return new LigneMatiereCalculee(
+            Guid.Empty, "Conduite", NatureMatiere.Conduite, [], note, false, coefficient, true, note * coefficient, null, $"{Format(note)} ({origine})");
     }
 
     /// <summary>Moyenne sur 20 d'un ensemble d'évaluations pour un élève, avec son détail (« 9,00 (Devoir 1 : 9/20) »).</summary>
@@ -394,9 +401,16 @@ public static class MoteurBulletin
             : (null, "aucune note");
     }
 
-    private static (decimal Points, decimal Coefficients, decimal? Moyenne) Totaliser(IReadOnlyList<LigneMatiereCalculee> lignes)
+    /// <summary>Total des points et des coefficients, conduite automatique comprise. Sans aucune note dans les matières, pas de moyenne :
+    /// la conduite seule n'en fait pas une.</summary>
+    private static (decimal Points, decimal Coefficients, decimal? Moyenne) Totaliser(IReadOnlyList<LigneMatiereCalculee> lignes, LigneMatiereCalculee? conduite)
     {
         var comptees = lignes.Where(l => l.CompteDansTotal).ToList();
+        if (conduite is not null)
+        {
+            comptees.Add(conduite);
+        }
+
         var points = comptees.Sum(l => l.Points);
         var coefficients = comptees.Sum(l => l.Coefficient);
         var aUneNote = lignes.Any(l => !l.NonClasse);

@@ -35,6 +35,8 @@ public sealed class Etablissement : EntiteBase
     public bool BlocageBulletinSiImpaye { get; private set; } = true;
     /// <summary>Note de conduite donnée d'office à chaque élève (spec 2026-11-06) ; vide : la conduite se note par des évaluations.</summary>
     public decimal? NoteConduiteParDefaut { get; private set; }
+    /// <summary>Coefficient de cette conduite dans la moyenne générale ; vide = 1.</summary>
+    public decimal? CoefficientConduite { get; private set; }
     /// <summary>Numérotation automatique des matricules (RAPPORT.md §139). Faux par défaut : jusqu'au §139, « automatique » n'attribuait
     /// aucun numéro, la saisie restait manuelle.</summary>
     public bool GenerationMatriculeAutomatique { get; private set; }
@@ -247,7 +249,8 @@ public sealed class Etablissement : EntiteBase
 
     public void ModifierParametresAcademiques(
         decimal seuilMoyennePassage, int delaiJustificationAbsenceJours, int capaciteMaxClasse,
-        bool blocageBulletinSiImpaye, bool generationMatriculeAutomatique, DateTime maintenant, decimal? noteConduiteParDefaut = null)
+        bool blocageBulletinSiImpaye, bool generationMatriculeAutomatique, DateTime maintenant, decimal? noteConduiteParDefaut = null,
+        decimal? coefficientConduite = null)
     {
         if (seuilMoyennePassage is < 0 or > 20)
             throw new DomainException("Le seuil de moyenne pour le passage doit être compris entre 0 et 20.");
@@ -262,6 +265,7 @@ public sealed class Etablissement : EntiteBase
         if (!generationMatriculeAutomatique && MatriculeAutomatiqueVerrouille)
             throw new DomainException(ReglesMatricule.MessageRetourManuelInterdit);
         ReglesParametresAcademiques.ValiderNoteConduiteParDefaut(noteConduiteParDefaut).LeverSiInvalide();
+        ReglesParametresAcademiques.ValiderCoefficientConduite(coefficientConduite).LeverSiInvalide();
 
         SeuilMoyennePassage = seuilMoyennePassage;
         DelaiJustificationAbsenceJours = delaiJustificationAbsenceJours;
@@ -269,6 +273,7 @@ public sealed class Etablissement : EntiteBase
         BlocageBulletinSiImpaye = blocageBulletinSiImpaye;
         GenerationMatriculeAutomatique = generationMatriculeAutomatique;
         NoteConduiteParDefaut = noteConduiteParDefaut;
+        CoefficientConduite = coefficientConduite;
         Version++;
         MarquerModifie(maintenant);
     }

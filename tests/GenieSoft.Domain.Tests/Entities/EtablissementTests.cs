@@ -349,4 +349,23 @@ public class EtablissementTests
         Assert.Equal("La note de conduite par défaut doit être comprise entre 0 et 20.",
             Assert.Throws<DomainException>(() => etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 21m)).Message);
     }
+
+    [Fact]
+    public void Le_coefficient_de_la_conduite_est_strictement_positif_et_au_plus_20()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École", Secteur.Prive);
+
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, 2m);
+        Assert.Equal(2m, etablissement.CoefficientConduite);
+
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, null);
+        Assert.Null(etablissement.CoefficientConduite);
+
+        Assert.Equal("Le coefficient de la conduite doit être supérieur à 0 et ne peut pas dépasser 20.",
+            Assert.Throws<DomainException>(() => etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, 0m)).Message);
+        Assert.Equal("Le coefficient de la conduite doit être supérieur à 0 et ne peut pas dépasser 20.",
+            Assert.Throws<DomainException>(() => etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, 21m)).Message);
+        Assert.Equal("Le coefficient de la conduite a deux décimales au plus.",
+            Assert.Throws<DomainException>(() => etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m, 1.555m)).Message);
+    }
 }
