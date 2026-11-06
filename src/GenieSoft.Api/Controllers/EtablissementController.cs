@@ -49,7 +49,7 @@ public sealed class EtablissementController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Modifie les paramètres académiques de l'établissement courant (seuil de passage, délai de justification, capacité de classe, blocage du bulletin, mode de génération du matricule). Requiert la permission "etablissement.modifier".</summary>
+    /// <summary>Modifie les paramètres académiques de l'établissement courant (seuil de passage, délai de justification, capacité de classe, blocage du bulletin, mode de génération du matricule, note de conduite par défaut, vide = aucune). Requiert la permission "etablissement.modifier".</summary>
     /// <param name="requete">Les nouveaux paramètres académiques.</param>
     /// <param name="ct">Jeton d'annulation.</param>
     [HttpPut("parametres-academiques")]
@@ -58,7 +58,7 @@ public sealed class EtablissementController : ControllerBase
     {
         var commande = new ModifierParametresAcademiquesEtablissementCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
-            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique);
+            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, requete.NoteConduiteParDefaut);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -74,4 +74,4 @@ public sealed record ModifierIdentiteEtablissementRequeteApi(
 /// <summary>Corps de la requête pour modifier les paramètres académiques de l'établissement.</summary>
 public sealed record ModifierParametresAcademiquesEtablissementRequeteApi(
     decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
-    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique);
+    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null);

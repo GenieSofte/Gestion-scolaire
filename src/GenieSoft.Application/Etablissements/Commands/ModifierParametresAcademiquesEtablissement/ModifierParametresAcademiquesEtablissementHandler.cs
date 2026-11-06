@@ -26,7 +26,7 @@ public sealed class ModifierParametresAcademiquesEtablissementHandler
 
         etablissement.ModifierParametresAcademiques(
             request.SeuilMoyennePassage, request.DelaiJustificationAbsenceJours, request.CapaciteMaxClasse,
-            request.BlocageBulletinSiImpaye, request.GenerationMatriculeAutomatique, _horloge.Maintenant);
+            request.BlocageBulletinSiImpaye, request.GenerationMatriculeAutomatique, _horloge.Maintenant, request.NoteConduiteParDefaut);
 
         await _uow.EnregistrerAsync(ct);
 

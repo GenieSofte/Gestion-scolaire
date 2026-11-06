@@ -23,7 +23,10 @@ public class GenererSynthesesPeriodeHandlerTests
         IReadOnlyList<CoefficientMatiere>? coefficients = null,
         IReadOnlyList<SynthesePeriodeEleve>? synthesesExistantes = null,
         IReadOnlyCollection<Guid>? elevesPartis = null,
-        IReadOnlyList<TypeEvaluation>? types = null)
+        IReadOnlyList<TypeEvaluation>? types = null,
+        IReadOnlyList<Matiere>? matieres = null,
+        Etablissement? etablissement = null,
+        IReadOnlyList<DecisionConseilClasse>? decisions = null)
     {
         var classes = new Mock<IClasseRepository>();
         classes.Setup(c => c.ObtenirParIdAsync(ctx.ClasseId, ctx.EtablissementId, It.IsAny<CancellationToken>()))
@@ -66,7 +69,7 @@ public class GenererSynthesesPeriodeHandlerTests
 
         var matieresRepo = new Mock<IMatiereRepository>();
         matieresRepo.Setup(m => m.ObtenirToutesAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Matiere>());
+            .ReturnsAsync(matieres ?? new List<Matiere>());
 
         syntheses = new Mock<ISynthesePeriodeEleveRepository>();
         syntheses.Setup(s => s.ObtenirTousAsync(ctx.EtablissementId, It.IsAny<CancellationToken>()))
@@ -77,7 +80,55 @@ public class GenererSynthesesPeriodeHandlerTests
         return new GenererSynthesesPeriodeHandler(
             classes.Object, periodes.Object, inscriptionsRepo.Object, evaluationsRepo.Object, notesRepo.Object,
             coefficientsRepo.Object, syntheses.Object, elevesRepo.Object, matieresRepo.Object, TypesEvaluationVides(types), uow.Object,
-            new Mock<INiveauClasseRepository>().Object, GabaritsVides(ctx.EtablissementId));
+            new Mock<INiveauClasseRepository>().Object, GabaritsVides(ctx.EtablissementId),
+            EtablissementRetourne(etablissement), DecisionsRetournees(decisions));
+    }
+
+    private static IEtablissementRepository EtablissementRetourne(Etablissement? etablissement)
+    {
+        var repo = new Mock<IEtablissementRepository>();
+        repo.Setup(r => r.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        return repo.Object;
+    }
+
+    private static IDecisionConseilClasseRepository DecisionsRetournees(IReadOnlyList<DecisionConseilClasse>? decisions)
+    {
+        var repo = new Mock<IDecisionConseilClasseRepository>();
+        repo.Setup(r => r.ObtenirParClassePeriodeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(decisions ?? new List<DecisionConseilClasse>());
+        return repo.Object;
+    }
+
+    /// <summary>Spec 2026-11-06 : avec une conduite par défaut, la note du conseil remplace les évaluations de conduite.
+    /// Mathématiques 15 (coefficient 1), conduite baissée à 13 (coefficient 1) : moyenne générale 14.</summary>
+    [Fact]
+    public async Task Handle_applique_la_note_de_conduite_du_conseil()
+    {
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var maths = new Matiere(ctx.EtablissementId, "Mathématiques");
+        var conduite = new Matiere(ctx.EtablissementId, "Conduite");
+        var devoir = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, maths.Id, Guid.NewGuid(), Guid.NewGuid(), "Devoir 1", DateTime.UtcNow, noteMaximale: 20);
+        devoir.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        devoir.Valider(Guid.NewGuid(), DateTime.UtcNow);
+        var etablissement = new Etablissement(Guid.NewGuid(), "EPP test", Secteur.Prive);
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m);
+        var decision = new DecisionConseilClasse(ctx.EtablissementId, eleve, ctx.ClasseId, ctx.PeriodeId, null, null, null, null, null, null, Guid.NewGuid(),
+            noteConduite: 13m, motifConduite: "Exclusion de trois jours", noteConduiteParDefaut: 18m);
+        var handler = CreerHandler(ctx, out var syntheses,
+            inscriptions: [new Inscription(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle)],
+            evaluations: [devoir],
+            notes: [new Note(ctx.EtablissementId, devoir.Id, eleve, valeur: 15m)],
+            coefficients:
+            [
+                new CoefficientMatiere(ctx.EtablissementId, maths.Id, ctx.NiveauClasseId, ctx.AnneeScolaireId, 1m),
+                new CoefficientMatiere(ctx.EtablissementId, conduite.Id, ctx.NiveauClasseId, ctx.AnneeScolaireId, 1m),
+            ],
+            matieres: [maths, conduite], etablissement: etablissement, decisions: [decision]);
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x => x.EleveId == eleve && x.MoyenneGenerale == 14m)), Times.Once);
     }
 
     /// <summary>Aucun modèle de bulletin enregistré : le moteur retombe sur le modèle intégré « Collège / lycée » (ChoixModeleBulletin).</summary>

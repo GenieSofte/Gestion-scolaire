@@ -112,6 +112,7 @@ public sealed class PousserChangementsHandler
     private readonly IAffectationEnseignantRepository? _affectations;
     private readonly IInscriptionRepository? _inscriptions;
     private readonly IControleReferencesEtablissement? _references;
+    private readonly IEtablissementRepository? _etablissements;
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -132,8 +133,10 @@ public sealed class PousserChangementsHandler
         IEnseignantRepository? enseignants = null,
         IAffectationEnseignantRepository? affectations = null,
         IInscriptionRepository? inscriptions = null,
-        IControleReferencesEtablissement? references = null)
+        IControleReferencesEtablissement? references = null,
+        IEtablissementRepository? etablissements = null)
     {
+        _etablissements = etablissements;
         _references = references;
         _inscriptions = inscriptions;
         _utilisateurRoles = utilisateurRoles;
@@ -371,6 +374,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is Note noteCreee) await VerifierNoteModifiableAsync(request.Permissions, noteCreee, ct);
                 PoserTraceArchivage(nouvelleEntite, request.UtilisateurId, maintenant);
                 VerifierReglesMetier(nouvelleEntite);
+                await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
@@ -452,6 +456,7 @@ public sealed class PousserChangementsHandler
             if (entite is Note noteModifiee) await VerifierNoteModifiableAsync(request.Permissions, noteModifiee, ct);
             PoserTraceArchivage(entite, request.UtilisateurId, maintenant);
             VerifierReglesMetier(entite);
+            await VerifierNoteConduiteAsync(request, entite, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);
@@ -538,6 +543,9 @@ public sealed class PousserChangementsHandler
             case Depense depense:
                 Depense.VerifierSalaire(depense.CategorieDepenseId, depense.EnseignantId, depense.MoisPaye, depense.NombreHeures);
                 break;
+            case Etablissement etablissement:
+                ReglesParametresAcademiques.ValiderNoteConduiteParDefaut(etablissement.NoteConduiteParDefaut).LeverSiInvalide();
+                break;
         }
 
         foreach (var propriete in entite.GetType().GetProperties())
@@ -547,6 +555,17 @@ public sealed class PousserChangementsHandler
             if (propriete.GetValue(entite) is { } valeur && !Enum.IsDefined(type, valeur))
                 throw new DomainException($"Valeur inconnue pour {propriete.Name}.");
         }
+    }
+
+    /// <summary>Note de conduite d'une décision du conseil (spec 2026-11-06) : rejouée avec le défaut de l'école, lu sur le serveur. Sans dépôt
+    /// d'établissement, aucun défaut n'est connu et toute note est refusée.</summary>
+    private async Task VerifierNoteConduiteAsync(PousserChangementsCommand request, EntiteBase entite, CancellationToken ct)
+    {
+        if (entite is not DecisionConseilClasse { NoteConduite: not null } decision)
+            return;
+
+        var defaut = _etablissements is null ? null : (await _etablissements.ObtenirParIdAsync(request.EtablissementId, ct))?.NoteConduiteParDefaut;
+        ReglesConseilClasse.ValiderNoteConduite(decision.NoteConduite, decision.MotifConduite, defaut).LeverSiInvalide();
     }
 
     /// <summary>AUDIT Y8 : l'auteur déclaré d'une ligne du journal, d'un paiement ou d'un reçu doit être un compte de l'école. Le poste

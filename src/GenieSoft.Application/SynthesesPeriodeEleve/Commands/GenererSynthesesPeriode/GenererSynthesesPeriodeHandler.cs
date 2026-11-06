@@ -24,6 +24,8 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
     private readonly INiveauClasseRepository _niveaux;
     private readonly IGabaritBulletinRepository _gabarits;
     private readonly IUnitOfWork _uow;
+    private readonly IEtablissementRepository? _etablissements;
+    private readonly IDecisionConseilClasseRepository? _decisions;
 
     public GenererSynthesesPeriodeHandler(
         IClasseRepository classes,
@@ -38,8 +40,12 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         ITypeEvaluationRepository typesEvaluation,
         IUnitOfWork uow,
         INiveauClasseRepository niveaux,
-        IGabaritBulletinRepository gabarits)
+        IGabaritBulletinRepository gabarits,
+        IEtablissementRepository? etablissements = null,
+        IDecisionConseilClasseRepository? decisions = null)
     {
+        _etablissements = etablissements;
+        _decisions = decisions;
         _niveaux = niveaux;
         _gabarits = gabarits;
         _classes = classes;
@@ -127,12 +133,26 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
                     e.NoteMaximale, e.Coefficient);
             })
             .ToList();
+        // Conduite par défaut (spec 2026-11-06) : mêmes entrées que l'aperçu du poste, donc même chiffre.
+        var noteConduiteParDefaut = _etablissements is null ? null : (await _etablissements.ObtenirParIdAsync(request.EtablissementId, ct))?.NoteConduiteParDefaut;
+        IReadOnlyDictionary<Guid, decimal>? notesConduiteConseil = null;
+        if (noteConduiteParDefaut is not null && _decisions is not null)
+        {
+            notesConduiteConseil = (await _decisions.ObtenirParClassePeriodeAsync(request.EtablissementId, request.ClasseId, request.PeriodeId, ct))
+                .GroupBy(d => d.EleveId)
+                .Select(g => g.OrderByDescending(d => d.DateModification ?? d.DateCreation).First())
+                .Where(d => d.NoteConduite.HasValue)
+                .ToDictionary(d => d.EleveId, d => d.NoteConduite!.Value);
+        }
+
         var resultat = MoteurBulletin.Calculer(new EntreeCalculBulletin(
             modele.Definition.Calcul,
             roster.Select(id => new EleveCalcul(id, elevesActifs.Contains(id))).ToList(),
             matieresCalcul,
             evaluationsCalcul,
-            notesPertinentes.Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent)).ToList()));
+            notesPertinentes.Select(n => new NoteCalcul(n.EleveId, n.EvaluationId, n.Valeur, n.Absent)).ToList(),
+            noteConduiteParDefaut,
+            notesConduiteConseil));
 
         if (!resultat.EstCalculable)
         {
