@@ -20,6 +20,54 @@ public static class ReglesConseilClasse
 
     public const int LongueurChoixMax = 80;
 
+    public const string ChampNoteConduite = "NoteConduite";
+    public const string ChampMotifConduite = "MotifConduite";
+
+    public const int LongueurMotifConduiteMax = 200;
+
+    /// <summary>Note de conduite fixée au conseil de classe (spec 2026-11-06) : facultative ; renseignée, elle exige un défaut d'école, reste entre 0 et ce
+    /// défaut (le conseil ne peut que baisser), a deux décimales au plus et demande un motif. Le service et l'entité enregistrent vide une note égale au défaut.</summary>
+    public static ResultatValidation ValiderNoteConduite(decimal? note, string? motif, decimal? defaut)
+    {
+        var resultat = new ResultatValidation();
+        if (note is not { } n)
+        {
+            return resultat;
+        }
+
+        if (defaut is not { } d)
+        {
+            return resultat.AjouterErreur(ChampNoteConduite, "L'école n'a pas de note de conduite par défaut : la conduite se note par des évaluations.");
+        }
+
+        if (n < 0 || n > d)
+        {
+            return resultat.AjouterErreur(ChampNoteConduite,
+                $"La note de conduite doit être comprise entre 0 et {d.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}.");
+        }
+
+        if (decimal.Round(n, 2) != n)
+        {
+            return resultat.AjouterErreur(ChampNoteConduite, "La note de conduite a deux décimales au plus.");
+        }
+
+        var propre = TexteNormalise.Nettoyer(motif);
+        if (propre.Length == 0)
+        {
+            resultat.AjouterErreur(ChampMotifConduite, "Indiquez le motif de la baisse de conduite.");
+        }
+        else if (propre.Length > LongueurMotifConduiteMax)
+        {
+            resultat.AjouterErreur(ChampMotifConduite, $"Le motif de la baisse de conduite ne peut pas dépasser {LongueurMotifConduiteMax} caractères.");
+        }
+        else if (TexteNormalise.ContientCaracteresInterdits(propre))
+        {
+            resultat.AjouterErreur(ChampMotifConduite, "Le motif ne peut contenir ni chevrons ni caractères de contrôle.");
+        }
+
+        return resultat;
+    }
+
     /// <summary>Valide l'appréciation d'un enseignant sur un élève dans sa matière : facultative, 200 caractères au plus, sans balisage.</summary>
     public static ResultatValidation ValiderAppreciation(string? texte) =>
         ValiderTexteLibre(texte, LongueurAppreciationMax, ChampAppreciation, "L'appréciation");

@@ -96,4 +96,45 @@ public class DecisionConseilClasseTests
         Assert.Equal("Bien", decision.Conduite);
         Assert.Null(decision.DateModification);
     }
+
+    [Fact]
+    public void Une_baisse_de_conduite_est_gardee_avec_son_motif()
+    {
+        var decision = new DecisionConseilClasse(Etablissement, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, null, null, Auteur,
+            noteConduite: 14m, motifConduite: "  Exclusion de trois jours ", noteConduiteParDefaut: 18m);
+
+        Assert.Equal(14m, decision.NoteConduite);
+        Assert.Equal("Exclusion de trois jours", decision.MotifConduite);
+    }
+
+    [Fact]
+    public void Une_note_de_conduite_egale_au_defaut_est_enregistree_vide()
+    {
+        var decision = new DecisionConseilClasse(Etablissement, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, null, null, Auteur,
+            noteConduite: 18m, motifConduite: "Rien", noteConduiteParDefaut: 18m);
+
+        Assert.Null(decision.NoteConduite);
+        Assert.Null(decision.MotifConduite);
+    }
+
+    [Fact]
+    public void Une_note_de_conduite_au_dessus_du_defaut_est_refusee()
+    {
+        var erreur = Assert.Throws<DomainException>(() => new DecisionConseilClasse(Etablissement, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            null, null, null, null, null, null, Auteur, noteConduite: 19m, motifConduite: "Exemplaire", noteConduiteParDefaut: 18m));
+
+        Assert.Equal("La note de conduite doit être comprise entre 0 et 18.", erreur.Message);
+    }
+
+    [Fact]
+    public void Enregistrer_sans_note_de_conduite_efface_la_baisse()
+    {
+        var decision = new DecisionConseilClasse(Etablissement, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, null, null, null, null, null, Auteur,
+            noteConduite: 14m, motifConduite: "Exclusion", noteConduiteParDefaut: 18m);
+
+        decision.Enregistrer(null, null, null, null, null, null, Auteur, Maintenant, noteConduite: null, motifConduite: "ignoré", noteConduiteParDefaut: 18m);
+
+        Assert.Null(decision.NoteConduite);
+        Assert.Null(decision.MotifConduite);
+    }
 }

@@ -8,6 +8,28 @@ public static class ReglesParametresAcademiques
     public const string ChampSeuil = "Seuil";
     public const string ChampDelai = "Delai";
     public const string ChampCapacite = "Capacite";
+    public const string ChampNoteConduite = "NoteConduite";
+
+    /// <summary>Note de conduite par défaut de l'école (spec 2026-11-06) : vide (la conduite se note par des évaluations), ou de 0 à 20 à deux décimales.</summary>
+    public static ResultatValidation ValiderNoteConduiteParDefaut(decimal? note)
+    {
+        var resultat = new ResultatValidation();
+        if (note is not { } n)
+        {
+            return resultat;
+        }
+
+        if (n < 0 || n > SeuilMax)
+        {
+            resultat.AjouterErreur(ChampNoteConduite, "La note de conduite par défaut doit être comprise entre 0 et 20.");
+        }
+        else if (decimal.Round(n, 2) != n)
+        {
+            resultat.AjouterErreur(ChampNoteConduite, "La note de conduite par défaut a deux décimales au plus.");
+        }
+
+        return resultat;
+    }
 
     public const decimal SeuilMax = 20m;
     public const int DelaiMaxJours = 365;

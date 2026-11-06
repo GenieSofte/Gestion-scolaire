@@ -112,4 +112,30 @@ public class ReglesConseilClasseTests
     {
         Assert.Equal(attendu, ReglesConseilClasse.EstChoixValide(choix, ["Bien", "Passable", "Mal"]));
     }
+
+    [Fact]
+    public void Sans_note_de_conduite_rien_n_est_exige() =>
+        Assert.True(ReglesConseilClasse.ValiderNoteConduite(null, null, 18m).EstValide);
+
+    [Fact]
+    public void Une_note_de_conduite_sans_defaut_d_ecole_est_refusee() =>
+        Assert.Equal("L'école n'a pas de note de conduite par défaut : la conduite se note par des évaluations.",
+            ReglesConseilClasse.ValiderNoteConduite(14m, "Motif", null).Erreur(ReglesConseilClasse.ChampNoteConduite));
+
+    [Theory]
+    [InlineData(19, "La note de conduite doit être comprise entre 0 et 18.")]
+    [InlineData(-1, "La note de conduite doit être comprise entre 0 et 18.")]
+    [InlineData(12.345, "La note de conduite a deux décimales au plus.")]
+    public void Une_note_de_conduite_hors_bornes_est_refusee(double note, string message) =>
+        Assert.Equal(message, ReglesConseilClasse.ValiderNoteConduite((decimal)note, "Exclusion", 18m).Erreur(ReglesConseilClasse.ChampNoteConduite));
+
+    [Fact]
+    public void Une_baisse_de_conduite_demande_un_motif_de_200_caracteres_au_plus()
+    {
+        Assert.Equal("Indiquez le motif de la baisse de conduite.",
+            ReglesConseilClasse.ValiderNoteConduite(14m, "  ", 18m).Erreur(ReglesConseilClasse.ChampMotifConduite));
+        Assert.Equal("Le motif de la baisse de conduite ne peut pas dépasser 200 caractères.",
+            ReglesConseilClasse.ValiderNoteConduite(14m, new string('x', 201), 18m).Erreur(ReglesConseilClasse.ChampMotifConduite));
+        Assert.True(ReglesConseilClasse.ValiderNoteConduite(14m, "Exclusion de trois jours", 18m).EstValide);
+    }
 }

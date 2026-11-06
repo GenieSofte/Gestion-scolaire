@@ -19,6 +19,11 @@ public sealed class DecisionConseilClasse : EntiteEtablissement
     public string? Decision { get; private set; }
     public string? AppreciationGenerale { get; private set; }
     public string? MotifEcart { get; private set; }
+
+    /// <summary>Note de conduite baissée au conseil (spec 2026-11-06) ; vide : l'élève garde la note de conduite par défaut de l'école.</summary>
+    public decimal? NoteConduite { get; private set; }
+
+    public string? MotifConduite { get; private set; }
     public Guid? AuteurId { get; private set; }
 
     private DecisionConseilClasse()
@@ -27,7 +32,8 @@ public sealed class DecisionConseilClasse : EntiteEtablissement
 
     public DecisionConseilClasse(
         Guid etablissementId, Guid eleveId, Guid classeId, Guid periodeId,
-        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart, Guid? auteurId)
+        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart, Guid? auteurId,
+        decimal? noteConduite = null, string? motifConduite = null, decimal? noteConduiteParDefaut = null)
     {
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
@@ -42,21 +48,22 @@ public sealed class DecisionConseilClasse : EntiteEtablissement
         ClasseId = classeId;
         PeriodeId = periodeId;
         DateCreation = DateTime.UtcNow;
-        Appliquer(conduite, travail, distinction, decision, appreciationGenerale, motifEcart, auteurId);
+        Appliquer(conduite, travail, distinction, decision, appreciationGenerale, motifEcart, auteurId, noteConduite, motifConduite, noteConduiteParDefaut);
     }
 
     /// <summary>Remplace les choix du conseil. Le motif d'écart n'est gardé que s'il est renseigné ; sa présence obligatoire se contrôle avec les propositions
     /// (<see cref="ReglesConseilClasse.ValiderMotifEcart"/>), que seul l'appelant connaît.</summary>
     public void Enregistrer(
         string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart,
-        Guid? auteurId, DateTime maintenant)
+        Guid? auteurId, DateTime maintenant, decimal? noteConduite = null, string? motifConduite = null, decimal? noteConduiteParDefaut = null)
     {
-        Appliquer(conduite, travail, distinction, decision, appreciationGenerale, motifEcart, auteurId);
+        Appliquer(conduite, travail, distinction, decision, appreciationGenerale, motifEcart, auteurId, noteConduite, motifConduite, noteConduiteParDefaut);
         MarquerModifie(maintenant);
     }
 
     private void Appliquer(
-        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart, Guid? auteurId)
+        string? conduite, string? travail, string? distinction, string? decision, string? appreciationGenerale, string? motifEcart, Guid? auteurId,
+        decimal? noteConduite, string? motifConduite, decimal? noteConduiteParDefaut)
     {
         ReglesConseilClasse.ValiderAppreciationGenerale(appreciationGenerale).LeverSiInvalide();
         Garde.Longueur(conduite, ReglesConseilClasse.LongueurChoixMax, "La conduite");
@@ -64,6 +71,12 @@ public sealed class DecisionConseilClasse : EntiteEtablissement
         Garde.Longueur(distinction, ReglesConseilClasse.LongueurChoixMax, "La distinction");
         Garde.Longueur(decision, ReglesConseilClasse.LongueurChoixMax, "La décision");
         Garde.Longueur(motifEcart, ReglesConseilClasse.LongueurMotifEcartMax, "Le motif");
+        if (noteConduite is { } note && noteConduiteParDefaut is { } defaut && note == defaut)
+        {
+            noteConduite = null;
+        }
+
+        ReglesConseilClasse.ValiderNoteConduite(noteConduite, motifConduite, noteConduiteParDefaut).LeverSiInvalide();
 
         Conduite = Vide(conduite);
         Travail = Vide(travail);
@@ -72,6 +85,8 @@ public sealed class DecisionConseilClasse : EntiteEtablissement
         AppreciationGenerale = Vide(appreciationGenerale);
         MotifEcart = Vide(motifEcart);
         AuteurId = auteurId;
+        NoteConduite = noteConduite;
+        MotifConduite = noteConduite is null ? null : Vide(motifConduite);
     }
 
     private static string? Vide(string? texte)

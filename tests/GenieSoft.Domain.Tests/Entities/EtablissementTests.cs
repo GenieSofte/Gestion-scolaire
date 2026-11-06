@@ -334,4 +334,19 @@ public class EtablissementTests
         Assert.Null(etablissement.MotifSuspension);
         Assert.Null(etablissement.DateSuspension);
     }
+
+    [Fact]
+    public void La_note_de_conduite_par_defaut_est_facultative_et_bornee()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École", Secteur.Prive);
+
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 18m);
+        Assert.Equal(18m, etablissement.NoteConduiteParDefaut);
+
+        etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, null);
+        Assert.Null(etablissement.NoteConduiteParDefaut);
+
+        Assert.Equal("La note de conduite par défaut doit être comprise entre 0 et 20.",
+            Assert.Throws<DomainException>(() => etablissement.ModifierParametresAcademiques(10m, 5, 60, true, false, DateTime.UtcNow, 21m)).Message);
+    }
 }
