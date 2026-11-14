@@ -16,10 +16,14 @@ public sealed record RepereHeureEdt(double Top, string Libelle);
 /// calculés en pixels à partir de son horaire réel) — voir
 /// EmploiDuTempsViewModel.ReprojeterGrille. SousTitre porte l'enseignant en
 /// vue "Par classe", ou la classe en vue "Par enseignant" : jamais les deux,
-/// l'axe du tableau dit déjà l'un des deux.</summary>
+/// l'axe du tableau dit déjà l'un des deux. Accent/Fond/Encre : « #RRGGBB » de
+/// PaletteMatieres pour le thème courant. Details : « salle · horaire ».</summary>
 public sealed record BlocCreneauEdt(
-    Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, int Teinte, string PlageAffichee,
-    bool AConflit = false, string? InfoConflit = null);
+    Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, string Accent, string Fond, string Encre, string PlageAffichee,
+    bool AConflit = false, string? InfoConflit = null)
+{
+    public string Details => string.IsNullOrWhiteSpace(Salle) ? PlageAffichee : $"{Salle} · {PlageAffichee}";
+}
 
 /// <summary>Une destination possible de « Dupliquer ce jour vers… » (Point 8.4 de l'audit) : le jour
 /// de la colonne (<see cref="Source"/>, 1 = lundi) et le jour choisi (<see cref="Cible"/>), tous deux
@@ -40,7 +44,8 @@ public sealed record CibleDuplicationJour(int Source, int Cible, string Libelle)
 /// identiques) pour que le Canvas de chaque colonne continue à lier sa
 /// hauteur sans remonter jusqu'à la racine.</summary>
 public sealed record JourColonneEdt(
-    string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs, double HauteurGrille, IReadOnlyList<CibleDuplicationJour> Cibles);
+    string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs, double HauteurGrille, IReadOnlyList<CibleDuplicationJour> Cibles,
+    bool EstAujourdhui = false);
 
 /// <summary>Une heure de début/fin sélectionnable dans la modale de créneau
 /// (pas de TimePicker : aucun écran de ce projet n'en utilise encore un, un
@@ -48,3 +53,10 @@ public sealed record JourColonneEdt(
 /// horaire scolaire et reste au clavier/à la souris sans widget à styliser
 /// depuis zéro).</summary>
 public sealed record CreneauHoraireOption(TimeSpan Valeur, string Libelle);
+
+/// <summary>Une ligne de la légende sous la grille : couleur, matière, enseignant(s) (ou classe(s) en vue
+/// « Par enseignant ») et total d'heures par semaine.</summary>
+public sealed record LigneLegendeEdt(string Matiere, string Intervenants, double HeuresParSemaine, string Accent)
+{
+    public string HeuresAffichees => $"{HeuresParSemaine:0.##} h/sem.";
+}

@@ -712,7 +712,9 @@ public partial class MainViewModel : ViewModelBase
         {
             var perimetre = await PerimetreSession.ObtenirAsync(CancellationToken.None);
             if (perimetre?.EnseignantId is not { } enseignantId) return false;
-            var moi = await ConteneurApplication.Fournisseur.GetRequiredService<GenieSoft.Domain.Interfaces.IEnseignantRepository>()
+            // Le dépôt du domaine n'est pas dans le conteneur : on le construit sur la base locale, comme ServiceEnseignantsLocal.
+            await using var contexte = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            var moi = await new GenieSoft.Client.Data.LocalEnseignantRepository(contexte)
                 .ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, CancellationToken.None);
             if (moi is null) return false;
 

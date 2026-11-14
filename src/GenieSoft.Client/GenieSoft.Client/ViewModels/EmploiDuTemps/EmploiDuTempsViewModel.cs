@@ -73,6 +73,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IClasseRepository _serviceClasses;
     private readonly IAnneeScolaireRepository _serviceAnnees;
+    private readonly IEtablissementRepository? _serviceEtablissement;
+    private readonly IServiceVisuelsOfficiels? _serviceVisuels;
 
     private readonly (Guid ClasseId, string ClasseNom)? _classeInitiale;
     private readonly (Guid EnseignantId, string EnseignantNom)? _enseignantInitial;
@@ -103,9 +105,11 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     /// fois — c'est le même sélecteur qui décide de la liste de sujets ET du
     /// sous-titre de chaque bloc.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutExporterToutesLesClasses))]
     public partial bool ModeClasse { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutExporterToutesLesClasses))]
     public partial IReadOnlyList<SujetEdtOption> Sujets { get; set; } = [];
 
     [ObservableProperty]
@@ -120,6 +124,18 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool ADesCreneaux { get; set; }
+
+    /// <summary>Légende sous la grille (une ligne par matière affichée).</summary>
+    public ObservableCollection<LigneLegendeEdt> Legende { get; } = [];
+
+    /// <summary>Thème sombre actif : posé par la vue (ActualThemeVariant), choisit les variantes de PaletteMatieres.</summary>
+    [ObservableProperty]
+    public partial bool ThemeSombre { get; set; }
+
+    partial void OnThemeSombreChanged(bool value) => ReprojeterGrille();
+
+    /// <summary>Jour du « aujourd'hui » de la grille (1 = lundi) ; injectable pour les tests.</summary>
+    public Func<int> JourCourant { get; init; } = () => ((int)DateTime.Today.DayOfWeek + 6) % 7 + 1;
 
     /// <summary>Message de succès après "Nouveau créneau"/"Modifier le
     /// créneau"/"Archiver" (revue d'équipe du 2026-10-05) — jusqu'ici, la
@@ -145,27 +161,33 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+        ConteneurApplication.Fournisseur.GetService<IEtablissementRepository>(),
+        ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
     {
     }
 
     public EmploiDuTempsViewModel(
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres,
         IEnseignantRepository serviceEnseignants, IClasseRepository serviceClasses,
-        IAnneeScolaireRepository serviceAnnees)
+        IAnneeScolaireRepository serviceAnnees,
+        IEtablissementRepository? serviceEtablissement = null, IServiceVisuelsOfficiels? serviceVisuels = null)
     {
         _serviceCreneaux = serviceCreneaux;
         _serviceMatieres = serviceMatieres;
         _serviceEnseignants = serviceEnseignants;
         _serviceClasses = serviceClasses;
         _serviceAnnees = serviceAnnees;
+        _serviceEtablissement = serviceEtablissement;
+        _serviceVisuels = serviceVisuels;
 
         _classeInitiale = ContexteEmploiDuTempsClasse.Prochain;
         ContexteEmploiDuTempsClasse.Prochain = null;
         _enseignantInitial = ContexteEmploiDuTempsEnseignant.Prochain;
         ContexteEmploiDuTempsEnseignant.Prochain = null;
 
-        if (_enseignantInitial is not null && _classeInitiale is null)
+        // Un compte Enseignant ne voit que son propre emploi du temps (RAPPORT.md §145) : pas de mode Classe.
+        if ((_enseignantInitial is not null && _classeInitiale is null) || SessionUtilisateur.EstEnseignant)
             ModeClasse = false;
 
         _ = ChargerAsync();
@@ -205,7 +227,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             _nomsClasses = tacheClasses.Result.ToDictionary(c => c.Id, c => c.Nom);
 
             _classesOptions = tacheClasses.Result.OrderBy(c => c.Nom).Select(c => new SujetEdtOption(c.Id, c.Nom)).ToList();
-            _enseignantsOptions = tacheEnseignants.Result.Where(e => e.Actif).OrderBy(e => e.Nom)
+            _enseignantsOptions = tacheEnseignants.Result
+                .Where(e => e.Actif && (!SessionUtilisateur.EstEnseignant || e.UtilisateurId == SessionUtilisateur.UtilisateurId))
+                .OrderBy(e => e.Nom)
                 .Select(e => new SujetEdtOption(e.Id, $"{e.Prenom} {e.Nom}")).ToList();
 
             Sujets = ModeClasse ? _classesOptions : _enseignantsOptions;
@@ -231,10 +255,12 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
+    private static bool PeutBasculerMode() => !SessionUtilisateur.EstEnseignant;
+
+    [RelayCommand(CanExecute = nameof(PeutBasculerMode))]
     private void BasculerModeClasse()
     {
-        if (ModeClasse) return;
+        if (ModeClasse || SessionUtilisateur.EstEnseignant) return;
         ModeClasse = true;
         Sujets = _classesOptions;
         SujetSelectionne = Sujets.FirstOrDefault();
@@ -242,7 +268,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         MessageProbleme = null;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(PeutBasculerMode))]
     private void BasculerModeEnseignant()
     {
         if (!ModeClasse) return;
@@ -264,6 +290,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     {
         Reperes.Clear();
         Colonnes.Clear();
+        Legende.Clear();
 
         if (SujetSelectionne is null)
         {
@@ -306,6 +333,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         // même moment) est marqué sur la grille. Calculé sur TOUS les créneaux, pas seulement ceux du sujet
         // affiché : un enseignant pris dans une autre classe se voit aussi depuis celle-ci.
         var conflits = DisponibiliteCreneaux.ConflitsParCreneau(_tousLesCreneaux);
+        var couleurs = PaletteMatieres.PourGrille(creneauxPertinents.Select(c => c.MatiereId));
+        var aujourdhui = JourCourant();
 
         for (var jour = 1; jour <= 7; jour++)
         {
@@ -319,6 +348,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                         ? _nomsEnseignants.GetValueOrDefault(c.EnseignantId, "—")
                         : _nomsClasses.GetValueOrDefault(c.ClasseId, "—");
                     var infoConflit = conflits.GetValueOrDefault(c.Id);
+                    var (accent, fond, encre) = couleurs[c.MatiereId].PourTheme(ThemeSombre);
                     return new BlocCreneauEdt(
                         c.Id,
                         (c.HeureDebut - heureMin).TotalMinutes * PixelsParMinute,
@@ -326,7 +356,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                         matiere,
                         sousTitre,
                         c.Salle,
-                        TeinteAvatar.IndexPourNom(matiere),
+                        accent, fond, encre,
                         $"{c.HeureDebut:hh\\hmm} – {c.HeureFin:hh\\hmm}",
                         infoConflit is not null,
                         infoConflit);
@@ -336,7 +366,13 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             var cibles = Enumerable.Range(1, 7).Where(autre => autre != jour)
                 .Select(autre => new CibleDuplicationJour(jour, autre, LibellesJours[autre - 1]))
                 .ToList();
-            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille, cibles));
+            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille, cibles, jour == aujourdhui));
+        }
+
+        foreach (var ligne in CalculerLegende(creneauxPertinents, _nomsMatieres, ModeClasse ? _nomsEnseignants : _nomsClasses,
+                     ModeClasse ? c => c.EnseignantId : c => c.ClasseId, ThemeSombre))
+        {
+            Legende.Add(ligne);
         }
 
         var enConflit = Colonnes.Sum(c => c.Blocs.Count(b => b.AConflit));
@@ -346,6 +382,27 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             1 => "1 cours de cet emploi du temps est en conflit avec un autre (bordure rouge). Ouvrez-le pour le corriger.",
             _ => $"{enConflit} cours de cet emploi du temps sont en conflit avec d'autres (bordure rouge). Ouvrez-les pour les corriger.",
         };
+    }
+
+    /// <summary>Légende : une ligne par matière (triée par nom), ses intervenants (enseignants en vue classe,
+    /// classes en vue enseignant, séparés par « , ») et le total d'heures hebdomadaires de ses cours.</summary>
+    public static IReadOnlyList<LigneLegendeEdt> CalculerLegende(
+        IEnumerable<CreneauEdtApiDto> creneaux,
+        IReadOnlyDictionary<Guid, string> nomsMatieres,
+        IReadOnlyDictionary<Guid, string> nomsIntervenants,
+        Func<CreneauEdtApiDto, Guid> intervenant,
+        bool sombre)
+    {
+        var liste = creneaux.ToList();
+        var couleurs = PaletteMatieres.PourGrille(liste.Select(c => c.MatiereId));
+        return liste.GroupBy(c => c.MatiereId)
+            .Select(g => new LigneLegendeEdt(
+                nomsMatieres.GetValueOrDefault(g.Key, "—"),
+                string.Join(", ", g.Select(c => nomsIntervenants.GetValueOrDefault(intervenant(c), "—")).Distinct().Order()),
+                g.Sum(c => (c.HeureFin - c.HeureDebut).TotalHours),
+                couleurs[g.Key].PourTheme(sombre).Accent))
+            .OrderBy(l => l.Matiere, StringComparer.CurrentCulture)
+            .ToList();
     }
 
     /// <summary>Les cours du sujet affiché (la classe ou l'enseignant sélectionné), tels que l'écran les montre.</summary>
@@ -533,6 +590,40 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         var nomFichier = $"emploi-du-temps-{Slugifier(SujetSelectionne.Nom)}-{DateTime.Today:yyyy-MM-dd}.csv";
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    /// <summary>« Toutes les classes » n'a de sens qu'en vue par classe.</summary>
+    public bool PeutExporterToutesLesClasses => ModeClasse && _classesOptions.Count > 1;
+
+    /// <summary>Documents des exports PDF / Excel / Word : le sujet affiché, ou toutes les classes (un document par classe qui a
+    /// des cours). Identité de l'école, signature et cachet lus au moment de l'export ; leur absence n'empêche rien.</summary>
+    public async Task<IReadOnlyList<DocumentEmploiDuTemps>> PreparerDocumentsAsync(bool toutesLesClasses, CancellationToken ct = default)
+    {
+        if (SujetSelectionne is null) return [];
+
+        EtablissementApiDto? etablissement = null;
+        IReadOnlyList<VisuelOfficielLigne> visuels = [];
+        IReadOnlyList<AnneeScolaireApiDto> annees = [];
+        try { if (_serviceEtablissement is not null) etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(ct); } catch (Exception) { /* Export sans en-tête d'école. */ }
+        try { if (_serviceVisuels is not null) visuels = await _serviceVisuels.ObtenirAsync(ct); } catch (Exception) { /* Export sans signature ni cachet. */ }
+        try { annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(ct); } catch (Exception) { /* Export sans année scolaire. */ }
+
+        var ecole = new IdentiteEcoleEdt(
+            etablissement?.Nom ?? "Établissement",
+            IdentiteEcoleEdt.DecoderDataUri(etablissement?.LogoUrl),
+            visuels.FirstOrDefault(v => v.Type == GenieSoft.Domain.Enums.TypeVisuelOfficiel.Signature)?.Png,
+            visuels.FirstOrDefault(v => v.Type == GenieSoft.Domain.Enums.TypeVisuelOfficiel.Cachet)?.Png,
+            etablissement?.NomSignataire);
+
+        var sujets = toutesLesClasses && ModeClasse ? _classesOptions : [SujetSelectionne];
+        var maintenant = DateTime.Now;
+        return sujets
+            .Select(sujet => (sujet, cours: _tousLesCreneaux.Where(c => ModeClasse ? c.ClasseId == sujet.Id : c.EnseignantId == sujet.Id).ToList()))
+            .Where(x => !toutesLesClasses || x.cours.Count > 0)
+            .Select(x => DocumentEmploiDuTemps.Construire(x.sujet.Nom, ModeClasse, x.cours, _nomsMatieres,
+                ModeClasse ? _nomsEnseignants : _nomsClasses, ecole,
+                annees.FirstOrDefault(a => x.cours.Count > 0 && a.Id == x.cours[0].AnneeScolaireId), maintenant))
+            .ToList();
     }
 
     /// <summary>« Maths (M. Diallo, Salle 7) » en mode classe, « Maths (6ème A, Salle 7) » en mode enseignant.</summary>

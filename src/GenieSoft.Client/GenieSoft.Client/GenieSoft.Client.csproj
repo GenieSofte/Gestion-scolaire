@@ -14,6 +14,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Juridique\*.md" LogicalName="GenieSoft.Client.Juridique.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Aide\*.md" LogicalName="GenieSoft.Client.Aide.%(Filename)%(Extension)" />
+    <!-- Public Sans embarquée dans les PDF de l'emploi du temps (GenerateurPdfEmploiDuTemps), lisible sans Avalonia. -->
+    <EmbeddedResource Include="Assets\Fonts\*.otf" LogicalName="GenieSoft.Client.Polices.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

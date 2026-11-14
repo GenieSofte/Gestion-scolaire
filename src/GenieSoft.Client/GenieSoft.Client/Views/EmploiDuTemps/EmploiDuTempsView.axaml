@@ -27,31 +27,16 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <!-- Bloc de créneau dans la grille : mêmes 4 teintes que les avatars
-         élèves (Resources/Controls/Avatar.axaml, TeinteAvatar.IndexPourNom)
-         plutôt qu'une palette inventée pour ce seul écran — un créneau n'a
-         pas besoin de plus de nuances que ça, sa position (jour/heure) et
-         son texte restent la vraie information, la couleur n'est qu'un
-         repère visuel léger. -->
+    <!-- Bloc de créneau : couleurs de la matière (Services/PaletteMatieres, partagées avec les exports), liées
+         en « #RRGGBB » pour le thème courant (ThemeSombre posé par la vue). Le nom de matière est toujours écrit :
+         la couleur n'est jamais le seul repère. -->
     <Style Selector="Border.bloc-creneau">
       <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
-    <Style Selector="Border.bloc-creneau.teinte-0">
+    <!-- Colonne du jour : légère teinte sauge. -->
+    <Style Selector="Border.colonne-jour.aujourdhui">
       <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource Sage700Brush}" />
-    </Style>
-    <Style Selector="Border.bloc-creneau.teinte-1">
-      <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource HoneyInkBrush}" />
-    </Style>
-    <Style Selector="Border.bloc-creneau.teinte-2">
-      <Setter Property="Background" Value="{DynamicResource InfoTintBrush}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}" />
-    </Style>
-    <Style Selector="Border.bloc-creneau.teinte-3">
-      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource InkMutedBrush}" />
     </Style>
     <!-- Points 8.3 / 8.5 : un cours qui en gêne un autre (classe, enseignant ou salle déjà pris
          au même moment) porte une bordure rouge et une icône d'alerte ; la raison est dans
@@ -109,16 +94,57 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <!-- Exporter (revue d'équipe du 2026-10-05) : CSV réel de
-                   l'emploi du temps actuellement affiché (grille 7 jours ×
-                   heures — voir EmploiDuTempsViewModel.ConstruireExportCsv),
-                   même patron que Matières/Enseignants/Élèves/Classes/Stages —
-                   jusqu'ici ce module n'avait aucune capacité d'export. -->
-              <Button Classes="secondary" Click="SurClicExporter" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <!-- Exporter : PDF mural (A4 / A3 paysage), Excel, Word, et le CSV d'origine (EmploiDuTempsView.SurClicExporter). -->
+              <Button Classes="secondary" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      ToolTip.Tip="Enregistrer cet emploi du temps pour l'imprimer et l'afficher">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
                 </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel MinWidth="260">
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-a4">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="PDF (A4 paysage)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-a3">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="PDF (A3 paysage, grand affichage)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-toutes" IsVisible="{Binding PeutExporterToutesLesClasses}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUsers}" />
+                          <TextBlock Text="Toutes les classes en PDF (A4)" />
+                        </StackPanel>
+                      </Button>
+                      <Border Classes="dropdown-sep" />
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="xlsx">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="Excel (.xlsx)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="docx">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconEdit}" />
+                          <TextBlock Text="Word (.docx)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="csv">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="CSV (tableur simple)" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
               </Button>
               <Button Classes="primary" Command="{Binding NouveauCreneauCommand}" IsVisible="{Binding PeutCreerCreneau}" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -202,7 +228,9 @@
                  et la position de chaque bloc sont déjà calculées en pixels
                  côté ViewModel (ReprojeterGrille) : la vue ne fait que lier
                  Canvas.Top/Height, aucun calcul de mise en page ici. -->
-            <Border Classes="card" IsVisible="{Binding ADesCreneaux}" Padding="0">
+            <!-- Écran étroit : la grille garde une largeur lisible et défile horizontalement. -->
+            <ScrollViewer IsVisible="{Binding ADesCreneaux}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <Border Classes="card" Padding="0" MinWidth="880">
               <Grid ColumnDefinitions="56,*" RowDefinitions="Auto,Auto">
 
                 <Border Grid.Row="0" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
@@ -219,7 +247,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:JourColonneEdt">
-                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
+                      <Border Classes="colonne-jour" Classes.aujourdhui="{Binding EstAujourdhui}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
                         <Grid>
                           <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
                             <TextBlock.Margin>
@@ -316,7 +344,7 @@
                            Avalonia) : la liaison Width ci-dessous ne vise donc
                            jamais une autre colonne, même quand ElementName est
                            réutilisé à l'identique dans les 7 instanciations. -->
-                      <Border x:Name="ColonneCorps" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+                      <Border x:Name="ColonneCorps" Classes="colonne-jour" Classes.aujourdhui="{Binding EstAujourdhui}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
                         <ItemsControl ItemsSource="{Binding Blocs}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -350,20 +378,19 @@
                                 <Border Classes="bloc-creneau"
                                         Classes.conflit="{Binding AConflit}"
                                         ToolTip.Tip="{Binding InfoConflit}"
-                                        Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                        Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                        Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                        Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                                  </Border.Padding>
-                                  <Grid>
-                                    <StackPanel Spacing="0">
-                                      <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                                      <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                                      <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                                        Background="{Binding Fond, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
+                                        TextElement.Foreground="{Binding Encre, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+                                  <Grid ColumnDefinitions="4,*">
+                                    <Border Grid.Column="0" Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                      <StackPanel.Margin>
+                                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
+                                      </StackPanel.Margin>
+                                      <TextBlock Text="{Binding Matiere}" FontSize="15" FontWeight="{DynamicResource WeightBold}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                      <TextBlock Text="{Binding SousTitre}" FontSize="{DynamicResource TextSm}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                      <TextBlock Text="{Binding Details}" FontSize="{DynamicResource TextXs}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85" />
                                     </StackPanel>
-                                    <controls:Icon Data="{DynamicResource IconAlertCircle}" Size="{DynamicResource IconXs}"
+                                    <controls:Icon Grid.Column="1" Data="{DynamicResource IconAlertCircle}" Size="{DynamicResource IconXs}"
                                                    Foreground="{DynamicResource DangerBrush}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Top"
                                                    IsVisible="{Binding AConflit}" />
@@ -380,6 +407,30 @@
 
               </Grid>
             </Border>
+            </ScrollViewer>
+
+            <!-- Légende : couleur, matière, intervenant(s), heures par semaine. -->
+            <ItemsControl ItemsSource="{Binding Legende}" IsVisible="{Binding ADesCreneaux}">
+              <ItemsControl.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeVerticale}" ConverterParameter="Space4" />
+              </ItemsControl.Margin>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space6}" LineSpacing="{DynamicResource Space2}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:LigneLegendeEdt">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <Border Width="12" Height="12" CornerRadius="{DynamicResource RadiusXs}" VerticalAlignment="Center"
+                            Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                    <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Matiere}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="{Binding Intervenants}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small muted" Text="{Binding HeuresAffichees}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </StackPanel>
 
