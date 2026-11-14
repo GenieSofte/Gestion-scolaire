@@ -1,0 +1,93 @@
+# PROGRESS.md
+
+> Document vivant — mis à jour par Claude Code à la fin de chaque tâche terminée. Ne jamais laisser ce fichier désynchronisé de l'état réel du code.
+> Créé le 2026-11-04 à partir de `PLAN/PROGRESSION.md`, `RAPPORT.md` (§1 à §150) et `AUDIT.md`. Le détail de chaque ligne y est.
+
+## État global
+Phase : **pré-pilote**. Les 14 points du cahier des charges (`PROMPT_Gestion_Scolaire.md`) sont implémentés ; l'audit de sécurité est en grande partie corrigé ; l'installateur Windows est écrit mais pas encore essayé sous Windows.
+Avancement chiffré : non mesuré (aucun découpage pondéré n'existe ; à fixer dans `ROADMAP.md` si besoin).
+
+## Fonctionnalités terminées ✅
+**Socle**
+- 2026-09 : architecture Clean (Domaine, Application, Infrastructure, Api) + poste Avalonia, tout sur .NET 10 (2026-10-01).
+- 2026-09-28 : base locale chiffrée SQLCipher ; injection de dépendances sur tous les écrans.
+- 2026-09/10 : synchronisation hors ligne généralisée à toutes les tables (push/pull, fusion par champ, conflits, quarantaine corrigée le 2026-10-27).
+- 2026-10-11 : dashboard de contrôle (écoles, licences des postes, suspension), double authentification TOTP (2026-10-24).
+- 2026-10-28 : rattachement d'un poste à son école par code ; Api fermée par défaut (2026-10-25).
+
+**Modules (points du cahier des charges)**
+- Point 1 : deux types de période (notation / frais) clarifiés.
+- Point 2 : Notes & bulletins — saisie par évaluation, Brouillon → Soumise → Validée, moteur de calcul unique, modèles « Collège / lycée » et « Formation professionnelle », modèle par niveau, neutraliser une note, annuler une évaluation, conseil de classe, export PDF/Word, impression d'une classe (2026-10-16 → 10-23).
+- Point 3 : connexion d'un compte créé corrigée ; rôles système (Administrateur, Enseignant, Secrétariat, Comptable, Vie scolaire) ; matrice des droits vérifiée côté serveur ; rôle Enseignant limité à son périmètre, rôle Comptable (2026-10-28/29).
+- Point 4 : anomalies de synchronisation — cause corrigée, écran Conflits + Quarantaine.
+- Point 5 : Élèves — archiver / réactiver, import tolérant (séparateurs, décimales), fiche élève dynamique, photo, adresse.
+- Point 6 : Enseignants — modale adaptée, fiche dynamique, tableau de bord enseignant, carte d'identité et expérience (2026-11-02).
+- Point 7 : Classes — plusieurs matières, modification fiable, « Dupliquer l'année » dynamique, archivage, fiche classe réelle.
+- Point 8 : Emploi du temps — période de validité, disponibilités, duplication de jour, export corrigé, historique.
+- Point 9 : Stages — archives, réactivation, statut (jamais « Évalué » sans note).
+- Point 10 : Matières — archiver / réactiver, fiche dynamique.
+- Point 11 : Présences — motif de justification à l'appel et dans le registre, délai de justification.
+- Point 12 : Examens — retour à une étape, ajout de classe, détection des nouveaux inscrits, historique.
+- Point 13 : Finances — assignation par période avec échéances propres, paiement d'une, plusieurs ou toutes les échéances, historique des assignations, dépenses, réduction, blocage du bulletin en cas d'impayé.
+- Point 14 : Documents — « Attestation » supprimée, reçu et certificat de scolarité en PDF et Word avec logo.
+
+**Ajouts hors cahier des charges**
+- Carte scolaire (lots 1 à 6) : référentiel des pays, carte d'un élève et d'une classe, signature et cachet numériques, QR de vérification (2026-10-23 → 10-29).
+- Règles académiques appliquées (capacité, matricule automatique par plages, impayés, justification) (2026-10-27/28).
+- Mot de passe oublié : codes de secours, récupération assistée par le support (2026-10-24/25).
+- Conditions d'utilisation et politique de confidentialité (écrans) (2026-10-26).
+- Marque GénieSchool et logo (2026-10-21/23).
+- Guide d'utilisation PDF (2026-10-28).
+- Salaires des enseignants : salaire prévu, onglet Salaires, paiement (2026-11-03).
+- Verrouillage de la session après 15 minutes d'inactivité (2026-10-31).
+
+**Sécurité (audit `AUDIT.md`, 2026-10-30 → 11-01)** : 27 constats corrigés en entier, dont isolement des écoles à la synchronisation (Y1), données filtrées par rôle et par périmètre (Y4, Y5), saisies liées à leur auteur (Y11), anti-force-brute (Z1, Z2), une clé par usage pour le dashboard (Z6), suspension immédiate (Z7), connexions tracées (Z5), session courte (Z9), refus des clés de développement en production (S1).
+
+## En cours 🔄
+- **Installateur Windows** : `installeur/GenieSchool.iss` et `construire-installeur.ps1` écrits ; la publication win-x64 est vérifiée ; **reste à compiler et essayer sous Windows**.
+- **Audit de sécurité** : 13 constats corrigés en partie et 11 différés (détail dans `AUDIT.md` › « Suivi des corrections »).
+- **Déploiement Render** des derniers lots : poser les 3 clés du dashboard par usage, vérifier l'absence de clés de développement, appliquer les migrations serveur.
+
+## Restant à faire 📋
+Voir `ROADMAP.md` pour l'ordre. En bref :
+- Migrations serveur à appliquer en production : `RestreindreLectureEtablissementDashboard`, `InformationsEnseignant`, `SalairesEnseignants`.
+- Photos et fichiers des élèves : à chiffrer et à synchroniser (aujourd'hui fichiers en clair, sur un seul poste).
+- Sécurité : fin de Y8 (auteur = compte connecté), fin de Z11 (changement de mot de passe imposé côté serveur), Z12 (re-hachage), Z8 (déconnexion serveur, jeton renouvelable).
+- Textes juridiques : compléter les crochets et faire relire par un juriste nigérien.
+- Mises à jour automatiques du poste ; certificat de signature de code.
+- Portails Élève et Parent (maquettes seulement).
+
+## Bugs rencontrés 🐛
+| Bug | Statut |
+|---|---|
+| Un compte créé obtenait « identifiants incorrects » (Point 3.1) | Résolu |
+| Anomalies de synchronisation qui s'accumulaient en quarantaine à chaque action (Point 4, §77, 2026-10-27) | Résolu |
+| Un paiement disparaissait après synchronisation (§83) | Résolu |
+| Le poste ne créait jamais d'appareil ni de journal de synchro côté serveur (§85) | Résolu |
+| Base locale qui revérifiait ses migrations à chaque clic, lenteur et plantages (§81) | Résolu |
+| Verrou de migration orphelin : l'application ne se lançait plus (§71) | Résolu |
+| Le conteneur Postgres de développement s'arrêtait et ne revenait pas (§29) | Contourné (le relancer à la main) |
+| Export de l'emploi du temps aux données mélangées (Point 8.6) | Résolu |
+| Justification d'absence non enregistrée (Point 11.2) | Résolu |
+| Élève avec plusieurs échéanciers pour le même frais × période (§89) | Résolu |
+| Build du poste : DLL d'environ 6 Mo ou erreurs AVLN2000 en cascade | Contourné (toucher `App.axaml` puis recompiler) |
+| Tests Api en échec à 1 ms quand toutes les classes tournent ensemble (machine lente) | Contourné (lancer classe par classe) |
+| Tests du poste bloqués par un hôte de test orphelin (2026-10-31) | Contourné (tuer l'orphelin) |
+| Deux postes hors ligne peuvent payer deux fois le même mois de salaire (affiché « Trop payé ») | Ouvert (limite connue) |
+
+## Décisions prises en cours de route
+- 2026-10-21 : marque visible « GénieSchool » ; identifiants techniques `GenieSoft.*` conservés (les changer rendrait illisibles les bases chiffrées existantes).
+- 2026-10-28 : un seul OS cible pour le pilote, Windows (clé de base protégée par DPAPI) ; Linux et Mac non protégés (Z15 différé).
+- 2026-10-31 : sauvegarde de base commitée par erreur (W1) — données fictives, dépôt privé : historique Git conservé tel quel.
+- 2026-10-31 : mot de passe d'amorçage d'une école valable 72 h, à changer à la première connexion (Z4).
+- 2026-10-31 : tolérance hors ligne laissée à **14 jours** (Z10), pour les écoles mal connectées.
+- 2026-10-31 : session « Rester connecté » décochée par défaut, 12 h (Z9).
+- Toujours : archivage doux, jamais de suppression physique ; `PLAN/carte-scolaire/` jamais commité ; commit seulement sur demande explicite.
+
+## Historique des sessions
+- 2026-09-14 → 09-30 : socle, synchronisation généralisée, chiffrement local, recâblage de tous les écrans (RAPPORT §1 à §38).
+- 2026-10-01 → 10-14 : passage à .NET 10, audits et corrections écran par écran, rôles système, dashboard de contrôle, fusion du travail de Sidikou (§38 à §94).
+- 2026-10-14 → 10-29 : Paramètres, fiches Élève et Enseignant, Notes & bulletins, Finances, Documents, carte scolaire, règles, rôles Enseignant et Comptable (§95 à §150).
+- 2026-10-30 → 11-01 : audit de sécurité en 4 étapes (`AUDIT.md`) et trois lots de corrections (`8efcc4b`, `cbd7a47`, `ed77f75`).
+- 2026-10-31 → 11-03 (Sidikou) : Y11, verrouillage d'inactivité, informations et salaires des enseignants.
+- 2026-11-04 : mise en place du cadre `project-foundation` (9 documents dans `docs/`). Arrêt : documents écrits, à relire et valider.
