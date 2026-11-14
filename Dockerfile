@@ -17,10 +17,19 @@ RUN dotnet publish src/GenieSoft.Api/GenieSoft.Api.csproj \
     -o /app/publish \
     /p:UseAppHost=false
 
+# Bundle des migrations EF serveur, exécuté par docker-entrypoint.sh avant l'Api.
+RUN dotnet tool install --global dotnet-ef --version 10.0.13
+RUN /root/.dotnet/tools/dotnet-ef migrations bundle \
+    --project src/GenieSoft.Infrastructure \
+    --startup-project src/GenieSoft.Api \
+    --configuration Release \
+    --output /app/publish/efbundle
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 COPY --from=build /app/publish .
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
@@ -31,4 +40,5 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=true
 # AUDIT Z16 : l'image aspnet fournit l'utilisateur non privilégié « app » ; le port 8080 ne demande pas root.
 USER $APP_UID
 
-ENTRYPOINT ["dotnet", "GenieSoft.Api.dll"]
+# Lancé via sh : pas besoin du bit exécutable ni de BuildKit (COPY --chmod).
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
