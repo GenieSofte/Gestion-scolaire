@@ -24,3 +24,11 @@ installeur/sortie/
 # Sauvegardes de base (données personnelles, jamais dans Git) — AUDIT W1
 .backups/
 *.dump
+
+# Données personnelles et secrets — ne jamais commiter
+PLAN/carte-scolaire/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.pfx
