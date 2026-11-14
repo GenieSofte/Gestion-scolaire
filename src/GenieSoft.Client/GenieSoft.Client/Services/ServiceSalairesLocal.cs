@@ -75,10 +75,22 @@ public sealed class ServiceSalairesLocal : ISalairesRepository
         if (modePaiement.EstSupprime)
             throw new DomainException($"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour une nouvelle dépense.");
 
+        var moisPaye = CalculSalaires.Mois(requete.MoisPaye);
+        var remuneration = await contexte.RemunerationsEnseignants.AsNoTracking()
+            .SingleOrDefaultAsync(r => r.Id == enseignant.Id && r.EtablissementId == etablissementId && !r.EstSupprime, ct);
+        if (remuneration?.Mode == ModeRemuneration.Mensuel)
+        {
+            var dejaPaye = (await contexte.Depenses.AsNoTracking()
+                .Where(d => d.EtablissementId == etablissementId && d.EnseignantId == enseignant.Id && d.MoisPaye == moisPaye
+                            && d.CategorieDepenseId == CategorieDepense.IdSalairesEnseignants && !d.Annulee && !d.EstSupprime)
+                .Select(d => d.Montant).ToListAsync(ct)).Sum(); // somme côté client : SQLite ne somme pas les decimal
+            Depense.VerifierPlafondSalaireMensuel(remuneration.Montant, dejaPaye, requete.Montant, moisPaye, $"{enseignant.Prenom} {enseignant.Nom}");
+        }
+
         var depense = new Depense(
             etablissementId, CategorieDepense.IdSalairesEnseignants, requete.ModePaiementId, requete.Montant, requete.DatePaiement,
             $"{enseignant.Prenom} {enseignant.Nom}", requete.Reference, null, requete.Description, enregistrePar,
-            enseignant.Id, CalculSalaires.Mois(requete.MoisPaye), requete.NombreHeures);
+            enseignant.Id, moisPaye, requete.NombreHeures);
         contexte.Depenses.Add(depense);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Depense), depense.Id,
             new Dictionary<string, object?>

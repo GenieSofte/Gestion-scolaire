@@ -69,6 +69,18 @@ public sealed class Depense : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>Plafond d'un salaire mensuel : le total payé pour le mois (paiements non annulés) ne dépasse pas le salaire prévu.
+    /// Contrôlé sur le poste au paiement et rejoué par le serveur au push.</summary>
+    public static void VerifierPlafondSalaireMensuel(decimal salairePrevu, decimal dejaPaye, decimal montant, DateTime moisPaye, string enseignant)
+    {
+        var reste = salairePrevu - dejaPaye;
+        if (reste <= 0)
+            throw new DomainException(
+                $"Le salaire de {moisPaye.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))} de {enseignant} est déjà entièrement payé.");
+        if (montant > reste)
+            throw new DomainException($"Le montant dépasse le reste à payer ({reste.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))} FCFA).");
+    }
+
     /// <summary>Cohérence catégorie / enseignant / mois / heures, rejouée par le serveur au push (la fusion contourne le constructeur).</summary>
     public static void VerifierSalaire(Guid categorieDepenseId, Guid? enseignantId, DateTime? moisPaye, decimal? nombreHeures)
     {

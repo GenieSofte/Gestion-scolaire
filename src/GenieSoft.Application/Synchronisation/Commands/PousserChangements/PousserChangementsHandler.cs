@@ -113,6 +113,7 @@ public sealed class PousserChangementsHandler
     private readonly IInscriptionRepository? _inscriptions;
     private readonly IControleReferencesEtablissement? _references;
     private readonly IEtablissementRepository? _etablissements;
+    private readonly IDepenseRepository? _depenses;
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -134,9 +135,11 @@ public sealed class PousserChangementsHandler
         IAffectationEnseignantRepository? affectations = null,
         IInscriptionRepository? inscriptions = null,
         IControleReferencesEtablissement? references = null,
-        IEtablissementRepository? etablissements = null)
+        IEtablissementRepository? etablissements = null,
+        IDepenseRepository? depenses = null)
     {
         _etablissements = etablissements;
+        _depenses = depenses;
         _references = references;
         _inscriptions = inscriptions;
         _utilisateurRoles = utilisateurRoles;
@@ -257,6 +260,25 @@ public sealed class PousserChangementsHandler
         }
     }
 
+    /// <summary>Un salaire mensuel ne dépasse pas le salaire prévu du mois, même quand deux postes hors ligne l'ont payé chacun.
+    /// Un salaire horaire n'a pas de plafond.</summary>
+    private async Task VerifierPlafondSalaireAsync(Depense depense, CancellationToken ct)
+    {
+        if (_depenses is null || depense.Annulee || depense.EstSupprime || depense.EnseignantId is not { } enseignantId
+            || depense.MoisPaye is not { } mois || depense.CategorieDepenseId != CategorieDepense.IdSalairesEnseignants)
+            return;
+        if (await _registre.ObtenirParIdAsync("remunerationenseignant", enseignantId, ct) is not RemunerationEnseignant
+            { Mode: ModeRemuneration.Mensuel, EstSupprime: false } remuneration || remuneration.EtablissementId != depense.EtablissementId)
+            return;
+
+        // shortcut: charge toutes les dépenses de l'école ; ajouter une requête ciblée au dépôt si le volume devient gênant.
+        var dejaPaye = (await _depenses.ObtenirTousAsync(depense.EtablissementId, ct))
+            .Where(d => d.Id != depense.Id && !d.Annulee && !d.EstSupprime && d.EnseignantId == enseignantId && d.MoisPaye == mois
+                        && d.CategorieDepenseId == CategorieDepense.IdSalairesEnseignants)
+            .Sum(d => d.Montant);
+        Depense.VerifierPlafondSalaireMensuel(remuneration.Montant, dejaPaye, depense.Montant, mois, depense.Fournisseur);
+    }
+
     /// <summary>Message renvoyé au poste pour un rejet. AUDIT Y13 : seules les erreurs prévues (règle métier, table non supportée,
     /// ressource introuvable, droit manquant) gardent leur texte ; une erreur interne (base, réseau) n'expose plus son message.</summary>
     private static string MotifCourt(Exception ex)
@@ -375,6 +397,7 @@ public sealed class PousserChangementsHandler
                 PoserTraceArchivage(nouvelleEntite, request.UtilisateurId, maintenant);
                 VerifierReglesMetier(nouvelleEntite);
                 await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
+                if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
@@ -457,6 +480,7 @@ public sealed class PousserChangementsHandler
             PoserTraceArchivage(entite, request.UtilisateurId, maintenant);
             VerifierReglesMetier(entite);
             await VerifierNoteConduiteAsync(request, entite, ct);
+            if (entite is Depense depenseModifiee) await VerifierPlafondSalaireAsync(depenseModifiee, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);

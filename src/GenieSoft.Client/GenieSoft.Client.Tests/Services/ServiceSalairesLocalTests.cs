@@ -138,4 +138,38 @@ public class ServiceSalairesLocalTests : IDisposable
 
         Assert.Equal("Enseignant introuvable.", ex.Message);
     }
+
+    [Fact]
+    public async Task Payer_un_salaire_mensuel_deja_entierement_paye_est_refuse()
+    {
+        var poste = await PreparerAsync(CodesPermission.DepenseConsulter, CodesPermission.DepenseCreer);
+        await Service.DefinirRemunerationAsync(poste.EnseignantId, ModeRemuneration.Mensuel, 150_000m, Ct);
+        await Service.PayerSalaireAsync(Paiement(poste), Ct);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.PayerSalaireAsync(Paiement(poste), Ct));
+
+        Assert.Equal("Le salaire de novembre 2026 de Zeinabou Moussa est déjà entièrement payé.", ex.Message);
+    }
+
+    [Fact]
+    public async Task Payer_plus_que_le_reste_d_un_salaire_mensuel_est_refuse()
+    {
+        var poste = await PreparerAsync(CodesPermission.DepenseConsulter, CodesPermission.DepenseCreer);
+        await Service.DefinirRemunerationAsync(poste.EnseignantId, ModeRemuneration.Mensuel, 200_000m, Ct);
+        await Service.PayerSalaireAsync(Paiement(poste), Ct);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.PayerSalaireAsync(Paiement(poste), Ct));
+
+        Assert.StartsWith("Le montant dépasse le reste à payer (50", ex.Message);
+    }
+
+    [Fact]
+    public async Task Un_salaire_horaire_n_a_pas_de_plafond()
+    {
+        var poste = await PreparerAsync(CodesPermission.DepenseConsulter, CodesPermission.DepenseCreer);
+        await Service.DefinirRemunerationAsync(poste.EnseignantId, ModeRemuneration.Horaire, 2_000m, Ct);
+
+        await Service.PayerSalaireAsync(Paiement(poste), Ct);
+        await Service.PayerSalaireAsync(Paiement(poste), Ct);
+    }
 }
