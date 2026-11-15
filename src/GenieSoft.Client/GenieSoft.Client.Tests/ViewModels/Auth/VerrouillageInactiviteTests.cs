@@ -79,11 +79,11 @@ public class VerrouillageInactiviteTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Quinze_minutes_sans_activite_verrouillent_la_session_sans_la_fermer()
+    public void Deux_heures_sans_activite_verrouillent_la_session_sans_la_fermer()
     {
         var principal = Principal();
 
-        _maintenant = _maintenant.AddMinutes(15);
+        _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
         principal.VerifierInactivite();
 
         Assert.NotNull(principal.Verrouillage);
@@ -127,9 +127,9 @@ public class VerrouillageInactiviteTests : IDisposable
         fenetre.Show();
         try
         {
-            _maintenant = _maintenant.AddMinutes(14);
+            _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut - TimeSpan.FromMinutes(1));
             fenetre.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.None);
-            _maintenant = _maintenant.AddMinutes(14);
+            _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut - TimeSpan.FromMinutes(1));
 
             principal.VerifierInactivite();
 
@@ -151,7 +151,7 @@ public class VerrouillageInactiviteTests : IDisposable
         fenetre.Show();
         try
         {
-            _maintenant = _maintenant.AddMinutes(15);
+            _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
             principal.VerifierInactivite();
             fenetre.UpdateLayout();
 
@@ -168,10 +168,10 @@ public class VerrouillageInactiviteTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Le_bon_mot_de_passe_deverrouille_et_repart_pour_quinze_minutes()
+    public async Task Le_bon_mot_de_passe_deverrouille_et_repart_pour_deux_heures()
     {
         var principal = Principal();
-        _maintenant = _maintenant.AddMinutes(15);
+        _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
         principal.VerifierInactivite();
 
         principal.Verrouillage!.MotDePasse = "le-bon";
@@ -222,7 +222,7 @@ public class VerrouillageInactiviteTests : IDisposable
     public void Se_deconnecter_depuis_l_ecran_verrouille_ferme_la_session()
     {
         var principal = Principal();
-        _maintenant = _maintenant.AddMinutes(15);
+        _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
         principal.VerifierInactivite();
 
         principal.Verrouillage!.SeDeconnecterCommand.Execute(null);
@@ -238,7 +238,7 @@ public class VerrouillageInactiviteTests : IDisposable
         var persistance = new SessionPersistanteFactice { Enregistre = Compte };
         var principal = Principal(persistance: persistance);
 
-        _maintenant = _maintenant.AddMinutes(15);
+        _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
         principal.VerifierInactivite();
         Assert.Null(persistance.Enregistre);
 
@@ -254,7 +254,7 @@ public class VerrouillageInactiviteTests : IDisposable
         var persistance = new SessionPersistanteFactice();
         var principal = Principal(persistance: persistance);
 
-        _maintenant = _maintenant.AddMinutes(15);
+        _maintenant = _maintenant.Add(SurveillanceInactivite.DelaiParDefaut);
         principal.VerifierInactivite();
         principal.Verrouillage!.MotDePasse = "le-bon";
         await principal.Verrouillage.DeverrouillerCommand.ExecuteAsync(null);

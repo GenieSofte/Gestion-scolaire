@@ -50,7 +50,7 @@ Installation chez une école : installateur Windows `installeur/GenieSchool.iss`
 - `tests/` et `*.Tests` : tests. Détail : `STRUCTURE.md`.
 
 ## Fonctionnalités disponibles aujourd'hui
-- **Connexion** : en ligne ou hors ligne, « Rester connecté » (12 h), verrouillage après 15 min d'inactivité, mot de passe oublié (codes de secours ou support).
+- **Connexion** : en ligne ou hors ligne, « Rester connecté » (12 h), verrouillage après 2 h d'inactivité, mot de passe oublié (codes de secours ou support).
 - **Tableau de bord** (administration et enseignant), **Statistiques**.
 - **Élèves** : liste, fiche, inscription, import CSV, archiver / réactiver, photo, carte scolaire (élève ou classe, avec QR de vérification), certificat de scolarité.
 - **Enseignants** : liste, fiche, affectations, emploi du temps, rémunération.

@@ -40,7 +40,7 @@ Avancement chiffré : non mesuré (aucun découpage pondéré n'existe ; à fixe
 - Marque GénieSchool et logo (2026-10-21/23).
 - Guide d'utilisation PDF (2026-10-28).
 - Salaires des enseignants : salaire prévu, onglet Salaires, paiement (2026-11-03).
-- Verrouillage de la session après 15 minutes d'inactivité (2026-10-31).
+- Verrouillage de la session après 2 heures d'inactivité (15 min le 2026-10-31, porté à 2 h le 2026-11-15).
 
 **Sécurité (audit `AUDIT.md`, 2026-10-30 → 11-01)** : 27 constats corrigés en entier, dont isolement des écoles à la synchronisation (Y1), données filtrées par rôle et par périmètre (Y4, Y5), saisies liées à leur auteur (Y11), anti-force-brute (Z1, Z2), une clé par usage pour le dashboard (Z6), suspension immédiate (Z7), connexions tracées (Z5), session courte (Z9), refus des clés de développement en production (S1).
 

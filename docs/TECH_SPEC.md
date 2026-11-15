@@ -65,7 +65,7 @@ Monolithe serveur en couches (Clean Architecture) + client lourd hors ligne d'ab
 - **Connexion** : identifiant + mot de passe (PBKDF2 Identity, 210 000 itérations), jeton **JWT HS256** de 8 h, tolérance d'horloge 30 s. Le jeton porte les permissions et un **tampon de sécurité** : changer de mot de passe, de rôle, ou suspendre l'école le révoque immédiatement.
 - **Protection** : verrouillage après 5 échecs (compteur atomique, remis à zéro à l'expiration), même temps de réponse pour un compte inconnu ou verrouillé, limites de débit (connexion, amorçage, dashboard, synchro 600/min par compte), Api fermée par défaut (toute route exige un compte, sauf `[AllowAnonymous]` listées et testées).
 - **Autorisations** : vérifiées dans la logique métier et au push (`DroitsPoussee`), pas seulement dans l'interface. Rôle Enseignant limité à son périmètre (classes et matières affectées).
-- **Poste** : base SQLCipher, clé protégée par DPAPI sous Windows ; session « Rester connecté » 12 h ; verrouillage après 15 min d'inactivité ; connexion hors ligne jusqu'à 14 jours sans confirmation de licence.
+- **Poste** : base SQLCipher, clé protégée par DPAPI sous Windows ; session « Rester connecté » 12 h ; verrouillage après 2 h d'inactivité ; connexion hors ligne jusqu'à 14 jours sans confirmation de licence.
 - **Mots de passe** : 12 à 128 caractères, refus des mots de passe évidents ; mot de passe temporaire (72 h) à changer à la première connexion ; 10 codes de secours par administrateur ; récupération assistée par le support.
 - **Dashboard** : mot de passe + code TOTP, verrou global, adresse réelle lue derrière les relais de Render.
 - **Démarrage** : refus de démarrer hors développement si une clé de développement est configurée. HSTS, conteneurs non root.
