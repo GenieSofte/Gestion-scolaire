@@ -18,7 +18,7 @@ RUN dotnet publish src/GenieSoft.Api/GenieSoft.Api.csproj \
     /p:UseAppHost=false
 
 # Bundle des migrations EF serveur, exécuté par docker-entrypoint.sh avant l'Api.
-RUN dotnet tool install --global dotnet-ef --version 10.0.13
+RUN dotnet tool install --global dotnet-ef --version 10.0.15
 RUN /root/.dotnet/tools/dotnet-ef migrations bundle \
     --project src/GenieSoft.Infrastructure \
     --startup-project src/GenieSoft.Api \

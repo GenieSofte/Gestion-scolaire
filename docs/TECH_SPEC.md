@@ -4,11 +4,11 @@
 > Détail historique de chaque choix : `RAPPORT.md` (sections numérotées) et `PLAN/ARCHITECTURE_TECHNIQUE.md`.
 
 ## Stack technique
-- **Front-end (poste)** : Avalonia 12.1.2 (XAML, thème Fluent), MVVM avec CommunityToolkit.Mvvm 8.4.2, injection de dépendances `Microsoft.Extensions.DependencyInjection`. Cible principale : Windows desktop (`GenieSoft.Client.Desktop`). Projets Android, iOS et Browser présents, non livrés.
-- **Back-end (serveur)** : ASP.NET Core sur **.NET 10** (`GenieSoft.Api`), MediatR 12.4.1 (commandes et requêtes), FluentValidation 11.9.2, Swagger (Swashbuckle 10.2.3).
+- **Front-end (poste)** : Avalonia 12.1.6 (XAML, thème Fluent), MVVM avec CommunityToolkit.Mvvm 8.4.2, injection de dépendances `Microsoft.Extensions.DependencyInjection`. Cible principale : Windows desktop (`GenieSoft.Client.Desktop`). Projets Android, iOS et Browser présents, non livrés.
+- **Back-end (serveur)** : ASP.NET Core sur **.NET 10** (`GenieSoft.Api`), MediatR 12.5.0 (commandes et requêtes ; figé en 12.x, licence payante dès la v13), FluentValidation 11.12.0, Swagger (Swashbuckle 10.2.3).
 - **Dashboard de contrôle** (éditeur) : ASP.NET Core Razor Pages (`dashboard-controle/DashboardControle.Web`), double authentification TOTP.
 - **Base de données** : PostgreSQL (serveur, via Npgsql 10.0.3) ; **SQLite chiffré par SQLCipher** sur chaque poste (`SQLitePCLRaw.bundle_e_sqlcipher` 2.1.11).
-- **ORM / outils de build** : Entity Framework Core 10.0.13 (Postgres et SQLite, configurations partagées dans `GenieSoft.Persistence.Commun`), `dotnet` CLI, solutions `.slnx`, gestion centralisée des versions (`Directory.Packages.props`). Documents : DocumentFormat.OpenXml 3.1.1 (Word), génération PDF interne, QRCoder 1.6.0 (QR des cartes).
+- **ORM / outils de build** : Entity Framework Core 10.0.15 (Npgsql 10.0.3) (Postgres et SQLite, configurations partagées dans `GenieSoft.Persistence.Commun`), `dotnet` CLI, solutions `.slnx`, gestion centralisée des versions (`Directory.Packages.props`). Documents : DocumentFormat.OpenXml 3.5.1 (Word), génération PDF interne, QRCoder 1.8.1 (QR des cartes).
 - **Hébergement** : Render (images Docker `aspnet:10.0` pour l'Api et le dashboard, Postgres managé). Installateur Windows Inno Setup 6 (`installeur/`).
 
 ## Justification des choix
