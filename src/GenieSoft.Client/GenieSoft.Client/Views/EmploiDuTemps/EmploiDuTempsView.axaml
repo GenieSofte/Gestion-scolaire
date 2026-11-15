@@ -73,7 +73,7 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Emploi du temps hebdomadaire — récurrent toute l'année" VerticalAlignment="Center" />
+              <TextBlock Text="Emploi du temps hebdomadaire" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
@@ -108,13 +108,19 @@
                       <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-a4">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconFileText}" />
-                          <TextBlock Text="PDF (A4 paysage)" />
+                          <TextBlock Text="Cette période en PDF (A4 paysage)" />
                         </StackPanel>
                       </Button>
                       <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-a3">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconFileText}" />
                           <TextBlock Text="PDF (A3 paysage, grand affichage)" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-4-semaines" IsVisible="{Binding PeutExporterPlusieursSemaines}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconCalendar}" />
+                          <TextBlock Text="Les 4 prochaines semaines en PDF (A4)" />
                         </StackPanel>
                       </Button>
                       <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf-toutes" IsVisible="{Binding PeutExporterToutesLesClasses}">
@@ -212,7 +218,56 @@
                                 Text="Aucune classe ou aucun enseignant n'est encore enregistré." />
 
           <StackPanel IsVisible="{Binding !!Sujets.Count}">
-            <controls:EmptyState IsVisible="{Binding !ADesCreneaux}"
+            <!-- Barre de période : « Année 2026-2027 » pour une école à l'année (rien ne change), sinon navigation
+                 de semaine en semaine (ou de période en période), « Cette semaine », et actions sur la période. -->
+            <Border Classes="card" Padding="10,8">
+              <Border.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+              </Border.Margin>
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                  <Button Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodePrecedenteCommand}"
+                          ToolTip.Tip="Semaine précédente" AutomationProperties.Name="Semaine précédente">
+                    <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                  <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" IsVisible="{Binding !AfficherNavigation}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding LibellePeriode}" FontSize="16" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+                  <Button Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodeSuivanteCommand}"
+                          ToolTip.Tip="Semaine suivante" AutomationProperties.Name="Semaine suivante">
+                    <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                  <Button Classes="secondary sm" Content="Cette semaine" IsVisible="{Binding AfficherNavigation}" Command="{Binding CetteSemaineCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                  <Button Classes="ghost sm" IsVisible="{Binding PeutDupliquerVersSuivante}" Command="{Binding DupliquerVersSemaineSuivanteCommand}"
+                          ToolTip.Tip="Recopier cette semaine (cours compris) sur la semaine suivante">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
+                      <TextBlock Text="Dupliquer vers la semaine suivante" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="ghost sm" Content="Modifier la période" IsVisible="{Binding PeutModifierPeriode}" Command="{Binding ModifierPeriodeCommand}" />
+                  <Button Classes="ghost sm" Content="Nouvelle période" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <StackPanel IsVisible="{Binding SemaineSansEmploiDuTemps}" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
+              <controls:EmptyState Icon="{DynamicResource IconCalendar}"
+                                    Title="Aucun emploi du temps pour cette semaine"
+                                    Text="Recopiez la semaine précédente, ou créez une période pour cette semaine." />
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
+                <Button Classes="primary" IsVisible="{Binding PeutCreerDepuisSemainePrecedente}" Command="{Binding CreerDepuisSemainePrecedenteCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Créer à partir de la semaine précédente" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="secondary" Content="Créer une période" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}" />
+              </StackPanel>
+            </StackPanel>
+
+            <controls:EmptyState IsVisible="{Binding AucunCreneauDansLaPeriode}"
                                   Icon="{DynamicResource IconAttendance}"
                                   Title="Aucun créneau programmé"
                                   Text="Utilisez « Nouveau créneau » pour commencer à construire cet emploi du temps." />
@@ -386,9 +441,11 @@
                                       <StackPanel.Margin>
                                         <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
                                       </StackPanel.Margin>
-                                      <TextBlock Text="{Binding Matiere}" FontSize="15" FontWeight="{DynamicResource WeightBold}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                      <TextBlock Text="{Binding SousTitre}" FontSize="{DynamicResource TextSm}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                      <TextBlock Text="{Binding Details}" FontSize="{DynamicResource TextXs}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85" />
+                                      <controls:TexteAbregeable Complet="{Binding Matiere}" Abrege="{Binding MatiereAbregee}" LignesMax="{Binding LignesMatiere}" MaxLines="{Binding LignesMatiere}"
+                                                                                TextWrapping="Wrap" FontSize="15" FontWeight="{DynamicResource WeightBold}" TextAlignment="Center" TextTrimming="WordEllipsis" />
+                                      <TextBlock Text="{Binding SousTitre}" IsVisible="{Binding AfficherSousTitre}" FontSize="{DynamicResource TextSm}" TextAlignment="Center" TextTrimming="WordEllipsis" />
+                                      <TextBlock Text="{Binding PlageAffichee}" IsVisible="{Binding AfficherHoraire}" FontSize="{DynamicResource TextXs}" TextAlignment="Center" TextTrimming="WordEllipsis" Opacity="0.85" />
+                                      <TextBlock Text="{Binding Salle}" IsVisible="{Binding AfficherSalle}" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" TextAlignment="Center" TextTrimming="WordEllipsis" Opacity="0.85" />
                                     </StackPanel>
                                     <controls:Icon Grid.Column="1" Data="{DynamicResource IconAlertCircle}" Size="{DynamicResource IconXs}"
                                                    Foreground="{DynamicResource DangerBrush}"
@@ -424,7 +481,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                     <Border Width="12" Height="12" CornerRadius="{DynamicResource RadiusXs}" VerticalAlignment="Center"
                             Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
-                    <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Matiere}" VerticalAlignment="Center" />
+                    <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding MatiereAffichee}" VerticalAlignment="Center" />
                     <TextBlock Classes="small muted" Text="{Binding Intervenants}" VerticalAlignment="Center" />
                     <TextBlock Classes="small muted" Text="{Binding HeuresAffichees}" VerticalAlignment="Center" />
                   </StackPanel>

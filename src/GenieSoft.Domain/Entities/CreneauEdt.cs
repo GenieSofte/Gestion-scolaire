@@ -13,6 +13,8 @@ public sealed class CreneauEdt : EntiteEtablissement
     public TimeSpan HeureDebut { get; private set; }
     public TimeSpan HeureFin { get; private set; }
     public string? Salle { get; private set; }
+    /// <summary>Période de validité (<see cref="PeriodeEdt"/>) ; null = créneau d'avant les périodes, valable toute l'année.</summary>
+    public Guid? PeriodeEdtId { get; private set; }
 
     private CreneauEdt()
     {
@@ -27,7 +29,8 @@ public sealed class CreneauEdt : EntiteEtablissement
         int jourSemaine,
         TimeSpan heureDebut,
         TimeSpan heureFin,
-        string? salle = null)
+        string? salle = null,
+        Guid? periodeEdtId = null)
     {
         if (classeId == Guid.Empty)
             throw new DomainException("La classe est obligatoire.");
@@ -53,6 +56,7 @@ public sealed class CreneauEdt : EntiteEtablissement
         HeureDebut = heureDebut;
         HeureFin = heureFin;
         Salle = salle;
+        PeriodeEdtId = periodeEdtId;
         DateCreation = DateTime.UtcNow;
     }
 
@@ -75,5 +79,13 @@ public sealed class CreneauEdt : EntiteEtablissement
         HeureFin = heureFin;
         Salle = salle;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Un créneau appartient à une période de SA classe. Rejoué par le serveur au push.</summary>
+    public static void VerifierPeriode(CreneauEdt creneau, PeriodeEdt? periode)
+    {
+        if (creneau.PeriodeEdtId is null) return;
+        if (periode is null || periode.ClasseId != creneau.ClasseId || periode.AnneeScolaireId != creneau.AnneeScolaireId)
+            throw new DomainException("Le créneau doit appartenir à une période de sa classe et de son année scolaire.");
     }
 }

@@ -12032,3 +12032,35 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
   - Le « contact d'urgence » d'un tuteur reste une information de la fiche élève.
 - **Cartes déjà imprimées** : elles restent valables. Le numéro et le QR code ne changent pas.
 - **Tests** : 149/149 sur la carte (constructeur, préparation, écrans, rendu).
+
+## 151. Emploi du temps : couleurs, exports et périodes de validité (2026-11-14/15, non commité)
+
+### 151.1 Constat
+- La grille était sans couleur par matière et sans export lisible, à part le CSV.
+- Un emploi du temps valait toute l'année : impossible pour une école qui le refait chaque semaine.
+- Dans un cours d'1 h, les matières longues étaient coupées (« Sciences de la Vie… »).
+
+### 151.2 Fait
+- **Couleurs (5e636b5)** : `PaletteMatieres`, une couleur par matière, partagée par l'écran et les exports, avec une variante sombre ; légende sous la grille (matière, intervenants, heures par semaine).
+- **Exports (5e636b5)** : PDF A4 et A3 paysage, Excel et Word (`DocumentEmploiDuTemps` + trois générateurs), toutes les classes en un PDF, logo, signature et cachet. Un enseignant ne voit que son emploi du temps.
+- **Périodes, données** : `PeriodeEdt` (une année entière ou une semaine), `CreneauEdt.PeriodeEdtId`, migrations `PeriodesEmploiDuTemps` (serveur et poste) qui rattachent les créneaux existants à une période « Année entière » à l'Id déterministe (`PeriodeEdt.IdAnneeEntiere`) ; `IServicePeriodesEdt` (créer, modifier, archiver, dupliquer vers la semaine suivante).
+- **Périodes, écran** (un seul système) :
+  - une seule période longue (ou aucune) : barre « Année 2026-2027 », sans flèches. Rien ne change pour ces écoles ;
+  - sinon : `◀ Semaine du 16 au 21 novembre 2026 ▶`, « Cette semaine », jours datés (« Lundi 16/11 ») si la période fait 31 jours ou moins. Une période longue (trimestre) se saute d'un coup ;
+  - semaine sans période : « Aucun emploi du temps pour cette semaine », avec « Créer à partir de la semaine précédente » et « Créer une période » selon les droits ;
+  - « Dupliquer vers la semaine suivante », « Nouvelle période », « Modifier la période » (modale `PeriodeEdtView`) selon `creneau_edt.creer` / `creneau_edt.modifier` ;
+  - affichés : les créneaux de la période, plus ceux sans période (valables toute l'année). Conflits, duplication de jour et modale de créneau ne comparent que les cours valables pendant la période ;
+  - un créneau créé ou copié à l'écran est rattaché à la période affichée ;
+  - mode enseignant : la semaine de la date, toutes classes confondues (chaque cours selon la période de sa classe). Restriction §145 inchangée.
+- **Créneau sans période** dans une classe qui n'en a aucune : rattaché à la période « Année entière », créée au besoin (`ServiceCreneauxEdtLocal`).
+- **Synchronisation** : la période « Année entière » créée en SQL par la migration du poste ne passait pas par l'Outbox. Au démarrage (`EnfilerPeriodesCreeesParMigration`), si des créneaux de cette période attendent encore l'envoi, elle est mise en file en création, tous champs horodatés, avec le rattachement des créneaux. Une seule fois. Un échec ne bloque jamais le démarrage.
+- **Matières longues à l'écran** : même stratégie que le PDF (`Controls/TexteAbregeable`) : nom complet s'il tient (sur 2 lignes au-delà d'une heure), sinon l'abréviation (SVT, EPS, Hist-Géo…). La légende donne « SVT : Sciences de la Vie et de la Terre ».
+- **Exports par période** : « Semaine du … » en tête et jours datés pour une période courte, « Valable du … au … » pour une longue. Menu Exporter : « Cette période en PDF », et « Les 4 prochaines semaines en PDF » (une page par semaine) quand l'emploi du temps est par semaine.
+
+### 151.3 Tests
+- `EmploiDuTempsViewModelTests` : année unique sans flèches, navigation et jours datés, semaine vide et recopie de la précédente, cours copié rattaché à la période, abréviations ; captures `EDT_EXEMPLES` (année et semaine).
+- `ExportEmploiDuTempsTests` : en-tête semaine et période longue. `ServicePeriodesEdtLocalTests` : rattachement « Année entière ». `GenieSoftLocalDbContextMigrationTests` : mise en file de la période créée par la migration.
+
+### 151.4 Limites
+- Créneau créé en mode enseignant dans une classe à périodes : pas de période choisie (valable toute l'année).
+- Une période ne peut pas en chevaucher une autre : passer une classe de l'année à la semaine demande de raccourcir d'abord la période « Année entière ».

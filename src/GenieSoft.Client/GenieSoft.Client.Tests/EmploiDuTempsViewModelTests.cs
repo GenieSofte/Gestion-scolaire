@@ -1,5 +1,7 @@
+using Avalonia.Headless;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,23 +30,45 @@ public class EmploiDuTempsViewModelTests
             return Task.FromResult(creneaux);
         }
 
-        public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public List<CreerCreneauApiRequest> Crees { get; } = [];
+        public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) { Crees.Add(requete); return Task.FromResult(Guid.NewGuid()); }
         public Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FakeMatiereRepository : IMatiereRepository
+    private sealed class FakePeriodes(List<PeriodeEdtApiDto> periodes) : IServicePeriodesEdt
     {
-        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<MatiereApiDto>>([]);
+        public List<Guid> Dupliquees { get; } = [];
+        public Task<IReadOnlyList<PeriodeEdtApiDto>> ObtenirPeriodesAsync(Guid classeId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PeriodeEdtApiDto>>(periodes.Where(p => p.ClasseId == classeId).OrderBy(p => p.DateDebut).ToList());
+        public Task<PeriodeEdtApiDto?> TrouverPeriodeAsync(Guid classeId, DateTime jour, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid> CreerPeriodeAsync(Guid classeId, Guid anneeScolaireId, DateTime dateDebut, DateTime dateFin, string? libelle, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierPeriodeAsync(Guid periodeId, DateTime dateDebut, DateTime dateFin, string? libelle, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverPeriodeAsync(Guid periodeId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid> DupliquerVersPeriodeSuivanteAsync(Guid periodeId, CancellationToken ct)
+        {
+            Dupliquees.Add(periodeId);
+            var source = periodes.Single(p => p.Id == periodeId);
+            var copie = source with { Id = Guid.NewGuid(), DateDebut = source.DateDebut.AddDays(7), DateFin = source.DateFin.AddDays(7) };
+            periodes.Add(copie);
+            return Task.FromResult(copie.Id);
+        }
+    }
+
+    private sealed class FakeMatiereRepository(IReadOnlyList<MatiereApiDto> matieres) : IMatiereRepository
+    {
+        public FakeMatiereRepository() : this([]) { }
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => Task.FromResult(matieres);
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
         public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FakeEnseignantRepository : IEnseignantRepository
+    private sealed class FakeEnseignantRepository(IReadOnlyList<EnseignantApiDto> enseignants) : IEnseignantRepository
     {
-        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EnseignantApiDto>>([]);
+        public FakeEnseignantRepository() : this([]) { }
+        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct) => Task.FromResult(enseignants);
         public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
@@ -60,9 +84,9 @@ public class EmploiDuTempsViewModelTests
         public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
-    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    private sealed class FakeAnneeScolaireRepository(IReadOnlyList<AnneeScolaireApiDto>? annees = null) : IAnneeScolaireRepository
     {
-        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([]);
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult(annees ?? []);
         public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
@@ -352,5 +376,197 @@ public class EmploiDuTempsViewModelTests
             Assert.True(vm.PeutModifierCreneau);
         }
         finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Theory]
+    [InlineData(82, true, true, true)]   // 1 h : matière / enseignant / horaire / salle
+    [InlineData(68, true, true, false)]  // la salle part en premier
+    [InlineData(50, true, false, false)] // puis l'enseignant : l'horaire reste
+    [InlineData(30, false, false, false)] // très court : la matière seule
+    public void Bloc_garde_matiere_puis_horaire_puis_enseignant_puis_salle(double hauteur, bool horaire, bool sousTitre, bool salle)
+    {
+        var bloc = new BlocCreneauEdt(Guid.NewGuid(), 0, hauteur, "Français", "Abdoulaye Boubacar", "Salle 9", "#000000", "#FFFFFF", "#000000", "09h00 – 11h00");
+        Assert.Equal((horaire, sousTitre, salle), (bloc.AfficherHoraire, bloc.AfficherSousTitre, bloc.AfficherSalle));
+    }
+
+    /// <summary>Capture de l'écran réel (1ère A) dans EDT_EXEMPLES, pour contrôle visuel.</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public Task Capture_ecran_premiere_a() => CaptureAsync(semaine: false, "ecran-1ere-a.png");
+
+    /// <summary>Même écran, emploi du temps par semaine (barre de navigation, jours datés).</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public Task Capture_ecran_premiere_a_semaine() => CaptureAsync(semaine: true, "ecran-1ere-a-semaine.png");
+
+    private static async Task CaptureAsync(bool semaine, string nom)
+    {
+        var dossier = Environment.GetEnvironmentVariable("EDT_EXEMPLES");
+        if (dossier is null) return;
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Utilisateur", [CodesPermission.CreneauEdtCreer, CodesPermission.CreneauEdtModifier]);
+        try
+        {
+            var classe = Guid.NewGuid();
+            var annee = Guid.NewGuid();
+            var periode = semaine
+                ? new PeriodeEdtApiDto(Guid.NewGuid(), classe, annee, Lundi16, Lundi16.AddDays(5), null)
+                : new PeriodeEdtApiDto(Guid.NewGuid(), classe, annee, new DateTime(2026, 10, 1), new DateTime(2027, 6, 30), "Année entière");
+            var periodes = new List<PeriodeEdtApiDto> { periode };
+            if (semaine) periodes.Add(periode with { Id = Guid.NewGuid(), DateDebut = Lundi16.AddDays(7), DateFin = Lundi16.AddDays(12) });
+            var matieres = new Dictionary<string, MatiereApiDto>();
+            var profs = new Dictionary<string, EnseignantApiDto>();
+            var creneaux = new List<CreneauEdtApiDto>();
+            void C(string m, string prof, int j, int d, int f, string? salle)
+            {
+                var mat = matieres.TryGetValue(m, out var x) ? x : matieres[m] = new MatiereApiDto(Guid.NewGuid(), m, null);
+                var parts = prof.Split(' ');
+                var e = profs.TryGetValue(prof, out var y) ? y : profs[prof] = new EnseignantApiDto(Guid.NewGuid(), parts[0], parts[1], Guid.NewGuid(), true, null, null, null, null, null);
+                creneaux.Add(new CreneauEdtApiDto(Guid.NewGuid(), classe, mat.Id, e.Id, annee, j, TimeSpan.FromHours(d), TimeSpan.FromHours(f), salle, periode.Id));
+            }
+
+            C("Sciences de la Vie et de la Terre", "Sahara Adamou", 1, 8, 9, null); C("Français", "Abdoulaye Boubacar", 1, 9, 11, "Salle 9");
+            C("Physique-Chimie", "Balkissa Garba", 2, 9, 10, "Salle 62"); C("Sciences de la Vie et de la Terre", "Sahara Adamou", 2, 10, 11, null);
+            C("Éducation Physique et Sportive", "Yahaya Moumouni", 3, 8, 9, null); C("Histoire-Géographie", "Seydou Sani", 3, 9, 10, "Salle 122");
+            C("Mathématiques", "Zara Tahirou", 3, 10, 11, "Salle 4"); C("Histoire-Géographie", "Seydou Sani", 3, 11, 12, "Salle 5");
+            C("Philosophie", "Rahila Adamou", 3, 14, 15, "Salle 21"); C("Physique-Chimie", "Balkissa Garba", 3, 15, 16, "Salle 23");
+            C("Éducation Physique et Sportive", "Yahaya Moumouni", 4, 14, 15, null);
+            C("Anglais", "Fati Seyni", 5, 8, 9, "Salle 7"); C("Mathématiques", "Zara Tahirou", 5, 9, 10, "Salle 2"); C("Français", "Abdoulaye Boubacar", 5, 10, 11, null);
+            C("Mathématiques", "Zara Tahirou", 5, 11, 12, "Salle 17"); C("Anglais", "Fati Seyni", 5, 14, 15, "Salle 22"); C("Philosophie", "Rahila Adamou", 5, 15, 16, "Salle 21");
+            C("Français", "Abdoulaye Boubacar", 6, 9, 10, null);
+
+            var classes = new List<ClasseApiDto> { new(classe, "1ère A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.Lycee, TypeEnseignementApi.General, null) };
+            var vm = new EmploiDuTempsViewModel(new FakeCreneauEdtRepository(creneaux), new FakeMatiereRepository([.. matieres.Values]),
+                new FakeEnseignantRepository([.. profs.Values]), new FakeClasseRepository(classes),
+                new FakeAnneeScolaireRepository([new AnneeScolaireApiDto(annee, "2026-2027", new DateTime(2026, 10, 1), new DateTime(2027, 6, 30))]),
+                servicePeriodes: new FakePeriodes(periodes)) { Aujourdhui = () => Lundi16.AddDays(2) };
+            vm.DateAffichee = Lundi16.AddDays(2);
+            for (var i = 0; i < 200 && vm.Colonnes.Count == 0; i++) { await Task.Delay(10); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
+
+            var fenetre = new Avalonia.Controls.Window { Width = 1500, Height = 1250, Content = new GenieSoft.Client.Views.EmploiDuTemps.EmploiDuTempsView { DataContext = vm } };
+            fenetre.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var image = fenetre.CaptureRenderedFrame()!;
+            System.IO.Directory.CreateDirectory(dossier);
+            image.Save(System.IO.Path.Combine(dossier, nom), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    // ---------- Périodes (semaine / année) ----------
+
+    private static readonly Guid ClasseP = Guid.NewGuid();
+    private static readonly Guid AnneeP = Guid.NewGuid();
+    private static readonly DateTime Lundi16 = new(2026, 11, 16); // lundi 16/11 ; la semaine affichée en test commence là
+
+    private static (EmploiDuTempsViewModel Vm, FakeCreneauEdtRepository Creneaux, FakePeriodes Periodes) Construire(
+        List<PeriodeEdtApiDto> periodes, params (int Jour, Guid? Periode)[] cours)
+    {
+        var matiere = new MatiereApiDto(Guid.NewGuid(), "Sciences de la Vie et de la Terre", null);
+        var prof = new EnseignantApiDto(Guid.NewGuid(), "Sahara", "Adamou", Guid.NewGuid(), true, null, null, null, null, null);
+        var creneaux = new FakeCreneauEdtRepository(cours.Select(c => new CreneauEdtApiDto(Guid.NewGuid(), ClasseP, matiere.Id, prof.Id, AnneeP, c.Jour,
+            TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle 1", c.Periode)).ToList());
+        var fakePeriodes = new FakePeriodes(periodes);
+        var vm = new EmploiDuTempsViewModel(creneaux, new FakeMatiereRepository([matiere]), new FakeEnseignantRepository([prof]),
+            new FakeClasseRepository([new ClasseApiDto(ClasseP, "6e A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.Lycee, TypeEnseignementApi.General, null)]),
+            new FakeAnneeScolaireRepository([new AnneeScolaireApiDto(AnneeP, "2026-2027", new DateTime(2026, 10, 1), new DateTime(2027, 6, 30))]),
+            servicePeriodes: fakePeriodes) { Aujourdhui = () => Lundi16.AddDays(2) };
+        vm.DateAffichee = Lundi16.AddDays(2);
+        return (vm, creneaux, fakePeriodes);
+    }
+
+    private static PeriodeEdtApiDto Semaine(DateTime lundi) => new(Guid.NewGuid(), ClasseP, AnneeP, lundi, lundi.AddDays(5), null);
+
+    [Fact]
+    public void Annee_unique_affiche_l_annee_sans_navigation_ni_dates()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var annee = new PeriodeEdtApiDto(Guid.NewGuid(), ClasseP, AnneeP, new DateTime(2026, 10, 1), new DateTime(2027, 6, 30), "Année entière");
+            var (vm, _, _) = Construire([annee], (1, annee.Id), (2, null));
+            Assert.False(vm.AfficherNavigation);
+            Assert.Equal("Année 2026-2027", vm.LibellePeriode);
+            Assert.Equal("Lundi", vm.Colonnes[0].Libelle);
+            Assert.Equal(2, vm.Colonnes.Sum(c => c.Blocs.Count));
+            Assert.False(vm.SemaineSansEmploiDuTemps);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void Navigation_de_semaine_en_semaine_avec_jours_dates()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var s1 = Semaine(Lundi16);
+            var s2 = Semaine(Lundi16.AddDays(7));
+            var (vm, _, _) = Construire([s1, s2], (1, s1.Id), (2, s2.Id), (3, s2.Id));
+            Assert.True(vm.AfficherNavigation);
+            Assert.Equal("Semaine du 16 au 21 novembre 2026", vm.LibellePeriode);
+            Assert.Equal("Lundi 16/11", vm.Colonnes[0].Libelle);
+            Assert.True(vm.Colonnes[2].EstAujourdhui);
+            Assert.Single(vm.Colonnes.SelectMany(c => c.Blocs));
+
+            vm.PeriodeSuivanteCommand.Execute(null);
+            Assert.Equal("Semaine du 23 au 28 novembre 2026", vm.LibellePeriode);
+            Assert.Equal(2, vm.Colonnes.Sum(c => c.Blocs.Count));
+            Assert.False(vm.Colonnes.Any(c => c.EstAujourdhui));
+
+            vm.CetteSemaineCommand.Execute(null);
+            Assert.Equal(s1.Id, vm.PeriodeAffichee?.Id);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Semaine_vide_propose_de_recopier_la_semaine_precedente()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer]);
+        try
+        {
+            var s1 = Semaine(Lundi16);
+            var (vm, _, periodes) = Construire([s1, Semaine(Lundi16.AddDays(-7))], (1, s1.Id));
+            vm.PeriodeSuivanteCommand.Execute(null);
+            Assert.True(vm.SemaineSansEmploiDuTemps);
+            Assert.Empty(vm.Colonnes.SelectMany(c => c.Blocs));
+            Assert.True(vm.PeutCreerDepuisSemainePrecedente);
+
+            await vm.CreerDepuisSemainePrecedenteCommand.ExecuteAsync(null);
+
+            Assert.Equal([s1.Id], periodes.Dupliquees);
+            Assert.False(vm.SemaineSansEmploiDuTemps);
+            Assert.Equal(Lundi16.AddDays(7), vm.PeriodeAffichee?.DateDebut);
+            Assert.Equal("L'emploi du temps de la semaine précédente a été recopié sur cette semaine.", vm.MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Cours_copie_dans_la_grille_reste_rattache_a_la_periode_affichee()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer]);
+        try
+        {
+            var s1 = Semaine(Lundi16);
+            var s2 = Semaine(Lundi16.AddDays(7));
+            // Le cours du mardi de la semaine 2 ne gêne pas la copie du lundi vers le mardi de la semaine 1.
+            var (vm, creneaux, _) = Construire([s1, s2], (1, s1.Id), (2, s2.Id));
+            await vm.DupliquerJourCommand.ExecuteAsync(new CibleDuplicationJour(1, 2, "Mardi"));
+            Assert.Equal(s1.Id, Assert.Single(creneaux.Crees).PeriodeEdtId);
+            Assert.True(vm.PeutDupliquerVersSuivante);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void Ecran_abrege_les_matieres_longues_et_la_legende_garde_le_nom_complet()
+    {
+        var bloc = new BlocCreneauEdt(Guid.NewGuid(), 0, 82, "Sciences de la Vie et de la Terre", "", null, "#000000", "#FFFFFF", "#000000", "");
+        Assert.Equal("SVT", bloc.MatiereAbregee);
+        Assert.Equal(1, bloc.LignesMatiere);
+        Assert.Equal(2, (bloc with { Hauteur = 166 }).LignesMatiere);
+        Assert.Equal("SVT : Sciences de la Vie et de la Terre", new LigneLegendeEdt("Sciences de la Vie et de la Terre", "", 1, "#000000").MatiereAffichee);
     }
 }

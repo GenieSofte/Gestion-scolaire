@@ -1324,6 +1324,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("matiere_id");
 
+                    b.Property<Guid?>("PeriodeEdtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periode_edt_id");
+
                     b.Property<string>("Salle")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1344,6 +1348,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClasseId");
 
                     b.HasIndex("MatiereId");
+
+                    b.HasIndex("PeriodeEdtId");
 
                     b.HasIndex("EnseignantId", "JourSemaine");
 
@@ -4417,6 +4423,78 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             OrganismeExamens = "OBEECS",
                             Regions = "Agadez\nDiffa\nDosso\nMaradi\nNiamey\nTahoua\nTillabéri\nZinder"
                         });
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PeriodeEdt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("periode_edt_id");
+
+                    b.Property<Guid>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
+                    b.Property<Guid>("ClasseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("classe_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime>("DateDebut")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_debut");
+
+                    b.Property<DateTime>("DateFin")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_fin");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<string>("Libelle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("libelle");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnneeScolaireId");
+
+                    b.HasIndex("ClasseId");
+
+                    b.HasIndex("EtablissementId", "ClasseId", "DateDebut");
+
+                    b.ToTable("periode_edt", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.PeriodeFrais", b =>
@@ -11329,6 +11407,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MatiereId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.PeriodeEdt", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodeEdtId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.DecisionConseilClasse", b =>
@@ -11982,6 +12065,27 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RecuId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.PeriodeEdt", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.AnneeScolaire", null)
+                        .WithMany()
+                        .HasForeignKey("AnneeScolaireId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Classe", null)
+                        .WithMany()
+                        .HasForeignKey("ClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.PeriodeFrais", b =>

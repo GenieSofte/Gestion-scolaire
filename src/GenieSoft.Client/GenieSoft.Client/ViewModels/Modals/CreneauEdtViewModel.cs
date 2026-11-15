@@ -153,6 +153,9 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     /// de l'application. L'une des deux présélections (classe ou enseignant)
     /// vient du contexte d'où l'écran a été ouvert (vue "Par classe" ou "Par
     /// enseignant") — jamais les deux à la fois.</summary>
+    /// <summary>Période affichée à l'écran : le créneau créé y est rattaché (null = le service choisit, voir ServiceCreneauxEdtLocal).</summary>
+    public Guid? PeriodeEdtId { get; init; }
+
     public CreneauEdtViewModel(IReadOnlyList<CreneauEdtApiDto> creneauxExistants, SujetEdtOption? classePreselectionnee, SujetEdtOption? enseignantPreselectionne)
         : this(creneauxExistants, classePreselectionnee, enseignantPreselectionne,
             ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
@@ -377,7 +380,7 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             {
                 await _serviceCreneaux.CreerCreneauAsync(new CreerCreneauApiRequest(
                     ClasseSelectionnee.Id, MatiereSelectionnee.Id, EnseignantSelectionne.Id, _anneeScolaireActiveId,
-                    jour, HeureDebutSelectionnee.Valeur, HeureFinSelectionnee.Valeur, salle), ct);
+                    jour, HeureDebutSelectionnee.Valeur, HeureFinSelectionnee.Valeur, salle, PeriodeEdtId), ct);
             }
             else
             {

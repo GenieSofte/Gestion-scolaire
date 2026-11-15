@@ -51,12 +51,37 @@ public class ExportEmploiDuTempsTests
         var doc = Demo();
         Assert.Equal(6, doc.Jours.Count);
         Assert.Equal(30, doc.PasMinutes); // un cours à 9h30
-        Assert.Equal(20, doc.Plages.Count); // 8h–18h par demi-heure
+        Assert.Equal(15, doc.Plages.Count); // 8h–12h et 14h–17h par demi-heure, plus une bande « Pause » 12h–14h
         var maths = doc.Blocs.First(b => b.Matiere == "Mathématiques" && b.Colonne == 0);
         Assert.Equal((0, 4), (maths.LigneDebut, maths.NombreLignes));
-        Assert.Equal("Salle 12 · 08h00 – 10h00", maths.Details);
+        Assert.Equal("08h00 – 10h00", maths.Horaire);
         Assert.Equal("Emploi du temps — 6e A", doc.Titre);
         Assert.Equal("Année scolaire 2026-2027", doc.AnneeScolaire);
+    }
+
+    /// <summary>Période courte : en-tête « Semaine du … » et jours datés ; période longue : « Valable du … au … » et jours sans date.</summary>
+    [Fact]
+    public void Modele_semaine_datee_ou_periode_longue()
+    {
+        var m = Guid.NewGuid();
+        var cours = new[] { Cours(m, Guid.NewGuid(), 1, 8, 10) };
+        var noms = new Dictionary<Guid, string> { [m] = "Maths" };
+        var semaine = DocumentEmploiDuTemps.Construire("6e A", true, cours, noms, new Dictionary<Guid, string>(), new IdentiteEcoleEdt("É"), null, DateTime.Today,
+            new PeriodeEdtApiDto(Guid.NewGuid(), Classe, Annee, new DateTime(2026, 11, 16), new DateTime(2026, 11, 21), null));
+        Assert.Equal("Semaine du 16 au 21 novembre 2026", semaine.Periode);
+        Assert.Equal("Lundi 16/11", semaine.Jours[0]);
+        Assert.Equal("Samedi 21/11", semaine.Jours[5]);
+        Assert.Equal("Semaine du 30 novembre au 5 décembre 2026", DocumentEmploiDuTemps.LibelleSemaine(new DateTime(2026, 11, 30), new DateTime(2026, 12, 5)));
+
+        var trimestre = DocumentEmploiDuTemps.Construire("6e A", true, cours, noms, new Dictionary<Guid, string>(), new IdentiteEcoleEdt("É"), null, DateTime.Today,
+            new PeriodeEdtApiDto(Guid.NewGuid(), Classe, Annee, new DateTime(2026, 10, 1), new DateTime(2026, 12, 18), "Trimestre 1"));
+        Assert.Equal("Valable du 1 octobre 2026 au 18 décembre 2026", trimestre.Periode);
+        Assert.Equal("Lundi", trimestre.Jours[0]);
+
+        using var flux = new MemoryStream();
+        var demo = Demo();
+        GenerateurPdfEmploiDuTemps.Ecrire([demo with { Periode = semaine.Periode, Jours = [.. semaine.Jours] }], flux, FormatFeuilleEdt.A4);
+        File.WriteAllBytes(Path.Combine(Dossier(), "exemple-semaine.pdf"), flux.ToArray());
     }
 
     [Fact]
@@ -128,5 +153,104 @@ public class ExportEmploiDuTempsTests
         Assert.Contains(corps.Descendants<Wd.Shading>(), s => s.Fill?.Value == doc.Blocs[0].Couleurs.Teinte.TrimStart('#'));
         Assert.Contains("Mathématiques", corps.InnerText);
         Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(docx));
+    }
+
+    /// <summary>Le vrai export remonté par l'utilisateur : 1ère A, 2026-2027.</summary>
+    public static DocumentEmploiDuTemps PremiereA()
+    {
+        var m = new Dictionary<string, Guid>();
+        var e = new Dictionary<string, Guid>();
+        Guid M(string n) => m.TryGetValue(n, out var g) ? g : m[n] = Guid.NewGuid();
+        Guid E(string n) => e.TryGetValue(n, out var g) ? g : e[n] = Guid.NewGuid();
+        const string svt = "Sciences de la Vie et de la Terre", pc = "Physique-Chimie", eps = "Éducation Physique et Sportive",
+            hg = "Histoire-Géographie", maths = "Mathématiques", philo = "Philosophie", fr = "Français", ang = "Anglais";
+        // Les cours sans salle ni enseignant cités reprennent l'enseignant de la matière (une matière = un enseignant).
+        var prof = new Dictionary<string, string>
+        {
+            [svt] = "Sahara Adamou", [fr] = "Abdoulaye Boubacar", [pc] = "Balkissa Garba", [eps] = "Yahaya Moumouni", [hg] = "Seydou Sani",
+            [maths] = "Zara Tahirou", [philo] = "Rahila Adamou", [ang] = "Fati Seyni",
+        };
+        var plan = new (string Mat, int J, int D, int F, string? S)[]
+        {
+            (svt, 1, 8, 9, null), (fr, 1, 9, 11, "Salle 9"),
+            (pc, 2, 9, 10, "Salle 62"), (svt, 2, 10, 11, null),
+            (eps, 3, 8, 9, null), (hg, 3, 9, 10, "Salle 122"), (maths, 3, 10, 11, "Salle 4"), (hg, 3, 11, 12, "Salle 5"), (philo, 3, 14, 15, "Salle 21"), (pc, 3, 15, 16, "Salle 23"),
+            (eps, 4, 14, 15, null),
+            (ang, 5, 8, 9, "Salle 7"), (maths, 5, 9, 10, "Salle 2"), (fr, 5, 10, 11, null), (maths, 5, 11, 12, "Salle 17"), (ang, 5, 14, 15, "Salle 22"), (philo, 5, 15, 16, "Salle 21"),
+            (fr, 6, 9, 10, null),
+        };
+        var cours = plan.Select(x => Cours(M(x.Mat), E(prof[x.Mat]), x.J, x.D, x.F, x.S)).ToList();
+        return DocumentEmploiDuTemps.Construire("1ère A", true, cours, m.ToDictionary(x => x.Value, x => x.Key), e.ToDictionary(x => x.Value, x => x.Key),
+            new IdentiteEcoleEdt("Complexe scolaire Génie de Niamey", Signataire: "Le Proviseur"),
+            new AnneeScolaireApiDto(Annee, "2026-2027", new DateTime(2026, 10, 1), new DateTime(2027, 6, 30)), new DateTime(2026, 11, 14));
+    }
+
+    [Fact]
+    public void Heures_vides_compressees_de_la_premiere_a_la_derniere_heure_avec_pause()
+    {
+        var doc = PremiereA();
+        Assert.Equal(60, doc.PasMinutes);
+        Assert.Equal(["8h", "9h", "10h", "11h", "Pause", "14h", "15h"], doc.Plages.Select(p => p.Libelle));
+        var pause = doc.Plages.Single(p => p.Pause);
+        Assert.Equal((TimeSpan.FromHours(12), TimeSpan.FromHours(14)), (pause.Debut, pause.Fin));
+        var philo = doc.Blocs.First(b => b.Matiere == "Philosophie");
+        Assert.Equal((5, 1), (philo.LigneDebut, philo.NombreLignes)); // 14h : juste après la bande Pause
+    }
+
+    [Fact]
+    public void Une_heure_vide_isolee_reste_une_heure()
+    {
+        var m = Guid.NewGuid();
+        var doc = DocumentEmploiDuTemps.Construire("X", true, [Cours(m, Guid.NewGuid(), 1, 8, 9), Cours(m, Guid.NewGuid(), 1, 10, 11)],
+            new Dictionary<Guid, string>(), new Dictionary<Guid, string>(), new IdentiteEcoleEdt("É"), null, DateTime.Today);
+        Assert.Equal(["8h", "9h", "10h"], doc.Plages.Select(p => p.Libelle));
+    }
+
+    [Theory]
+    [InlineData("Sciences de la Vie et de la Terre", "SVT")]
+    [InlineData("Éducation physique et sportive", "EPS")]
+    [InlineData("Histoire-Géographie", "Hist-Géo")]
+    [InlineData("Français", "Français")]
+    public void Abreviations_des_matieres(string nom, string attendu) => Assert.Equal(attendu, AbreviationsEdt.Matiere(nom));
+
+    [Theory]
+    [InlineData("Abdoulaye Boubacar", "A. Boubacar")]
+    [InlineData("Mme Traoré", "Mme Traoré")]
+    [InlineData("Zara", "Zara")]
+    public void Abreviation_des_enseignants(string nom, string attendu) => Assert.Equal(attendu, AbreviationsEdt.Personne(nom));
+
+    [Fact]
+    public void Pdf_A4_cours_d_une_heure_tout_visible_sans_ellipse_dans_l_ordre_de_l_ecran()
+    {
+        var doc = PremiereA();
+        var journal = new List<(BlocEdt Bloc, string[] Lignes)>();
+        using (var f = File.Create(Path.Combine(Dossier(), "1ere-a-a4.pdf")))
+            GenerateurPdfEmploiDuTemps.Ecrire([doc], f, FormatFeuilleEdt.A4, journal);
+
+        Assert.Equal(doc.Blocs.Count, journal.Count);
+        foreach (var (b, lignes) in journal)
+        {
+            Assert.DoesNotContain(lignes, l => l.Contains('…'));
+            var attendu = new[] { b.Horaire, b.Salle }.Where(t => t is not null).ToList();
+            Assert.Equal(attendu, lignes[^attendu.Count..]); // horaire puis salle, en dernier
+            var nom = b.Intervenant.Split(' ')[^1];
+            Assert.Contains(lignes, l => l.EndsWith(nom)); // enseignant présent (éventuellement « A. Boubacar »)
+        }
+    }
+
+    [Fact]
+    public void Exports_exemples_premiere_a()
+    {
+        var doc = PremiereA();
+        using (var f = File.Create(Path.Combine(Dossier(), "1ere-a-a3.pdf"))) GenerateurPdfEmploiDuTemps.Ecrire([doc], f, FormatFeuilleEdt.A3);
+        var xlsx = Path.Combine(Dossier(), "1ere-a.xlsx");
+        using (var f = File.Create(xlsx)) GenerateurExcelEmploiDuTemps.Ecrire(doc, f);
+        var docx = Path.Combine(Dossier(), "1ere-a.docx");
+        using (var f = File.Create(docx)) GenerateurWordEmploiDuTemps.Ecrire(doc, f);
+        using var x = SpreadsheetDocument.Open(xlsx, false);
+        Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(x));
+        using var w = WordprocessingDocument.Open(docx, false);
+        Assert.Empty(new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(w));
+        Assert.Contains("Pause · 12h – 14h", w.MainDocumentPart!.Document.Body!.InnerText);
     }
 }

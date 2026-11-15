@@ -81,6 +81,7 @@ public static class EntitesSynchronisables
         typeof(SyntheseBulletin),
         typeof(AppreciationMatiere),
         typeof(DecisionConseilClasse),
+        typeof(PeriodeEdt),
         typeof(CreneauEdt),
         typeof(DocumentGenere),
         typeof(CarteScolaire),

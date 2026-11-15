@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<IJournalSynchronisationRepository, EfJournalSynchronisationRepository>();
         services.AddScoped<IJournalConflitRepository, EfJournalConflitRepository>();
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
+        services.AddScoped<IPeriodeEdtRepository, EfPeriodeEdtRepository>();
         services.AddScoped<IStageRepository, EfStageRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
         services.AddScoped<ICartesScolairesRepository, EfCarteScolaireRepository>();

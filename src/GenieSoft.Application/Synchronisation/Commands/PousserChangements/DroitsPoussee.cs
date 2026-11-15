@@ -53,6 +53,7 @@ public static class DroitsPoussee
         ["categoriedepense"] = ["categorie_depense.creer"],
         ["modepaiement"] = ["mode_paiement.creer"],
         ["creneauedt"] = ["creneau_edt.creer"],
+        ["periodeedt"] = ["creneau_edt.creer"],
         ["coefficientmatiere"] = ["coefficient_matiere.creer"],
         ["affectationenseignant"] = ["affectation_enseignant.creer"],
         ["documentgenere"] = ["document_genere.creer"],
@@ -127,6 +128,7 @@ public static class DroitsPoussee
         ["categoriedepense"] = ["categorie_depense.archiver"],
         ["modepaiement"] = ["mode_paiement.archiver"],
         ["creneauedt"] = ["creneau_edt.modifier", "creneau_edt.archiver"],
+        ["periodeedt"] = ["creneau_edt.modifier", "creneau_edt.archiver"],
         ["bulletin"] = ["bulletin.publier"],
         // ExporterListeCandidatsAsync (transmettre), AnnulerTransmissionAsync, MarquerCandidatsConvoquesAsync
         // (convoquer) et AnnulerConvocationAsync (Point 12.1 de l'audit, 2026-10-19 : chaque action

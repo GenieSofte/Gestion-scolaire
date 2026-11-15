@@ -17,7 +17,7 @@ public sealed class ObtenirCreneauxHandler : IRequestHandler<ObtenirCreneauxQuer
             .Where(c => !request.AnneeScolaireId.HasValue || c.AnneeScolaireId == request.AnneeScolaireId);
 
         return creneaux
-            .Select(c => new CreneauEdtDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle))
+            .Select(c => new CreneauEdtDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle, c.PeriodeEdtId))
             .ToList();
     }
 }

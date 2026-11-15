@@ -15,13 +15,13 @@ namespace GenieSoft.Client.Services;
 /// plage validée côté serveur, pas reproduit ici.</summary>
 public sealed record CreneauEdtApiDto(
     Guid Id, Guid ClasseId, Guid MatiereId, Guid EnseignantId, Guid AnneeScolaireId,
-    int JourSemaine, TimeSpan HeureDebut, TimeSpan HeureFin, string? Salle);
+    int JourSemaine, TimeSpan HeureDebut, TimeSpan HeureFin, string? Salle, Guid? PeriodeEdtId = null);
 
 /// <summary>Corps de la requête POST /api/creneaux-edt. Mêmes règles de
 /// JourSemaine que <see cref="CreneauEdtApiDto"/> (1 à 7, lundi=1).</summary>
 public sealed record CreerCreneauApiRequest(
     Guid ClasseId, Guid MatiereId, Guid EnseignantId, Guid AnneeScolaireId,
-    int JourSemaine, TimeSpan HeureDebut, TimeSpan HeureFin, string? Salle);
+    int JourSemaine, TimeSpan HeureDebut, TimeSpan HeureFin, string? Salle, Guid? PeriodeEdtId = null);
 
 /// <summary>Corps de la requête PUT /api/creneaux-edt/{id}. La classe n'en
 /// fait pas partie : attribut structurel, pas descriptif (même convention

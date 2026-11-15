@@ -39,7 +39,7 @@ public static class GenerateurExcelEmploiDuTemps
         foreach (var b in doc.Blocs.OrderBy(b => b.Voie))
         {
             var (l, col) = (premiereLigne + b.LigneDebut, b.Colonne + 1);
-            var texte = $"{b.Matiere}\n{b.Intervenant}\n{b.Details}";
+            var texte = string.Join("\n", new[] { b.Matiere, b.Intervenant, b.Horaire, b.Salle }.Where(t => !string.IsNullOrWhiteSpace(t)));
             var proprietaire = Enumerable.Range(l, b.NombreLignes).Select(x => occupe.TryGetValue((x, col), out var o) ? o : ((int, int)?)null)
                 .FirstOrDefault(o => o is not null);
             if (proprietaire is { } p)
@@ -64,6 +64,14 @@ public static class GenerateurExcelEmploiDuTemps
         for (var i = 0; i < doc.Plages.Count; i++)
         {
             var n = premiereLigne + i;
+            if (doc.Plages[i].Pause)
+            {
+                // Bande « Pause » : une ligne fine fusionnée sur tous les jours.
+                lignes.Add(Ligne(n, 16, Cellule($"A{n}", "Pause", StyleHeure), Cellule($"B{n}", doc.Plages[i].LibellePause, StyleHeure)));
+                fusions.Add($"B{n}:{derniere}{n}");
+                continue;
+            }
+
             var contenu = new List<XElement> { Cellule($"A{n}", doc.Plages[i].DebutHeure ? doc.Plages[i].Libelle : null, StyleHeure) };
             if (doc.Plages[i].DebutHeure && parHeure > 1 && i + parHeure <= doc.Plages.Count) fusions.Add($"A{n}:A{n + parHeure - 1}");
             for (var col = 1; col < nbCol; col++)
@@ -73,7 +81,7 @@ public static class GenerateurExcelEmploiDuTemps
                 else contenu.Add(Cellule(ref_, null, occupe.TryGetValue((n, col), out var o) ? cellules[o].Style : StyleVide));
             }
 
-            lignes.Add(Ligne(n, 54.0 / parHeure, [.. contenu]));
+            lignes.Add(Ligne(n, 66.0 / parHeure, [.. contenu])); // 4 lignes (matière, enseignant, horaire, salle) par heure
         }
 
         var dernierLigne = premiereLigne + doc.Plages.Count - 1;

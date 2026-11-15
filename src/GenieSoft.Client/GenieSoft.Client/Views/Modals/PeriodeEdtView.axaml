@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.PeriodeEdtView"
+             x:DataType="vm:PeriodeEdtViewModel">
+  <!-- Modale « Nouvelle période / Modifier la période » de l'emploi du temps — même gabarit qu'AnnulerDepenseView (ModalW). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+      <TextBlock Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}"
+                 Text="Les cours créés à l'écran pendant cette période y seront rattachés. Une semaine : du lundi au samedi." />
+
+      <controls:Field Label="Date de début" IsRequired="True">
+        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de début de la période" />
+      </controls:Field>
+      <controls:Field Label="Date de fin" IsRequired="True">
+        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de fin de la période" />
+      </controls:Field>
+      <controls:Field Label="Libellé (facultatif)">
+        <TextBox Text="{Binding Libelle}" MaxLength="100" PlaceholderText="ex. Semaine 12, Semaine des examens…" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="{Binding LibelleBouton}" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsDefault="True" IsEnabled="{Binding !EstEnCours}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

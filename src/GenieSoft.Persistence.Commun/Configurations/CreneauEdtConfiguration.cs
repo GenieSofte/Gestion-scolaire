@@ -20,17 +20,20 @@ public sealed class CreneauEdtConfiguration : IEntityTypeConfiguration<CreneauEd
         builder.Property(c => c.HeureDebut).HasColumnName("heure_debut").HasColumnType("time").IsRequired();
         builder.Property(c => c.HeureFin).HasColumnName("heure_fin").HasColumnType("time").IsRequired();
         builder.Property(c => c.Salle).HasColumnName("salle").HasMaxLength(100);
+        builder.Property(c => c.PeriodeEdtId).HasColumnName("periode_edt_id");
         builder.Property(c => c.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(c => new { c.EtablissementId, c.ClasseId });
         builder.HasIndex(c => new { c.EnseignantId, c.JourSemaine });
+        builder.HasIndex(c => c.PeriodeEdtId);
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(c => c.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Classe>().WithMany().HasForeignKey(c => c.ClasseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Matiere>().WithMany().HasForeignKey(c => c.MatiereId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Enseignant>().WithMany().HasForeignKey(c => c.EnseignantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PeriodeEdt>().WithMany().HasForeignKey(c => c.PeriodeEdtId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AnneeScolaire>().WithMany().HasForeignKey(c => c.AnneeScolaireId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -54,7 +54,7 @@ public partial class EmploiDuTempsView : UserControl
             }
             else
             {
-                var documents = await viewModel.PreparerDocumentsAsync(choix == "pdf-toutes");
+                var documents = await viewModel.PreparerDocumentsAsync(choix == "pdf-toutes", choix == "pdf-4-semaines" ? 4 : 1);
                 if (documents.Count == 0)
                 {
                     viewModel.MessageProbleme = "Aucun emploi du temps à exporter : aucune classe n'a encore de cours.";
@@ -70,7 +70,8 @@ public partial class EmploiDuTempsView : UserControl
                     default: GenerateurPdfEmploiDuTemps.Ecrire(documents, flux, choix == "pdf-a3" ? FormatFeuilleEdt.A3 : FormatFeuilleEdt.A4); break;
                 }
 
-                nomFichier = choix == "pdf-toutes"
+                nomFichier = choix == "pdf-4-semaines" ? documents[0].NomFichier("4-semaines.pdf")
+                    : choix == "pdf-toutes"
                     ? $"emplois-du-temps-toutes-les-classes-{DateTime.Today:yyyy-MM-dd}.pdf"
                     : documents[0].NomFichier(choix == "pdf-a3" ? "a3.pdf" : extension);
                 contenu = flux.ToArray();

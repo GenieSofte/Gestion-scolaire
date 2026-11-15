@@ -8,6 +8,7 @@ using GenieSoft.Client.Data;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -23,6 +24,7 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         ["HeureDebut"] = creneau.HeureDebut.ToString(),
         ["HeureFin"] = creneau.HeureFin.ToString(),
         ["Salle"] = creneau.Salle,
+        ["PeriodeEdtId"] = creneau.PeriodeEdtId,
     };
 
     public async Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct)
@@ -37,7 +39,7 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         // Un enseignant ne voit que ses propres créneaux (RAPPORT.md §146).
         if (await PerimetreSession.ObtenirAsync(contexte, ct) is { } perimetre) filtres = filtres.Where(c => c.EnseignantId == perimetre.EnseignantId);
 
-        return filtres.Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle)).ToList();
+        return filtres.Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle, c.PeriodeEdtId)).ToList();
     }
 
     public async Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct)
@@ -46,18 +48,38 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCreneauEdtRepository(contexte);
+        var periodeEdtId = requete.PeriodeEdtId ?? await PeriodeAnneeEntiereSiAucuneAsync(contexte, requete.ClasseId, requete.AnneeScolaireId, ct);
         var creneau = new CreneauEdt(
             ConfigurationClient.Actuelle.EtablissementId, requete.ClasseId, requete.MatiereId, requete.EnseignantId,
-            requete.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle);
+            requete.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, periodeEdtId);
+        if (creneau.PeriodeEdtId is { } periodeId)
+            CreneauEdt.VerifierPeriode(creneau, contexte.PeriodesEdt.Local.FirstOrDefault(p => p.Id == periodeId) // créée juste au-dessus
+                ?? await new LocalPeriodeEdtRepository(contexte).ObtenirParIdAsync(periodeId, creneau.EtablissementId, ct));
 
-        await VerifierDisponibiliteAsync(repository, creneau.ClasseId, creneau.EnseignantId, creneau.Salle,
-            creneau.AnneeScolaireId, creneau.JourSemaine, creneau.HeureDebut, creneau.HeureFin, creneauAExclure: null, ct);
+        await VerifierDisponibiliteAsync(contexte, repository, creneau.ClasseId, creneau.EnseignantId, creneau.Salle,
+            creneau.AnneeScolaireId, creneau.JourSemaine, creneau.HeureDebut, creneau.HeureFin, creneauAExclure: null, creneau.PeriodeEdtId, ct);
 
         repository.Ajouter(creneau);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(CreneauEdt), creneau.Id,
             Valeurs(creneau), module: ModulesAudit.EmploiDuTemps);
         await contexte.SaveChangesAsync(ct);
         return creneau.Id;
+    }
+
+    /// <summary>Créneau sans période dans une classe qui n'en a aucune : rattaché à la période « Année entière » (Id déterministe,
+    /// la même que le serveur), créée au besoin. Une classe qui a déjà des périodes garde le créneau sans période (valable partout).</summary>
+    private static async Task<Guid?> PeriodeAnneeEntiereSiAucuneAsync(GenieSoftLocalDbContext contexte, Guid classeId, Guid anneeScolaireId, CancellationToken ct)
+    {
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var periodes = new LocalPeriodeEdtRepository(contexte);
+        var id = PeriodeEdt.IdAnneeEntiere(classeId, anneeScolaireId);
+        var existantes = await periodes.ObtenirParClasseAsync(classeId, etablissementId, ct);
+        if (existantes.Any(p => p.Id == id)) return id;
+        if (existantes.Count > 0) return null;
+        var annee = await new LocalAnneeScolaireRepository(contexte).ObtenirParIdAsync(anneeScolaireId, etablissementId, ct);
+        if (annee is null) return null; // année inconnue du poste : le créneau reste valable toute l'année sans période
+        periodes.Ajouter(new PeriodeEdt(etablissementId, classeId, anneeScolaireId, annee.DateDebut, annee.DateFin, PeriodeEdt.LibelleAnneeEntiere, id));
+        return id;
     }
 
     public async Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct)
@@ -69,8 +91,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Créneau introuvable.");
 
-        await VerifierDisponibiliteAsync(repository, creneau.ClasseId, requete.EnseignantId, requete.Salle,
-            creneau.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, creneau.Id, ct);
+        await VerifierDisponibiliteAsync(contexte, repository, creneau.ClasseId, requete.EnseignantId, requete.Salle,
+            creneau.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, creneau.Id, creneau.PeriodeEdtId, ct);
 
         var anciennes = Valeurs(creneau);
         creneau.Modifier(requete.MatiereId, requete.EnseignantId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, DateTime.UtcNow);
@@ -80,14 +102,20 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
     }
 
     /// <summary>Refuse le créneau si la classe, l'enseignant ou la salle sont déjà pris au même moment
-    /// (Point 8.1 de l'audit) : le message nomme la ressource, le jour et la plage.</summary>
-    private static async Task VerifierDisponibiliteAsync(
-        LocalCreneauEdtRepository repository, Guid classeId, Guid enseignantId, string? salle, Guid anneeScolaireId,
-        int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin, Guid? creneauAExclure, CancellationToken ct)
+    /// (Point 8.1 de l'audit) : le message nomme la ressource, le jour et la plage. Seuls comptent les créneaux dont la période recoupe
+    /// celle du créneau (une semaine ne gêne pas la suivante) ; un créneau sans période recoupe tout.</summary>
+    internal static async Task VerifierDisponibiliteAsync(
+        GenieSoftLocalDbContext contexte, LocalCreneauEdtRepository repository, Guid classeId, Guid enseignantId, string? salle, Guid anneeScolaireId,
+        int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin, Guid? creneauAExclure, Guid? periodeEdtId, CancellationToken ct)
     {
         var existants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        var periodes = await contexte.PeriodesEdt.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        foreach (var ajoutee in contexte.PeriodesEdt.Local) periodes[ajoutee.Id] = ajoutee; // période pas encore enregistrée (duplication)
+        bool Recoupe(Guid? autre) =>
+            periodeEdtId is not { } a || autre is not { } b || !periodes.TryGetValue(a, out var pa) || !periodes.TryGetValue(b, out var pb)
+            || (pa.DateDebut <= pb.DateFin && pb.DateDebut <= pa.DateFin);
         var conflits = DisponibiliteCreneaux.Rechercher(
-            existants.Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle)),
+            existants.Where(c => Recoupe(c.PeriodeEdtId)).Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle, c.PeriodeEdtId)),
             classeId, enseignantId, salle, anneeScolaireId, jourSemaine, heureDebut, heureFin, creneauAExclure);
 
         if (conflits.Count > 0)

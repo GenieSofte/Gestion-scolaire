@@ -17,12 +17,21 @@ public sealed record RepereHeureEdt(double Top, string Libelle);
 /// EmploiDuTempsViewModel.ReprojeterGrille. SousTitre porte l'enseignant en
 /// vue "Par classe", ou la classe en vue "Par enseignant" : jamais les deux,
 /// l'axe du tableau dit déjà l'un des deux. Accent/Fond/Encre : « #RRGGBB » de
-/// PaletteMatieres pour le thème courant. Details : « salle · horaire ».</summary>
+/// PaletteMatieres pour le thème courant. Une info par ligne : Matière / SousTitre /
+/// Horaire / Salle ; si le bloc est trop court, on garde Matière > Horaire > SousTitre > Salle.</summary>
 public sealed record BlocCreneauEdt(
     Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, string Accent, string Fond, string Encre, string PlageAffichee,
     bool AConflit = false, string? InfoConflit = null)
 {
-    public string Details => string.IsNullOrWhiteSpace(Salle) ? PlageAffichee : $"{Salle} · {PlageAffichee}";
+    // Hauteurs cumulées (marge 8 + matière 20 + horaire 16 + sous-titre 17 + salle 16 px) : 1 h = 82 px, tout tient.
+    public bool AfficherHoraire => Hauteur >= 44;
+    public bool AfficherSousTitre => Hauteur >= 61;
+    public bool AfficherSalle => !string.IsNullOrWhiteSpace(Salle) && Hauteur >= 77;
+
+    /// <summary>Comme le PDF : nom complet s'il tient (sur 2 lignes quand le bloc dépasse une heure), sinon l'abréviation
+    /// (SVT, EPS, Hist-Géo…) ; le nom complet reste dans la légende. Choix fait à la mesure par Controls/TexteAbregeable.</summary>
+    public string MatiereAbregee => AbreviationsEdt.Matiere(Matiere);
+    public int LignesMatiere => Hauteur >= 100 ? 2 : 1;
 }
 
 /// <summary>Une destination possible de « Dupliquer ce jour vers… » (Point 8.4 de l'audit) : le jour
@@ -59,4 +68,7 @@ public sealed record CreneauHoraireOption(TimeSpan Valeur, string Libelle);
 public sealed record LigneLegendeEdt(string Matiere, string Intervenants, double HeuresParSemaine, string Accent)
 {
     public string HeuresAffichees => $"{HeuresParSemaine:0.##} h/sem.";
+
+    /// <summary>« SVT : Sciences de la Vie et de la Terre » pour un nom long que la grille abrège ; un nom court reste seul.</summary>
+    public string MatiereAffichee => Matiere.Length > 20 && AbreviationsEdt.Matiere(Matiere) is var a && a != Matiere ? $"{a} : {Matiere}" : Matiere;
 }

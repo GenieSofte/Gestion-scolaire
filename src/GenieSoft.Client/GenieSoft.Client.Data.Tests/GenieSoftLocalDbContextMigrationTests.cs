@@ -1,5 +1,6 @@
 using GenieSoft.Domain.Entities;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -121,7 +122,7 @@ public class GenieSoftLocalDbContextMigrationTests
             // + AjoutConseilDeClasse (lot 4 du §114, RAPPORT.md §121 : appréciations de matière, décisions du conseil)
             // + AjoutReferentielPaysEtMentionsOfficielles (RAPPORT.md §127.10 : copie du pays, mentions officielles)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(39, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "intitule_etat"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "regions_pays"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "direction_regionale"));
@@ -138,6 +139,99 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "niveau_classe", "modele_bulletin_id"));
             Assert.Equal(1, CompterColonne(chemin, "gabarit_bulletin", "definition"));
             Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM gabarit_bulletin WHERE definition IS NOT NULL AND version = 1"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Périodes d'emploi du temps : une base qui a déjà des créneaux reçoit une période « Année entière » par (classe, année), à l'Id
+    /// déterministe que le serveur calcule aussi, et ses créneaux y sont rattachés. Rejouer le SQL ne crée ni doublon ni changement.</summary>
+    [Fact]
+    public void Creneaux_existants_rattaches_a_une_periode_annee_entiere_deterministe()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.GetService<IMigrator>().Migrate("20261106160542_CoefficientConduite");
+            }
+
+            const string ecole = "11111111-1111-1111-1111-111111111111";
+            const string classe = "AAAAAAAA-0000-0000-0000-000000000001";
+            const string annee = "BBBBBBBB-0000-0000-0000-0000000000FF";
+            ExecuterBrut(chemin, $"PRAGMA foreign_keys = OFF; INSERT INTO annee_scolaire (annee_scolaire_id, etablissement_id, libelle, date_debut, date_fin, date_creation) "
+                + $"VALUES ('{annee}', '{ecole}', '2026-2027', '2026-10-01 00:00:00', '2027-06-30 00:00:00', '2026-01-01 00:00:00')");
+            foreach (var (id, jour) in new[] { ("CCCCCCCC-0000-0000-0000-000000000001", 1), ("CCCCCCCC-0000-0000-0000-000000000002", 2) })
+                ExecuterBrut(chemin, "PRAGMA foreign_keys = OFF; INSERT INTO creneau_edt (creneau_id, etablissement_id, classe_id, matiere_id, enseignant_id, "
+                    + $"annee_scolaire_id, jour_semaine, heure_debut, heure_fin, date_creation) VALUES ('{id}', '{ecole}', '{classe}', '{Guid.NewGuid()}', "
+                    + $"'{Guid.NewGuid()}', '{annee}', {jour}, '08:00:00', '09:00:00', '2026-01-01 00:00:00')");
+
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                GenieSoftLocalDbContext.MigrerOuCreer(contexte);
+                var attendu = PeriodeEdt.IdAnneeEntiere(Guid.Parse(classe), Guid.Parse(annee));
+                var periode = Assert.Single(contexte.PeriodesEdt.ToList());
+                Assert.Equal(attendu, periode.Id);
+                Assert.Equal(PeriodeEdt.LibelleAnneeEntiere, periode.Libelle);
+                Assert.Equal(new DateTime(2026, 10, 1), periode.DateDebut.Date);
+                Assert.Equal(new DateTime(2027, 6, 30), periode.DateFin.Date);
+                Assert.All(contexte.CreneauxEdt.ToList(), c => Assert.Equal(attendu, c.PeriodeEdtId));
+
+                // Rejouable : le SQL de données relancé ne crée aucun doublon.
+                var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+                var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+                var id = migrations.Migrations.Keys.Single(k => k.EndsWith("_PeriodesEmploiDuTemps", StringComparison.Ordinal));
+                var migration = migrations.CreateMigration(migrations.Migrations[id], contexte.Database.ProviderName!);
+                foreach (var sql in migration.UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>())
+                    ExecuterBrut(chemin, sql.Sql);
+            }
+
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM periode_edt"));
+            Assert.Equal(0, Scalaire<int>(chemin, "SELECT COUNT(*) FROM creneau_edt WHERE periode_edt_id IS NULL"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Créneau pas encore envoyé : la période « Année entière » créée par la migration part au push (création, champs horodatés)
+    /// avec le rattachement du créneau ; une seule fois.</summary>
+    [Fact]
+    public void Periode_creee_par_migration_pour_un_creneau_non_envoye_est_mise_en_file()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+                contexte.GetService<IMigrator>().Migrate("20261106160542_CoefficientConduite");
+
+            const string ecole = "11111111-1111-1111-1111-111111111111";
+            const string classe = "AAAAAAAA-0000-0000-0000-000000000001";
+            const string annee = "BBBBBBBB-0000-0000-0000-0000000000FF";
+            const string creneau = "CCCCCCCC-0000-0000-0000-000000000001";
+            ExecuterBrut(chemin, $"PRAGMA foreign_keys = OFF; INSERT INTO annee_scolaire (annee_scolaire_id, etablissement_id, libelle, date_debut, date_fin, date_creation) "
+                + $"VALUES ('{annee}', '{ecole}', '2026-2027', '2026-10-01 00:00:00', '2027-06-30 00:00:00', '2026-01-01 00:00:00')");
+            ExecuterBrut(chemin, "PRAGMA foreign_keys = OFF; INSERT INTO creneau_edt (creneau_id, etablissement_id, classe_id, matiere_id, enseignant_id, "
+                + $"annee_scolaire_id, jour_semaine, heure_debut, heure_fin, date_creation) VALUES ('{creneau}', '{ecole}', '{classe}', '{Guid.NewGuid()}', "
+                + $"'{Guid.NewGuid()}', '{annee}', 1, '08:00:00', '09:00:00', '2026-01-01 00:00:00')");
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.ChangementsSortants.Add(new ChangementSortant("creneauedt", Guid.Parse(creneau), "Creation", "{}", "{}", DateTime.UtcNow));
+                contexte.SaveChanges();
+            }
+
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                GenieSoftLocalDbContext.MigrerOuCreer(contexte); // échoue en silence ici : la base de test n'a ni école ni classe
+                contexte.Database.OpenConnection();
+                contexte.Database.ExecuteSqlRaw("PRAGMA foreign_keys = OFF");
+                GenieSoftLocalDbContext.EnfilerPeriodesCreeesParMigration(contexte);
+                GenieSoftLocalDbContext.EnfilerPeriodesCreeesParMigration(contexte); // rejoué : rien de plus
+                var periodeId = PeriodeEdt.IdAnneeEntiere(Guid.Parse(classe), Guid.Parse(annee));
+                var ligne = Assert.Single(contexte.ChangementsSortants.Where(c => c.NomTable == "periodeedt").ToList());
+                Assert.Equal((periodeId, "Creation"), (ligne.EnregistrementId, ligne.TypeOperation));
+                Assert.Contains("DateDebut", ligne.HorodatagesChampsJson);
+                var rattachement = Assert.Single(contexte.ChangementsSortants.Where(c => c.NomTable == "creneauedt" && c.TypeOperation == "Modification").ToList());
+                Assert.Contains(periodeId.ToString(), rattachement.ChampsJson, StringComparison.OrdinalIgnoreCase);
+            }
         }
         finally { Nettoyer(chemin); }
     }
@@ -206,7 +300,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(39, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -306,6 +400,12 @@ public class GenieSoftLocalDbContextMigrationTests
                 );
                 CREATE TABLE "evaluation" (
                     "evaluation_id" TEXT NOT NULL PRIMARY KEY
+                );
+                CREATE TABLE "annee_scolaire" (
+                    "annee_scolaire_id" TEXT NOT NULL PRIMARY KEY, "date_debut" TEXT NOT NULL, "date_fin" TEXT NOT NULL
+                );
+                CREATE TABLE "creneau_edt" (
+                    "creneau_id" TEXT NOT NULL PRIMARY KEY, "classe_id" TEXT NOT NULL, "annee_scolaire_id" TEXT NOT NULL, "etablissement_id" TEXT NOT NULL
                 );
                 """);
 
@@ -414,7 +514,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(39, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -460,7 +560,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(39, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

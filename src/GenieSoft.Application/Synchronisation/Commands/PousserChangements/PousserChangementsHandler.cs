@@ -114,6 +114,7 @@ public sealed class PousserChangementsHandler
     private readonly IControleReferencesEtablissement? _references;
     private readonly IEtablissementRepository? _etablissements;
     private readonly IDepenseRepository? _depenses;
+    private readonly IPeriodeEdtRepository? _periodesEdt;
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -136,8 +137,10 @@ public sealed class PousserChangementsHandler
         IInscriptionRepository? inscriptions = null,
         IControleReferencesEtablissement? references = null,
         IEtablissementRepository? etablissements = null,
-        IDepenseRepository? depenses = null)
+        IDepenseRepository? depenses = null,
+        IPeriodeEdtRepository? periodesEdt = null)
     {
+        _periodesEdt = periodesEdt;
         _etablissements = etablissements;
         _depenses = depenses;
         _references = references;
@@ -279,6 +282,26 @@ public sealed class PousserChangementsHandler
         Depense.VerifierPlafondSalaireMensuel(remuneration.Montant, dejaPaye, depense.Montant, mois, depense.Fournisseur);
     }
 
+    /// <summary>Périodes d'emploi du temps : dans l'année scolaire, sans chevauchement dans la classe, même si deux postes hors ligne en ont
+    /// créé une chacun ; un créneau appartient à une période de sa classe. La classe de l'école est vérifiée par VerifierLiensDansLEcoleAsync.</summary>
+    private async Task VerifierEmploiDuTempsAsync(EntiteBase entite, CancellationToken ct)
+    {
+        switch (entite)
+        {
+            case PeriodeEdt periode:
+                PeriodeEdt.Verifier(periode.ClasseId, periode.AnneeScolaireId, periode.DateDebut, periode.DateFin, periode.Libelle);
+                if (periode.EstSupprime) return;
+                if (await _registre.ObtenirParIdAsync("anneescolaire", periode.AnneeScolaireId, ct) is AnneeScolaire annee)
+                    PeriodeEdt.VerifierDansAnnee(periode.DateDebut, periode.DateFin, annee);
+                if (_periodesEdt is not null)
+                    PeriodeEdt.VerifierSansChevauchement(periode, await _periodesEdt.ObtenirParClasseAsync(periode.ClasseId, periode.EtablissementId, ct));
+                break;
+            case CreneauEdt { PeriodeEdtId: { } periodeId } creneau:
+                CreneauEdt.VerifierPeriode(creneau, await _registre.ObtenirParIdAsync("periodeedt", periodeId, ct) as PeriodeEdt);
+                break;
+        }
+    }
+
     /// <summary>Message renvoyé au poste pour un rejet. AUDIT Y13 : seules les erreurs prévues (règle métier, table non supportée,
     /// ressource introuvable, droit manquant) gardent leur texte ; une erreur interne (base, réseau) n'expose plus son message.</summary>
     private static string MotifCourt(Exception ex)
@@ -398,6 +421,7 @@ public sealed class PousserChangementsHandler
                 VerifierReglesMetier(nouvelleEntite);
                 await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
                 if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
+                await VerifierEmploiDuTempsAsync(nouvelleEntite, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
@@ -481,6 +505,7 @@ public sealed class PousserChangementsHandler
             VerifierReglesMetier(entite);
             await VerifierNoteConduiteAsync(request, entite, ct);
             if (entite is Depense depenseModifiee) await VerifierPlafondSalaireAsync(depenseModifiee, ct);
+            await VerifierEmploiDuTempsAsync(entite, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);

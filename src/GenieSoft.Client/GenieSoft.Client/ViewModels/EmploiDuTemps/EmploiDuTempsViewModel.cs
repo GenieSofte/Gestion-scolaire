@@ -75,6 +75,11 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     private readonly IAnneeScolaireRepository _serviceAnnees;
     private readonly IEtablissementRepository? _serviceEtablissement;
     private readonly IServiceVisuelsOfficiels? _serviceVisuels;
+    private readonly IServicePeriodesEdt? _servicePeriodes;
+
+    private IReadOnlyList<PeriodeEdtApiDto> _periodes = [];
+    private IReadOnlyDictionary<Guid, PeriodeEdtApiDto> _periodesParId = new Dictionary<Guid, PeriodeEdtApiDto>();
+    private IReadOnlyList<AnneeScolaireApiDto> _annees = [];
 
     private readonly (Guid ClasseId, string ClasseNom)? _classeInitiale;
     private readonly (Guid EnseignantId, string EnseignantNom)? _enseignantInitial;
@@ -163,7 +168,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
         ConteneurApplication.Fournisseur.GetService<IEtablissementRepository>(),
-        ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
+        ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
+        ConteneurApplication.Fournisseur.GetService<IServicePeriodesEdt>())
     {
     }
 
@@ -171,8 +177,10 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres,
         IEnseignantRepository serviceEnseignants, IClasseRepository serviceClasses,
         IAnneeScolaireRepository serviceAnnees,
-        IEtablissementRepository? serviceEtablissement = null, IServiceVisuelsOfficiels? serviceVisuels = null)
+        IEtablissementRepository? serviceEtablissement = null, IServiceVisuelsOfficiels? serviceVisuels = null,
+        IServicePeriodesEdt? servicePeriodes = null)
     {
+        _servicePeriodes = servicePeriodes;
         _serviceCreneaux = serviceCreneaux;
         _serviceMatieres = serviceMatieres;
         _serviceEnseignants = serviceEnseignants;
@@ -225,6 +233,14 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             _nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
             _nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
             _nomsClasses = tacheClasses.Result.ToDictionary(c => c.Id, c => c.Nom);
+
+            try { _annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(ct); } catch (Exception) { _annees = []; /* libellé « Année entière » */ }
+            var periodes = new List<PeriodeEdtApiDto>();
+            if (_servicePeriodes is not null)
+                foreach (var classeId in tacheClasses.Result.Select(c => c.Id).Concat(_tousLesCreneaux.Select(c => c.ClasseId)).Distinct())
+                    periodes.AddRange(await _servicePeriodes.ObtenirPeriodesAsync(classeId, ct));
+            _periodes = periodes;
+            _periodesParId = periodes.ToDictionary(p => p.Id);
 
             _classesOptions = tacheClasses.Result.OrderBy(c => c.Nom).Select(c => new SujetEdtOption(c.Id, c.Nom)).ToList();
             _enseignantsOptions = tacheEnseignants.Result
@@ -299,10 +315,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             return;
         }
 
-        var creneauxPertinents = (ModeClasse
-                ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
-                : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id))
-            .ToList();
+        var selection = Selection(SujetSelectionne, ModeClasse, DateAffichee);
+        var creneauxPertinents = selection.Cours;
+        AppliquerPeriode(selection);
 
         ADesCreneaux = creneauxPertinents.Count > 0;
 
@@ -332,7 +347,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         // Points 8.3 / 8.5 : un cours qui en gêne un autre (même classe, même enseignant ou même salle au
         // même moment) est marqué sur la grille. Calculé sur TOUS les créneaux, pas seulement ceux du sujet
         // affiché : un enseignant pris dans une autre classe se voit aussi depuis celle-ci.
-        var conflits = DisponibiliteCreneaux.ConflitsParCreneau(_tousLesCreneaux);
+        var conflits = DisponibiliteCreneaux.ConflitsParCreneau(CreneauxValables(selection.Debut, selection.Fin));
         var couleurs = PaletteMatieres.PourGrille(creneauxPertinents.Select(c => c.MatiereId));
         var aujourdhui = JourCourant();
 
@@ -366,7 +381,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             var cibles = Enumerable.Range(1, 7).Where(autre => autre != jour)
                 .Select(autre => new CibleDuplicationJour(jour, autre, LibellesJours[autre - 1]))
                 .ToList();
-            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille, cibles, jour == aujourdhui));
+            var date = selection.Dater ? DocumentEmploiDuTemps.Lundi(selection.Debut).AddDays(jour - 1) : (DateTime?)null;
+            Colonnes.Add(new JourColonneEdt(date is { } d ? $"{LibellesJours[jour - 1]} {d:dd/MM}" : LibellesJours[jour - 1], blocs, HauteurGrille, cibles,
+                date is { } dj ? dj == Aujourdhui().Date : !selection.Navigation || DocumentEmploiDuTemps.Lundi(DateAffichee) == DocumentEmploiDuTemps.Lundi(Aujourdhui()) ? jour == aujourdhui : false));
         }
 
         foreach (var ligne in CalculerLegende(creneauxPertinents, _nomsMatieres, ModeClasse ? _nomsEnseignants : _nomsClasses,
@@ -382,6 +399,176 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             1 => "1 cours de cet emploi du temps est en conflit avec un autre (bordure rouge). Ouvrez-le pour le corriger.",
             _ => $"{enConflit} cours de cet emploi du temps sont en conflit avec d'autres (bordure rouge). Ouvrez-les pour les corriger.",
         };
+    }
+
+    // ---------- Périodes de validité (une année entière, ou une semaine) ----------
+
+    /// <summary>Date dont on affiche l'emploi du temps (« Cette semaine » = aujourd'hui).</summary>
+    [ObservableProperty]
+    public partial DateTime DateAffichee { get; set; } = DateTime.Today;
+
+    partial void OnDateAfficheeChanged(DateTime value)
+    {
+        MessageConfirmation = null;
+        MessageProbleme = null;
+        ReprojeterGrille();
+    }
+
+    /// <summary>Aujourd'hui (injectable pour les tests).</summary>
+    public Func<DateTime> Aujourdhui { get; init; } = () => DateTime.Today;
+
+    /// <summary>Faux pour une école à l'année (une seule période longue, ou aucune) : « Année 2026-2027 » sans flèches.</summary>
+    [ObservableProperty] public partial bool AfficherNavigation { get; set; }
+    [ObservableProperty] public partial string LibellePeriode { get; set; } = "";
+    [ObservableProperty] public partial PeriodeEdtApiDto? PeriodeAffichee { get; set; }
+    /// <summary>Mode classe, périodes par semaine, et aucune période ne couvre la date affichée.</summary>
+    [ObservableProperty] public partial bool SemaineSansEmploiDuTemps { get; set; }
+    [ObservableProperty] public partial bool AucunCreneauDansLaPeriode { get; set; }
+    [ObservableProperty] public partial bool PeutCreerDepuisSemainePrecedente { get; set; }
+    [ObservableProperty] public partial bool PeutDupliquerVersSuivante { get; set; }
+    [ObservableProperty] public partial bool PeutGererPeriodes { get; set; }
+    [ObservableProperty] public partial bool PeutModifierPeriode { get; set; }
+    /// <summary>« Les 4 prochaines semaines » dans le menu Exporter : seulement quand l'emploi du temps est par semaine.</summary>
+    [ObservableProperty] public partial bool PeutExporterPlusieursSemaines { get; set; }
+
+    private PeriodeEdtApiDto? _periodePrecedente;
+
+    /// <summary>Résultat de la sélection : cours valables, plage affichée, période de la classe (mode classe), dates aux en-têtes.</summary>
+    private sealed record SelectionEdt(List<CreneauEdtApiDto> Cours, DateTime Debut, DateTime Fin, PeriodeEdtApiDto? Periode, bool Navigation, bool Dater);
+
+    private SelectionEdt Selection(SujetEdtOption sujet, bool modeClasse, DateTime date)
+    {
+        var duSujet = _tousLesCreneaux.Where(c => modeClasse ? c.ClasseId == sujet.Id : c.EnseignantId == sujet.Id).ToList();
+        var classes = modeClasse ? new HashSet<Guid> { sujet.Id } : duSujet.Select(c => c.ClasseId).ToHashSet();
+        var periodes = _periodes.Where(p => classes.Contains(p.ClasseId)).ToList();
+        var navigation = periodes.Count > 1 || periodes.Any(p => DocumentEmploiDuTemps.EstCourte(p.DateDebut, p.DateFin));
+        if (!navigation)
+            return new(duSujet, DateTime.MinValue, DateTime.MaxValue, modeClasse ? periodes.FirstOrDefault() : null, false, false);
+
+        // Mode enseignant : la semaine de la date, toutes classes confondues (chaque cours selon la période de sa classe).
+        var periode = modeClasse ? periodes.FirstOrDefault(p => p.DateDebut.Date <= date.Date && date.Date <= p.DateFin.Date) : null;
+        var lundi = DocumentEmploiDuTemps.Lundi(date);
+        var (debut, fin) = periode is null ? (lundi, lundi.AddDays(6)) : (periode.DateDebut.Date, periode.DateFin.Date);
+        return new(duSujet.Where(c => Valable(c, debut, fin)).ToList(), debut, fin, periode, true,
+            periode is null || DocumentEmploiDuTemps.EstCourte(periode.DateDebut, periode.DateFin));
+    }
+
+    /// <summary>Un cours sans période (ou de période inconnue du poste) vaut toute l'année ; sinon sa période doit recouper la plage.</summary>
+    private bool Valable(CreneauEdtApiDto c, DateTime debut, DateTime fin) =>
+        c.PeriodeEdtId is not { } id || !_periodesParId.TryGetValue(id, out var p) || (p.DateDebut.Date <= fin.Date && debut.Date <= p.DateFin.Date);
+
+    /// <summary>Tous les cours (toutes classes) valables sur la plage : base des conflits et de la duplication.</summary>
+    private IEnumerable<CreneauEdtApiDto> CreneauxValables(DateTime debut, DateTime fin) => _tousLesCreneaux.Where(c => Valable(c, debut, fin));
+
+    private void AppliquerPeriode(SelectionEdt selection)
+    {
+        var fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        AfficherNavigation = selection.Navigation;
+        PeriodeAffichee = selection.Periode;
+        var anneeId = selection.Periode?.AnneeScolaireId ?? selection.Cours.FirstOrDefault()?.AnneeScolaireId;
+        LibellePeriode = !selection.Navigation
+            ? (_annees.FirstOrDefault(a => a.Id == anneeId) is { } annee ? $"Année {annee.Libelle}" : "Année entière")
+            : selection.Dater
+                ? DocumentEmploiDuTemps.LibelleSemaine(selection.Debut, selection.Periode?.DateFin ?? selection.Debut.AddDays(5))
+                : $"{selection.Periode!.Libelle ?? "Période"} · du {selection.Debut.ToString("d MMMM yyyy", fr)} au {selection.Fin.ToString("d MMMM yyyy", fr)}";
+
+        SemaineSansEmploiDuTemps = selection.Navigation && ModeClasse && selection.Periode is null;
+        _periodePrecedente = SemaineSansEmploiDuTemps && SujetSelectionne is { } sujet
+            ? _periodes.FirstOrDefault(p => p.ClasseId == sujet.Id && p.DateDebut.Date <= DateAffichee.Date.AddDays(-7) && DateAffichee.Date.AddDays(-7) <= p.DateFin.Date)
+            : null;
+        PeutCreerDepuisSemainePrecedente = PeutCreerCreneau && _periodePrecedente is not null;
+        PeutDupliquerVersSuivante = PeutCreerCreneau && ModeClasse && selection.Navigation && selection.Periode is not null && selection.Dater;
+        PeutGererPeriodes = PeutCreerCreneau && ModeClasse && _servicePeriodes is not null;
+        PeutModifierPeriode = PeutModifierCreneau && ModeClasse && _servicePeriodes is not null && selection.Periode is not null;
+        PeutExporterPlusieursSemaines = selection.Navigation && selection.Dater;
+        AucunCreneauDansLaPeriode = selection.Cours.Count == 0 && !SemaineSansEmploiDuTemps;
+    }
+
+    private void Deplacer(int sens)
+    {
+        // Période longue (trimestre…) : on saute à la suivante ; sinon semaine par semaine.
+        DateAffichee = PeriodeAffichee is { } p && !DocumentEmploiDuTemps.EstCourte(p.DateDebut, p.DateFin)
+            ? (sens < 0 ? p.DateDebut.Date.AddDays(-1) : p.DateFin.Date.AddDays(1))
+            : DateAffichee.Date.AddDays(7 * sens);
+    }
+
+    [RelayCommand] private void PeriodePrecedente() => Deplacer(-1);
+    [RelayCommand] private void PeriodeSuivante() => Deplacer(1);
+    [RelayCommand] private void CetteSemaine() => DateAffichee = Aujourdhui().Date;
+
+    /// <summary>État vide d'une semaine : recopie la semaine précédente (période et cours) sur celle-ci.</summary>
+    [RelayCommand]
+    private async Task CreerDepuisSemainePrecedenteAsync()
+    {
+        if (_periodePrecedente is not { } source || _servicePeriodes is null) return;
+        var date = DateAffichee;
+        await ExecuterPeriodeAsync(async () => { await _servicePeriodes.DupliquerVersPeriodeSuivanteAsync(source.Id, CancellationToken.None); return date; },
+            () => "L'emploi du temps de la semaine précédente a été recopié sur cette semaine.");
+    }
+
+    [RelayCommand]
+    private async Task DupliquerVersSemaineSuivanteAsync()
+    {
+        if (PeriodeAffichee is not { } source || _servicePeriodes is null) return;
+        var fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        await ExecuterPeriodeAsync(async () =>
+            {
+                await _servicePeriodes.DupliquerVersPeriodeSuivanteAsync(source.Id, CancellationToken.None);
+                return source.DateDebut.Date.AddDays(7);
+            },
+            () => $"Emploi du temps recopié sur la {LibellePeriode.ToLower(fr)}.");
+    }
+
+    /// <summary>Action sur les périodes, rechargement, placement sur la date rendue, puis message (ChargerAsync efface les messages).</summary>
+    private async Task ExecuterPeriodeAsync(Func<Task<DateTime>> action, Func<string> message)
+    {
+        MessageConfirmation = null;
+        MessageProbleme = null;
+        DateTime date;
+        try { date = await action(); }
+        catch (Exception ex) when (ErreursOperation.EstAttendue(ex, CancellationToken.None))
+        {
+            MessageProbleme = ErreursOperation.MessagePourUtilisateur(ex);
+            return;
+        }
+
+        await ChargerAsync();
+        DateAffichee = date;
+        ReprojeterGrille();
+        MessageConfirmation = message();
+    }
+
+    [RelayCommand]
+    private async Task NouvellePeriodeAsync()
+    {
+        if (SujetSelectionne is null || _servicePeriodes is null) return;
+        var lundi = DocumentEmploiDuTemps.Lundi(DateAffichee);
+        var annee = _annees.FirstOrDefault(a => a.DateDebut.Date <= DateAffichee.Date && DateAffichee.Date <= a.DateFin.Date)
+                    ?? _annees.FirstOrDefault(a => a.Id == _tousLesCreneaux.FirstOrDefault(c => c.ClasseId == SujetSelectionne.Id)?.AnneeScolaireId);
+        if (annee is null)
+        {
+            MessageProbleme = "Aucune année scolaire ne couvre cette date : créez d'abord l'année scolaire dans Paramètres.";
+            return;
+        }
+
+        await OuvrirModalePeriodeAsync(new PeriodeEdtViewModel(_servicePeriodes, SujetSelectionne.Id, annee.Id, lundi, lundi.AddDays(5), null), "La période a été créée.");
+    }
+
+    [RelayCommand]
+    private async Task ModifierPeriodeAsync()
+    {
+        if (PeriodeAffichee is not { } p || _servicePeriodes is null) return;
+        await OuvrirModalePeriodeAsync(new PeriodeEdtViewModel(_servicePeriodes, p.ClasseId, p.AnneeScolaireId, p.DateDebut, p.DateFin, p.Libelle, p.Id), "La période a été modifiée.");
+    }
+
+    private async Task OuvrirModalePeriodeAsync(PeriodeEdtViewModel vm, string message)
+    {
+        if (await ServiceModal.Instance.OuvrirAsync(vm) != true) return;
+        var debut = vm.DateDebut?.Date ?? DateAffichee;
+        await ChargerAsync();
+        DateAffichee = debut;
+        ReprojeterGrille();
+        MessageConfirmation = message;
     }
 
     /// <summary>Légende : une ligne par matière (triée par nom), ses intervenants (enseignants en vue classe,
@@ -407,11 +594,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
     /// <summary>Les cours du sujet affiché (la classe ou l'enseignant sélectionné), tels que l'écran les montre.</summary>
     private IEnumerable<CreneauEdtApiDto> CreneauxDuSujet() =>
-        SujetSelectionne is null
-            ? []
-            : ModeClasse
-                ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
-                : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id);
+        SujetSelectionne is null ? [] : Selection(SujetSelectionne, ModeClasse, DateAffichee).Cours;
 
     /// <summary>« Dupliquer ce jour vers… » (Point 8.4 de l'audit) : recrée sur le jour choisi chaque cours
     /// affiché dans la colonne (même matière, enseignant, horaire et salle). Chaque copie passe par la même
@@ -440,7 +623,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             return;
         }
 
-        var instantane = _tousLesCreneaux.ToList();
+        var periode = Selection(SujetSelectionne, ModeClasse, DateAffichee);
+        var instantane = CreneauxValables(periode.Debut, periode.Fin).ToList();
         var copies = 0;
         var refus = new List<string>();
 
@@ -462,7 +646,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                 var id = await _serviceCreneaux.CreerCreneauAsync(
                     new CreerCreneauApiRequest(
                         cours.ClasseId, cours.MatiereId, cours.EnseignantId, cours.AnneeScolaireId,
-                        demande.Cible, cours.HeureDebut, cours.HeureFin, cours.Salle),
+                        demande.Cible, cours.HeureDebut, cours.HeureFin, cours.Salle, cours.PeriodeEdtId),
                     CancellationToken.None);
                 instantane.Add(cours with { Id = id, JourSemaine = demande.Cible });
                 copies++;
@@ -494,9 +678,12 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     {
         if (SujetSelectionne is null) return;
 
+        // Rattaché à la période affichée ; les conflits ne se cherchent que parmi les cours valables pendant cette période.
+        var selection = Selection(SujetSelectionne, ModeClasse, DateAffichee);
+        var existants = CreneauxValables(selection.Debut, selection.Fin).ToList();
         var vm = ModeClasse
-            ? new CreneauEdtViewModel(_tousLesCreneaux, SujetSelectionne, null, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees)
-            : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
+            ? new CreneauEdtViewModel(existants, SujetSelectionne, null, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees) { PeriodeEdtId = selection.Periode?.Id }
+            : new CreneauEdtViewModel(existants, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
 
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
@@ -512,7 +699,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         var creneau = _tousLesCreneaux.FirstOrDefault(c => c.Id == creneauId);
         if (creneau is null) return;
 
-        var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
+        var valables = creneau.PeriodeEdtId is { } pid && _periodesParId.TryGetValue(pid, out var pc)
+            ? CreneauxValables(pc.DateDebut, pc.DateFin).ToList() : _tousLesCreneaux;
+        var vm = new CreneauEdtViewModel(valables, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
@@ -538,9 +727,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         // Triés comme à l'écran (ReprojeterGrille) : un résultat identique d'un export à l'autre,
         // quel que soit l'ordre dans lequel la base a rendu les créneaux (Point 8.6 de l'audit).
-        var creneauxPertinents = (ModeClasse
-                ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
-                : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id))
+        var creneauxPertinents = CreneauxDuSujet()
             .OrderBy(c => c.HeureDebut)
             .ThenBy(c => c.HeureFin)
             .ToList();
@@ -597,7 +784,11 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
     /// <summary>Documents des exports PDF / Excel / Word : le sujet affiché, ou toutes les classes (un document par classe qui a
     /// des cours). Identité de l'école, signature et cachet lus au moment de l'export ; leur absence n'empêche rien.</summary>
-    public async Task<IReadOnlyList<DocumentEmploiDuTemps>> PreparerDocumentsAsync(bool toutesLesClasses, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DocumentEmploiDuTemps>> PreparerDocumentsAsync(bool toutesLesClasses, CancellationToken ct = default) =>
+        await PreparerDocumentsAsync(toutesLesClasses, 1, ct);
+
+    /// <summary><paramref name="semaines"/> &gt; 1 : « Les N prochaines semaines », un document par semaine à partir de celle affichée.</summary>
+    public async Task<IReadOnlyList<DocumentEmploiDuTemps>> PreparerDocumentsAsync(bool toutesLesClasses, int semaines, CancellationToken ct = default)
     {
         if (SujetSelectionne is null) return [];
 
@@ -607,6 +798,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         try { if (_serviceEtablissement is not null) etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(ct); } catch (Exception) { /* Export sans en-tête d'école. */ }
         try { if (_serviceVisuels is not null) visuels = await _serviceVisuels.ObtenirAsync(ct); } catch (Exception) { /* Export sans signature ni cachet. */ }
         try { annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(ct); } catch (Exception) { /* Export sans année scolaire. */ }
+        var mode = ModeClasse;
 
         var ecole = new IdentiteEcoleEdt(
             etablissement?.Nom ?? "Établissement",
@@ -617,12 +809,16 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         var sujets = toutesLesClasses && ModeClasse ? _classesOptions : [SujetSelectionne];
         var maintenant = DateTime.Now;
-        return sujets
-            .Select(sujet => (sujet, cours: _tousLesCreneaux.Where(c => ModeClasse ? c.ClasseId == sujet.Id : c.EnseignantId == sujet.Id).ToList()))
-            .Where(x => !toutesLesClasses || x.cours.Count > 0)
-            .Select(x => DocumentEmploiDuTemps.Construire(x.sujet.Nom, ModeClasse, x.cours, _nomsMatieres,
-                ModeClasse ? _nomsEnseignants : _nomsClasses, ecole,
-                annees.FirstOrDefault(a => x.cours.Count > 0 && a.Id == x.cours[0].AnneeScolaireId), maintenant))
+        return Enumerable.Range(0, Math.Max(1, semaines))
+            .SelectMany(i => sujets.Select(sujet => (sujet, sel: Selection(sujet, mode, DateAffichee.AddDays(7 * i)))))
+            .Where(x => !toutesLesClasses || x.sel.Cours.Count > 0)
+            .Select(x => DocumentEmploiDuTemps.Construire(x.sujet.Nom, mode, x.sel.Cours, _nomsMatieres,
+                mode ? _nomsEnseignants : _nomsClasses, ecole,
+                annees.FirstOrDefault(a => x.sel.Cours.Count > 0 && a.Id == x.sel.Cours[0].AnneeScolaireId), maintenant,
+                !x.sel.Navigation ? null
+                : x.sel.Periode is { } p && !x.sel.Dater ? p
+                : new PeriodeEdtApiDto(Guid.Empty, x.sujet.Id, Guid.Empty, x.sel.Debut,
+                    x.sel.Periode?.DateFin ?? DocumentEmploiDuTemps.Lundi(x.sel.Debut).AddDays(5), null)))
             .ToList();
     }
 

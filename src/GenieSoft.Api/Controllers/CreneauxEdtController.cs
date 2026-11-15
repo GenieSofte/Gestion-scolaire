@@ -4,6 +4,7 @@ using GenieSoft.Application.CreneauxEdt.Commands.ArchiverCreneau;
 using GenieSoft.Application.CreneauxEdt.Commands.CreerCreneau;
 using GenieSoft.Application.CreneauxEdt.Commands.ModifierCreneau;
 using GenieSoft.Application.CreneauxEdt.Queries.ObtenirCreneaux;
+using GenieSoft.Application.CreneauxEdt.Queries.ObtenirPeriodes;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,6 +40,15 @@ public sealed class CreneauxEdtController : ControllerBase
             new ObtenirCreneauxQuery(_utilisateurCourant.EtablissementId!.Value, classeId, enseignantId, anneeScolaireId), ct);
         return Ok(resultat);
     }
+
+    /// <summary>Liste les périodes de validité (non archivées) de l'emploi du temps d'une classe, par date de début. Requiert la permission "creneau_edt.consulter".</summary>
+    /// <param name="classeId">Identifiant de la classe.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Les périodes de la classe.</returns>
+    [HttpGet("periodes")]
+    [RequierPermission("creneau_edt.consulter")]
+    public async Task<ActionResult<IReadOnlyList<PeriodeEdtDto>>> ObtenirPeriodes([FromQuery] Guid classeId, CancellationToken ct) =>
+        Ok(await _mediateur.Send(new ObtenirPeriodesEdtQuery(_utilisateurCourant.EtablissementId!.Value, classeId), ct));
 
     /// <summary>Crée un nouveau créneau dans l'emploi du temps. Requiert la permission "creneau_edt.creer".</summary>
     /// <param name="requete">Les données du créneau à créer.</param>

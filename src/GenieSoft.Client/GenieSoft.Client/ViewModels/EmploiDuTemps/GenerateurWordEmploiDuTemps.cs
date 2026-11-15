@@ -39,7 +39,7 @@ public static class GenerateurWordEmploiDuTemps
         var lJour = (Corps - lHeure) / doc.Jours.Count;
         var largeurs = new[] { lHeure }.Concat(Enumerable.Repeat(lJour, doc.Jours.Count)).ToArray();
         var parHeure = 60 / doc.PasMinutes;
-        var hRang = 740 / parHeure; // Une heure ≈ 1,4 cm : 10 heures, bandeau et légende tiennent sur une page.
+        var hRang = 900 / parHeure; // Une heure ≈ 1,6 cm : 4 lignes par cours ; les heures vides sont déjà retirées du modèle.
         var debuts = new Dictionary<(int, int), BlocEdt>();
         var couverts = new Dictionary<(int, int), BlocEdt>();
         var supplements = new Dictionary<BlocEdt, List<BlocEdt>>();
@@ -62,6 +62,14 @@ public static class GenerateurWordEmploiDuTemps
         {
             var cellules = new List<XElement>();
             var plage = doc.Plages[i];
+            if (plage.Pause)
+            {
+                lignes.Add(new XElement(W + "tr", new XElement(W + "trPr", new XElement(W + "cantSplit"), Hauteur(260)),
+                    Cellule(lHeure, "FBFAF7", null, null, Para("center", 0, Run("Pause", 8, "5A6B62", gras: true))),
+                    Etaler(Cellule(lJour * doc.Jours.Count, "F3F1EC", null, null, Para("center", 0, Run(plage.LibellePause, 8, "5A6B62"))), doc.Jours.Count)));
+                continue;
+            }
+
             var fusionHeure = parHeure > 1 ? (plage.DebutHeure ? "restart" : "continue") : null;
             cellules.Add(Cellule(lHeure, "FBFAF7", null, fusionHeure, Para("center", 0, plage.DebutHeure ? Run(plage.Libelle, 9, "5A6B62", gras: true) : null)));
             for (var j = 0; j < doc.Jours.Count; j++)
@@ -125,7 +133,8 @@ public static class GenerateurWordEmploiDuTemps
     private static XElement ParasBloc(BlocEdt b) => new("x",
         Para("center", 0, Run(b.Matiere, 11, b.Couleurs.Encre, gras: true)),
         Para("center", 0, Run(b.Intervenant, 9, b.Couleurs.Encre)),
-        Para("center", 0, Run(b.Details, 8, b.Couleurs.Encre)));
+        Para("center", 0, Run(b.Horaire, 8, b.Couleurs.Encre)),
+        string.IsNullOrWhiteSpace(b.Salle) ? null : Para("center", 0, Run(b.Salle, 8, b.Couleurs.Encre)));
 
     private static XElement Tableau(int[] largeurs, string? bord, params XElement[] lignes)
     {
@@ -150,6 +159,13 @@ public static class GenerateurWordEmploiDuTemps
             fond is null ? null : new XElement(W + "shd", new XAttribute(W + "val", "clear"), new XAttribute(W + "color", "auto"), new XAttribute(W + "fill", fond.TrimStart('#'))),
             new XElement(W + "vAlign", new XAttribute(W + "val", "center"))),
         contenu.Length == 0 ? Para("center", 0) : contenu);
+
+    /// <summary>Cellule étalée sur plusieurs colonnes (gridSpan, juste après tcW comme l'exige le schéma).</summary>
+    private static XElement Etaler(XElement cellule, int colonnes)
+    {
+        cellule.Element(W + "tcPr")!.Element(W + "tcW")!.AddAfterSelf(new XElement(W + "gridSpan", new XAttribute(W + "val", colonnes)));
+        return cellule;
+    }
 
     private static XElement Para(string alignement, int apres, params XElement?[] runs) => new(W + "p",
         new XElement(W + "pPr", new XElement(W + "spacing", new XAttribute(W + "before", 0), new XAttribute(W + "after", apres)), new XElement(W + "jc", new XAttribute(W + "val", alignement))),

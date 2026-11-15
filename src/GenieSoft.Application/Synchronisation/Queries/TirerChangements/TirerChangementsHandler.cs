@@ -82,6 +82,7 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
         ["alerteabsence"] = ["alerte_absence.consulter"],
         ["incidentdisciplinaire"] = ["incident_disciplinaire.consulter"],
         ["creneauedt"] = ["creneau_edt.consulter"],
+        ["periodeedt"] = ["creneau_edt.consulter"],
         // AUDIT Y4 : signature et cachet servent à imprimer bulletins, certificats et cartes ; photos réservées à qui consulte les élèves.
         ["visuelofficiel"] = ["etablissement.signature_gerer", "bulletin.consulter", "document_genere.creer", "carte_scolaire.emettre", "carte_scolaire.remplacer"],
         ["photoeleve"] = ["eleve.consulter"],
@@ -121,7 +122,7 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
     private static readonly HashSet<string> TablesDuPerimetre =
     [
         "evaluation", "note", "journalauditnotes", "presence", "historiquepresence", "syntheseperiodeeleve",
-        "bulletin", "lignebulletin", "synthesebulletin", "appreciationmatiere", "decisionconseilclasse",
+        "bulletin", "lignebulletin", "synthesebulletin", "appreciationmatiere", "decisionconseilclasse", "periodeedt",
     ];
 
     /// <summary>Un compte reçoit sa propre ligne « utilisateur » (connexion hors ligne) ; celles des autres seulement avec utilisateur.consulter.</summary>
@@ -220,6 +221,7 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
             case SynthesePeriodeEleve s: return perimetre.PeutVoirClasse(s.ClasseId);
             case Bulletin b: return perimetre.PeutVoirClasse(b.ClasseId);
             case DecisionConseilClasse d: return perimetre.PeutVoirClasse(d.ClasseId);
+            case PeriodeEdt pe: return perimetre.PeutVoirClasse(pe.ClasseId);
             case Note n:
                 return await _registre.ObtenirParIdAsync("evaluation", n.EvaluationId, ct) is Evaluation ev && perimetre.PeutVoirClasse(ev.ClasseId);
             case HistoriquePresence h:

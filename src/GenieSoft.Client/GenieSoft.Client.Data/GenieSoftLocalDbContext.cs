@@ -110,6 +110,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     public DbSet<VisuelOfficiel> VisuelsOfficiels => Set<VisuelOfficiel>();
     public DbSet<PhotoEleve> PhotosEleves => Set<PhotoEleve>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<PeriodeEdt> PeriodesEdt => Set<PeriodeEdt>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
     public DbSet<JournalAudit> JournauxAudit => Set<JournalAudit>();
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
@@ -338,6 +339,9 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
 
                 SupprimerVerrouDeMigrationPerime(connexion);
                 contexte.Database.Migrate();
+                // Jamais bloquant au démarrage : au pire la période reste locale (créneaux affichés « année entière » ailleurs).
+                try { EnfilerPeriodesCreeesParMigration(contexte); }
+                catch (DbUpdateException) { contexte.ChangeTracker.Clear(); }
             }
             finally
             {
@@ -347,6 +351,33 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                 }
             }
         }
+    }
+
+    /// <summary>La migration PeriodesEmploiDuTemps crée en SQL brut (donc hors Outbox) la période « Année entière » des créneaux
+    /// déjà présents. Pour des créneaux pas encore envoyés, le serveur ne connaît pas cette période : on la met en file (création,
+    /// tous champs horodatés) avec le rattachement de ces créneaux. Une seule fois : la période horodatée n'est plus « {} ».</summary>
+    public static void EnfilerPeriodesCreeesParMigration(GenieSoftLocalDbContext contexte)
+    {
+        var enAttente = contexte.ChangementsSortants.Where(c => !c.EstEnvoye && c.NomTable == "creneauedt").Select(c => c.EnregistrementId).ToHashSet();
+        if (enAttente.Count == 0) return;
+        var creneaux = contexte.CreneauxEdt.Where(c => c.PeriodeEdtId != null).AsEnumerable().Where(c => enAttente.Contains(c.Id)).ToList();
+        var ids = creneaux.Select(c => c.PeriodeEdtId!.Value).ToHashSet();
+        var periodes = contexte.PeriodesEdt.Where(p => ids.Contains(p.Id) && p.HorodatagesChamps == "{}").ToList();
+        if (periodes.Count == 0) return;
+
+        foreach (var periode in periodes)
+        {
+            contexte.Entry(periode).State = EntityState.Modified; // tous les champs horodatés et mis en file
+            foreach (var creneau in creneaux.Where(c => c.PeriodeEdtId == periode.Id))
+                contexte.Entry(creneau).Property(c => c.PeriodeEdtId).IsModified = true;
+        }
+
+        contexte.SaveChanges();
+        // Le serveur ne connaît pas encore la période : c'est une création, pas une modification.
+        var ligneIds = periodes.Select(p => p.Id).ToHashSet();
+        foreach (var ligne in contexte.ChangementsSortants.Where(c => !c.EstEnvoye && c.NomTable == "periodeedt").AsEnumerable().Where(c => ligneIds.Contains(c.EnregistrementId)))
+            contexte.Entry(ligne).Property(l => l.TypeOperation).CurrentValue = "Creation";
+        contexte.SaveChanges();
     }
 
     /// <summary>Pose la ligne __EFMigrationsHistory d'InitialCreate SANS
@@ -650,6 +681,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         modelBuilder.ApplyConfiguration(new SyntheseBulletinConfiguration());
         modelBuilder.ApplyConfiguration(new AppreciationMatiereConfiguration());
         modelBuilder.ApplyConfiguration(new DecisionConseilClasseConfiguration());
+        modelBuilder.ApplyConfiguration(new PeriodeEdtConfiguration());
         modelBuilder.ApplyConfiguration(new CreneauEdtConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentGenereConfiguration());
         modelBuilder.ApplyConfiguration(new CarteScolaireConfiguration());

@@ -98,6 +98,7 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<PeriodeEdt> PeriodesEdt => Set<PeriodeEdt>();
     public DbSet<Stage> Stages => Set<Stage>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
     public DbSet<ChangementServeur> ChangementsServeur => Set<ChangementServeur>();

@@ -35,6 +35,7 @@ public static class EnregistrementServices
         services.AddSingleton<ICoefficientMatiereRepository, ServiceCoefficientsMatiereLocal>();
         services.AddSingleton<IChangementsSortantsRepository, ServiceChangementsSortantsLocal>();
         services.AddSingleton<ICreneauEdtRepository, ServiceCreneauxEdtLocal>();
+        services.AddSingleton<IServicePeriodesEdt, ServicePeriodesEdtLocal>();
         services.AddSingleton<IDepenseRepository, ServiceDepensesLocal>();
         services.AddSingleton<ISalairesRepository, ServiceSalairesLocal>();
         services.AddSingleton<IDocumentEleveRepository, ServiceDocumentsEleveLocal>();
