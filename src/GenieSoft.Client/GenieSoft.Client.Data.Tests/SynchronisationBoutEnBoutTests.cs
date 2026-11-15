@@ -207,8 +207,9 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminB);
     }
 
+    /// <summary>Table écrite par le serveur seul (DroitsPoussee.TablesJamaisEcritesParUnPoste, 4997dda) : la poussée d'un poste est refusée et rien n'arrive au 2e poste.</summary>
     [Fact]
-    public async Task Un_motif_absence_personnalise_cree_hors_ligne_arrive_sur_un_2e_appareil()
+    public async Task Un_motif_absence_cree_par_un_poste_est_refuse_et_n_arrive_pas_sur_un_2e_appareil()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];
         var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
@@ -222,7 +223,7 @@ public class SynchronisationBoutEnBoutTests
 
         var moteurA = new MoteurSynchronisation(contexteA);
         var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.EnvoyesAvecSucces);
         Assert.Equal(0, resultatA.Conflits);
 
         var appareilBId = Guid.NewGuid();
@@ -232,9 +233,7 @@ public class SynchronisationBoutEnBoutTests
 
         var motifRecuParB = await contexteB.MotifsAbsence.FirstOrDefaultAsync(
             m => m.Id == motifIdCreeParA, TestContext.Current.CancellationToken);
-        Assert.NotNull(motifRecuParB);
-        Assert.Equal($"PERSO-{suffixe}", motifRecuParB!.Code);
-        Assert.Equal(etablissementId, motifRecuParB.EtablissementId);
+        Assert.Null(motifRecuParB);
 
         await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
@@ -242,8 +241,9 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminB);
     }
 
+    /// <summary>Table écrite par le serveur seul (DroitsPoussee.TablesJamaisEcritesParUnPoste, 4997dda) : la poussée d'un poste est refusée et rien n'arrive au 2e poste.</summary>
     [Fact]
-    public async Task Un_bareme_notation_personnalise_cree_hors_ligne_arrive_sur_un_2e_appareil()
+    public async Task Un_bareme_notation_cree_par_un_poste_est_refuse_et_n_arrive_pas_sur_un_2e_appareil()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];
         var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
@@ -258,7 +258,7 @@ public class SynchronisationBoutEnBoutTests
 
         var moteurA = new MoteurSynchronisation(contexteA);
         var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.EnvoyesAvecSucces);
         Assert.Equal(0, resultatA.Conflits);
 
         var appareilBId = Guid.NewGuid();
@@ -268,9 +268,7 @@ public class SynchronisationBoutEnBoutTests
 
         var baremeRecuParB = await contexteB.BaremesNotation.FirstOrDefaultAsync(
             b => b.Id == baremeIdCreeParA, TestContext.Current.CancellationToken);
-        Assert.NotNull(baremeRecuParB);
-        Assert.Equal($"PERSO-{suffixe}", baremeRecuParB!.RegleArrondi);
-        Assert.Equal(etablissementId, baremeRecuParB.EtablissementId);
+        Assert.Null(baremeRecuParB);
 
         await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
