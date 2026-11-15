@@ -20,6 +20,9 @@ public interface IServiceModal
     /// si une modal est déjà active.</summary>
     Task<TResult?> OuvrirAsync<TResult>(ModalViewModelBase<TResult> viewModel);
 
+    /// <summary>Ferme la modal affichée, s'il y en a une, sans résultat.</summary>
+    void FermerActive() { }
+
     /// <summary>Ouvre une confirmation générique. La modal reste ouverte
     /// pendant l'exécution de <paramref name="actionSiConfirme"/> (indicateur
     /// de chargement), et affiche une erreur inline sans se fermer si elle

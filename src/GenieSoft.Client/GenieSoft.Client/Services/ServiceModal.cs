@@ -19,14 +19,26 @@ public sealed partial class ServiceModal : ObservableObject, IServiceModal
     [ObservableProperty]
     public partial object? ModalActif { get; set; }
 
+    private Action? _fermerActive;
+
+    /// <summary>Ferme la modal affichée sans résultat (comme « Annuler ») : la déconnexion doit pouvoir passer devant le guide ouvert.</summary>
+    public void FermerActive() => _fermerActive?.Invoke();
+
     public Task<TResult?> OuvrirAsync<TResult>(ModalViewModelBase<TResult> viewModel)
     {
         if (ModalActif is not null)
             throw new InvalidOperationException("Une modal est déjà active — impossible d'en ouvrir une deuxième.");
 
         var tcs = new TaskCompletionSource<TResult?>();
+        _fermerActive = () =>
+        {
+            _fermerActive = null;
+            ModalActif = null;
+            tcs.TrySetResult(default);
+        };
         viewModel.Rattacher(resultat =>
         {
+            _fermerActive = null;
             ModalActif = null;
             // TrySetResult (pas SetResult) : ModalViewModelBase.Fermer efface
             // désormais son délégué après le premier appel (Fix 4), donc un

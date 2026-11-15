@@ -43,4 +43,17 @@ public class ServiceModalTests
     {
         Assert.Same(ServiceModal.Instance, ServiceModal.Instance);
     }
+
+    [Fact]
+    public async Task La_deconnexion_ferme_la_modal_ouverte_au_lieu_de_planter()
+    {
+        var service = new ServiceModal();
+        var guide = service.OuvrirAsync(new ModalDeTest());
+
+        var confirmation = ServiceDeconnexion.DemanderAsync(service);
+
+        Assert.Null(await guide);
+        Assert.IsType<ConfirmationViewModel>(service.ModalActif);
+        Assert.False(confirmation.IsCompleted);
+    }
 }
