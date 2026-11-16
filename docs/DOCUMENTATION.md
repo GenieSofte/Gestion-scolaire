@@ -96,6 +96,23 @@ Aucune valeur réelle dans le dépôt. Une valeur contenant « developpement-uni
 - Build du poste qui produit une DLL d'environ 6 Mo ou des erreurs AVLN2000 : toucher `App.axaml`, puis recompiler.
 - Tests Api : les lancer classe par classe.
 
+## Mettre à jour la production sans casser la base
+Deux bases : la base **serveur** (Postgres sur Render, partagée par toutes les écoles) et la base de **chaque poste** (SQLite chiffré, une par ordinateur). Une migration modifie la structure (colonne, table) ; elle n'efface pas les données, sauf si elle supprime ou renomme.
+
+Ce qui protège déjà le projet :
+- **Serveur** : le conteneur applique les migrations (`docker-entrypoint.sh`) **avant** de lancer l'Api ; si une migration échoue, l'Api ne démarre pas. Chaque migration s'applique en entier ou pas du tout.
+- **Postes** : chaque poste applique ses migrations locales au lancement, sans rien effacer.
+
+Procédure à chaque mise à jour :
+1. **Migrations sans destruction** : ajouter (colonne, table, index), jamais supprimer ni renommer en une fois. Pour retirer ou renommer : (1) ajouter la nouvelle colonne et copier les données, (2) le code utilise la nouvelle, (3) plus tard, supprimer l'ancienne. Ne jamais modifier une migration déjà appliquée en production : en créer une nouvelle.
+2. **Sauvegarde juste avant de déployer** : sauvegarde manuelle Render ou `pg_dump`.
+3. **Essai sur une copie** : restaurer cette sauvegarde sur la base de dev, appliquer la migration (`dotnet ef database update …`), vérifier.
+4. **Serveur d'abord, postes ensuite** : les écoles ne mettent pas tous leurs postes à jour le même jour ; le nouveau serveur doit accepter les anciens postes (d'où la règle 1).
+5. **Après le déploiement** : journaux Render (« migrations appliquées » puis « Application started »), puis une connexion et une synchronisation depuis un poste.
+6. **En cas de problème** : redéployer la version précédente du code (la colonne ajoutée ne gêne pas l'ancien code) ; restaurer la sauvegarde seulement en dernier recours.
+
+En développement, après chaque `git pull` contenant des migrations du collaborateur : `dotnet ef database update --project src/GenieSoft.Infrastructure --startup-project src/GenieSoft.Api`.
+
 ## Ressources liées
 - Vision et objectifs → VISION.md
 - Choix techniques détaillés → TECH_SPEC.md
