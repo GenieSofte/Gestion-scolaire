@@ -23,4 +23,8 @@ public interface ITypeFraisRepository
 
     /// <summary>Annule l'archivage d'un type de frais (RAPPORT.md §100, Phase 1). Les tarifs retirés avec lui ne reviennent pas.</summary>
     Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Passe un type propre à l'établissement en « payé à chaque période » (vrai) ou « payé une seule fois par an » (faux). Opération du poste,
+    /// comme le renommage.</summary>
+    Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct);
 }

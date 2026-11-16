@@ -153,4 +153,25 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
             new Dictionary<string, object?> { ["Nom"] = type.Nom }, module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
+
+    /// <summary>Change le mode de paiement d'un type propre à l'établissement (payé à chaque période / une seule fois par an). Même droit que le
+    /// renommage. Aucun tarif ni échéancier n'est touché : un tarif saisi sur une période qui ne convient plus reste visible dans « anciens tarifs ».</summary>
+    public async Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("modifier un type de frais"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalTypeFraisRepository(contexte);
+
+        var type = await ObtenirDeLEtablissementAsync(repository, id, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (type.EstSupprime)
+            throw new DomainException($"« {type.Nom} » est archivé : restaurez-le avant de le modifier.");
+        if (type.Recurrent == recurrent)
+            return;
+
+        type.DefinirRecurrence(recurrent, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["Recurrent"] = recurrent }, new Dictionary<string, object?> { ["Recurrent"] = !recurrent }, ModulesAudit.Frais);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

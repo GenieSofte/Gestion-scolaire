@@ -21,8 +21,8 @@ public class ObtenirAssignationsParEleveHandlerTests
         var eleves = new Mock<IEleveRepository>();
         eleves.Setup(e => e.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Eleve> { eleveSansEcheancier, eleveAvecEcheancier });
 
-        var echeancier1 = new Echeancier(etablissementId, eleveAvecEcheancier.Id, Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
-        var echeancier2 = new Echeancier(etablissementId, eleveAvecEcheancier.Id, Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
+        var echeancier1 = new Echeancier(etablissementId, eleveAvecEcheancier.Id, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null);
+        var echeancier2 = new Echeancier(etablissementId, eleveAvecEcheancier.Id, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null);
         var echeanciers = new Mock<IEcheancierRepository>();
         echeanciers.Setup(e => e.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier1, echeancier2 });
 

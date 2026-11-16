@@ -30,7 +30,7 @@ public class CreerPaiementHandlerTests
         var uow = new Mock<IUnitOfWork>();
 
         var eleve = new Eleve(_etablissementId, "MAT-001", "Amina", "Souley", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
-        var echeancier = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), montantTotal, null);
+        var echeancier = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), montantTotal, null);
         var modePaiement = new ModePaiement("ESPECES", "Espèces", true, null);
 
         eleves.Setup(e => e.ObtenirParIdAsync(_eleveId, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(eleve);
@@ -136,7 +136,7 @@ public class CreerPaiementHandlerTests
     {
         var (_, _, echeanciers, eleves, modesPaiement, _, _, _, handler, _) = CreerHandler();
         var autreEleveId = Guid.NewGuid();
-        var echeancierAutreEleve = new Echeancier(_etablissementId, autreEleveId, Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
+        var echeancierAutreEleve = new Echeancier(_etablissementId, autreEleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null);
         echeanciers.Setup(e => e.ObtenirParIdAsync(echeancierAutreEleve.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancierAutreEleve);
         eleves.Setup(e => e.ObtenirParIdAsync(_eleveId, _etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Eleve(_etablissementId, "MAT-003", "Ali", "Moussa", new DateTime(2011, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));

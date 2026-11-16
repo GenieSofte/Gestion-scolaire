@@ -18,7 +18,7 @@ public sealed class ObtenirEcheanciersHandler : IRequestHandler<ObtenirEcheancie
 
         return echeanciers.Select(e => new EcheancierDto(
             e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde,
-            CalculerStatutEffectif(e, maintenant), e.MontantReduction, e.MotifReduction)).ToList();
+            CalculerStatutEffectif(e, maintenant), e.MontantReduction, e.MotifReduction, e.AnneeScolaireId)).ToList();
     }
 
     private static StatutEcheancier CalculerStatutEffectif(Echeancier echeancier, DateTime maintenant) =>

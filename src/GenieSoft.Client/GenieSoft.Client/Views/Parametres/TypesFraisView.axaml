@@ -20,7 +20,7 @@
           <StackPanel Grid.Column="1" Spacing="2">
             <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
             <TextBlock Classes="xs" TextWrapping="Wrap">
-              <Run Text="{Binding OrigineTexte}" /><Run Text=" · " /><Run Text="{Binding UsageTexte}" />
+              <Run Text="{Binding OrigineTexte}" /><Run Text=" · " /><Run Text="{Binding RecurrenceTexte}" /><Run Text=" · " /><Run Text="{Binding UsageTexte}" />
             </TextBlock>
           </StackPanel>
           <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding PeutEtreModifie}"
@@ -37,6 +37,12 @@
                       <controls:Icon Data="{DynamicResource IconEdit}" />
                       <TextBlock Text="Renommer" />
                     </StackPanel>
+                  </Button>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutCreer, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesFraisViewModel)DataContext).ChangerRecurrenceCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding ChangerRecurrenceTexte}" />
                   </Button>
                   <Border Classes="dropdown-sep" />
                   <Button Classes="dropdown-item danger"
@@ -115,6 +121,17 @@
                 <KeyBinding Gesture="Enter" Command="{Binding AjouterCommand}" />
               </TextBox.KeyBindings>
             </TextBox>
+          </controls:Field>
+          <controls:Field Label="Quand ce frais est-il payé ?"
+                          Help="« À chaque période » : scolarité, cantine, transport. « Une seule fois par an » : inscription, tenue, assurance — son tarif se fixe alors dans la période annuelle.">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <RadioButton GroupName="RecurrenceNouveauType" Content="Payé à chaque période"
+                           IsChecked="{Binding NouveauRecurrent, Mode=OneWay}" IsEnabled="{Binding PeutAjouter}"
+                           Command="{Binding ChoisirRecurrenceCommand}" CommandParameter="{x:True}" />
+              <RadioButton GroupName="RecurrenceNouveauType" Content="Payé une seule fois par an"
+                           IsChecked="{Binding NouveauAnnuel, Mode=OneWay}" IsEnabled="{Binding PeutAjouter}"
+                           Command="{Binding ChoisirRecurrenceCommand}" CommandParameter="{x:False}" />
+            </StackPanel>
           </controls:Field>
           <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
                   IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">

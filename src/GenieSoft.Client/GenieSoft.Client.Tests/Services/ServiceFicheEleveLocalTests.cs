@@ -225,9 +225,9 @@ public class ServiceFicheEleveLocalTests : IDisposable
             c.PeriodesFrais.Add(annuel);
             c.ModesPaiement.Add(especes);
 
-            var echeanceScolarite = new Echeancier(monde.EtablissementId, monde.EleveId, scolarite.Id, annuel.Id, 150000m, new DateTime(2026, 11, 15), 10000m, "Bourse");
-            var echeanceCantine = new Echeancier(monde.EtablissementId, monde.EleveId, cantine.Id, annuel.Id, 20000m, null);
-            var echeanceAutre = new Echeancier(monde.EtablissementId, monde.AutreEleveId, scolarite.Id, annuel.Id, 99000m, null);
+            var echeanceScolarite = new Echeancier(monde.EtablissementId, monde.EleveId, scolarite.Id, annuel.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 150000m, new DateTime(2026, 11, 15), 10000m, "Bourse");
+            var echeanceCantine = new Echeancier(monde.EtablissementId, monde.EleveId, cantine.Id, annuel.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 20000m, null);
+            var echeanceAutre = new Echeancier(monde.EtablissementId, monde.AutreEleveId, scolarite.Id, annuel.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 99000m, null);
             c.Echeanciers.AddRange(echeanceScolarite, echeanceCantine, echeanceAutre);
             echeanceScolarite.AppliquerPaiement(50000m, DateTime.UtcNow);
             c.Paiements.Add(new Paiement(monde.EtablissementId, monde.EleveId, echeanceScolarite.Id, 50000m, new DateTime(2026, 9, 20), especes.Id, null, null));
@@ -450,7 +450,7 @@ public class ServiceFicheEleveLocalTests : IDisposable
             var periode = new PeriodeFrais($"AN{Guid.NewGuid():N}"[..8], "Annuel", false, monde.EtablissementId);
             c.TypesFrais.Add(type);
             c.PeriodesFrais.Add(periode);
-            var echeancier = new Echeancier(monde.EtablissementId, monde.EleveId, type.Id, periode.Id, 100000m, null);
+            var echeancier = new Echeancier(monde.EtablissementId, monde.EleveId, type.Id, periode.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 100000m, null);
             c.Echeanciers.Add(echeancier);
             echeancier.AppliquerPaiement(40000m, DateTime.UtcNow);
             return 0;

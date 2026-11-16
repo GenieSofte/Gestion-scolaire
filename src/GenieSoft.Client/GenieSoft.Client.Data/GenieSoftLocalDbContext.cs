@@ -342,6 +342,8 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                 // Jamais bloquant au démarrage : au pire la période reste locale (créneaux affichés « année entière » ailleurs).
                 try { EnfilerPeriodesCreeesParMigration(contexte); }
                 catch (DbUpdateException) { contexte.ChangeTracker.Clear(); }
+                try { EnfilerAnneesEcheanciersMigrees(contexte); }
+                catch (DbUpdateException) { contexte.ChangeTracker.Clear(); }
             }
             finally
             {
@@ -377,6 +379,22 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         var ligneIds = periodes.Select(p => p.Id).ToHashSet();
         foreach (var ligne in contexte.ChangementsSortants.Where(c => !c.EstEnvoye && c.NomTable == "periodeedt").AsEnumerable().Where(c => ligneIds.Contains(c.EnregistrementId)))
             contexte.Entry(ligne).Property(l => l.TypeOperation).CurrentValue = "Creation";
+        contexte.SaveChanges();
+    }
+
+    /// <summary>La migration EcheancierAnneeScolaire (RAPPORT.md §153) remplit l'année en SQL brut, donc hors Outbox. Un échéancier dont la
+    /// création attend encore l'envoi part sans année : le serveur poserait l'année active, pas forcément celle trouvée ici. On met donc
+    /// en file la valeur migrée (champ horodaté). Une seule fois : ensuite le champ est horodaté.</summary>
+    public static void EnfilerAnneesEcheanciersMigrees(GenieSoftLocalDbContext contexte)
+    {
+        var enAttente = contexte.ChangementsSortants.Where(c => !c.EstEnvoye && c.NomTable == "echeancier").Select(c => c.EnregistrementId).ToHashSet();
+        if (enAttente.Count == 0) return;
+        var echeanciers = contexte.Echeanciers.Where(e => e.AnneeScolaireId != null).AsEnumerable()
+            .Where(e => enAttente.Contains(e.Id) && !e.ObtenirHorodatagesChamps().ContainsKey(nameof(Echeancier.AnneeScolaireId))).ToList();
+        if (echeanciers.Count == 0) return;
+
+        foreach (var echeancier in echeanciers)
+            contexte.Entry(echeancier).Property(e => e.AnneeScolaireId).IsModified = true;
         contexte.SaveChanges();
     }
 

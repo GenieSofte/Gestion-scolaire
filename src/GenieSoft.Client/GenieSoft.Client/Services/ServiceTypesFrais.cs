@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -12,6 +14,24 @@ namespace GenieSoft.Client.Services;
 /// archivé reste dans cette liste (résolution des noms des échéanciers existants qui le
 /// référencent encore) mais doit être exclu de tout sélecteur de création.</summary>
 public sealed record TypeFraisApiDto(Guid Id, string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut, bool Systeme, Guid? EtablissementId, bool EstArchive = false);
+
+/// <summary>Les périodes où se paie un type de frais : toutes pour un type payé à chaque période ; la (les) période(s) annuelle(s) pour un type payé
+/// une seule fois par an — à défaut de période annuelle, la première par ordre alphabétique, pour que ce type ait toujours une place.</summary>
+public static class PeriodesDuType
+{
+    public static IReadOnlyList<PeriodeFraisApiDto> Pour(TypeFraisApiDto type, IEnumerable<PeriodeFraisApiDto> periodes)
+    {
+        var liste = periodes.ToList();
+        if (type.Recurrent)
+            return liste;
+
+        var annuelles = liste.Where(p => ReglesPeriodeFrais.EstAnnuelle(p.Code, p.Libelle)).ToList();
+        return annuelles.Count > 0 ? annuelles : liste.OrderBy(p => p.Libelle, StringComparer.CurrentCultureIgnoreCase).Take(1).ToList();
+    }
+
+    public static bool Contient(TypeFraisApiDto type, IEnumerable<PeriodeFraisApiDto> periodes, Guid periodeId) =>
+        Pour(type, periodes).Any(p => p.Id == periodeId);
+}
 
 /// <summary>Corps de la requête POST /api/types-frais.</summary>
 public sealed record CreerTypeFraisApiRequest(string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut);
@@ -68,5 +88,8 @@ public sealed class ServiceTypesFrais : ServiceApiBase, ITypeFraisRepository
         throw new AppelApiEchoueException("Cette opération n'est disponible que sur le poste.");
 
     public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) =>
+        throw new AppelApiEchoueException("Cette opération n'est disponible que sur le poste.");
+
+    public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct) =>
         throw new AppelApiEchoueException("Cette opération n'est disponible que sur le poste.");
 }

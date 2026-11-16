@@ -122,7 +122,7 @@ public class GenieSoftLocalDbContextMigrationTests
             // + AjoutConseilDeClasse (lot 4 du §114, RAPPORT.md §121 : appréciations de matière, décisions du conseil)
             // + AjoutReferentielPaysEtMentionsOfficielles (RAPPORT.md §127.10 : copie du pays, mentions officielles)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(41, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "intitule_etat"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "regions_pays"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement", "direction_regionale"));
@@ -236,6 +236,81 @@ public class GenieSoftLocalDbContextMigrationTests
         finally { Nettoyer(chemin); }
     }
 
+    /// <summary>RAPPORT.md §153 : chaque échéancier existant reçoit l'année de l'inscription qui couvre sa date, à défaut l'année active, à défaut
+    /// la plus récente ; rien n'est supprimé, le SQL rejoué ne change rien ; un échéancier pas encore envoyé met son année en file, une fois.</summary>
+    [Fact]
+    public void Echeanciers_existants_recoivent_leur_annee_scolaire()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+                contexte.GetService<IMigrator>().Migrate("20261114205625_PeriodesEmploiDuTemps");
+
+            static string D(DateTime d) => d.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+            var aujourdHui = DateTime.UtcNow.Date;
+            const string ecole = "11111111-1111-1111-1111-111111111111", ecole2 = "22222222-2222-2222-2222-222222222222";
+            const string anneePassee = "BBBBBBBB-0000-0000-0000-000000000001", anneeActive = "BBBBBBBB-0000-0000-0000-000000000002";
+            const string anneeEcole2 = "BBBBBBBB-0000-0000-0000-000000000003";
+            const string eleveInscrit = "EEEEEEEE-0000-0000-0000-000000000001", eleveSansInscription = "EEEEEEEE-0000-0000-0000-000000000002";
+            const string echAncien = "DDDDDDDD-0000-0000-0000-000000000001", echSansInscription = "DDDDDDDD-0000-0000-0000-000000000002";
+            const string echEcole2 = "DDDDDDDD-0000-0000-0000-000000000003";
+            var debutPassee = aujourdHui.AddDays(-400);
+            void Annee(string id, string etab, DateTime debut, DateTime fin) => ExecuterBrut(chemin,
+                "PRAGMA foreign_keys = OFF; INSERT INTO annee_scolaire (annee_scolaire_id, etablissement_id, libelle, date_debut, date_fin, date_creation) "
+                + $"VALUES ('{id}', '{etab}', 'A', '{D(debut)}', '{D(fin)}', '2020-01-01 00:00:00')");
+            Annee(anneePassee, ecole, debutPassee, debutPassee.AddDays(300));
+            Annee(anneeActive, ecole, aujourdHui.AddDays(-60), aujourdHui.AddDays(200));
+            Annee(anneeEcole2, ecole2, new DateTime(2020, 9, 1), new DateTime(2021, 6, 30)); // seule, passée : « la plus récente »
+            ExecuterBrut(chemin, "PRAGMA foreign_keys = OFF; INSERT INTO inscription (inscription_id, etablissement_id, eleve_id, annee_scolaire_id, classe_id, "
+                + $"type_inscription, statut_inscription, date_creation) VALUES ('{Guid.NewGuid()}', '{ecole}', '{eleveInscrit}', '{anneePassee}', '{Guid.NewGuid()}', "
+                + "'Nouvelle', 'Definitive', '2020-01-01 00:00:00')");
+            void Ech(string id, string etab, string eleve, DateTime creation) => ExecuterBrut(chemin,
+                "PRAGMA foreign_keys = OFF; INSERT INTO echeancier (echeancier_id, etablissement_id, eleve_id, type_frais_id, periode_frais_id, montant_total, "
+                + $"montant_paye, solde, statut, montant_reduction, date_creation) VALUES ('{id}', '{etab}', '{eleve}', '{Guid.NewGuid()}', '{Guid.NewGuid()}', "
+                + $"1000, 0, 1000, 'Actif', 0, '{D(creation)}')");
+            Ech(echAncien, ecole, eleveInscrit, debutPassee.AddDays(30));
+            Ech(echSansInscription, ecole, eleveSansInscription, debutPassee.AddDays(30));
+            Ech(echEcole2, ecole2, eleveSansInscription, aujourdHui);
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.ChangementsSortants.Add(new ChangementSortant("echeancier", Guid.Parse(echSansInscription), "Creation", "{}", "{}", DateTime.UtcNow));
+                contexte.SaveChanges();
+            }
+
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.GetService<IMigrator>().Migrate();
+                string? AnneeDe(string ech) => Scalaire<string?>(chemin, $"SELECT annee_scolaire_id FROM echeancier WHERE echeancier_id = '{ech}'");
+                Assert.Equal(anneePassee, AnneeDe(echAncien));            // inscription qui couvre la date de création
+                Assert.Equal(anneeActive, AnneeDe(echSansInscription));   // année active de l'école
+                Assert.Equal(anneeEcole2, AnneeDe(echEcole2));            // la plus récente
+                Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM echeancier"));
+
+                // Rejouable : le SQL de données relancé ne change rien.
+                ExecuterBrut(chemin, $"UPDATE echeancier SET annee_scolaire_id = '{anneeEcole2}' WHERE echeancier_id = '{echAncien}'");
+                var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+                var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+                var id = migrations.Migrations.Keys.Single(k => k.EndsWith("_EcheancierAnneeScolaire", StringComparison.Ordinal));
+                var migration = migrations.CreateMigration(migrations.Migrations[id], contexte.Database.ProviderName!);
+                foreach (var sql in migration.UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>())
+                    ExecuterBrut(chemin, sql.Sql);
+                Assert.Equal(anneeEcole2, AnneeDe(echAncien));
+
+                // L'échéancier pas encore envoyé met son année en file (Modification horodatée), une seule fois.
+                contexte.Database.OpenConnection();
+                contexte.Database.ExecuteSqlRaw("PRAGMA foreign_keys = OFF");
+                GenieSoftLocalDbContext.EnfilerAnneesEcheanciersMigrees(contexte);
+                GenieSoftLocalDbContext.EnfilerAnneesEcheanciersMigrees(contexte);
+                var ligne = Assert.Single(contexte.ChangementsSortants.Where(c => c.NomTable == "echeancier" && c.TypeOperation == "Modification").ToList());
+                Assert.Equal(Guid.Parse(echSansInscription), ligne.EnregistrementId);
+                Assert.Contains("AnneeScolaireId", ligne.HorodatagesChampsJson);
+                Assert.Contains(anneeActive, ligne.ChampsJson, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally { Nettoyer(chemin); }
+    }
+
     /// <summary>RAPPORT.md §127.10 : un établissement déjà présent sur le poste avant la migration du référentiel des pays reçoit
     /// la fiche du Niger et des mentions officielles préremplies (direction régionale d'après sa région), sans rien perdre.</summary>
     [Fact]
@@ -300,7 +375,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(41, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -402,7 +477,7 @@ public class GenieSoftLocalDbContextMigrationTests
                     "evaluation_id" TEXT NOT NULL PRIMARY KEY
                 );
                 CREATE TABLE "annee_scolaire" (
-                    "annee_scolaire_id" TEXT NOT NULL PRIMARY KEY, "date_debut" TEXT NOT NULL, "date_fin" TEXT NOT NULL
+                    "annee_scolaire_id" TEXT NOT NULL PRIMARY KEY, "etablissement_id" TEXT NOT NULL, "date_debut" TEXT NOT NULL, "date_fin" TEXT NOT NULL
                 );
                 CREATE TABLE "creneau_edt" (
                     "creneau_id" TEXT NOT NULL PRIMARY KEY, "classe_id" TEXT NOT NULL, "annee_scolaire_id" TEXT NOT NULL, "etablissement_id" TEXT NOT NULL
@@ -514,7 +589,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(41, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -560,7 +635,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(40, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(41, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

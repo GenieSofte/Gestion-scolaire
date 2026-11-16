@@ -91,6 +91,28 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private IReadOnlyList<PeriodeFraisApiDto> _periodesFrais = [];
     private IReadOnlyList<ModePaiementApiDto> _modesPaiement = [];
     private IReadOnlyList<EcheancierApiDto> _echeanciers = [];
+    private readonly IAnneeScolaireRepository? _serviceAnnees;
+    private Guid? _anneeActiveId;
+
+    /// <summary>RAPPORT.md §153 : la liste des paiements montre l'année scolaire active ; cochée, elle ajoute les années précédentes
+    /// (dettes anciennes comprises). Une ligne sans année (ancienne, non rattachée) est toujours montrée.</summary>
+    [ObservableProperty]
+    public partial bool AfficherAnneesPrecedentes { get; set; }
+
+    [ObservableProperty]
+    public partial string TexteAnneesPrecedentes { get; set; } = "Inclure les années précédentes";
+
+    partial void OnAfficherAnneesPrecedentesChanged(bool value)
+    {
+        PageActuelle = 1;
+        RafraichirLignes();
+        RecalculerStats();
+    }
+
+    private IEnumerable<EcheancierApiDto> EcheanciersAffiches =>
+        AfficherAnneesPrecedentes || _anneeActiveId is null
+            ? _echeanciers
+            : _echeanciers.Where(e => e.AnneeScolaireId is null || e.AnneeScolaireId == _anneeActiveId);
     private IReadOnlyList<RecuApiDto> _recus = [];
     private IReadOnlyList<CategorieDepenseApiDto> _categoriesDepense = [];
     private IReadOnlyList<DepenseApiDto> _depenses = [];
@@ -483,7 +505,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ICategorieDepenseRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IDepenseRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<ISalairesRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<ISalairesRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
@@ -493,8 +516,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         IModePaiementRepository serviceModesPaiement,
         IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus,
         ICategorieDepenseRepository serviceCategoriesDepense, IDepenseRepository serviceDepenses,
-        ISalairesRepository? serviceSalaires = null, IEnseignantRepository? serviceEnseignants = null)
+        ISalairesRepository? serviceSalaires = null, IEnseignantRepository? serviceEnseignants = null,
+        IAnneeScolaireRepository? serviceAnnees = null)
     {
+        _serviceAnnees = serviceAnnees;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
         _serviceInscriptions = serviceInscriptions;
@@ -567,6 +592,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             _categoriesDepense = tacheCategoriesDepense.Result;
             _depenses = tacheDepenses.Result;
             _assignationsParEleve = tacheAssignationsParEleve.Result;
+            await ChargerAnneeActiveAsync(ct);
 
             RafraichirLignes();
             RafraichirLignesDepenses();
@@ -596,7 +622,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     {
         var lignes = new List<PaiementLigne>();
 
-        foreach (var groupe in _echeanciers.GroupBy(e => e.EleveId))
+        foreach (var groupe in EcheanciersAffiches.GroupBy(e => e.EleveId))
         {
             var eleve = _eleves.FirstOrDefault(e => e.Id == groupe.Key);
             if (eleve is null) continue;
@@ -951,6 +977,18 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     }
 
     private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
+
+    /// <summary>Même choix d'année active que le tableau de bord : celle qui couvre aujourd'hui, à défaut la plus récente.</summary>
+    private async Task ChargerAnneeActiveAsync(CancellationToken ct)
+    {
+        if (_serviceAnnees is null) return;
+        var annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(ct);
+        var aujourdHui = DateTime.UtcNow.Date;
+        var active = annees.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
+                     ?? annees.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+        _anneeActiveId = active?.Id;
+        if (active is not null) TexteAnneesPrecedentes = $"Inclure les années avant {active.Libelle}";
+    }
 
     private async Task RechargerDonneesAsync()
     {

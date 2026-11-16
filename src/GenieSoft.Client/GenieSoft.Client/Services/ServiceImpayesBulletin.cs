@@ -11,8 +11,9 @@ namespace GenieSoft.Client.Services;
 /// « Blocage du bulletin en cas d'impayé ».</summary>
 public interface IServiceImpayesBulletin
 {
-    /// <summary>Montant échu restant dû par élève bloqué ; vide si le blocage est désactivé.</summary>
-    Task<IReadOnlyDictionary<Guid, decimal>> ElevesBloquesAsync(CancellationToken ct);
+    /// <summary>Montant échu restant dû par élève bloqué ; vide si le blocage est désactivé. Seuls comptent les échéanciers de
+    /// <paramref name="anneeScolaireId"/>, l'année du bulletin (RAPPORT.md §153) ; null : toutes les années.</summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> ElevesBloquesAsync(Guid? anneeScolaireId, CancellationToken ct);
 }
 
 /// <summary>
@@ -31,18 +32,20 @@ public sealed class ServiceImpayesBulletin : IServiceImpayesBulletin
         _echeanciers = echeanciers;
     }
 
-    public async Task<IReadOnlyDictionary<Guid, decimal>> ElevesBloquesAsync(CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, decimal>> ElevesBloquesAsync(Guid? anneeScolaireId, CancellationToken ct)
     {
         var etablissement = await _etablissement.ObtenirEtablissementAsync(ct);
         if (!etablissement.BlocageBulletinSiImpaye)
             return new Dictionary<Guid, decimal>();
 
-        return Calculer(await _echeanciers.ObtenirEcheanciersAsync(ct), DateTime.Today);
+        return Calculer(await _echeanciers.ObtenirEcheanciersAsync(ct), DateTime.Today, anneeScolaireId);
     }
 
-    /// <summary>Somme, par élève, des soldes positifs des échéances strictement antérieures à <paramref name="aujourdhui"/>.</summary>
-    public static IReadOnlyDictionary<Guid, decimal> Calculer(IEnumerable<EcheancierApiDto> echeanciers, DateTime aujourdhui) =>
+    /// <summary>Somme, par élève, des soldes positifs des échéances strictement antérieures à <paramref name="aujourdhui"/>, de l'année
+    /// <paramref name="anneeScolaireId"/> (une dette d'une autre année ne bloque pas ; une ligne ancienne sans année compte, faute de mieux).</summary>
+    public static IReadOnlyDictionary<Guid, decimal> Calculer(IEnumerable<EcheancierApiDto> echeanciers, DateTime aujourdhui, Guid? anneeScolaireId = null) =>
         echeanciers
+            .Where(e => anneeScolaireId is null || e.AnneeScolaireId is null || e.AnneeScolaireId == anneeScolaireId)
             .Where(e => e.Solde > 0m && e.Echeance is { } date && date.Date < aujourdhui.Date)
             .GroupBy(e => e.EleveId)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.Solde));

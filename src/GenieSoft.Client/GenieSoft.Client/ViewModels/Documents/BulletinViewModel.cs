@@ -267,7 +267,7 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
             AvertissementEcart = MessageEcart(bulletin.Synthese?.MoyenneGenerale, calcul.MoyenneGenerale);
 
             if (_serviceImpayes is not null
-                && (await _serviceImpayes.ElevesBloquesAsync(ct)).TryGetValue(bulletin.EleveId, out var du))
+                && (await _serviceImpayes.ElevesBloquesAsync(periode?.AnneeScolaireId, ct)).TryGetValue(bulletin.EleveId, out var du))
             {
                 _impayeEleve = du;
                 AvertissementImpaye = ServiceImpayesBulletin.MessageEleveBloque(NomEleveAffiche, du);

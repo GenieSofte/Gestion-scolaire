@@ -13,7 +13,7 @@ public class ObtenirEcheanciersHandlerTests
     public async Task Handle_retourne_EnRetard_quand_echeance_depassee_et_solde_positif_sans_jamais_persister()
     {
         var etablissementId = Guid.NewGuid();
-        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, DateTime.UtcNow.AddDays(-30));
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, DateTime.UtcNow.AddDays(-30));
         var repo = new Mock<IEcheancierRepository>();
         repo.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });
         var handler = new ObtenirEcheanciersHandler(repo.Object);
@@ -28,7 +28,7 @@ public class ObtenirEcheanciersHandlerTests
     public async Task Handle_retourne_Actif_quand_echeance_future()
     {
         var etablissementId = Guid.NewGuid();
-        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, DateTime.UtcNow.AddDays(30));
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, DateTime.UtcNow.AddDays(30));
         var repo = new Mock<IEcheancierRepository>();
         repo.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });
         var handler = new ObtenirEcheanciersHandler(repo.Object);
@@ -42,7 +42,7 @@ public class ObtenirEcheanciersHandlerTests
     public async Task Handle_retourne_Solde_meme_avec_echeance_depassee()
     {
         var etablissementId = Guid.NewGuid();
-        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, DateTime.UtcNow.AddDays(-30));
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, DateTime.UtcNow.AddDays(-30));
         echeancier.AppliquerPaiement(10000m, DateTime.UtcNow);
         var repo = new Mock<IEcheancierRepository>();
         repo.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });

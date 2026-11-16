@@ -50,6 +50,7 @@ public class AssignerFraisViewModelTests
         }
         public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) => throw new NotSupportedException();
         public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
@@ -748,5 +749,47 @@ public class AssignerFraisViewModelTests
 
         Assert.NotNull(echeanciers.DernierLot);
         Assert.Equal(500000m, echeanciers.DernierLot!.MontantTotal);
+    }
+
+    // ---------- Type payé une seule fois par an ----------
+
+    [Fact]
+    public void Un_type_annuel_ne_propose_et_ne_coche_que_la_periode_annuelle()
+    {
+        var annuel = new PeriodeFraisApiDto(Guid.NewGuid(), "ANNUEL", "Annuel", false, null);
+        var trimestre = new PeriodeFraisApiDto(Guid.NewGuid(), "TRIMESTRE_1", "Trimestre 1", false, null);
+        var scolarite = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, false, null);
+        var inscription = new TypeFraisApiDto(Guid.NewGuid(), "Inscription", null, true, false, null, false, null);
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [scolarite, inscription], [trimestre, annuel],
+            new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
+
+        Assert.Equal(2, vm.PeriodesChoix.Count);
+        Assert.Null(vm.AidePeriodes);
+
+        vm.TypeSelectionne = inscription;
+
+        var seule = Assert.Single(vm.PeriodesChoix);
+        Assert.Equal(annuel.Id, seule.Periode.Id);
+        Assert.True(seule.EstCochee);
+        Assert.NotNull(vm.AidePeriodes);
+
+        vm.TypeSelectionne = scolarite;
+
+        Assert.Equal(2, vm.PeriodesChoix.Count);
+    }
+
+    [Fact]
+    public async Task AjouterTypeAsync_transmet_le_choix_paye_une_fois_par_an()
+    {
+        var types = new FakeTypeFraisRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
+
+        vm.NouveauTypeNom = "Tenue";
+        vm.NouveauTypeAnnuel = true;
+        await vm.AjouterTypeCommand.ExecuteAsync(null);
+
+        Assert.False(Assert.Single(types.Creations).Recurrent);
+        Assert.False(vm.TypeSelectionne!.Recurrent);
+        Assert.False(vm.NouveauTypeAnnuel);
     }
 }

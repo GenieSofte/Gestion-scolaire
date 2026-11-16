@@ -93,3 +93,5 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-10-31 → 11-03 (Sidikou) : Y11, verrouillage d'inactivité, informations et salaires des enseignants.
 - 2026-11-04 : mise en place du cadre `project-foundation` (9 documents dans `docs/`). Arrêt : documents écrits, à relire et valider.
 - 2026-11-15 : mise à jour des paquets (patch/mineur : Avalonia 12.1.6, EF/Microsoft 10.0.15, OpenXml 3.5.1, QRCoder 1.8.1…), suppression de Microsoft.Win32.Registry et de la PackageVersion inutilisée Avalonia.Headless, audit NuGet bloquant (`Directory.Build.props` racine).
+- 2026-11-16 : types de frais « payé à chaque période » / « une seule fois par an » (Tarifs, assignation, RAPPORT §152).
+- 2026-11-16 : échéanciers rattachés à une année scolaire (doublons par année, migrations serveur et poste, RAPPORT §153).

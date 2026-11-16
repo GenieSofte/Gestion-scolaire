@@ -28,6 +28,7 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
     private const string EchecChargement = "Les types de frais n'ont pas pu être chargés sur ce poste.";
     private const string EchecCreation = "Le type de frais n'a pas pu être enregistré sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
     private const string EchecRenommage = "Le type de frais n'a pas pu être renommé sur ce poste. Rien n'a été modifié.";
+    private const string EchecRecurrence = "Le type de frais n'a pas pu être modifié sur ce poste. Rien n'a été modifié.";
     private const string EchecRetrait = "Le type de frais n'a pas pu être retiré de vos listes. Rien n'a été modifié.";
     private const string EchecRestauration = "Le type de frais n'a pas pu être restauré. Rien n'a été modifié.";
 
@@ -136,6 +137,16 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
     [ObservableProperty]
     public partial string? NouveauNomErreur { get; set; }
 
+    /// <summary>Vrai : payé à chaque période (Scolarité, Cantine) ; faux : payé une seule fois par an (Inscription, Tenue).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NouveauAnnuel))]
+    public partial bool NouveauRecurrent { get; set; } = true;
+
+    public bool NouveauAnnuel => !NouveauRecurrent;
+
+    [RelayCommand]
+    private void ChoisirRecurrence(bool recurrent) => NouveauRecurrent = recurrent;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AjoutActif))]
     public partial bool EstEnCoursAjout { get; set; }
@@ -177,13 +188,14 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
         try
         {
             var nom = TexteNormalise.Nettoyer(NouveauNom);
-            await _types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), CancellationToken.None);
+            await _types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: NouveauRecurrent, MontantDefaut: null), CancellationToken.None);
 
             _application = true;
             try
             {
                 NouveauNom = string.Empty;
                 NouveauNomErreur = null;
+                NouveauRecurrent = true;
             }
             finally
             {
@@ -233,6 +245,38 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
         {
             await ChargerAsync();
             Reussir($"Le type de frais « {ligne.Nom} » s'appelle maintenant « {modal.ValeurEnregistree} ».");
+        }
+    }
+
+    // ---------- Payé à chaque période / une fois par an ----------
+
+    [RelayCommand]
+    private async Task ChangerRecurrenceAsync(LigneTypeFrais? ligne)
+    {
+        if (ligne is null || !ligne.PeutEtreModifie)
+        {
+            return;
+        }
+
+        if (!PeutCreer)
+        {
+            Echouer(GardeDroits.MessageRefus("modifier un type de frais"));
+            return;
+        }
+
+        EffacerMessages();
+        try
+        {
+            var recurrent = !ligne.Type.Recurrent;
+            await _types.DefinirRecurrenceTypeFraisAsync(ligne.Id, recurrent, CancellationToken.None);
+            await ChargerAsync();
+            Reussir(recurrent
+                ? $"« {ligne.Nom} » est maintenant payé à chaque période : fixez son tarif pour chaque période dans l'onglet Tarifs."
+                : $"« {ligne.Nom} » est maintenant payé une seule fois par an : il n'apparaît plus que dans la période annuelle. Ses tarifs déjà saisis sur d'autres périodes restent visibles dans « anciens tarifs ».");
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, EchecRecurrence));
         }
     }
 

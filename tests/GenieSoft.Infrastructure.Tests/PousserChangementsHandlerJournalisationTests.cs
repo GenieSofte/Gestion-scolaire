@@ -95,7 +95,7 @@ public class PousserChangementsHandlerJournalisationTests
         contexteEtablissement.TypesFrais.Add(typeFrais);
         var periodeFrais = new PeriodeFrais("ANNEE-AUDIT", "Année", systeme: false, etablissement.Id);
         contexteEtablissement.PeriodesFrais.Add(periodeFrais);
-        var echeancier = new Echeancier(etablissement.Id, eleve.Id, typeFrais.Id, periodeFrais.Id, 50000m, null);
+        var echeancier = new Echeancier(etablissement.Id, eleve.Id, typeFrais.Id, periodeFrais.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         contexteEtablissement.Echeanciers.Add(echeancier);
         var modePaiement = new ModePaiement("ESPECES-AUDIT", "Espèces", systeme: false, etablissement.Id);
         contexteEtablissement.ModesPaiement.Add(modePaiement);

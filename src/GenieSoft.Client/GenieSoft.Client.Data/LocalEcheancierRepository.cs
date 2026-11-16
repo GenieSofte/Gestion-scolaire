@@ -17,5 +17,8 @@ public sealed class LocalEcheancierRepository : IEcheancierRepository
     public async Task<IReadOnlyList<Echeancier>> ObtenirTousAsync(Guid etablissementId, CancellationToken ct) =>
         await _contexte.Echeanciers.Where(e => e.EtablissementId == etablissementId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Echeancier>> ObtenirParEleveAsync(Guid eleveId, Guid etablissementId, CancellationToken ct) =>
+        await _contexte.Echeanciers.Where(e => e.EleveId == eleveId && e.EtablissementId == etablissementId).ToListAsync(ct);
+
     public void Ajouter(Echeancier echeancier) => _contexte.Echeanciers.Add(echeancier);
 }

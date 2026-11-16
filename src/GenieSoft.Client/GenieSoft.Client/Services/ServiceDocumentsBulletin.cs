@@ -67,9 +67,8 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
         var tacheEtablissement = _etablissement.ObtenirEtablissementAsync(ct);
         var tacheAffectations = _affectations.ObtenirAffectationsEnseignantsAsync(ct);
         var tacheEnseignants = _enseignants.ObtenirEnseignantsAsync(ct);
-        var tacheBloques = _impayes?.ElevesBloquesAsync(ct) ?? Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
         await Task.WhenAll(tacheBulletins, tacheEleves, tacheClasses, tachePeriodes, tacheAnnees, tacheEtablissement,
-            tacheAffectations, tacheEnseignants, tacheBloques);
+            tacheAffectations, tacheEnseignants);
 
         var elevesParId = tacheEleves.Result.ToDictionary(e => e.Id);
         var bulletins = DernieresVersions(
@@ -91,6 +90,8 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
         var classe = tacheClasses.Result.FirstOrDefault(c => c.Id == classeId);
         var periode = tachePeriodes.Result.FirstOrDefault(p => p.Id == periodeId);
         var annee = periode is null ? null : tacheAnnees.Result.FirstOrDefault(a => a.Id == periode.AnneeScolaireId);
+        // Seuls les impayés de l'année du bulletin bloquent (RAPPORT.md §153).
+        var bloquesParEleve = _impayes is null ? new Dictionary<Guid, decimal>() : await _impayes.ElevesBloquesAsync(periode?.AnneeScolaireId, ct);
         var professeur = TrouverProfesseurPrincipal(classeId, tacheAffectations.Result, tacheEnseignants.Result);
         var aujourdhui = DateTime.Today;
 
@@ -101,7 +102,7 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
         foreach (var bulletin in bulletins)
         {
             var eleve = elevesParId[bulletin.EleveId];
-            if (tacheBloques.Result.TryGetValue(bulletin.EleveId, out var du))
+            if (bloquesParEleve.TryGetValue(bulletin.EleveId, out var du))
             {
                 // Blocage du bulletin en cas d'impayé (RAPPORT.md §137) : la page n'est pas remise, l'élève est nommé dans le message.
                 bloques.Add($"{eleve.Prenom} {eleve.Nom} ({ServiceImpayesBulletin.Montant(du)})");

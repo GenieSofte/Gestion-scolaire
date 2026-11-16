@@ -260,4 +260,13 @@ public class ReglesFraisTests
     {
         Assert.True(ReglesTarif.Valider(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 45000m).EstValide);
     }
+
+    [Theory]
+    [InlineData("ANNUEL", "Annuel", true)]
+    [InlineData("ANNUEL_2", "Annuel bis", true)]
+    [InlineData("PERIODE", "Année scolaire", true)]
+    [InlineData("TRIMESTRE_1", "Trimestre 1", false)]
+    [InlineData("MENSUEL", "Mensuel", false)]
+    public void EstAnnuelle_reconnait_la_periode_annuelle(string code, string libelle, bool attendu) =>
+        Assert.Equal(attendu, ReglesPeriodeFrais.EstAnnuelle(code, libelle));
 }

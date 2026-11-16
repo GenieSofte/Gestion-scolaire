@@ -22,9 +22,9 @@ public class LocalEcheancierRepositoryTests
             var etablissementId = Guid.NewGuid();
             var eleveId = Guid.NewGuid();
             var repository = new LocalEcheancierRepository(contexte);
-            var echeancier = new Echeancier(etablissementId, eleveId, Guid.NewGuid(), Guid.NewGuid(), 50000m, new DateTime(2026, 10, 1));
+            var echeancier = new Echeancier(etablissementId, eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, new DateTime(2026, 10, 1));
             repository.Ajouter(echeancier);
-            repository.Ajouter(new Echeancier(Guid.NewGuid(), eleveId, Guid.NewGuid(), Guid.NewGuid(), 30000m, null));
+            repository.Ajouter(new Echeancier(Guid.NewGuid(), eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null));
             await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             var echeanciers = await repository.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
@@ -46,7 +46,7 @@ public class LocalEcheancierRepositoryTests
         try
         {
             var repository = new LocalEcheancierRepository(contexte);
-            var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+            var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
             repository.Ajouter(echeancier);
             await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
 

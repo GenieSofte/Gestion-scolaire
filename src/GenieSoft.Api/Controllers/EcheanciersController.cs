@@ -46,7 +46,7 @@ public sealed class EcheanciersController : ControllerBase
     {
         var commande = new CreerEcheancierCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, requete.MontantTotal, requete.Echeance,
-            requete.MontantReduction, requete.MotifReduction);
+            requete.MontantReduction, requete.MotifReduction, requete.AnneeScolaireId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -80,7 +80,7 @@ public sealed class EcheanciersController : ControllerBase
         var commande = new CreerEcheanciersCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.MontantTotal,
             requete.Periodes.Select(p => new EcheancePeriodeItem(p.PeriodeFraisId, p.Echeance)).ToList(),
-            requete.MontantReduction, requete.MotifReduction);
+            requete.MontantReduction, requete.MotifReduction, requete.AnneeScolaireId);
         var ids = await _mediateur.Send(commande, ct);
         return Ok(ids);
     }
@@ -106,9 +106,10 @@ public sealed class EcheanciersController : ControllerBase
 /// <param name="Echeance">Date d'échéance du paiement (optionnelle).</param>
 /// <param name="MontantReduction">Montant de la réduction accordée (bourse, remise familiale…), 0 par défaut.</param>
 /// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
+/// <param name="AnneeScolaireId">Année scolaire du frais (RAPPORT.md §153) ; absente (ancien client) : l'année active de l'école.</param>
 public sealed record CreerEcheancierRequeteApi(
     Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
-    decimal MontantReduction = 0m, string? MotifReduction = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);
 
 /// <summary>Corps de la requête pour modifier un échéancier.</summary>
 /// <param name="MontantTotal">Nouveau montant total de l'échéancier.</param>
@@ -130,6 +131,7 @@ public sealed record PeriodeEcheanceRequeteApi(Guid PeriodeFraisId, DateTime? Ec
 /// <param name="Periodes">Les périodes sélectionnées, chacune avec sa propre échéance.</param>
 /// <param name="MontantReduction">Montant de la réduction accordée, 0 par défaut.</param>
 /// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
+/// <param name="AnneeScolaireId">Année scolaire du frais (RAPPORT.md §153) ; absente (ancien client) : l'année active de l'école.</param>
 public sealed record CreerEcheanciersRequeteApi(
     Guid EleveId, Guid TypeFraisId, decimal MontantTotal, IReadOnlyList<PeriodeEcheanceRequeteApi> Periodes,
-    decimal MontantReduction = 0m, string? MotifReduction = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);

@@ -166,6 +166,16 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
         var modes = await contexte.ModesPaiement.AsNoTracking().Where(m => modeIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Libelle, ct);
         var recusAnnules = await contexte.Recus.AsNoTracking().Where(r => recuIds.Contains(r.Id) && r.Annule).Select(r => r.Id).ToListAsync(ct);
         var annules = recusAnnules.ToHashSet();
+        // RAPPORT.md §153 : un frais d'une autre année que l'année active porte le libellé de son année (« Trimestre 1 · 2025-2026 »).
+        var anneesEcole = await contexte.AnneesScolaires.AsNoTracking().Where(a => a.EtablissementId == etablissementId).ToListAsync(ct);
+        var anneeActiveId = AnneeScolaire.Active(anneesEcole, DateTime.UtcNow)?.Id;
+        string Periode(Echeancier e)
+        {
+            var libelle = periodes.GetValueOrDefault(e.PeriodeFraisId, "—");
+            return e.AnneeScolaireId is { } annee && annee != anneeActiveId && anneesEcole.FirstOrDefault(a => a.Id == annee) is { } autre
+                ? $"{libelle} · {autre.Libelle}"
+                : libelle;
+        }
 
         var lignes = echeanciers
             .OrderBy(e => e.Echeance.HasValue ? 0 : 1).ThenBy(e => e.Echeance)
@@ -175,7 +185,7 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
                     .Where(p => p.EcheancierId == e.Id && !(p.RecuId is { } r && annules.Contains(r)))
                     .OrderByDescending(p => p.DatePaiement).FirstOrDefault();
                 return new EcheancierFiche(
-                    e.Id, types.GetValueOrDefault(e.TypeFraisId, "Frais"), periodes.GetValueOrDefault(e.PeriodeFraisId, "—"),
+                    e.Id, types.GetValueOrDefault(e.TypeFraisId, "Frais"), Periode(e),
                     e.MontantTotal, e.MontantReduction, e.MontantPaye, e.Solde, e.Echeance, dernier?.DatePaiement, dernier?.RecuId);
             })
             .ToList();

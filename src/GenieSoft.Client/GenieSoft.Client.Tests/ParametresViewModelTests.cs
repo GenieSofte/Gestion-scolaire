@@ -309,6 +309,7 @@ public class ParametresViewModelTests
         public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) => throw new NotSupportedException();
         public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository

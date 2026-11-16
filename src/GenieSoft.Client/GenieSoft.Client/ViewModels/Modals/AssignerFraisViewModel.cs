@@ -136,6 +136,15 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string NouveauTypeNom { get; set; } = string.Empty;
 
+    /// <summary>Le type créé ici se paie une seule fois par an (inscription, tenue) plutôt qu'à chaque période.</summary>
+    [ObservableProperty]
+    public partial bool NouveauTypeAnnuel { get; set; }
+
+    /// <summary>Un type payé une seule fois par an ne se propose que sur la période annuelle (déjà cochée).</summary>
+    public string? AidePeriodes => TypeSelectionne is { Recurrent: false }
+        ? "Ce type se paie une seule fois par an : seule la période annuelle est proposée."
+        : null;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
     public partial bool EstEnCoursAjoutType { get; set; }
@@ -194,7 +203,8 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     {
         var dejaCochees = PeriodesChoix.Where(p => p.EstCochee).Select(p => p.Periode.Id).ToHashSet();
         PeriodesChoix.Clear();
-        foreach (var periode in PeriodesDisponibles)
+        var proposees = TypeSelectionne is null ? PeriodesDisponibles.ToList() : PeriodesDuType.Pour(TypeSelectionne, PeriodesDisponibles);
+        foreach (var periode in proposees)
         {
             var ligne = new PeriodeChoixLigne(periode) { EstCochee = dejaCochees.Contains(periode.Id) };
             ligne.PropertyChanged += (_, e) =>
@@ -210,6 +220,11 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
                 _ = SuggererMontantAsync();
             };
             PeriodesChoix.Add(ligne);
+        }
+
+        if (TypeSelectionne is { Recurrent: false } && PeriodesChoix.Count == 1)
+        {
+            PeriodesChoix[0].EstCochee = true;
         }
     }
 
@@ -267,7 +282,12 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         MettreAJourAvertissementDepassementGrille();
     }
 
-    partial void OnTypeSelectionneChanged(TypeFraisApiDto? value) => _ = SuggererMontantAsync();
+    partial void OnTypeSelectionneChanged(TypeFraisApiDto? value)
+    {
+        OnPropertyChanged(nameof(AidePeriodes));
+        RegenererPeriodesChoix();
+        _ = SuggererMontantAsync();
+    }
 
     /// <summary>Résout le tarif du type sélectionné pour CHAQUE période cochée et la classe actuelle de l'élève (RAPPORT.md §74) — priorité
     /// à la grille du niveau de cette classe, repli sur la grille générique du secteur × type d'enseignement. Un seul montant étant partagé
@@ -420,12 +440,13 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         try
         {
             var id = await _serviceTypesFrais.CreerTypeFraisAsync(
-                new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), CancellationToken.None);
+                new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: !NouveauTypeAnnuel, MontantDefaut: null), CancellationToken.None);
 
-            var nouveau = new TypeFraisApiDto(id, nom, null, true, true, null, Systeme: false, EtablissementId: null);
+            var nouveau = new TypeFraisApiDto(id, nom, null, true, !NouveauTypeAnnuel, null, Systeme: false, EtablissementId: null);
             TypesDisponibles.Add(nouveau);
             TypeSelectionne = nouveau;
             NouveauTypeNom = string.Empty;
+            NouveauTypeAnnuel = false;
             MessageConfirmationType = $"Type de frais « {nom} » ajouté.";
         }
         catch (AppelApiEchoueException ex)

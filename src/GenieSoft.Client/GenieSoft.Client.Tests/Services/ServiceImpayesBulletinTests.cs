@@ -37,13 +37,29 @@ public class ServiceImpayesBulletinTests
     }
 
     [Fact]
+    public void Seuls_les_impayes_de_l_annee_du_bulletin_bloquent()
+    {
+        var annee = Guid.NewGuid();
+        var anneePrecedente = Guid.NewGuid();
+        var passee = new DateTime(2026, 9, 1);
+        var bloques = ServiceImpayesBulletin.Calculer(
+        [
+            Echeance(Awa, passee, 1_000m) with { AnneeScolaireId = anneePrecedente },
+            Echeance(Moussa, passee, 2_000m) with { AnneeScolaireId = annee },
+        ], Aujourdhui, annee);
+
+        Assert.False(bloques.ContainsKey(Awa));
+        Assert.Equal(2_000m, bloques[Moussa]);
+    }
+
+    [Fact]
     public async Task Rien_n_est_bloque_quand_le_reglage_est_desactive()
     {
         var etablissement = new FauxEtablissement();
         etablissement.Etablissement = etablissement.Etablissement with { BlocageBulletinSiImpaye = false };
         var service = new ServiceImpayesBulletin(etablissement, new FauxEcheanciers([Echeance(Awa, new DateTime(2020, 1, 1), 1_000m)]));
 
-        Assert.Empty(await service.ElevesBloquesAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await service.ElevesBloquesAsync(null, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -53,7 +69,7 @@ public class ServiceImpayesBulletinTests
         etablissement.Etablissement = etablissement.Etablissement with { BlocageBulletinSiImpaye = true };
         var service = new ServiceImpayesBulletin(etablissement, new FauxEcheanciers([Echeance(Awa, new DateTime(2020, 1, 1), 1_000m)]));
 
-        Assert.Equal(1_000m, (await service.ElevesBloquesAsync(TestContext.Current.CancellationToken))[Awa]);
+        Assert.Equal(1_000m, (await service.ElevesBloquesAsync(null, TestContext.Current.CancellationToken))[Awa]);
     }
 
     [Fact]

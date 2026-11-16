@@ -12,11 +12,15 @@ public sealed class CreerEcheancierHandler : IRequestHandler<CreerEcheancierComm
     private readonly ITypeFraisRepository _typesFrais;
     private readonly IPeriodeFraisRepository _periodesFrais;
     private readonly IUnitOfWork _uow;
+    private readonly IAnneeScolaireRepository _annees;
+    private readonly IDateTimeProvider _horloge;
 
     public CreerEcheancierHandler(
         IEcheancierRepository echeanciers, IEleveRepository eleves, ITypeFraisRepository typesFrais,
-        IPeriodeFraisRepository periodesFrais, IUnitOfWork uow)
+        IPeriodeFraisRepository periodesFrais, IUnitOfWork uow, IAnneeScolaireRepository annees, IDateTimeProvider horloge)
     {
+        _annees = annees;
+        _horloge = horloge;
         _echeanciers = echeanciers;
         _eleves = eleves;
         _typesFrais = typesFrais;
@@ -42,17 +46,19 @@ public sealed class CreerEcheancierHandler : IRequestHandler<CreerEcheancierComm
         if (periodeFrais.EstSupprime)
             throw new ErreurValidationException([$"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée."]);
 
-        // Un élève ne peut avoir qu'un seul échéancier actif pour un même type de frais × période —
+        var anneeId = await AnneeEcheancier.ResoudreAsync(_annees, request.EtablissementId, request.AnneeScolaireId, _horloge.Maintenant, ct);
+
+        // Un élève ne peut avoir qu'un seul échéancier actif pour un même type de frais × période × année (§153) —
         // sinon chaque nouvelle assignation s'ajoute aux précédentes et dépasse silencieusement le
         // tarif défini par la grille pour cette période (bug réel signalé le 2026-10-12). Pour
         // corriger un échéancier existant, passer par ModifierEcheancierCommand (refusé lui aussi
         // dès qu'un paiement a été enregistré).
         var echeanciersExistants = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
-        if (echeanciersExistants.Any(e => e.EleveId == request.EleveId && e.TypeFraisId == request.TypeFraisId && e.PeriodeFraisId == request.PeriodeFraisId))
-            throw new ErreurValidationException(["Un échéancier existe déjà pour cet élève, ce type de frais et cette période. Modifiez-le plutôt que d'en créer un second."]);
+        if (Echeancier.MotifDoublon(echeanciersExistants, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, anneeId, !typeFrais.Recurrent) is { } doublon)
+            throw new ErreurValidationException([doublon]);
 
         var echeancier = new Echeancier(
-            request.EtablissementId, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, request.MontantTotal, request.Echeance,
+            request.EtablissementId, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, anneeId, request.MontantTotal, request.Echeance,
             request.MontantReduction, request.MotifReduction);
 
         _echeanciers.Ajouter(echeancier);

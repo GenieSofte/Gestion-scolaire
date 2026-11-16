@@ -848,4 +848,58 @@ public class TarifsViewModelTests : IDisposable
         Assert.True(vm.Colonnes[0].AppliquerATousCommand.CanExecute(null));
         Assert.True(vm.Lignes[0].CopierCommand.CanExecute(null));
     }
+
+    // ---------- Type payé une seule fois par an ----------
+
+    private static void RendreAnnuel(CadreFrais c) =>
+        c.Types.Types[c.Types.Types.FindIndex(t => t.Id == c.Inscription.Id)] = c.Inscription with { Recurrent = false };
+
+    [Fact]
+    public async Task Un_type_annuel_n_a_de_colonne_que_dans_la_periode_annuelle()
+    {
+        var (_, vm) = await CreerAsync(RendreAnnuel);
+
+        Assert.Equal(["Inscription", "Scolarité"], vm.Colonnes.Select(c => c.Nom));
+
+        vm.Periodes[1].SelectionnerCommand.Execute(null);
+
+        Assert.Equal("Trimestre 1", vm.PeriodeNom);
+        Assert.Equal(["Scolarité"], vm.Colonnes.Select(c => c.Nom));
+        Assert.All(vm.Lignes, l => Assert.Equal(["Scolarité"], l.Cellules.Select(c => c.TypeNom)));
+        Assert.Contains("4 cases sans tarif sur 4", vm.CouvertureTexte);
+    }
+
+    [Fact]
+    public async Task Le_tarif_d_un_type_annuel_saisi_sur_un_trimestre_reste_dans_les_anciens_tarifs()
+    {
+        var (cadre, vm) = await CreerAsync(c =>
+        {
+            RendreAnnuel(c);
+            c.Grilles.Ajouter(c.Inscription, c.Trimestre1, c.Cp, 10000m);
+        });
+
+        var ancien = Assert.Single(vm.AnciensTarifs);
+        Assert.Equal("Inscription — Trimestre 1", ancien.Titre);
+        Assert.Contains("Annuel", ancien.MotifConversionImpossible);
+        Assert.Single(cadre.Grilles.Grilles);
+        Assert.Empty(cadre.Grilles.Archivees);
+    }
+
+    [Fact]
+    public async Task Sans_periode_annuelle_un_type_annuel_va_dans_la_premiere_periode()
+    {
+        var (cadre, vm) = await CreerAsync(c =>
+        {
+            RendreAnnuel(c);
+            c.Periodes.Periodes.RemoveAll(p => p.Id == c.Annuel.Id);
+            c.Periodes.Ajouter("Trimestre 2");
+        });
+
+        Assert.Equal("Trimestre 1", vm.PeriodeNom);
+        Assert.Equal(["Inscription", "Scolarité"], vm.Colonnes.Select(c => c.Nom));
+
+        vm.Periodes[1].SelectionnerCommand.Execute(null);
+
+        Assert.Equal(["Scolarité"], vm.Colonnes.Select(c => c.Nom));
+    }
 }

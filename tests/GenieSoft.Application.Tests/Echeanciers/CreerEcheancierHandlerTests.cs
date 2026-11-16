@@ -20,7 +20,14 @@ public class CreerEcheancierHandlerTests
         // Par défaut, aucun échéancier existant — chaque test du doublon (ci-dessous) surcharge
         // explicitement ce setup pour simuler une combinaison élève × type × période déjà prise.
         echeanciers.Setup(r => r.ObtenirTousAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        var handler = new CreerEcheancierHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object);
+        // Année active (§153) : même Id que celle des échéanciers existants des tests de doublon.
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027", DateTime.UtcNow.AddMonths(-2), DateTime.UtcNow.AddMonths(8));
+        typeof(GenieSoft.Domain.Common.EntiteBase).GetProperty("Id")!.SetValue(annee, Guid.Parse("20262027-0000-0000-0000-000000000001"));
+        var annees = new Mock<IAnneeScolaireRepository>();
+        annees.Setup(r => r.ObtenirToutesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([annee]);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new CreerEcheancierHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object, annees.Object, horloge.Object);
         return (echeanciers, eleves, typesFrais, periodesFrais, uow, handler);
     }
 
@@ -138,7 +145,7 @@ public class CreerEcheancierHandlerTests
         periodesFrais.Setup(p => p.ObtenirParIdAsync(periodeFraisId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PeriodeFrais("TRIMESTRE_1", "Trimestre 1", true, null));
 
-        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 30000m, null);
+        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
         echeanciers.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([existant]);
 
         var commande = new CreerEcheancierCommand(etablissementId, eleveId, typeFraisId, periodeFraisId, 20000m, null);
@@ -167,7 +174,7 @@ public class CreerEcheancierHandlerTests
         periodesFrais.Setup(p => p.ObtenirParIdAsync(periodeFraisNouvelle, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PeriodeFrais("TRIMESTRE_2", "Trimestre 2", true, null));
 
-        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisExistante, 30000m, null);
+        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisExistante, Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
         echeanciers.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([existant]);
 
         var commande = new CreerEcheancierCommand(etablissementId, eleveId, typeFraisId, periodeFraisNouvelle, 20000m, null);

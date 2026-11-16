@@ -104,7 +104,7 @@ public class ServicesFraisTests : IDisposable
     private static async Task InsererEcheancierAsync(Guid etablissementId, Guid typeId, Guid periodeId)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
-        contexte.Echeanciers.Add(new Echeancier(etablissementId, Guid.NewGuid(), typeId, periodeId, 150000m, null));
+        contexte.Echeanciers.Add(new Echeancier(etablissementId, Guid.NewGuid(), typeId, periodeId, Guid.Parse("20262027-0000-0000-0000-000000000001"), 150000m, null));
         await contexte.SaveChangesAsync(Ct);
     }
 
@@ -579,5 +579,80 @@ public class ServicesFraisTests : IDisposable
 
         await PreparerAsync();
         Assert.Empty(await new ServiceDependantsLocal().UsagesTypesFraisAsync(Ct));
+    }
+
+    // ---------- Payé à chaque période / une seule fois par an ----------
+
+    [Fact]
+    public async Task Changer_la_recurrence_d_un_type_l_enregistre_avec_une_trace_d_audit()
+    {
+        var etablissementId = await PreparerAsync();
+        var id = await CreerTypeAsync("Inscription");
+
+        OuvrirSession(CodesPermission.TypeFraisCreer);
+        await Types.DefinirRecurrenceTypeFraisAsync(id, false, Ct);
+
+        Assert.False(Assert.Single(await TypesAsync()).Recurrent);
+        var audit = Assert.Single(await LireAuditAsync(etablissementId), a => a.Action == ActionsAudit.Modification);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Recurrent"] = true }), audit.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Recurrent"] = false }), audit.NouvellesValeurs);
+    }
+
+    [Fact]
+    public async Task Un_type_annuel_ne_s_assigne_qu_une_fois_par_eleve()
+    {
+        await PreparerAsync();
+        var (active, _) = await CreerAnneesActiveEtSuivanteAsync();
+        var typeId = await Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest("Inscription", null, true, Recurrent: false, null), Ct);
+        var annuel = await CreerPeriodeAsync("Annuel");
+        var trimestre = await CreerPeriodeAsync("Trimestre 1");
+        var echeanciers = new ServiceEcheanciersLocal();
+        var eleveId = Guid.NewGuid();
+
+        var deux = await Assert.ThrowsAsync<DomainException>(() => echeanciers.CreerEcheanciersAsync(new CreerEcheanciersApiRequest(
+            eleveId, typeId, 25000m, [new PeriodeEcheanceApiRequest(annuel, null), new PeriodeEcheanceApiRequest(trimestre, null)]), Ct));
+        Assert.Contains("une seule fois par an", deux.Message);
+
+        await echeanciers.CreerEcheanciersAsync(new CreerEcheanciersApiRequest(eleveId, typeId, 25000m, [new PeriodeEcheanceApiRequest(annuel, null)]), Ct);
+
+        var doublon = await Assert.ThrowsAsync<DomainException>(() => echeanciers.CreerEcheanciersAsync(new CreerEcheanciersApiRequest(
+            eleveId, typeId, 25000m, [new PeriodeEcheanceApiRequest(trimestre, null)]), Ct));
+        Assert.Contains("déjà un échéancier « Inscription »", doublon.Message);
+        var cree = Assert.Single((await echeanciers.ObtenirEcheanciersAsync(Ct)).Where(e => e.EleveId == eleveId));
+        Assert.Equal(active, cree.AnneeScolaireId); // l'assignation renseigne l'année active
+    }
+
+    /// <summary>Deux années sans chevauchement : l'active (elle couvre aujourd'hui) et la suivante.</summary>
+    private static async Task<(Guid Active, Guid Suivante)> CreerAnneesActiveEtSuivanteAsync()
+    {
+        var annees = new ServiceAnneesScolairesLocal();
+        var aujourdHui = DateTime.UtcNow.Date;
+        var active = await annees.CreerAnneeScolaireAsync(new CreerAnneeScolaireApiRequest("Active", aujourdHui.AddDays(-60), aujourdHui.AddDays(200)), Ct);
+        var suivante = await annees.CreerAnneeScolaireAsync(new CreerAnneeScolaireApiRequest("Suivante", aujourdHui.AddDays(215), aujourdHui.AddDays(480)), Ct);
+        return (active, suivante);
+    }
+
+    /// <summary>RAPPORT.md §153 : à la rentrée suivante, le même frais annuel et la même période se réassignent (doublons comptés par année).</summary>
+    [Fact]
+    public async Task L_annee_suivante_accepte_le_meme_frais_annuel_et_la_meme_periode()
+    {
+        await PreparerAsync();
+        var (_, suivante) = await CreerAnneesActiveEtSuivanteAsync();
+        var inscription = await Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest("Inscription", null, true, Recurrent: false, null), Ct);
+        var scolarite = await CreerTypeAsync();
+        var annuel = await CreerPeriodeAsync("Annuel");
+        var t1 = await CreerPeriodeAsync("Trimestre 1");
+        var echeanciers = new ServiceEcheanciersLocal();
+        var eleveId = Guid.NewGuid();
+
+        await echeanciers.CreerEcheanciersAsync(new CreerEcheanciersApiRequest(eleveId, inscription, 25000m, [new PeriodeEcheanceApiRequest(annuel, null)]), Ct);
+        await echeanciers.CreerEcheancierAsync(new CreerEcheancierApiRequest(eleveId, scolarite, t1, 50000m, null), Ct);
+        await Assert.ThrowsAsync<DomainException>(() => echeanciers.CreerEcheancierAsync(new CreerEcheancierApiRequest(eleveId, scolarite, t1, 50000m, null), Ct));
+
+        await echeanciers.CreerEcheanciersAsync(new CreerEcheanciersApiRequest(
+            eleveId, inscription, 25000m, [new PeriodeEcheanceApiRequest(annuel, null)], AnneeScolaireId: suivante), Ct);
+        await echeanciers.CreerEcheancierAsync(new CreerEcheancierApiRequest(eleveId, scolarite, t1, 50000m, null, AnneeScolaireId: suivante), Ct);
+
+        Assert.Equal(4, (await echeanciers.ObtenirEcheanciersAsync(Ct)).Count(e => e.EleveId == eleveId));
     }
 }

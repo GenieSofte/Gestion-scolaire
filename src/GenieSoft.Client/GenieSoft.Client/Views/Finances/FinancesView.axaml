@@ -239,6 +239,9 @@
             <!-- Filtre de classe dédié (2026-10-07, audit dédié). -->
             <ComboBox Grid.Column="2" ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseFiltre}" />
 
+            <!-- RAPPORT.md §153 : l'année active par défaut, les années précédentes sur demande. -->
+            <CheckBox Grid.Column="3" Content="{Binding TexteAnneesPrecedentes}" IsChecked="{Binding AfficherAnneesPrecedentes}" />
+
             <TextBlock Grid.Column="4" Classes="small" Text="{Binding NombreLignes}" VerticalAlignment="Center" />
           </Grid>
 

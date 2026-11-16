@@ -75,6 +75,7 @@ public class FinancesViewModelTests
         public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) => throw new NotSupportedException();
         public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
@@ -182,13 +183,14 @@ public class FinancesViewModelTests
         }
     }
 
-    private static async Task<FinancesViewModel> CreerViewModelPretAsync(FakeEcheancierRepository echeanciers, FakeRecuRepository? recus = null)
+    private static async Task<FinancesViewModel> CreerViewModelPretAsync(FakeEcheancierRepository echeanciers, FakeRecuRepository? recus = null,
+        IAnneeScolaireRepository? annees = null)
     {
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
         var vm = new FinancesViewModel(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
             new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository(),
-            new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+            new FakeCategorieDepenseRepository(), new FakeDepenseRepository(), serviceAnnees: annees);
 
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
         return vm;
@@ -228,6 +230,45 @@ public class FinancesViewModelTests
 
             var ligneImpaye = vm.Lignes.Single(l => l.EleveId == IdEleveImpaye);
             Assert.Equal(StatutPaiementCalcule.Impaye, ligneImpaye.Statut);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    private sealed class AnneesFixes(params AnneeScolaireApiDto[] annees) : IAnneeScolaireRepository
+    {
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(annees);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>RAPPORT.md §153 : la liste montre l'année active ; « Inclure les années précédentes » ajoute la dette de l'an dernier.</summary>
+    [Fact]
+    public async Task La_liste_montre_l_annee_active_et_les_annees_precedentes_sur_demande()
+    {
+        try
+        {
+            var aujourdHui = DateTime.UtcNow.Date;
+            var active = new AnneeScolaireApiDto(Guid.NewGuid(), "2026-2027", aujourdHui.AddDays(-60), aujourdHui.AddDays(200));
+            var precedente = new AnneeScolaireApiDto(Guid.NewGuid(), "2025-2026", aujourdHui.AddDays(-420), aujourdHui.AddDays(-120));
+            var echeanciers = new FakeEcheancierRepository
+            {
+                Echeanciers =
+                [
+                    Echeancier(IdEleveAJour, 60000, 0, null) with { AnneeScolaireId = active.Id },
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-200)) with { AnneeScolaireId = precedente.Id },
+                ],
+            };
+            var vm = await CreerViewModelPretAsync(echeanciers, annees: new AnneesFixes(precedente, active));
+
+            Assert.Equal(IdEleveAJour, Assert.Single(vm.Lignes).EleveId);
+            Assert.Equal("Inclure les années avant 2026-2027", vm.TexteAnneesPrecedentes);
+
+            vm.AfficherAnneesPrecedentes = true;
+            Assert.Equal(2, vm.Lignes.Count);
         }
         finally
         {

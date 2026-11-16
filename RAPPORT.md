@@ -12064,3 +12064,49 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
 ### 151.4 Limites
 - Créneau créé en mode enseignant dans une classe à périodes : pas de période choisie (valable toute l'année).
 - Une période ne peut pas en chevaucher une autre : passer une classe de l'année à la semaine demande de raccourcir d'abord la période « Année entière ».
+
+## 152. Types de frais : payé à chaque période ou une seule fois par an (2026-11-16, non commité)
+
+### 152.1 Constat
+- `TypeFrais.Recurrent` existait (colonne `recurrent`) mais ne servait nulle part, et le poste créait toujours `Recurrent = true`.
+- Paramètres › Tarifs affichait donc les frais annuels (Inscription, Tenue…) dans chaque trimestre et comptait de fausses « cases sans tarif ».
+
+### 152.2 Fait
+- **Domaine** : `TypeFrais.DefinirRecurrence(recurrent, maintenant)` (date de modification, refusé pour un type fourni par GénieSchool, partagé par toutes les écoles). `ReglesPeriodeFrais.EstAnnuelle(code, libellé)` : code ou libellé commençant par ANNUEL ou ANNEE (« Annuel », « Année scolaire »).
+- **Poste** : `ServiceTypesFraisLocal.DefinirRecurrenceTypeFraisAsync` (droit `type_frais.creer` comme le renommage, audit ancienne/nouvelle valeur, Outbox habituelle : le champ part par la sync comme `Nom`). Pas de point d'accès REST, comme le renommage (§100) ; le serveur reçoit déjà `Recurrent` à la création.
+- **Paramètres › Types de frais** : choix « Payé à chaque période » / « Payé une seule fois par an » (boutons radio) à la création ; chaque ligne affiche son mode, le menu « … » propose de le changer.
+- **Création rapide dans « Assigner des frais »** : case « Payé une seule fois par an ».
+- **Périodes d'un type** (`PeriodesDuType`) : toutes pour un type payé à chaque période ; les périodes annuelles pour un type annuel, à défaut la première période par ordre alphabétique (le type a toujours une place, sans message à gérer).
+- **Tarifs** : un type annuel n'a de colonne que dans sa période ; ailleurs, ni case ni « sans tarif ». Un tarif déjà saisi pour lui sur un trimestre n'est jamais supprimé : il passe dans « anciens tarifs » (« Type payé une seule fois par an… »), retirable à la main.
+- **Assignation** : un type annuel ne propose que sa période, déjà cochée. `ServiceEcheanciersLocal.CreerEcheanciersAsync` refuse pour un type annuel plusieurs périodes, ou un 2e échéancier du même type pour l'élève (complète la règle frais × période de §89).
+- **Données existantes** : aucune migration, aucune valeur changée. Aucun type système n'est créé par le code (pas de seed) : rien à corriger d'office. L'école passe elle-même Inscription, Tenue… en « Payé une seule fois par an » (menu « … »).
+
+### 152.3 Tests
+- Domaine : `TypeFraisTests` (DefinirRecurrence), `ReglesFraisTests` (EstAnnuelle).
+- Poste : `TypesFraisViewModelTests` (choix à la création, changement, type GénieSchool), `TarifsViewModelTests` (type annuel absent du trimestre, couverture, ancien tarif conservé, sans période annuelle), `AssignerFraisViewModelTests` (période annuelle seule et cochée, création rapide), `ServicesFraisTests` (audit, doublon refusé), `ParametresFraisVuesTests`.
+
+### 152.4 Limites
+- Les échéanciers n'ont pas d'année : « un seul par élève » vaut tant que l'ancien échéancier existe (même limite que §89).
+- Un type GénieSchool reste payé à chaque période (non modifiable).
+
+## 153. Échéanciers : année scolaire (2026-11-16, non commité)
+
+### 153.1 Constat
+- `Echeancier` n'avait pas d'année. À la rentrée suivante, un frais annuel (Inscription) était refusé (« déjà un échéancier », §152) et la Scolarité T1 aussi (règle élève × type × période, §89).
+
+### 153.2 Fait
+- **Domaine** : `Echeancier.AnneeScolaireId` (`Guid?` : null seulement pour une ligne ancienne non rattachable ou poussée par un ancien poste ; le constructeur l'exige). `Echeancier.MotifDoublon` : élève × type × période × année ; type annuel : élève × type × année ; archivés ignorés. `AnneeScolaire.Active` : l'année qui couvre aujourd'hui, à défaut la plus récente (même choix que le tableau de bord).
+- **Persistance** : colonne `annee_scolaire_id` (nullable, sans clé étrangère, comme un champ synchronisé reçu avant son année), index (établissement, année). Migrations `EcheancierAnneeScolaire` serveur (`20261116005406`) et poste (`20261116005715`).
+- **Données existantes (même règle des deux côtés, rejouable, rien supprimé)** : année d'une inscription (non archivée) de l'élève qui couvre l'échéance, puis la date de création ; à défaut l'année active de l'école ; à défaut la plus récente. Serveur : champ horodaté et ligne `changement_serveur` (Modification) pour que les postes reçoivent la valeur. Poste : `EnfilerAnneesEcheanciersMigrees` met en file l'année des échéanciers pas encore envoyés (une fois).
+- **Synchronisation** : champ transporté par la fusion générique. Push d'une création : un ancien poste sans année est accepté, le serveur pose l'année active (horodatée) ; le doublon même année est rejeté (`VerifierDoublonEcheancierAsync`, nouvelle vérification au push, avec `IEcheancierRepository.ObtenirParEleveAsync`).
+- **Serveur** : `CreerEcheancier(s)Command`/requêtes API : `AnneeScolaireId` optionnel (absent : année active, `AnneeEcheancier.ResoudreAsync`), doublons par année, règle annuelle (§152) appliquée aussi au serveur. `EcheancierDto.AnneeScolaireId`.
+- **Poste** : `ServiceEcheanciersLocal` pose l'année active (ou celle demandée) : AssignerFrais, fiche élève, Finances, assignation par périodes passent tous par lui. Finances : année active par défaut, case « Inclure les années avant 2026-2027 » (pas de sélecteur d'année existant dans cet écran). Fiche élève : toutes les années, le libellé de période porte l'année quand ce n'est pas l'année active (« Trimestre 1 · 2025-2026 »). Paiement : tous les échéanciers restent payables.
+- **Bulletin bloqué si impayé** : seuls les impayés de l'année du bulletin (année de sa période) comptent ; une ligne sans année compte.
+
+### 153.3 Tests
+- Domaine `EcheancierTests` (année obligatoire, doublons par période et annuel : même année refusé, année suivante accepté). Application `CreerEcheancier(s)HandlerTests`, `EcheanciersSynchronisationTests` (ancien poste complété, doublon rejeté, année suivante acceptée). Poste `GenieSoftLocalDbContextMigrationTests` (remplissage, rejouable, mise en file), `ServicesFraisTests` (année active posée, année suivante acceptée), `FinancesViewModelTests` (filtre), `ServiceImpayesBulletinTests` (année du bulletin).
+
+### 153.4 Limites
+- Paiements : pas de colonne année (déduite de l'échéancier).
+- Aucun écran ne choisit l'année d'une assignation : toujours l'année active (préparer la rentrée avant son début demande d'attendre que la nouvelle année couvre la date, ou l'API avec `AnneeScolaireId`).
+- Push en protocole v1 (lot atomique) : deux doublons dans le même lot ne se voient pas.

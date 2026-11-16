@@ -15,7 +15,7 @@ namespace GenieSoft.Client.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("GenieSoft.Client.Data.ChangementSortant", b =>
                 {
@@ -1713,6 +1713,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("echeancier_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
@@ -1796,6 +1800,8 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasIndex("PeriodeFraisId");
 
                     b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.HasIndex("EtablissementId", "EleveId");
 

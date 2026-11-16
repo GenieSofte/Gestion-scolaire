@@ -248,16 +248,19 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
         MatriceDisponible = !AucunNiveau && !AucunType && !AucunePeriode;
         AfficherChoixTypeEnseignement = _typesEnseignementActifs.Count > 1;
 
+        // Un type payé une seule fois par an n'a de colonne que dans la période annuelle (PeriodesDuType) : ni case, ni « sans tarif » ailleurs.
+        List<TypeFraisApiDto> typesPeriode = periode is null ? [] : _typesActifs.Where(t => PeriodesDuType.Contient(t, _periodesActives, periode.Id)).ToList();
+
         if (MatriceDisponible && periode is not null)
         {
-            foreach (var type in _typesActifs)
+            foreach (var type in typesPeriode)
             {
                 Colonnes.Add(new ColonneTarif(type, PeutCreer, AppliquerATousAsync));
             }
 
             foreach (var niveau in _niveauxTries)
             {
-                var cellules = _typesActifs.Select(type =>
+                var cellules = typesPeriode.Select(type =>
                 {
                     var grille = _toutes.FirstOrDefault(g =>
                         g.NiveauClasseId == niveau.Id && g.TypeFraisId == type.Id && g.PeriodeFraisId == periode.Id
@@ -341,6 +344,12 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
         {
             raisons.Add("Période archivée");
             impossible ??= "Sa période est archivée : restaurez-la d'abord, ou retirez ce tarif.";
+        }
+        else if (_typesActifs.FirstOrDefault(t => t.Id == grille.TypeFraisId) is { } type && !PeriodesDuType.Contient(type, _periodesActives, grille.PeriodeFraisId))
+        {
+            var annuelle = PeriodesDuType.Pour(type, _periodesActives).FirstOrDefault()?.Libelle;
+            raisons.Add("Type payé une seule fois par an : ce tarif n'est pas sur la période annuelle");
+            impossible ??= $"Ce type se paie une seule fois par an : fixez son tarif dans « {annuelle} », puis retirez celui-ci.";
         }
 
         return raisons.Count == 0

@@ -13,5 +13,6 @@ public sealed record EcheancePeriodeItem(Guid PeriodeFraisId, DateTime? Echeance
 /// une fois par période.</summary>
 public sealed record CreerEcheanciersCommand(
     Guid EtablissementId, Guid EleveId, Guid TypeFraisId, decimal MontantTotal,
-    IReadOnlyList<EcheancePeriodeItem> Periodes, decimal MontantReduction = 0m, string? MotifReduction = null)
+    IReadOnlyList<EcheancePeriodeItem> Periodes, decimal MontantReduction = 0m, string? MotifReduction = null,
+    Guid? AnneeScolaireId = null)
     : IRequest<IReadOnlyList<Guid>>;

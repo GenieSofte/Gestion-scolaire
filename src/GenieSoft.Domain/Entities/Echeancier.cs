@@ -9,6 +9,11 @@ public sealed class Echeancier : EntiteEtablissement
     public Guid EleveId { get; private set; }
     public Guid TypeFraisId { get; private set; }
     public Guid PeriodeFraisId { get; private set; }
+
+    /// <summary>Année scolaire du frais (RAPPORT.md §153) : les doublons se contrôlent par année, pour que la rentrée suivante reparte de zéro.
+    /// Obligatoire à la création ; null seulement pour une ligne ancienne que la migration n'a pas pu rattacher (école sans aucune année)
+    /// ou poussée par un ancien poste avant que le serveur ne la complète.</summary>
+    public Guid? AnneeScolaireId { get; private set; }
     public decimal MontantTotal { get; private set; }
     public DateTime? Echeance { get; private set; }
     public decimal MontantPaye { get; private set; }
@@ -33,9 +38,11 @@ public sealed class Echeancier : EntiteEtablissement
     }
 
     public Echeancier(
-        Guid etablissementId, Guid eleveId, Guid typeFraisId, Guid periodeFraisId, decimal montantTotal, DateTime? echeance,
+        Guid etablissementId, Guid eleveId, Guid typeFraisId, Guid periodeFraisId, Guid anneeScolaireId, decimal montantTotal, DateTime? echeance,
         decimal montantReduction = 0m, string? motifReduction = null)
     {
+        if (anneeScolaireId == Guid.Empty)
+            throw new DomainException("L'année scolaire est obligatoire.");
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
         if (typeFraisId == Guid.Empty)
@@ -59,6 +66,7 @@ public sealed class Echeancier : EntiteEtablissement
         EleveId = eleveId;
         TypeFraisId = typeFraisId;
         PeriodeFraisId = periodeFraisId;
+        AnneeScolaireId = anneeScolaireId;
         MontantTotal = montantTotal;
         Echeance = echeance.HasValue ? DateTime.SpecifyKind(echeance.Value, DateTimeKind.Utc) : null;
         MontantPaye = 0m;
@@ -96,6 +104,22 @@ public sealed class Echeancier : EntiteEtablissement
         Solde = montantTotal - montantReduction;
         Statut = Solde == 0m ? StatutEcheancier.Solde : StatutEcheancier.Actif;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Anti-doublon par année (RAPPORT.md §89 et §152, rendues annuelles au §153) : un seul échéancier par élève × type × période ×
+    /// année ; pour un type payé une seule fois par an (<paramref name="typeAnnuel"/>), un seul par élève × type × année, quelle que soit la
+    /// période. Les échéanciers archivés et <paramref name="ignorerId"/> ne comptent pas. Renvoie le motif du refus, ou null.</summary>
+    public static string? MotifDoublon(
+        IEnumerable<Echeancier> existants, Guid eleveId, Guid typeFraisId, Guid periodeFraisId, Guid? anneeScolaireId, bool typeAnnuel,
+        Guid? ignorerId = null)
+    {
+        var memeAnnee = existants.Where(e => e.Id != ignorerId && !e.EstSupprime && e.EleveId == eleveId && e.TypeFraisId == typeFraisId
+                                             && e.AnneeScolaireId == anneeScolaireId).ToList();
+        if (typeAnnuel && memeAnnee.Count > 0)
+            return "Cet élève a déjà cet échéancier pour cette année scolaire, et ce frais se paie une seule fois par an. Modifiez-le plutôt que d'en créer un second.";
+        if (memeAnnee.Any(e => e.PeriodeFraisId == periodeFraisId))
+            return "Un échéancier existe déjà pour cet élève, ce type de frais et cette période sur cette année scolaire. Modifiez-le plutôt que d'en créer un second.";
+        return null;
     }
 
     public void AppliquerPaiement(decimal montant, DateTime maintenant)

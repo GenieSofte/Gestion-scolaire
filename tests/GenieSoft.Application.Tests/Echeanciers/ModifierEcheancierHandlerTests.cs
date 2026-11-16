@@ -17,7 +17,7 @@ public class ModifierEcheancierHandlerTests
     public async Task Handle_modifie_le_montant_et_recalcule_le_solde_dun_echeancier_jamais_paye()
     {
         var etablissementId = Guid.NewGuid();
-        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         var repo = new Mock<IEcheancierRepository>();
         repo.Setup(r => r.ObtenirParIdAsync(echeancier.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancier);
         var horloge = new Mock<IDateTimeProvider>();
@@ -53,7 +53,7 @@ public class ModifierEcheancierHandlerTests
     public async Task Handle_refuse_si_lecheancier_a_deja_recu_un_paiement_meme_partiel()
     {
         var etablissementId = Guid.NewGuid();
-        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(1000m, DateTime.UtcNow);
         var repo = new Mock<IEcheancierRepository>();
         repo.Setup(r => r.ObtenirParIdAsync(echeancier.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancier);

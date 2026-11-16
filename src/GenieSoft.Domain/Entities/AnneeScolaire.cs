@@ -13,6 +13,16 @@ public sealed class AnneeScolaire : EntiteEtablissement
     {
     }
 
+    /// <summary>Année active d'une école : celle qui couvre <paramref name="aujourdHui"/>, à défaut la plus récente (même choix que le
+    /// tableau de bord). Les années archivées sont ignorées.</summary>
+    public static AnneeScolaire? Active(IEnumerable<AnneeScolaire> annees, DateTime aujourdHui)
+    {
+        var actives = annees.Where(a => !a.EstSupprime).ToList();
+        var jour = aujourdHui.Date;
+        return actives.FirstOrDefault(a => a.DateDebut.Date <= jour && jour <= a.DateFin.Date)
+               ?? actives.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+    }
+
     public AnneeScolaire(Guid etablissementId, string libelle, DateTime dateDebut, DateTime dateFin)
     {
         if (string.IsNullOrWhiteSpace(libelle))

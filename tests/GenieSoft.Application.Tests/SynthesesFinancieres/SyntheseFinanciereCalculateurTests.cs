@@ -21,7 +21,7 @@ public class SyntheseFinanciereCalculateurTests
     [Fact]
     public void Calculer_retourne_AJour_quand_aucun_paiement_effectue()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(new List<Echeancier> { echeancier });
 
@@ -34,7 +34,7 @@ public class SyntheseFinanciereCalculateurTests
     [Fact]
     public void Calculer_retourne_Partiel_quand_un_paiement_partiel_existe()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(20000m, DateTime.UtcNow);
 
         var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(new List<Echeancier> { echeancier });
@@ -48,8 +48,8 @@ public class SyntheseFinanciereCalculateurTests
     [Fact]
     public void Calculer_retourne_Solde_quand_tout_est_paye_sur_plusieurs_echeanciers()
     {
-        var e1 = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 20000m, null);
-        var e2 = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 30000m, null);
+        var e1 = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 20000m, null);
+        var e2 = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
         e1.AppliquerPaiement(20000m, DateTime.UtcNow);
         e2.AppliquerPaiement(30000m, DateTime.UtcNow);
 

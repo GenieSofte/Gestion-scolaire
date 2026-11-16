@@ -21,7 +21,7 @@ public class ValidationBehaviorTests
         var comportement = new ValidationBehavior<CommandeDeTest, string>(new[] { new CommandeDeTestValidator() });
 
         await Assert.ThrowsAsync<ErreurValidationException>(() =>
-            comportement.Handle(new CommandeDeTest(""), () => Task.FromResult("resultat"), CancellationToken.None));
+            comportement.Handle(new CommandeDeTest(""), _ => Task.FromResult("resultat"), CancellationToken.None));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class ValidationBehaviorTests
     {
         var comportement = new ValidationBehavior<CommandeDeTest, string>(new[] { new CommandeDeTestValidator() });
 
-        var resultat = await comportement.Handle(new CommandeDeTest("Aminata"), () => Task.FromResult("resultat"), CancellationToken.None);
+        var resultat = await comportement.Handle(new CommandeDeTest("Aminata"), _ => Task.FromResult("resultat"), CancellationToken.None);
 
         Assert.Equal("resultat", resultat);
     }
@@ -39,7 +39,7 @@ public class ValidationBehaviorTests
     {
         var comportement = new ValidationBehavior<CommandeDeTest, string>(Array.Empty<CommandeDeTestValidator>());
 
-        var resultat = await comportement.Handle(new CommandeDeTest(""), () => Task.FromResult("resultat"), CancellationToken.None);
+        var resultat = await comportement.Handle(new CommandeDeTest(""), _ => Task.FromResult("resultat"), CancellationToken.None);
 
         Assert.Equal("resultat", resultat);
     }

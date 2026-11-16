@@ -114,6 +114,7 @@
               <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
                       Command="{Binding AjouterTypeCommand}" Classes.loading="{Binding EstEnCoursAjoutType}" />
             </Grid>
+            <CheckBox IsChecked="{Binding NouveauTypeAnnuel}" Content="Payé une seule fois par an (inscription, tenue…)" />
             <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
                        IsVisible="{Binding MessageConfirmationType, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                        Text="{Binding MessageConfirmationType}" />
@@ -192,7 +193,8 @@
              l'audit. PeriodeSelectionnee/PeriodesDisponibles (ci-dessus, colonne "Période")
              restent réservés à la gestion du catalogue (ajout/archivage), jamais à
              l'assignation elle-même. -->
-        <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Label="Périodes à assigner" Error="{Binding ErreurPeriode}" IsRequired="True">
+        <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Label="Périodes à assigner" Error="{Binding ErreurPeriode}" IsRequired="True"
+                        Help="{Binding AidePeriodes}">
           <ItemsControl ItemsSource="{Binding PeriodesChoix}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>

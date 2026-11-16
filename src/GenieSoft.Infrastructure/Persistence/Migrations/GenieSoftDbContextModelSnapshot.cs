@@ -17,7 +17,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1792,6 +1792,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("echeancier_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -1875,6 +1879,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("PeriodeFraisId");
 
                     b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.HasIndex("EtablissementId", "EleveId");
 

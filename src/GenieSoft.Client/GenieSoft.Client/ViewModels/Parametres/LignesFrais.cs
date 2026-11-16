@@ -32,6 +32,10 @@ public sealed class LigneTypeFrais
 
     public string UsageTexte => Usage.UsageCourt;
 
+    public string RecurrenceTexte => Type.Recurrent ? "Payé à chaque période" : "Payé une seule fois par an";
+
+    public string ChangerRecurrenceTexte => Type.Recurrent ? "Payer une seule fois par an" : "Payer à chaque période";
+
     public string RetraitTexte => Usage.EstInutilise ? "Supprimer" : "Archiver";
 }
 

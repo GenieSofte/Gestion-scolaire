@@ -29,8 +29,8 @@ public class CreerPaiementsHandlerTests
         var uow = new Mock<IUnitOfWork>();
 
         var eleve = new Eleve(_etablissementId, "MAT-001", "Amina", "Souley", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
-        var echeancier1 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
-        var echeancier2 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), 30000m, null);
+        var echeancier1 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
+        var echeancier2 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
         var modePaiement = new ModePaiement("ESPECES", "Espèces", true, null);
 
         eleves.Setup(e => e.ObtenirParIdAsync(_eleveId, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(eleve);
@@ -138,7 +138,7 @@ public class CreerPaiementsHandlerTests
     public async Task Handle_refuse_si_un_echeancier_appartient_a_un_autre_eleve()
     {
         var (_, _, echeanciers, _, _, _, _, _, handler, echeancier1, _) = CreerHandler();
-        var echeancierAutreEleve = new Echeancier(_etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
+        var echeancierAutreEleve = new Echeancier(_etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null);
         echeanciers.Setup(e => e.ObtenirParIdAsync(echeancierAutreEleve.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancierAutreEleve);
 
         var commande = new CreerPaiementsCommand(

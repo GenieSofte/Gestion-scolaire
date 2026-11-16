@@ -472,4 +472,54 @@ public class TypesFraisViewModelTests : IDisposable
         Assert.False(vm.EstEnLectureSeule);
         Assert.True(vm.PeutAjouter);
     }
+
+    // ---------- Payé à chaque période / une seule fois par an ----------
+
+    [Fact]
+    public async Task Ajouter_un_type_paye_une_fois_par_an_transmet_le_choix()
+    {
+        var (cadre, vm) = await CreerAsync();
+
+        vm.NouveauNom = "Tenue";
+        vm.ChoisirRecurrenceCommand.Execute(false);
+        await vm.AjouterCommand.ExecuteAsync(null);
+
+        Assert.False(Assert.Single(cadre.Types.Creations).Recurrent);
+        Assert.Equal("Payé une seule fois par an", Assert.Single(vm.Types).RecurrenceTexte);
+        Assert.True(vm.NouveauRecurrent);
+    }
+
+    [Fact]
+    public async Task Par_defaut_un_nouveau_type_est_paye_a_chaque_periode()
+    {
+        var (cadre, vm) = await CreerAsync();
+
+        vm.NouveauNom = "Cantine";
+        await vm.AjouterCommand.ExecuteAsync(null);
+
+        Assert.True(Assert.Single(cadre.Types.Creations).Recurrent);
+    }
+
+    [Fact]
+    public async Task Changer_la_recurrence_d_un_type_existant()
+    {
+        var (cadre, vm) = await CreerAsync(c => c.Types.Ajouter("Inscription"));
+
+        await vm.ChangerRecurrenceCommand.ExecuteAsync(vm.Types.Single());
+
+        var (_, recurrent) = Assert.Single(cadre.Types.Recurrences);
+        Assert.False(recurrent);
+        Assert.Equal("Payé une seule fois par an", vm.Types.Single().RecurrenceTexte);
+        Assert.Contains("une seule fois par an", vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task La_recurrence_d_un_type_GenieSoft_ne_se_change_pas()
+    {
+        var (cadre, vm) = await CreerAsync(c => c.Types.Ajouter("Scolarité", systeme: true));
+
+        await vm.ChangerRecurrenceCommand.ExecuteAsync(vm.Types.Single());
+
+        Assert.Empty(cadre.Types.Recurrences);
+    }
 }

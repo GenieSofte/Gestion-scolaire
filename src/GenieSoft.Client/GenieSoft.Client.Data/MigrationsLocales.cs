@@ -282,7 +282,8 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "mode_paiement");
         CreerTableSiAbsente(cx, scriptCreation, "type_frais");
         CreerTableSiAbsente(cx, scriptCreation, "periode_frais");
-        CreerTableSiAbsente(cx, scriptCreation, "echeancier", RetirerColonnesDeReduction);
+        CreerTableSiAbsente(cx, scriptCreation, "echeancier", RetirerColonnesDeReduction,
+            indexesAIgnorer: ["IX_echeancier_etablissement_id_annee_scolaire_id"]); // posé par EcheancierAnneeScolaire
         CreerTableSiAbsente(cx, scriptCreation, "paiement");
         CreerTableSiAbsente(cx, scriptCreation, "recu");
     }
@@ -300,7 +301,9 @@ public static class MigrationsLocales
         var lignes = createTableEcheancier.Split('\n');
         var lignesGardees = lignes.Where(ligne =>
             !ligne.TrimStart().StartsWith("\"montant_reduction\"", StringComparison.Ordinal) &&
-            !ligne.TrimStart().StartsWith("\"motif_reduction\"", StringComparison.Ordinal));
+            !ligne.TrimStart().StartsWith("\"motif_reduction\"", StringComparison.Ordinal) &&
+            // posée ensuite par EcheancierAnneeScolaire (RAPPORT §153), même raison
+            !ligne.TrimStart().StartsWith("\"annee_scolaire_id\"", StringComparison.Ordinal));
 
         return string.Join('\n', lignesGardees);
     }

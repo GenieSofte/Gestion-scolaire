@@ -15,6 +15,7 @@ public sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeancie
         builder.Property(e => e.EleveId).HasColumnName("eleve_id").IsRequired();
         builder.Property(e => e.TypeFraisId).HasColumnName("type_frais_id").IsRequired();
         builder.Property(e => e.PeriodeFraisId).HasColumnName("periode_frais_id").IsRequired();
+        builder.Property(e => e.AnneeScolaireId).HasColumnName("annee_scolaire_id");
         builder.Property(e => e.MontantTotal).HasColumnName("montant_total").HasColumnType("decimal(12,2)").IsRequired();
         builder.Property(e => e.Echeance).HasColumnName("echeance");
         builder.Property(e => e.MontantPaye).HasColumnName("montant_paye").HasColumnType("decimal(12,2)").IsRequired();
@@ -28,6 +29,7 @@ public sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeancie
 
         builder.HasIndex(e => new { e.EtablissementId, e.EleveId });
         builder.HasIndex(e => new { e.EtablissementId, e.Statut });
+        builder.HasIndex(e => new { e.EtablissementId, e.AnneeScolaireId });
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(e => e.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Eleve>().WithMany().HasForeignKey(e => e.EleveId).OnDelete(DeleteBehavior.Restrict);

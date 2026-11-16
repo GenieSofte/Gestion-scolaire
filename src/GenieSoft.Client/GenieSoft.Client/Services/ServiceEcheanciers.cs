@@ -25,14 +25,14 @@ public enum StatutEcheancierApi
 public sealed record EcheancierApiDto(
     Guid Id, Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
     decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut,
-    decimal MontantReduction = 0m, string? MotifReduction = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);
 
 /// <summary>Corps de la requête POST /api/echeanciers. MontantReduction/MotifReduction
 /// (2026-10-07, audit dédié) : trace une remise (bourse, réduction familiale…) au moment
 /// même où le frais est assigné, plutôt que de la confondre avec le montant brut.</summary>
 public sealed record CreerEcheancierApiRequest(
     Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
-    decimal MontantReduction = 0m, string? MotifReduction = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);
 
 /// <summary>Corps de la requête PUT /api/echeanciers/{id}.</summary>
 public sealed record ModifierEcheancierApiRequest(
@@ -46,7 +46,7 @@ public sealed record PeriodeEcheanceApiRequest(Guid PeriodeFraisId, DateTime? Ec
 /// assigne un même type de frais sur plusieurs périodes en une fois.</summary>
 public sealed record CreerEcheanciersApiRequest(
     Guid EleveId, Guid TypeFraisId, decimal MontantTotal, IReadOnlyList<PeriodeEcheanceApiRequest> Periodes,
-    decimal MontantReduction = 0m, string? MotifReduction = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);
 
 /// <summary>Nombre d'assignations (échéanciers) d'un élève actif, tel que renvoyé par
 /// GET /api/echeanciers/assignations-par-eleve (Point 13.2 de l'audit, traçabilité).</summary>

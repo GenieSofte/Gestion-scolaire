@@ -26,7 +26,7 @@ public class AnnulerRecuHandlerTests
         var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        var echeancier = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(20000m, DateTime.UtcNow);
         var paiement = new Paiement(_etablissementId, _eleveId, echeancier.Id, 20000m, DateTime.UtcNow, Guid.NewGuid(), null, null);
         var recu = new Recu(_etablissementId, "REC-0001", _eleveId, paiement.Id, 20000m, null, DateTime.UtcNow, null);

@@ -57,4 +57,18 @@ public sealed class TypeFrais : EntiteBase, IEntiteHybrideEtablissement
         Nom = nom;
         MarquerModifie(maintenant);
     }
+
+    /// <summary>Change le mode de paiement : à chaque période (Scolarité, Cantine) ou une seule fois par an (Inscription, Tenue). Seul l'affichage des
+    /// tarifs et les périodes proposées à l'assignation en dépendent : aucun tarif ni échéancier existant n'est modifié. Un type fourni par GénieSchool
+    /// est partagé par toutes les écoles : il ne se modifie pas.</summary>
+    public void DefinirRecurrence(bool recurrent, DateTime maintenant)
+    {
+        if (Systeme)
+            throw new DomainException($"« {Nom} » est un type de frais fourni par GénieSchool et ne peut pas être modifié.");
+        if (Recurrent == recurrent)
+            return;
+
+        Recurrent = recurrent;
+        MarquerModifie(maintenant);
+    }
 }

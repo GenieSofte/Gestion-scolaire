@@ -21,7 +21,7 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
 
         return echeanciers.Select(e => new EcheancierApiDto(
             e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde, (StatutEcheancierApi)e.Statut,
-            e.MontantReduction, e.MotifReduction)).ToList();
+            e.MontantReduction, e.MotifReduction, e.AnneeScolaireId)).ToList();
     }
 
     /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
@@ -44,13 +44,14 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         if (periodeFrais is not null && periodeFrais.EstSupprime)
             throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
 
+        var anneeId = await ResoudreAnneeAsync(contexte, requete.AnneeScolaireId, ct);
         var repository = new LocalEcheancierRepository(contexte);
-        var echeanciersExistants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
-        if (echeanciersExistants.Any(e => e.EleveId == requete.EleveId && e.TypeFraisId == requete.TypeFraisId && e.PeriodeFraisId == requete.PeriodeFraisId))
-            throw new DomainException("Un échéancier existe déjà pour cet élève, ce type de frais et cette période. Modifiez-le plutôt que d'en créer un second.");
+        var echeanciersExistants = await repository.ObtenirParEleveAsync(requete.EleveId, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (Echeancier.MotifDoublon(echeanciersExistants, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, anneeId, typeFrais is { Recurrent: false }) is { } doublon)
+            throw new DomainException(doublon);
 
         var echeancier = new Echeancier(
-            ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId,
+            ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, anneeId,
             requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction);
 
         repository.Ajouter(echeancier);
@@ -91,8 +92,18 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         if (typeFrais is not null && typeFrais.EstSupprime)
             throw new DomainException($"« {typeFrais.Nom} » a été archivé et ne peut plus être utilisé.");
 
+        var anneeId = await ResoudreAnneeAsync(contexte, requete.AnneeScolaireId, ct);
         var repository = new LocalEcheancierRepository(contexte);
-        var echeanciersExistants = await repository.ObtenirTousAsync(etablissementId, ct);
+        var echeanciersExistants = await repository.ObtenirParEleveAsync(requete.EleveId, etablissementId, ct);
+        // Un type payé une seule fois par an : un seul échéancier par élève ET par année scolaire, quelle que soit la période (§152, §153).
+        if (typeFrais is { Recurrent: false })
+        {
+            if (requete.Periodes.Count > 1)
+                throw new DomainException($"« {typeFrais.Nom} » se paie une seule fois par an : choisissez une seule période.");
+            if (echeanciersExistants.Any(e => e.TypeFraisId == requete.TypeFraisId && e.AnneeScolaireId == anneeId && !e.EstSupprime))
+                throw new DomainException($"Cet élève a déjà un échéancier « {typeFrais.Nom} » cette année scolaire, et il se paie une seule fois par an. Modifiez-le plutôt que d'en créer un second.");
+        }
+
         var periodesRepository = new LocalPeriodeFraisRepository(contexte);
         var periodesDejaVues = new HashSet<Guid>();
         var periodesValidees = new List<(Guid PeriodeFraisId, DateTime? Echeance)>();
@@ -106,8 +117,8 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
             if (periodeFrais is not null && periodeFrais.EstSupprime)
                 throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
 
-            if (echeanciersExistants.Any(e => e.EleveId == requete.EleveId && e.TypeFraisId == requete.TypeFraisId && e.PeriodeFraisId == item.PeriodeFraisId))
-                throw new DomainException($"Un échéancier existe déjà pour « {periodeFrais?.Libelle} ». Modifiez-le plutôt que d'en créer un second.");
+            if (Echeancier.MotifDoublon(echeanciersExistants, requete.EleveId, requete.TypeFraisId, item.PeriodeFraisId, anneeId, typeAnnuel: false) is not null)
+                throw new DomainException($"Un échéancier existe déjà pour « {periodeFrais?.Libelle} » cette année scolaire. Modifiez-le plutôt que d'en créer un second.");
 
             periodesValidees.Add((item.PeriodeFraisId, item.Echeance));
         }
@@ -116,7 +127,7 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         foreach (var (periodeFraisId, echeance) in periodesValidees)
         {
             var echeancier = new Echeancier(
-                etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, requete.MontantTotal, echeance,
+                etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, anneeId, requete.MontantTotal, echeance,
                 requete.MontantReduction, requete.MotifReduction);
             repository.Ajouter(echeancier);
             idsCrees.Add(echeancier.Id);
@@ -125,6 +136,17 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         await contexte.SaveChangesAsync(ct);
 
         return idsCrees;
+    }
+
+    /// <summary>Année du nouvel échéancier (RAPPORT.md §153) : celle demandée, sinon l'année active de l'école (même règle que le serveur,
+    /// AnneeEcheancier). Aucun écran n'a à la passer : l'assignation se fait toujours sur l'année en cours.</summary>
+    private static async Task<Guid> ResoudreAnneeAsync(GenieSoftLocalDbContext contexte, Guid? demandee, CancellationToken ct)
+    {
+        if (demandee is { } id && id != Guid.Empty)
+            return id;
+        var annees = await new LocalAnneeScolaireRepository(contexte).ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        return AnneeScolaire.Active(annees, DateTime.UtcNow)?.Id
+               ?? throw new DomainException("Aucune année scolaire n'est définie : créez-en une avant d'assigner des frais.");
     }
 
     /// <summary>Point 13.2 de l'audit (traçabilité, historique) — même calcul que

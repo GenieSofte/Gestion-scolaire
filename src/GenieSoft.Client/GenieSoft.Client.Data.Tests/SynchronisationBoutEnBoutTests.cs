@@ -818,7 +818,7 @@ public class SynchronisationBoutEnBoutTests
 
         // Échéancier + paiement + reçu + synthèse : même séquence de mutations que ServicePaiementsLocal.CreerPaiementAsync (Task 3), dans la même base locale.
         var repositoryEcheancierA = new LocalEcheancierRepository(contexteA);
-        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFrais.Id, periodeFrais.Id, 50000m, new DateTime(2025, 12, 1));
+        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFrais.Id, periodeFrais.Id, Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, new DateTime(2025, 12, 1));
         var echeancierIdCreeParA = echeancier.Id;
         repositoryEcheancierA.Ajouter(echeancier);
 
@@ -1457,7 +1457,7 @@ public class SynchronisationBoutEnBoutTests
         var appareilAId = Guid.NewGuid();
         var contexteA = CreerBaseLocale(out var cheminA);
 
-        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 100000m, null);
+        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, Guid.Parse("20262027-0000-0000-0000-000000000001"), 100000m, null);
         var echeancierId = echeancier.Id;
         contexteA.Echeanciers.Add(echeancier);
         await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);

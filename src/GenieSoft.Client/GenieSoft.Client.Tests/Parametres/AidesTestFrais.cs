@@ -27,9 +27,11 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
 
     public List<Guid> Restaurations { get; } = [];
 
-    public TypeFraisApiDto Ajouter(string nom, bool systeme = false, bool archive = false)
+    public List<(Guid Id, bool Recurrent)> Recurrences { get; } = [];
+
+    public TypeFraisApiDto Ajouter(string nom, bool systeme = false, bool archive = false, bool recurrent = true)
     {
-        var dto = new TypeFraisApiDto(Guid.NewGuid(), nom, null, true, true, null, systeme, systeme ? null : Guid.NewGuid(), archive);
+        var dto = new TypeFraisApiDto(Guid.NewGuid(), nom, null, true, recurrent, null, systeme, systeme ? null : Guid.NewGuid(), archive);
         Types.Add(dto);
         return dto;
     }
@@ -44,7 +46,7 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
     {
         if (EchecEcriture is { } e) return Task.FromException<Guid>(e);
         Creations.Add(requete);
-        return Task.FromResult(Ajouter(requete.Nom).Id);
+        return Task.FromResult(Ajouter(requete.Nom, recurrent: requete.Recurrent).Id);
     }
 
     public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
@@ -68,6 +70,14 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
         if (EchecEcriture is { } e) return Task.FromException(e);
         Restaurations.Add(id);
         Types[Types.FindIndex(t => t.Id == id)] = Types.Single(t => t.Id == id) with { EstArchive = false };
+        return Task.CompletedTask;
+    }
+
+    public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct)
+    {
+        if (EchecEcriture is { } e) return Task.FromException(e);
+        Recurrences.Add((id, recurrent));
+        Types[Types.FindIndex(t => t.Id == id)] = Types.Single(t => t.Id == id) with { Recurrent = recurrent };
         return Task.CompletedTask;
     }
 }

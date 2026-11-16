@@ -143,4 +143,37 @@ public class TypeFraisTests
 
         Assert.Throws<DomainException>(() => type.Renommer(new string('a', 151), DateTime.UtcNow));
     }
+
+    // ---------- Payé à chaque période / une seule fois par an ----------
+
+    [Fact]
+    public void DefinirRecurrence_passe_un_type_en_annuel_et_date_la_modification()
+    {
+        var type = new TypeFrais("Inscription", null, true, true, null, systeme: false, etablissementId: Guid.NewGuid());
+        var maintenant = new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc);
+
+        type.DefinirRecurrence(false, maintenant);
+
+        Assert.False(type.Recurrent);
+        Assert.Equal(maintenant, type.DateModification);
+    }
+
+    [Fact]
+    public void DefinirRecurrence_sans_changement_ne_touche_pas_la_date()
+    {
+        var type = new TypeFrais("Cantine", null, true, true, null, systeme: false, etablissementId: Guid.NewGuid());
+
+        type.DefinirRecurrence(true, DateTime.UtcNow);
+
+        Assert.Null(type.DateModification);
+    }
+
+    [Fact]
+    public void DefinirRecurrence_refuse_un_type_fourni_par_GenieSoft()
+    {
+        var type = new TypeFrais("Frais de scolarité", "SCOLARITE", true, true, null, systeme: true, etablissementId: null);
+
+        Assert.Throws<DomainException>(() => type.DefinirRecurrence(false, DateTime.UtcNow));
+        Assert.True(type.Recurrent);
+    }
 }

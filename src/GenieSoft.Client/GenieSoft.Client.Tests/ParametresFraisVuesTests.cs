@@ -428,7 +428,8 @@ public class ParametresFraisVuesTests : IDisposable
 
             var textes = Textes(vue);
             Assert.Contains("Cantine", textes);
-            Assert.Contains("Propre à votre établissement · 12 tarifs et 340 échéanciers", textes);
+            Assert.Contains("Propre à votre établissement · Payé à chaque période · 12 tarifs et 340 échéanciers", textes);
+            Assert.Contains("Payé une seule fois par an", textes);
             Assert.Contains("Ajouter un type de frais", textes);
             Assert.Contains("Ajouter le type de frais", textes);
             Assert.Contains("Afficher les archivés (1)", textes);

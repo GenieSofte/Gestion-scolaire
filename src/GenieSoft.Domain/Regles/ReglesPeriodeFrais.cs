@@ -71,4 +71,12 @@ public static class ReglesPeriodeFrais
 
         return code;
     }
+
+    /// <summary>Vrai pour une période « annuelle » (code ou libellé commençant par ANNUEL ou ANNEE : « Annuel », « Année scolaire ») : celle où se
+    /// paient les types de frais payés une seule fois par an.</summary>
+    public static bool EstAnnuelle(string? code, string? libelle)
+    {
+        static bool Annuel(string c) => c.StartsWith("ANNUEL", StringComparison.Ordinal) || c.StartsWith("ANNEE", StringComparison.Ordinal);
+        return Annuel(TexteNormalise.CodeDepuisLibelle(code)) || Annuel(TexteNormalise.CodeDepuisLibelle(libelle));
+    }
 }

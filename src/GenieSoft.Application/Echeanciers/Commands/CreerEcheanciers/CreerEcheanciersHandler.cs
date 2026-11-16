@@ -19,11 +19,15 @@ public sealed class CreerEcheanciersHandler : IRequestHandler<CreerEcheanciersCo
     private readonly ITypeFraisRepository _typesFrais;
     private readonly IPeriodeFraisRepository _periodesFrais;
     private readonly IUnitOfWork _uow;
+    private readonly IAnneeScolaireRepository _annees;
+    private readonly IDateTimeProvider _horloge;
 
     public CreerEcheanciersHandler(
         IEcheancierRepository echeanciers, IEleveRepository eleves, ITypeFraisRepository typesFrais,
-        IPeriodeFraisRepository periodesFrais, IUnitOfWork uow)
+        IPeriodeFraisRepository periodesFrais, IUnitOfWork uow, IAnneeScolaireRepository annees, IDateTimeProvider horloge)
     {
+        _annees = annees;
+        _horloge = horloge;
         _echeanciers = echeanciers;
         _eleves = eleves;
         _typesFrais = typesFrais;
@@ -43,7 +47,11 @@ public sealed class CreerEcheanciersHandler : IRequestHandler<CreerEcheanciersCo
         if (typeFrais.EstSupprime)
             throw new ErreurValidationException([$"« {typeFrais.Nom} » a été archivé et ne peut plus être utilisé."]);
 
+        var anneeId = await AnneeEcheancier.ResoudreAsync(_annees, request.EtablissementId, request.AnneeScolaireId, _horloge.Maintenant, ct);
         var echeanciersExistants = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
+        // Type payé une seule fois par an (§152) : une seule période, et aucun autre échéancier de ce type la même année (§153).
+        if (!typeFrais.Recurrent && request.Periodes.Count > 1)
+            throw new ErreurValidationException([$"« {typeFrais.Nom} » se paie une seule fois par an : choisissez une seule période."]);
         var periodesDejaVues = new HashSet<Guid>();
         var erreurs = new List<string>();
         var periodesValidees = new List<(Domain.Entities.PeriodeFrais Periode, DateTime? Echeance)>();
@@ -69,10 +77,10 @@ public sealed class CreerEcheanciersHandler : IRequestHandler<CreerEcheanciersCo
             }
 
             // Même garde que CreerEcheancierHandler (bug réel signalé le 2026-10-12) :
-            // un élève ne peut avoir qu'un seul échéancier actif par (type, période).
-            if (echeanciersExistants.Any(e => e.EleveId == request.EleveId && e.TypeFraisId == request.TypeFraisId && e.PeriodeFraisId == item.PeriodeFraisId))
+            // un élève ne peut avoir qu'un seul échéancier actif par (type, période, année).
+            if (Echeancier.MotifDoublon(echeanciersExistants, request.EleveId, request.TypeFraisId, item.PeriodeFraisId, anneeId, !typeFrais.Recurrent) is not null)
             {
-                erreurs.Add($"Un échéancier existe déjà pour « {periodeFrais.Libelle} ». Modifiez-le plutôt que d'en créer un second.");
+                erreurs.Add($"Un échéancier existe déjà pour « {periodeFrais.Libelle} » cette année scolaire. Modifiez-le plutôt que d'en créer un second.");
                 continue;
             }
 
@@ -86,7 +94,7 @@ public sealed class CreerEcheanciersHandler : IRequestHandler<CreerEcheanciersCo
         foreach (var (periode, echeance) in periodesValidees)
         {
             var echeancier = new Echeancier(
-                request.EtablissementId, request.EleveId, request.TypeFraisId, periode.Id, request.MontantTotal, echeance,
+                request.EtablissementId, request.EleveId, request.TypeFraisId, periode.Id, anneeId, request.MontantTotal, echeance,
                 request.MontantReduction, request.MotifReduction);
             _echeanciers.Ajouter(echeancier);
             idsCrees.Add(echeancier.Id);

@@ -17,7 +17,14 @@ public class CreerEcheanciersHandlerTests
         var periodesFrais = new Mock<IPeriodeFraisRepository>();
         var uow = new Mock<IUnitOfWork>();
         echeanciers.Setup(r => r.ObtenirTousAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        var handler = new CreerEcheanciersHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object);
+        // Année active (§153) : même Id que celle des échéanciers existants des tests de doublon.
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027", DateTime.UtcNow.AddMonths(-2), DateTime.UtcNow.AddMonths(8));
+        typeof(GenieSoft.Domain.Common.EntiteBase).GetProperty("Id")!.SetValue(annee, Guid.Parse("20262027-0000-0000-0000-000000000001"));
+        var annees = new Mock<IAnneeScolaireRepository>();
+        annees.Setup(r => r.ObtenirToutesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([annee]);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var handler = new CreerEcheanciersHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object, annees.Object, horloge.Object);
         return (echeanciers, eleves, typesFrais, periodesFrais, uow, handler);
     }
 
@@ -98,7 +105,7 @@ public class CreerEcheanciersHandlerTests
         periodesFrais.Setup(p => p.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PeriodeFrais("TRIMESTRE", "Trimestre", true, null));
 
-        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeDejaAssignee, 30000m, null);
+        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeDejaAssignee, Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
         echeanciers.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([existant]);
 
         var commande = new CreerEcheanciersCommand(

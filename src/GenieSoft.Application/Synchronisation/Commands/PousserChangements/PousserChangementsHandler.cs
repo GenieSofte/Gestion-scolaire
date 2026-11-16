@@ -115,6 +115,8 @@ public sealed class PousserChangementsHandler
     private readonly IEtablissementRepository? _etablissements;
     private readonly IDepenseRepository? _depenses;
     private readonly IPeriodeEdtRepository? _periodesEdt;
+    private readonly IAnneeScolaireRepository? _anneesScolaires;
+    private readonly IEcheancierRepository? _echeanciers;
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -138,8 +140,12 @@ public sealed class PousserChangementsHandler
         IControleReferencesEtablissement? references = null,
         IEtablissementRepository? etablissements = null,
         IDepenseRepository? depenses = null,
-        IPeriodeEdtRepository? periodesEdt = null)
+        IPeriodeEdtRepository? periodesEdt = null,
+        IAnneeScolaireRepository? anneesScolaires = null,
+        IEcheancierRepository? echeanciers = null)
     {
+        _anneesScolaires = anneesScolaires;
+        _echeanciers = echeanciers;
         _periodesEdt = periodesEdt;
         _etablissements = etablissements;
         _depenses = depenses;
@@ -284,6 +290,35 @@ public sealed class PousserChangementsHandler
 
     /// <summary>Périodes d'emploi du temps : dans l'année scolaire, sans chevauchement dans la classe, même si deux postes hors ligne en ont
     /// créé une chacun ; un créneau appartient à une période de sa classe. La classe de l'école est vérifiée par VerifierLiensDansLEcoleAsync.</summary>
+    /// <summary>RAPPORT.md §153 : un ancien poste crée un échéancier sans année scolaire. Accepté : le serveur pose l'année active de l'école,
+    /// horodatée, pour que tous les postes la reçoivent au tirage. Sans année connue, la ligne reste sans année (comme avant).</summary>
+    private async Task<(IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)> CompleterAnneeEcheancierAsync(
+        string nomTable, IReadOnlyDictionary<string, JsonElement> champs, IReadOnlyDictionary<string, DateTime> horodatages,
+        Guid etablissementId, DateTime maintenant, CancellationToken ct)
+    {
+        const string champ = nameof(Echeancier.AnneeScolaireId);
+        if (nomTable != "echeancier" || _anneesScolaires is null) return (champs, horodatages);
+        if (champs.TryGetValue(champ, out var valeur) && valeur.ValueKind == JsonValueKind.String && valeur.TryGetGuid(out var id) && id != Guid.Empty)
+            return (champs, horodatages);
+
+        var active = AnneeScolaire.Active(await _anneesScolaires.ObtenirToutesAsync(etablissementId, ct), maintenant);
+        if (active is null) return (champs, horodatages);
+        return (new Dictionary<string, JsonElement>(champs) { [champ] = JsonSerializer.SerializeToElement(active.Id) },
+            new Dictionary<string, DateTime>(horodatages) { [champ] = maintenant });
+    }
+
+    /// <summary>Doublons d'échéancier rejoués à la création poussée (§89 et §152, par année depuis le §153) : deux postes hors ligne qui
+    /// assignent le même frais au même élève pour la même année ne créent plus deux dettes.</summary>
+    private async Task VerifierDoublonEcheancierAsync(Echeancier echeancier, CancellationToken ct)
+    {
+        if (_echeanciers is null) return;
+        var type = await _registre.ObtenirParIdAsync("typefrais", echeancier.TypeFraisId, ct) as TypeFrais;
+        var existants = await _echeanciers.ObtenirParEleveAsync(echeancier.EleveId, echeancier.EtablissementId, ct);
+        if (Echeancier.MotifDoublon(existants, echeancier.EleveId, echeancier.TypeFraisId, echeancier.PeriodeFraisId, echeancier.AnneeScolaireId,
+                type is { Recurrent: false }, ignorerId: echeancier.Id) is { } motif)
+            throw new DomainException(motif);
+    }
+
     private async Task VerifierEmploiDuTempsAsync(EntiteBase entite, CancellationToken ct)
     {
         switch (entite)
@@ -408,6 +443,7 @@ public sealed class PousserChangementsHandler
                 var (champs, horodatages) = ForcerEtablissement(
                     typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
                 (champs, horodatages) = EcarterChampsServeurAuthoritatifs(changement.NomTable, champs, horodatages);
+                (champs, horodatages) = await CompleterAnneeEcheancierAsync(changement.NomTable, champs, horodatages, request.EtablissementId, maintenant, ct);
 
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
@@ -421,6 +457,7 @@ public sealed class PousserChangementsHandler
                 VerifierReglesMetier(nouvelleEntite);
                 await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
                 if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
+                if (nouvelleEntite is Echeancier echeancierCree) await VerifierDoublonEcheancierAsync(echeancierCree, ct);
                 await VerifierEmploiDuTempsAsync(nouvelleEntite, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);

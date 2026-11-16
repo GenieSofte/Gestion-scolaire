@@ -15,7 +15,7 @@ public class EcheancierTests
         var periodeFraisId = Guid.NewGuid();
         var echeance = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var echeancier = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 50000m, echeance);
+        var echeancier = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, echeance);
 
         Assert.NotEqual(Guid.Empty, echeancier.Id);
         Assert.Equal(eleveId, echeancier.EleveId);
@@ -30,27 +30,27 @@ public class EcheancierTests
     [Fact]
     public void Constructeur_accepte_echeance_nulle()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null);
         Assert.Null(echeancier.Echeance);
     }
 
     [Fact]
     public void Constructeur_refuse_eleve_vide()
     {
-        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), 10000m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, null));
     }
 
     [Fact]
     public void Constructeur_refuse_montant_total_negatif_ou_nul()
     {
-        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0m, null));
-        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), -100m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 0m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), -100m, null));
     }
 
     [Fact]
     public void AppliquerPaiement_diminue_le_solde_et_reste_actif_si_partiel()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         echeancier.AppliquerPaiement(20000m, DateTime.UtcNow);
 
@@ -62,7 +62,7 @@ public class EcheancierTests
     [Fact]
     public void AppliquerPaiement_passe_au_statut_Solde_quand_le_solde_atteint_zero()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         echeancier.AppliquerPaiement(50000m, DateTime.UtcNow);
 
@@ -73,7 +73,7 @@ public class EcheancierTests
     [Fact]
     public void AppliquerPaiement_refuse_un_montant_superieur_au_solde_et_ne_mute_rien()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(50001m, DateTime.UtcNow));
         Assert.Equal(0m, echeancier.MontantPaye);
@@ -84,7 +84,7 @@ public class EcheancierTests
     [Fact]
     public void AppliquerPaiement_refuse_montant_negatif_ou_nul()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(0m, DateTime.UtcNow));
         Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(-10m, DateTime.UtcNow));
     }
@@ -92,7 +92,7 @@ public class EcheancierTests
     [Fact]
     public void RetirerPaiement_reintegre_le_montant_et_repasse_actif()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(50000m, DateTime.UtcNow);
 
         echeancier.RetirerPaiement(50000m, DateTime.UtcNow);
@@ -105,7 +105,7 @@ public class EcheancierTests
     [Fact]
     public void RetirerPaiement_partiel_laisse_un_solde_actif()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(30000m, DateTime.UtcNow);
 
         echeancier.RetirerPaiement(10000m, DateTime.UtcNow);
@@ -118,13 +118,13 @@ public class EcheancierTests
     [Fact]
     public void Constructeur_refuse_un_montant_total_trop_grand()
     {
-        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10_000_000_000m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10_000_000_000m, null));
     }
 
     [Fact]
     public void Constructeur_accepte_un_montant_total_de_exactement_9_999_999_999_99()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 9_999_999_999.99m, null);
         Assert.Equal(9_999_999_999.99m, echeancier.MontantTotal);
     }
 
@@ -132,7 +132,7 @@ public class EcheancierTests
     public void Constructeur_applique_la_reduction_au_solde_initial_et_trim_le_motif()
     {
         var echeancier = new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "  Bourse au mérite  ");
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 10000m, "  Bourse au mérite  ");
 
         Assert.Equal(50000m, echeancier.MontantTotal);
         Assert.Equal(10000m, echeancier.MontantReduction);
@@ -145,25 +145,25 @@ public class EcheancierTests
     public void Constructeur_refuse_une_reduction_sans_motif()
     {
         Assert.Throws<DomainException>(() => new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, null));
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 10000m, null));
         Assert.Throws<DomainException>(() => new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "   "));
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 10000m, "   "));
     }
 
     [Fact]
     public void Constructeur_refuse_une_reduction_negative_ou_superieure_au_montant_total()
     {
         Assert.Throws<DomainException>(() => new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, -1m, "Motif"));
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, -1m, "Motif"));
         Assert.Throws<DomainException>(() => new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 50001m, "Motif"));
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 50001m, "Motif"));
     }
 
     [Fact]
     public void Constructeur_avec_reduction_egale_au_montant_total_passe_directement_au_statut_Solde()
     {
         var echeancier = new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 50000m, "Bourse complète");
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 50000m, "Bourse complète");
 
         Assert.Equal(0m, echeancier.Solde);
         Assert.Equal(StatutEcheancier.Solde, echeancier.Statut);
@@ -173,7 +173,7 @@ public class EcheancierTests
     public void RetirerPaiement_recalcule_le_solde_net_de_la_reduction()
     {
         var echeancier = new Echeancier(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "Bourse");
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null, 10000m, "Bourse");
         echeancier.AppliquerPaiement(40000m, DateTime.UtcNow);
 
         echeancier.RetirerPaiement(15000m, DateTime.UtcNow);
@@ -191,7 +191,7 @@ public class EcheancierTests
     [Fact]
     public void Modifier_change_le_montant_et_recalcule_le_solde_dun_echeancier_jamais_paye()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         var nouvelleEcheance = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
 
         echeancier.Modifier(70000m, nouvelleEcheance, 0m, null, DateTime.UtcNow);
@@ -205,7 +205,7 @@ public class EcheancierTests
     [Fact]
     public void Modifier_refuse_dechanger_quoi_que_ce_soit_des_quun_paiement_meme_partiel_a_ete_enregistre()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
         echeancier.AppliquerPaiement(1m, DateTime.UtcNow);
 
         Assert.Throws<DomainException>(() => echeancier.Modifier(60000m, null, 0m, null, DateTime.UtcNow));
@@ -215,7 +215,7 @@ public class EcheancierTests
     [Fact]
     public void Modifier_applique_la_reduction_au_nouveau_solde_et_trim_le_motif()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         echeancier.Modifier(50000m, null, 10000m, "  Bourse au mérite  ", DateTime.UtcNow);
 
@@ -227,11 +227,49 @@ public class EcheancierTests
     [Fact]
     public void Modifier_refuse_les_memes_bornes_que_le_constructeur()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 50000m, null);
 
         Assert.Throws<DomainException>(() => echeancier.Modifier(0m, null, 0m, null, DateTime.UtcNow));
         Assert.Throws<DomainException>(() => echeancier.Modifier(10_000_000_000m, null, 0m, null, DateTime.UtcNow));
         Assert.Throws<DomainException>(() => echeancier.Modifier(50000m, null, 10000m, null, DateTime.UtcNow));
         Assert.Throws<DomainException>(() => echeancier.Modifier(50000m, null, 50001m, "Motif", DateTime.UtcNow));
+    }
+
+    // ---- RAPPORT.md §153 : année scolaire et doublons par année ----
+
+    private static readonly Guid Eleve = Guid.NewGuid(), Type = Guid.NewGuid(), T1 = Guid.NewGuid(), T2 = Guid.NewGuid();
+    private static readonly Guid Annee1 = Guid.NewGuid(), Annee2 = Guid.NewGuid();
+
+    private static Echeancier Ech(Guid periode, Guid annee) => new(Guid.NewGuid(), Eleve, Type, periode, annee, 1000m, null);
+
+    [Fact]
+    public void Constructeur_exige_l_annee_scolaire()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Eleve, Type, T1, Guid.Empty, 1000m, null));
+        Assert.Equal(Annee1, Ech(T1, Annee1).AnneeScolaireId);
+    }
+
+    [Fact]
+    public void Doublon_par_periode_refuse_meme_annee_accepte_annee_suivante()
+    {
+        var existants = new[] { Ech(T1, Annee1) };
+        Assert.NotNull(Echeancier.MotifDoublon(existants, Eleve, Type, T1, Annee1, typeAnnuel: false));
+        Assert.Null(Echeancier.MotifDoublon(existants, Eleve, Type, T1, Annee2, typeAnnuel: false));
+        Assert.Null(Echeancier.MotifDoublon(existants, Eleve, Type, T2, Annee1, typeAnnuel: false));
+    }
+
+    [Fact]
+    public void Doublon_annuel_refuse_meme_annee_toute_periode_accepte_annee_suivante()
+    {
+        var existants = new[] { Ech(T1, Annee1) };
+        Assert.NotNull(Echeancier.MotifDoublon(existants, Eleve, Type, T2, Annee1, typeAnnuel: true));
+        Assert.Null(Echeancier.MotifDoublon(existants, Eleve, Type, T1, Annee2, typeAnnuel: true));
+    }
+
+    [Fact]
+    public void Doublon_ignore_l_echeancier_lui_meme()
+    {
+        var existant = Ech(T1, Annee1);
+        Assert.Null(Echeancier.MotifDoublon([existant], Eleve, Type, T1, Annee1, typeAnnuel: true, ignorerId: existant.Id));
     }
 }
