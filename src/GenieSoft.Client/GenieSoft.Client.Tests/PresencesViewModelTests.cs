@@ -267,6 +267,31 @@ public class PresencesViewModelTests
         }
     }
 
+    /// <summary>Le registre montre par défaut toutes les absences (justification « Tous ») avec un compteur libellé.</summary>
+    [Fact]
+    public async Task Registre_par_defaut_montre_toutes_les_absences_avec_compteur_libelle()
+    {
+        try
+        {
+            var (vm, _) = await CreerViewModelPretAsync();
+
+            Assert.Equal(0, vm.IndexFiltreJustification);
+            var ligne = vm.LignesAppel.Single(l => l.EleveId == IdEleveDeja);
+            ligne.Statut = "absent";
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+            for (var i = 0; i < 50 && vm.LignesRegistre.Count == 0; i++) await Task.Delay(10);
+
+            Assert.Single(vm.LignesRegistre);
+            Assert.Equal("1 absence", vm.CompteurRegistre);
+            vm.NombreLignesRegistre = 90;
+            Assert.Equal("90 absences", vm.CompteurRegistre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     /// <summary>Même correctif que ci-dessus, pour la variante "barre de sélection groupée"
     /// (MarquerSelectionJustifiees) — une seule requête par ligne sélectionnée, mais un seul
     /// rechargement après la boucle.</summary>

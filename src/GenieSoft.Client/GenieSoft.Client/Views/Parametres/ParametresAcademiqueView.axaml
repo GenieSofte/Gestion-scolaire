@@ -54,8 +54,8 @@
 
     <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding AccesRefuseMessage, Converter={x:Static ObjectConverters.IsNull}}">
     <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+      <!-- WrapPanel : les sous-onglets passent à la ligne quand la place manque (le défilement horizontal coupait « Statuts des enseignants »). -->
+      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space1}">
           <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstAnnees}"
                   Command="{Binding SelectionnerSectionCommand}" CommandParameter="annees"
                   AutomationProperties.Name="Section Années scolaires">
@@ -91,8 +91,7 @@
                   AutomationProperties.Name="Section Statuts des enseignants">
             <TextBlock Text="Statuts des enseignants" />
           </Button>
-        </StackPanel>
-      </ScrollViewer>
+      </WrapPanel>
     </Border>
 
     <Panel IsVisible="{Binding SectionEstAnnees}">

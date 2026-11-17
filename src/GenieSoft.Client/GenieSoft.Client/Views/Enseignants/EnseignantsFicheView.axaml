@@ -231,9 +231,10 @@
                         </StackPanel>
                         <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
                           <TextBlock Classes="xs" Text="Email" />
+                          <!-- MaxWidth : dans un StackPanel horizontal la largeur est infinie, l'adresse longue débordait et l'icône chevauchait la colonne voisine. 240 − bouton = 208. -->
                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                            <TextBlock Classes="body" Text="{Binding EmailAffiche}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <Button Classes="ghost icon sm" ToolTip.Tip="Copier l'adresse" Command="{Binding CopierCommand}" CommandParameter="{Binding EmailAffiche}" IsVisible="{Binding EmailRenseigne}">
+                            <TextBlock Classes="body" Text="{Binding EmailAffiche}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="208" />
+                            <Button Classes="ghost icon sm" VerticalAlignment="Top" ToolTip.Tip="Copier l'adresse" Command="{Binding CopierCommand}" CommandParameter="{Binding EmailAffiche}" IsVisible="{Binding EmailRenseigne}">
                               <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
                             </Button>
                           </StackPanel>

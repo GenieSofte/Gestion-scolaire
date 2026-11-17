@@ -265,9 +265,18 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>Chip "Justification : En attente" (presences.html:303) —
     /// filtre désormais réellement le registre aux lignes En attente quand il
     /// est actif (2026-10-05, §58 : était purement visuel, son retrait ne
-    /// changeait rien à AppliquerFiltreRegistre).</summary>
+    /// changeait rien à AppliquerFiltreRegistre).
+    /// Par défaut inactif : actif, il vidait le registre dès que tout était justifié (captures du manuel).</summary>
     [ObservableProperty]
-    public partial bool FiltreJustificationVisible { get; set; } = true;
+    [NotifyPropertyChangedFor(nameof(IndexFiltreJustification))]
+    public partial bool FiltreJustificationVisible { get; set; }
+
+    /// <summary>Liste « Justification » : 0 = Tous, 1 = En attente.</summary>
+    public int IndexFiltreJustification
+    {
+        get => FiltreJustificationVisible ? 1 : 0;
+        set => FiltreJustificationVisible = value == 1;
+    }
 
     /// <summary>Filtre "Classe" du registre (2026-10-05, §58) — absent avant.</summary>
     [ObservableProperty]
@@ -322,7 +331,11 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     public partial string TexteEnTeteRegistre { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompteurRegistre))]
     public partial int NombreLignesRegistre { get; set; }
+
+    /// <summary>Compteur libellé de la barre du registre : « 1 absence », « 90 absences ».</summary>
+    public string CompteurRegistre => NombreLignesRegistre is 0 or 1 ? $"{NombreLignesRegistre} absence" : $"{NombreLignesRegistre} absences";
 
     /// <summary>Message de succès (banner verte) après une action du registre —
     /// voir ErreurActionRegistre pour l'échec (2026-10-05, §58 : remplace le
@@ -762,9 +775,6 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         DateDebutFiltreRegistre = null;
         DateFinFiltreRegistre = null;
     }
-
-    [RelayCommand]
-    private void RetirerFiltreJustification() => FiltreJustificationVisible = false;
 
     /// <summary>presences.html:471, data-bulk-clear : décoche toutes les
     /// lignes, ce qui referme la barre par le même chemin que n'importe quel

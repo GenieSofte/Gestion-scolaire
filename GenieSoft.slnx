@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/src/GenieSoft.Client/">
     <Project Path="src/GenieSoft.Client/GenieSoft.Client.Desktop/GenieSoft.Client.Desktop.csproj" />
+    <Project Path="src/GenieSoft.Client/GenieSoft.Client.GuideCaptures/GenieSoft.Client.GuideCaptures.csproj" />
     <Project Path="src/GenieSoft.Client/GenieSoft.Client.Tests/GenieSoft.Client.Tests.csproj" />
     <Project Path="src/GenieSoft.Client/GenieSoft.Client/GenieSoft.Client.csproj" />
   </Folder>

@@ -284,8 +284,8 @@ public class NotesViewModelTests : IDisposable
         Assert.Equal("3/3 saisies · 1 absent", banc.Vm.ProgressionTexte);
         Assert.Equal("4,33 / 10", banc.Vm.ResumeMoyenne); // (7 + 6 + 0) / 3
         Assert.Equal("7 / 10", banc.Vm.ResumeMeilleure);
-        Assert.Equal("6 / 10", banc.Vm.ResumePlusFaible);
-        Assert.Equal("100 %", banc.Vm.ResumeReussite);   // 7 et 6 sont à partir de la moitié du barème (5)
+        Assert.Equal("0 / 10", banc.Vm.ResumePlusFaible); // l'absent compte 0, comme dans la moyenne
+        Assert.Equal("67 %", banc.Vm.ResumeReussite);   // 2 sur 3 (7 et 6 ≥ 5 ; l'absent, 0, échoue)
     }
 
     [Fact]

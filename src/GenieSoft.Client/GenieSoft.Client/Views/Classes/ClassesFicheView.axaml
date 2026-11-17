@@ -415,7 +415,7 @@
                     <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
                   </Grid>
                 </Border>
-                <TextBlock Classes="xs" Text="{Binding DetailPresenceAffiche}">
+                <TextBlock Classes="xs" Text="{Binding DetailPresenceAffiche}" TextWrapping="Wrap">
                   <TextBlock.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"

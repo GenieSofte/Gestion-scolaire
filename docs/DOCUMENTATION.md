@@ -38,6 +38,7 @@ dotnet run --project src/GenieSoft.Client/GenieSoft.Client.Desktop
 À la première connexion, le mot de passe d'amorçage doit être changé (il est provisoire, 72 h).
 Données de démonstration complètes : `scripts/seed-demo-complet.sh`.
 Déploiement de l'Api (Render, `Dockerfile` racine) : chaque déploiement applique les migrations serveur en attente puis lance l'Api ; rien à faire à la main.
+Manuel illustré (PDF, captures annotées du vrai logiciel) : texte `installeur/manuel/manuel-utilisateur.md`, repères des captures `src/GenieSoft.Client/GenieSoft.Client.GuideCaptures/Scenarios.cs`. Une fois : `installeur/generer-captures-manuel.sh --preparer --ecole <guid> --utilisateur <nom> --mot-de-passe <mdp>` (poste de démonstration copié de l'Api de dev, rangé dans `~/.cache/geniesoft-poste-demo`) ; puis à chaque version : `installeur/generer-captures-manuel.sh` (captures + PDF `installeur/Manuel-utilisateur-GenieSchool.pdf`). Une capture dont un repère a disparu échoue : mettre à jour `Scenarios.cs` et le texte.
 Installation chez une école : installateur Windows `installeur/GenieSchool.iss` (Inno Setup 6), construit par `installeur/construire-installeur.ps1`.
 
 ## Structure en bref

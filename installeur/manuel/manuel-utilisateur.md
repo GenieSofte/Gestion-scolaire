@@ -1,0 +1,901 @@
+---
+title: "Manuel d'utilisation de GénieSchool"
+subtitle: "Logiciel de gestion scolaire — édition illustrée"
+lang: fr
+---
+
+<!-- Source du manuel illustré (installeur/generer-manuel-pdf.sh). Les images de captures/ sont produites par
+     installeur/generer-captures-manuel.sh : ne jamais les modifier à la main. Un numéro (1), (2)… du texte correspond à la pastille
+     du même numéro sur l'image, défini dans src/GenieSoft.Client/GenieSoft.Client.GuideCaptures/Scenarios.cs. -->
+
+## Comment lire ce manuel
+
+Chaque fonctionnalité suit toujours le même plan :
+
+| | |
+|---|---|
+| **Objectif** | ce que la fonctionnalité permet de faire, en une phrase |
+| **L'écran** | une capture de l'écran réel, avec des pastilles numérotées |
+| **Ce que vous voyez** | le rôle de chaque élément numéroté |
+| **Étapes** | les gestes à faire, dans l'ordre, une action par étape |
+| **Résultat attendu** | ce que vous devez voir quand tout s'est bien passé |
+| **Bonnes pratiques, erreurs fréquentes, conseils** | pour gagner du temps et éviter les pièges |
+
+Les mots en **gras** sont écrits exactement comme sur l'écran : cherchez-les tels quels.
+
+::: {.conseil}
+**Qui fait quoi ?** En haut de chaque fonctionnalité, l'étiquette « Pour » indique les rôles concernés. Un bouton que votre rôle
+n'autorise pas n'apparaît simplement pas sur votre écran.
+:::
+
+## Élèves
+
+### La liste des élèves
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat · Enseignants (consultation) **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver n'importe quel élève en quelques secondes, voir son statut, et ouvrir son dossier.
+:::
+
+![La liste des élèves](captures/eleves-liste.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Menu **Élèves** | Ouvre cette liste depuis n'importe quel écran. Le menu actif est surligné. |
+| 2 | Zone de recherche | Tapez un prénom, un nom ou un matricule : la liste se filtre à chaque lettre. |
+| 3 | Filtres **Tous / Actifs / Inactifs** | Inactifs = dossiers archivés (élève parti, diplômé…). Par défaut, tous les élèves sont affichés. |
+| 4 | Compteur | Nombre d'élèves affichés sur le total, après recherche et filtre. |
+| 5 | Une ligne d'élève | Initiales, nom, matricule et statut. Un clic ouvre le volet de consultation. |
+| 6 | **Inscrire un élève** | Inscrit un élève **déjà enregistré** dans une classe (nouvelle année, transfert). |
+| 7 | **Nouvel élève** | Enregistre un élève qui n'existe pas encore dans GénieSchool. |
+
+![Zoom : recherche, filtres et compteur](captures/eleves-liste-filtres.png){.zoom}
+
+**Étapes pour trouver un élève**
+
+1. Cliquez sur **Élèves** (1) dans le menu de gauche.
+2. Tapez les premières lettres du nom ou du matricule dans la zone de recherche (2).
+3. Cliquez sur la ligne de l'élève (5).
+
+::: {.resultat}
+**Résultat attendu :** le volet de consultation s'ouvre à droite, sans quitter la liste (voir la fonctionnalité suivante).
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques**
+
+- Cherchez par **matricule** quand vous l'avez : il est unique, contrairement aux noms (deux « Aissata Moutari » peuvent exister).
+- Laissez le filtre sur **Tous** : un élève archivé n'apparaît pas sous **Actifs**, ce qui donne l'impression qu'il a disparu.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« L'élève n'apparaît pas. »* → Vérifiez le filtre (3) et effacez la recherche (2). Si le compteur (4) affiche « 0 sur… », le
+  texte tapé ne correspond à aucun nom.
+- *« Il manque des élèves saisis sur un autre poste. »* → Ils arrivent à la prochaine synchronisation : regardez l'indicateur en bas
+  du menu (« Synchronisé à … »).
+:::
+
+::: {.conseil}
+**Conseil :** la recherche générale **Rechercher… (Ctrl + K)**, en haut du menu, trouve un élève depuis n'importe quel écran.
+:::
+
+### Consulter un élève sans quitter la liste
+
+::: {.fiche}
+**Pour :** tous les rôles **Durée :** immédiate
+:::
+
+::: {.objectif}
+Voir l'essentiel d'un élève (classe, âge, tuteur, situation financière) d'un coup d'œil, puis passer au suivant.
+:::
+
+![Le volet de consultation](captures/eleves-volet.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Ligne sélectionnée | L'élève dont le volet affiche le résumé. |
+| 2 | Résumé | Classe, âge, tuteur principal et son téléphone, situation financière (**À jour**, **En retard**, **Aucun frais**). |
+| 3 | **Ouvrir la fiche complète** | Ouvre le dossier entier de l'élève. |
+| 4 | **Archiver ce dossier** | Retire l'élève des effectifs en gardant tout son dossier. Un motif est demandé. |
+
+**Étapes**
+
+1. Dans la liste, cliquez sur l'élève.
+2. Lisez le résumé (2). Pour un autre élève, cliquez simplement sur une autre ligne.
+3. Pour tout voir, cliquez sur **Ouvrir la fiche complète** (3). Pour refermer le volet, cliquez sur la croix en haut à droite.
+
+::: {.resultat}
+**Résultat attendu :** le résumé change à chaque clic sur une ligne ; la liste reste visible derrière.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** à l'accueil des parents, le volet suffit dans la plupart des cas (classe, contact, retard de paiement) : pas
+besoin d'ouvrir la fiche.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« J'ai archivé le mauvais élève. »* → Rien n'est perdu : filtre **Inactifs**, ouvrez l'élève, puis réactivez son dossier.
+:::
+
+### Enregistrer un nouvel élève
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat **Durée :** 2 minutes environ
+:::
+
+::: {.objectif}
+Créer le dossier d'un élève qui arrive pour la première fois dans l'établissement, avec son tuteur principal.
+:::
+
+![Le formulaire Nouvel élève](captures/eleves-nouveau.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Choisir une photo** | Photo d'identité de l'élève (JPG ou PNG, 5 Mo maximum). Elle sert sur la carte scolaire. |
+| 2 | **Prénom** et **Nom** | Obligatoires (astérisque rouge). |
+| 3 | Matricule | En numérotation automatique, le matricule que l'élève recevra est affiché d'avance. |
+| 4 | **Classe** | Facultative : l'élève peut être inscrit plus tard par **Inscrire un élève**. |
+| 5 | **Tuteur principal** | Facultatif : parent ou tuteur, lien avec l'élève, téléphone, payeur et contact d'urgence. |
+| 6 | Compteur des champs obligatoires | Diminue à chaque champ obligatoire rempli. À zéro, l'enregistrement est possible. |
+| 7 | **Inscrire l'élève** | Enregistre le dossier. **Annuler** revient à la liste sans rien enregistrer. |
+
+**Étape 1 — Ouvrir le formulaire.** Dans la liste des élèves, cliquez sur **Nouvel élève** (en haut à droite).
+
+**Étape 2 — Remplir l'identité.** Saisissez au minimum le prénom, le nom, la date de naissance et le statut. Le compteur (6) vous dit
+combien de champs obligatoires il reste.
+
+![Étape 2 : identité saisie, il reste 2 champs obligatoires](captures/eleves-nouveau-rempli.png)
+
+**Étape 3 — Ajouter le tuteur (recommandé).** Prénom, nom, lien avec l'élève et téléphone ; cochez **Responsable du paiement** et
+**Contact d'urgence** si c'est le cas.
+
+**Étape 4 — Enregistrer.** Cliquez sur **Inscrire l'élève** (7).
+
+::: {.resultat}
+**Résultat attendu :** GénieSchool revient à la liste des élèves, où le nouvel élève apparaît aussitôt avec son matricule définitif.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques**
+
+- Recopiez l'orthographe exacte de l'acte de naissance : elle sera imprimée sur les bulletins, la carte et les certificats.
+- Saisissez le tuteur dès maintenant : sans téléphone, l'école ne peut prévenir personne en cas d'absence ou d'urgence.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le bouton **Inscrire l'élève** ne fait rien.* → Un champ obligatoire est vide : regardez le compteur (6) et les champs marqués
+  d'un astérisque.
+- *« Ce matricule est déjà attribué à un autre élève. »* → Chaque matricule est unique : vérifiez que l'élève n'est pas déjà
+  enregistré (recherche dans la liste) avant d'en créer un second.
+- *Vous quittez l'écran en cours de saisie.* → GénieSchool vous demande de confirmer : rien n'est perdu sans votre accord.
+:::
+
+::: {.conseil}
+**Conseil :** pour une rentrée avec beaucoup d'élèves, utilisez plutôt **Importer** (menu « … » de la liste) avec le modèle CSV
+fourni.
+:::
+
+### La fiche de l'élève
+
+::: {.fiche}
+**Pour :** tous les rôles (les actions dépendent du rôle) **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver tout le dossier d'un élève au même endroit : identité, contacts, parcours, notes, présences, finances et documents.
+:::
+
+![La fiche de l'élève](captures/eleves-fiche.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglets | **Vue d'ensemble**, **Notes**, **Présences**, **Finances**, **Documents** : chaque onglet ouvre une partie du dossier. |
+| 2 | **Modifier** | Corrige l'identité de l'élève. Le menu « … » à côté donne les autres actions (carte scolaire, certificat…). |
+| 3 | Informations personnelles | Naissance, sexe, classe actuelle, matricule (bouton de copie à côté), adresse. |
+| 4 | Tuteurs et contacts | **Ajouter** crée un tuteur ; **Lier** rattache un tuteur déjà enregistré (parent d'un frère ou d'une sœur). |
+| 5 | Statut du dossier | Statut actuel, son historique (qui l'a changé et quand) et **Archiver ce dossier**. |
+| 6 | Alertes | Ce qui demande une action : paiement en retard, pièces obligatoires manquantes, élève non inscrit cette année. |
+| 7 | Parcours de scolarité | Les classes suivies, année par année. |
+
+**Étapes**
+
+1. Dans la liste, cliquez sur l'élève, puis sur **Ouvrir la fiche complète**.
+2. Lisez les **Alertes** (6) en premier : elles disent ce qui est à faire.
+3. Passez d'un onglet à l'autre (1) pour les notes, les présences, les paiements ou les documents.
+
+::: {.resultat}
+**Résultat attendu :** le fil d'Ariane en haut (« Élèves › nom de l'élève ») montre où vous êtes ; un clic sur **Élèves** ramène à
+la liste.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** traitez les alertes à chaque passage sur une fiche ; une alerte « pièces manquantes » réglée tôt évite un
+dossier incomplet en fin d'année.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Aucune inscription pour l'année en cours ».* → L'élève est enregistré mais n'a pas de classe cette année : **Inscrire un élève**
+  depuis la liste.
+- *Un tuteur est en double.* → Utilisez **Lier** plutôt qu'**Ajouter** quand le parent existe déjà pour un autre enfant.
+:::
+
+::: {.conseil}
+**Conseil :** le bouton de copie à côté du matricule évite les fautes de frappe quand vous le recopiez ailleurs.
+:::
+
+## Enseignants
+
+### La liste des enseignants
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver un enseignant, voir s'il est actif, et ouvrir son dossier.
+:::
+
+![La liste des enseignants](captures/enseignants-liste.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Menu **Enseignants** | Ouvre cette liste depuis n'importe quel écran. |
+| 2 | Zone de recherche | Tapez un nom, un code enseignant ou une spécialité : la liste se filtre à chaque lettre. |
+| 3 | Filtres **Tous / Actifs / Inactifs** | Inactifs = enseignants archivés (départ, fin de contrat). |
+| 4 | Compteur | Nombre d'enseignants affichés sur le total. |
+| 5 | Une ligne d'enseignant | Initiales, nom et statut. Un clic ouvre un résumé, d'où l'on passe à la fiche complète. |
+| 6 | **Nouvel enseignant** | Enregistre un enseignant qui n'existe pas encore dans GénieSchool. |
+
+**Étapes pour trouver un enseignant**
+
+1. Cliquez sur **Enseignants** (1) dans le menu de gauche.
+2. Tapez les premières lettres du nom, du code ou de la matière dans la zone de recherche (2).
+3. Cliquez sur la ligne de l'enseignant (5), puis demandez la fiche complète dans le résumé qui s'ouvre.
+
+::: {.resultat}
+**Résultat attendu :** la fiche de l'enseignant s'ouvre ; le fil d'Ariane en haut (« Enseignants › nom ») ramène à la liste.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** laissez le filtre sur **Tous** quand vous cherchez un ancien enseignant : un enseignant archivé n'apparaît
+pas sous **Actifs**.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« L'enseignant n'apparaît pas. »* → Vérifiez le filtre (3) et effacez la recherche (2).
+- *Un enseignant saisi sur un autre poste manque.* → Il arrive à la prochaine synchronisation (« Synchronisé à … » en bas du menu).
+:::
+
+### Enregistrer un nouvel enseignant
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat **Durée :** 2 minutes environ
+:::
+
+::: {.objectif}
+Créer le dossier d'un enseignant et indiquer les matières qu'il enseigne, pour pouvoir ensuite l'affecter aux classes.
+:::
+
+![Le formulaire Ajouter un enseignant](captures/enseignants-nouveau.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Prénom** et **Nom** | Obligatoires (astérisque rouge). |
+| 2 | **Code enseignant** | Facultatif, 50 caractères au plus (par exemple ENS-001). Il sert à retrouver l'enseignant dans la recherche. |
+| 3 | **Matières enseignées** | Cochez chaque matière que l'enseignant peut enseigner. |
+| 4 | **Ajouter l'enseignant** | Enregistre le dossier. **Annuler** revient à la liste sans rien enregistrer. |
+
+**Étape 1 — Ouvrir le formulaire.** Dans la liste des enseignants, cliquez sur **Nouvel enseignant** (en haut à droite).
+
+**Étape 2 — Remplir l'identité.** Saisissez le prénom et le nom (1), puis choisissez le **Statut** (obligatoire). Complétez si
+possible le téléphone, la qualification, la spécialité et l'email.
+
+**Étape 3 — Cocher les matières** (3).
+
+**Étape 4 — Enregistrer.** Cliquez sur **Ajouter l'enseignant** (4).
+
+::: {.resultat}
+**Résultat attendu :** le message « … ajouté avec succès. » s'affiche en bas et le formulaire se vide : vous pouvez saisir
+l'enseignant suivant. Cliquez sur **Annuler** pour revenir à la liste, où le nouvel enseignant apparaît.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques**
+
+- Donnez un code à chaque enseignant (ENS-001, ENS-002…) : c'est plus sûr qu'un nom pour le retrouver.
+- Cochez toutes ses matières dès maintenant : une classe ne peut lui confier qu'une matière qu'il enseigne.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Le prénom est obligatoire. », « Le nom est obligatoire. » ou « Le statut est obligatoire. »* → Remplissez le champ signalé en
+  rouge, puis cliquez de nouveau sur **Ajouter l'enseignant**.
+- *« Le code enseignant ne doit pas dépasser 50 caractères. »* → Raccourcissez le code.
+:::
+
+::: {.conseil}
+**Conseil :** pour plusieurs enseignants à la suite, restez sur le formulaire : il se vide après chaque ajout.
+:::
+
+### La fiche de l'enseignant
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat (consultation : tous les rôles) **Durée :** immédiate
+:::
+
+::: {.objectif}
+Voir tout le dossier d'un enseignant : identité, matières, classes, charge horaire, emploi du temps et ce qui reste à faire.
+:::
+
+![La fiche de l'enseignant](captures/enseignants-fiche.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglets | **Vue d'ensemble** (le dossier) et **Documents** (contrat, diplômes : PDF, JPG ou PNG, 10 Mo au plus). |
+| 2 | **Modifier** | Corrige l'identité, le statut ou les matières de l'enseignant. |
+| 3 | **Archiver** | Retire l'enseignant des effectifs actifs en gardant tout son dossier. |
+| 4 | Identité et contact | Code (bouton de copie à côté), statut contractuel, téléphone, email, qualification, spécialité. |
+| 5 | Matières enseignées | Les matières cochées à l'enregistrement. |
+| 6 | Statut du dossier | **Actif** : l'enseignant peut être affecté à des classes, des emplois du temps et des stages. |
+| 7 | Alertes | Ce qui demande une action, par exemple des évaluations encore en brouillon dans Notes & bulletins. |
+
+**Étapes**
+
+1. Dans la liste, cliquez sur l'enseignant, puis ouvrez la fiche complète.
+2. Lisez les **Alertes** (7) en premier.
+3. Plus bas, **Classes et charge horaire** donne ses classes et ses heures par semaine ; à droite, **Emploi du temps** montre ses
+   cours du jour.
+
+::: {.resultat}
+**Résultat attendu :** le fil d'Ariane en haut (« Enseignants › nom ») montre où vous êtes ; un clic sur **Enseignants** ramène à
+la liste.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** archivez un enseignant qui quitte l'école plutôt que de le laisser actif : il ne sera plus proposé dans les
+classes et les emplois du temps, et son historique reste consultable.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« J'ai archivé le mauvais enseignant. »* → Filtre **Inactifs** dans la liste, ouvrez sa fiche, puis réactivez-le.
+:::
+
+::: {.conseil}
+**Conseil :** la carte **Rémunération** (bouton **Définir**) prépare le salaire de l'enseignant, payé ensuite depuis Finances,
+onglet **Salaires**.
+:::
+
+## Classes
+
+### La liste des classes
+
+::: {.fiche}
+**Pour :** Direction · Secrétariat (consultation : tous les rôles) **Durée :** immédiate
+:::
+
+::: {.objectif}
+Voir toutes les classes de l'année, regroupées par cycle, avec leur titulaire, leur salle et leur effectif.
+:::
+
+![La liste des classes](captures/classes-liste.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Menu **Classes** | Ouvre cette liste depuis n'importe quel écran. |
+| 2 | Zone de recherche | Tapez le nom d'une classe ou d'un professeur. |
+| 3 | Filtres **Toutes / Actives / Archivées** | Archivées = classes fermées, gardées pour l'historique. |
+| 4 | Une carte de classe | Nom, salle, titulaire, et effectif (inscrits / effectif maximum) avec sa jauge. |
+| 5 | **Voir la classe** | Ouvre la fiche de la classe. |
+| 6 | **Dupliquer** suivi de l'année | Recopie les classes de l'année en cours dans l'année suivante (voir le conseil). |
+| 7 | **Nouvelle classe** | Crée une classe. |
+
+**Étapes pour ouvrir une classe**
+
+1. Cliquez sur **Classes** (1) dans le menu de gauche.
+2. Repérez la classe dans son cycle (Primaire, Collège, Lycée…) ou tapez son nom dans la recherche (2).
+3. Cliquez sur **Voir la classe** (5).
+
+::: {.resultat}
+**Résultat attendu :** la fiche de la classe s'ouvre (fonctionnalité suivante).
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** surveillez la jauge d'effectif (4) à la rentrée : elle montre d'un coup d'œil les classes presque pleines.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le bouton **Dupliquer** est grisé.* → Passez la souris dessus : la raison s'affiche, par exemple « Aucune année scolaire ne suit
+  2026-2027. Créez-la dans Paramètres › Académique. »
+- *Une classe a disparu.* → Elle est peut-être archivée : filtre **Archivées** (3).
+:::
+
+::: {.conseil}
+**Conseil :** à la rentrée, créez d'abord la nouvelle année dans **Paramètres › Académique**, puis utilisez **Dupliquer** (6) : les
+classes déjà présentes dans la nouvelle année ne sont pas recréées, vous pouvez donc relancer sans risque de doublon.
+:::
+
+### La fiche de la classe
+
+::: {.fiche}
+**Pour :** tous les rôles (les actions dépendent du rôle) **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver au même endroit tout ce qui concerne une classe : informations, matières et enseignants, appel du jour, emploi du temps,
+élèves.
+:::
+
+![La fiche de la classe](captures/classes-fiche.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Modifier** | Change le nom, la salle, l'effectif maximum, les matières, les enseignants ou le professeur principal. |
+| 2 | Informations générales | Cycle, niveau, effectif, salle, professeur principal, année scolaire. |
+| 3 | Matières et enseignants | Chaque matière de la classe, son enseignant et son coefficient. |
+| 4 | Présence aujourd'hui | Où en est l'appel du jour ; **Faire l'appel** l'ouvre directement. |
+| 5 | Emploi du temps | Heures de cours par semaine ; **Voir l'emploi du temps complet**. |
+| 6 | Alertes | Ce qui demande une action pour cette classe. |
+
+**Étapes**
+
+1. Dans la liste des classes, cliquez sur **Voir la classe**.
+2. Vérifiez que chaque matière a un enseignant (3) : sans enseignant, aucune note ne peut être saisie dans cette matière.
+3. Plus bas, **Élèves de la classe** liste les inscrits ; **Voir tous les élèves** les ouvre dans la liste des élèves.
+
+::: {.resultat}
+**Résultat attendu :** le fil d'Ariane en haut (« Classes › nom de la classe ») ramène à la liste d'un clic.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** vérifiez les coefficients (3) avant la première évaluation : ils servent au calcul des moyennes des
+bulletins.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *En saisie des notes : « Aucun enseignant n'est affecté à … pour … ».* → **Modifier** (1), puis choisissez l'enseignant de cette
+  matière.
+:::
+
+## Notes & bulletins
+
+### Saisir les notes d'une évaluation
+
+::: {.fiche}
+**Pour :** Enseignants · Direction **Durée :** 5 minutes par évaluation environ
+:::
+
+::: {.objectif}
+Créer une évaluation (devoir, composition…) et saisir les notes de toute la classe au clavier, sans souris.
+:::
+
+![La saisie des notes](captures/notes-saisie.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Classe**, **Matière**, **Période** | Le contexte de saisie. À droite : l'enseignant de la matière et le nombre d'élèves. |
+| 2 | Une évaluation | Nom, date, note maximale, coefficient, nombre de notes saisies et état (**Brouillon**, **Verrouillée**…). Un clic l'ouvre. |
+| 3 | **Ajouter une évaluation** | Crée une évaluation : type, intitulé, coefficient, note maximale et date. |
+| 4 | Recherche et raccourcis | Retrouve un élève ; rappelle les touches de saisie. |
+| 5 | État de la note | **Absent · compte 0**, **Non noté** ou la note saisie. |
+| 6 | **Notes / Vue d'ensemble** | Passe de la saisie d'une évaluation au tableau de toutes les évaluations de la période. |
+| 7 | **Enregistrer** et **Verrouiller…** | Enregistre les notes ; verrouille l'évaluation pour qu'elle compte dans le bulletin. |
+
+**Étape 1 — Choisir le contexte.** Cliquez sur **Notes & bulletins**, onglet **Saisie des notes**, puis choisissez la classe, la
+matière et la période (1).
+
+**Étape 2 — Choisir ou créer l'évaluation.** Cliquez sur une évaluation existante (2) ou sur **Ajouter une évaluation** (3).
+
+**Étape 3 — Saisir les notes.** Tapez la note de chaque élève : **Entrée** ou **↓** passe à l'élève suivant, **↑** revient au
+précédent, **a** marque absent (compte 0), **n** laisse non noté.
+
+**Étape 4 — Enregistrer.** Cliquez sur **Enregistrer** (7). Quand toutes les notes sont saisies, cliquez sur **Verrouiller…** (un
+enseignant voit à la place **Soumettre pour validation…** : la direction valide ensuite).
+
+::: {.resultat}
+**Résultat attendu :** le compteur de l'évaluation (« 11/11 saisies ») se met à jour ; une fois verrouillée, l'évaluation passe à
+**Verrouillée** et compte dans la moyenne officielle. La barre du bas donne la moyenne, la meilleure et la plus faible note.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques**
+
+- Enregistrez avant de changer de classe ou d'évaluation.
+- Ne verrouillez qu'une évaluation complète : ensuite, seules les corrections de la direction (neutraliser une note, annuler
+  l'évaluation, avec motif) sont possibles.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Corrigez les notes signalées en rouge avant d'enregistrer. »* → Une note dépasse la note maximale ou n'est pas un nombre.
+- *« Enregistrez vos modifications avant de verrouiller « … ». »* → Cliquez d'abord sur **Enregistrer**.
+- *« « … » ne contient aucune note : il n'y a rien à verrouiller. »* → Saisissez les notes avant de verrouiller.
+- *« Aucun enseignant n'est affecté à … pour … ».* → Affectez un enseignant à la matière dans la fiche de la classe.
+:::
+
+::: {.conseil}
+**Conseil :** le menu « … » d'une ligne donne l'historique de la note : chaque changement, avec son auteur.
+:::
+
+### Générer les bulletins
+
+::: {.fiche}
+**Pour :** Direction **Durée :** quelques minutes par classe
+:::
+
+::: {.objectif}
+Calculer les moyennes et les rangs d'une période pour chaque classe, tenir le conseil de classe, puis consulter et exporter les
+bulletins.
+:::
+
+![L'onglet Bulletins](captures/notes-bulletins.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglet **Bulletins** | Le suivi des bulletins par classe. |
+| 2 | **Période** | Le trimestre ou le semestre traité. |
+| 3 | Statut | **Non généré**, **Partiellement publiés**… : où en sont les bulletins de la classe. |
+| 4 | **Conseil de classe** | Conduite, travail, distinction, décision et appréciation générale de chaque élève. |
+| 5 | **Voir** et **Exporter** | Ouvre les bulletins de la classe ; les exporte en PDF ou Word. |
+| 6 | **Régénérer** | Recalcule les bulletins après une correction de notes (nouvelle version). |
+| 7 | **Générer** | Calcule les bulletins d'une classe qui n'en a pas encore. |
+
+**Étapes**
+
+1. Vérifiez que les évaluations de la période sont **verrouillées** : seules elles comptent.
+2. Onglet **Bulletins** (1), choisissez la période (2).
+3. Sur la ligne de la classe, cliquez sur **Générer** (7).
+4. Tenez le **Conseil de classe** (4), puis **Voir** (5) pour relire, publier et imprimer.
+
+::: {.resultat}
+**Résultat attendu :** la ligne de la classe affiche sa moyenne et un statut ; **Voir**, **Exporter** et **Régénérer** apparaissent.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** générez quand toute la classe est complète ; après une correction, **Régénérez** : un bulletin déjà publié
+passe alors à l'état « Corrigé ».
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Aucune évaluation n'est verrouillée pour … sur … : il n'y a rien à calculer. »* → Verrouillez les évaluations dans l'onglet
+  **Saisie des notes**.
+- *« La génération des bulletins demande une connexion. »* → Vos notes sont enregistrées sur le poste ; réessayez une fois connecté.
+:::
+
+::: {.conseil}
+**Conseil :** si l'école bloque les bulletins en cas d'impayé, le message indique le montant restant : enregistrez le paiement dans
+Finances, et le bulletin redevient disponible.
+:::
+
+## Présences
+
+### Faire l'appel
+
+::: {.fiche}
+**Pour :** Enseignants · Vie scolaire · Direction **Durée :** 1 minute par classe
+:::
+
+::: {.objectif}
+Noter en début de cours qui est présent, absent ou en retard.
+:::
+
+![Faire l'appel](captures/presences-appel.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglet **Faire l'appel** | L'appel d'une classe pour une date. |
+| 2 | **Classe**, **Date**, **Cours (optionnel)** | La classe, le jour (aujourd'hui par défaut) et, si vous le voulez, le cours précis. |
+| 3 | Un élève | Nom et matricule. |
+| 4 | **Présent / Absent / Retard** | Tous les élèves sont **Présent** au départ : ne touchez qu'aux absents et aux retards. |
+
+**Étapes**
+
+1. Cliquez sur **Présences**, onglet **Faire l'appel** (1).
+2. Choisissez la classe (2) ; vérifiez la date.
+3. Cliquez sur **Absent** ou **Retard** (4) pour les élèves concernés.
+4. En bas de la liste, cliquez sur **Enregistrer l'appel**.
+
+::: {.resultat}
+**Résultat attendu :** le message « Appel enregistré : … présence(s) créée(s), … modifiée(s). » s'affiche ; la fiche de la classe
+montre que l'appel du jour est fait.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** faites l'appel dans les premières minutes du cours, et choisissez le cours (2) quand la classe a plusieurs
+cours dans la journée.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Impossible d'enregistrer l'appel pour une date future. »* → Corrigez la date.
+- *« Sélectionnez une classe et une date avant d'enregistrer. »* → Choisissez la classe (2).
+- *« Aucun élève à enregistrer pour cette classe. »* → Aucun élève n'est inscrit dans cette classe cette année.
+:::
+
+### Le registre des absences
+
+::: {.fiche}
+**Pour :** Vie scolaire · Direction **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver les absences et les retards, et justifier ceux pour lesquels la famille a donné un motif.
+:::
+
+![Le registre des absences](captures/presences-registre.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglet **Registre des absences** | Toutes les absences et tous les retards enregistrés. |
+| 2 | Zone de recherche | Un élève ou une classe. Dessous : filtres **Classe**, **Cours**, **Justification** (**Tous** par défaut, ou **En attente**), **Du** et **Au**. À droite, le nombre d'absences affichées. |
+| 3 | **Réinitialiser les filtres** | Revient à la liste complète. |
+| 4 | Type et justification | **Absence** ou **Retard** (avec le motif s'il est connu) ; **En attente**, **Justifiée** ou **Non justifiée**. |
+
+**Étapes**
+
+1. Cliquez sur **Présences**, onglet **Registre des absences** (1).
+2. Retrouvez l'élève par la recherche (2) ou les filtres.
+3. Sur sa ligne, ouvrez le menu « … » et choisissez **Marquer comme justifiée**.
+
+::: {.resultat}
+**Résultat attendu :** le message « … : absence marquée comme justifiée. » s'affiche et la ligne passe à **Justifiée**.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** justifiez dès que la famille apporte le motif : passé le délai fixé par l'école, l'absence est signalée
+« Délai dépassé » et seule la direction peut encore la justifier (la justification tardive est notée au journal d'audit).
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *La liste est vide.* → Un filtre est actif : **Réinitialiser les filtres** (3).
+- *« … absence(s) n'ont pas pu être justifiées, le délai de justification étant dépassé … »* → Demandez à la direction.
+:::
+
+::: {.conseil}
+**Conseil :** cochez plusieurs lignes, puis **Marquer comme justifiées** pour les traiter en une fois.
+:::
+
+## Finances
+
+### Suivre les paiements
+
+::: {.fiche}
+**Pour :** Comptable · Direction **Durée :** immédiate
+:::
+
+::: {.objectif}
+Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver la situation de chaque élève.
+:::
+
+![L'écran Finances, onglet Paiements](captures/finances-liste.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et, plus à droite, **Solde net**. |
+| 2 | Onglets | **Paiements**, **Dépenses**, **Assignations** (frais attribués), **Salaires**. |
+| 3 | Zone de recherche | Un élève ou une classe. |
+| 4 | Filtres **Tous / À jour / En retard / Impayé** | Ne montre que les élèves dans cette situation. |
+| 5 | Une ligne d'élève | Classe, **Payé / Dû**, puis solde, prochaine échéance et statut. |
+| 6 | **Assigner des frais** | Attribue des frais (scolarité, inscription…) à un élève et crée son échéancier. |
+
+**Étapes pour trouver les retards**
+
+1. Cliquez sur **Finances** dans le menu (le nombre à côté rappelle les paiements en retard).
+2. Cliquez sur le filtre **En retard** (4).
+3. Pour une classe seulement, choisissez-la dans **Toutes les classes**.
+
+::: {.resultat}
+**Résultat attendu :** la liste ne garde que les élèves en retard, avec le montant restant (**Solde**) et la date d'échéance.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** consultez ce filtre chaque semaine ; un retard traité tôt évite un bulletin bloqué en fin de trimestre.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Un élève n'a aucune ligne.* → Il n'a pas encore de frais : **Assigner des frais** (6).
+- *Les années passées manquent.* → Cochez **Inclure les années avant 2026-2027**.
+:::
+
+### Enregistrer un paiement
+
+::: {.fiche}
+**Pour :** Comptable · Direction **Durée :** 1 minute
+:::
+
+::: {.objectif}
+Encaisser un versement d'une famille et lui remettre un reçu.
+:::
+
+**Étape 1 — Ouvrir la fenêtre.** Dans **Finances**, cliquez sur **Enregistrer un paiement** (en haut à droite, à côté de
+**Assigner des frais**).
+
+**Étape 2 — Choisir l'élève.** Tapez son nom, son prénom ou son matricule : ses **Échéances à régler** s'affichent, celles en
+retard sont signalées. Cochez celles que le versement règle.
+
+**Étape 3 — Compléter.** Montant, **Date du paiement**, mode de paiement (espèces, Mobile Money…) et, si besoin, un motif. Le numéro
+de reçu est proposé automatiquement.
+
+**Étape 4 — Enregistrer**, puis **Voir le reçu** pour l'imprimer ou l'exporter en PDF ou Word.
+
+::: {.resultat}
+**Résultat attendu :** le solde de l'élève diminue dans la liste, et le reçu apparaît aussi dans **Documents**.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** remettez toujours le reçu imprimé à la famille ; gardez le numéro proposé, il suit la numérotation de l'école.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Le numéro de reçu « … » est déjà utilisé. Générez-en un nouveau. »* → Laissez GénieSchool proposer le numéro.
+- *Une échéance est fausse.* → Elle peut encore être corrigée (montant, date) tant qu'aucun paiement n'a été enregistré dessus.
+:::
+
+::: {.conseil}
+**Conseil :** les dépenses de l'école (eau, électricité…) s'enregistrent dans l'onglet **Dépenses** ; une dépense saisie par erreur
+s'annule avec un motif et reste tracée.
+:::
+
+## Documents
+
+### Retrouver et produire un document
+
+::: {.fiche}
+**Pour :** Secrétariat · Direction **Durée :** immédiate
+:::
+
+::: {.objectif}
+Retrouver tout document déjà produit pour un élève (bulletin, reçu, carte, certificat) et établir un certificat de scolarité.
+:::
+
+![La liste des documents](captures/documents-liste.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Zone de recherche | Un nom de document ou un élève. |
+| 2 | **Tous les types** | Limite la liste à un type : bulletin, reçu, carte scolaire, certificat. |
+| 3 | Compteur | Documents affichés sur le total. |
+| 4 | Un document | Nom, type, élève concerné et sa classe, date. Les boutons de la ligne : **Voir**, ou pour un certificat **Télécharger** (PDF, Word) et **Imprimer**. |
+| 5 | **Générer un document** | Établit un **Certificat de scolarité** pour un élève. |
+
+**Étapes pour établir un certificat**
+
+1. Cliquez sur **Documents**, puis sur **Générer un document** (5).
+2. Choisissez l'élève, puis cliquez sur **Générer**.
+3. Sur la nouvelle ligne, cliquez sur **Télécharger** ou **Imprimer**.
+
+::: {.resultat}
+**Résultat attendu :** le message « Le document a été généré avec succès. » s'affiche et le certificat apparaît dans la liste.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** vérifiez l'identité de l'établissement (Paramètres › Identité) avant le premier certificat : elle est imprimée
+en en-tête.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Sélectionnez un élève. »* → Choisissez l'élève avant **Générer**.
+- *« … n'est inscrit(e) dans aucune classe : son certificat de scolarité ne peut pas être établi. »* → Inscrivez d'abord l'élève
+  (Élèves › **Inscrire un élève**).
+:::
+
+::: {.conseil}
+**Conseil :** les bulletins et les reçus se créent depuis **Notes & bulletins** et **Finances** ; ici, on les retrouve tous au même
+endroit.
+:::
+
+## Paramètres
+
+### L'identité de l'établissement
+
+::: {.fiche}
+**Pour :** Direction **Durée :** 5 minutes, une fois
+:::
+
+::: {.objectif}
+Renseigner le nom, le logo et les coordonnées de l'école, imprimés sur les bulletins, les cartes scolaires et les certificats.
+:::
+
+![Paramètres, Identité](captures/parametres-identite.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Menu des paramètres | **Établissement** (Identité, Académique, Frais de scolarité) et **Mon espace** (Compte et sécurité, Apparence). |
+| 2 | **Choisir un logo** | PNG, JPG ou WEBP, 2 Mo au plus, réduit automatiquement. **Retirer le logo** l'enlève. |
+| 3 | Informations générales | Nom de l'établissement (obligatoire), région, ville, téléphone, email. Secteur et pays sont fixés à la création. |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, puis **Identité** (1).
+2. Choisissez le logo (2) et complétez les informations (3).
+3. Plus bas, vérifiez les **Mentions officielles** (intitulé de l'État, ministère de tutelle…), puis enregistrez.
+
+::: {.resultat}
+**Résultat attendu :** l'aperçu de l'en-tête dans **Mentions officielles** montre ce qui sera imprimé sur les documents.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** utilisez un logo carré, sur fond clair : il reste lisible sur la carte scolaire.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le secteur ou le pays est faux.* → Ils ne se modifient pas ici : contactez GénieSoft.
+:::
+
+### Années scolaires et périodes
+
+::: {.fiche}
+**Pour :** Direction **Durée :** 5 minutes par an
+:::
+
+::: {.objectif}
+Créer l'année scolaire et ses périodes de notation (trimestres ou semestres), sur lesquelles reposent les notes et les bulletins.
+:::
+
+![Paramètres, Académique](captures/parametres-academique.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Académique** | Les réglages pédagogiques de l'école. |
+| 2 | Onglets | **Années scolaires**, **Règles**, **Niveaux et filières**, **Types d'évaluation**, **Bulletins**, **Statuts des élèves**… |
+| 3 | **Vos années** | Les années déjà créées (l'année **En cours** est signalée) et le formulaire **Nouvelle année scolaire**. |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, puis **Académique** (1), onglet **Années scolaires** (2).
+2. Sous **Nouvelle année scolaire** (3), saisissez la date de début et la date de fin ; le **Libellé** est proposé d'après les dates.
+3. Cliquez sur **Créer l'année scolaire**.
+4. Choisissez l'année dans **Vos années**, puis, à droite, ajoutez chaque période : nom, date de début, date de fin, et
+   **Ajouter la période**.
+
+::: {.resultat}
+**Résultat attendu :** l'année apparaît dans **Vos années** et ses périodes à droite, sous **Périodes pédagogiques de …**.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** créez l'année suivante avant la rentrée : c'est elle qui permet de **Dupliquer** les classes.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Une période est refusée.* → Chaque période doit rester dans les dates de l'année.
+:::
+
+::: {.conseil}
+**Conseil :** les autres onglets se règlent une fois pour toutes en début d'utilisation : types d'évaluation, niveaux et filières,
+modèles de bulletin.
+:::

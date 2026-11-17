@@ -185,10 +185,10 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
                     </ColumnDefinition.Width>
                   </ColumnDefinition>
-                  <ColumnDefinition Width="2.4*" />
-                  <ColumnDefinition Width="1.1*" />
-                  <ColumnDefinition Width="1.8*" />
-                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition Width="*" MinWidth="240" />
+                  <ColumnDefinition Width="150" />
+                  <ColumnDefinition Width="320" />
+                  <ColumnDefinition Width="150" />
                   <ColumnDefinition>
                     <ColumnDefinition.Width>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
@@ -249,7 +249,10 @@
                      ItemContainerTheme="{StaticResource ConteneurLigneDocument}"
                      Background="Transparent"
                      BorderThickness="0"
-                     SelectionMode="Multiple">
+                     SelectionMode="Multiple"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <!-- Une seule colonne élastique (Document), les autres fixes, comme l'en-tête : avec plusieurs colonnes en « * », chaque
+                   ligne répartissait la place selon son propre contenu et les colonnes se décalaient d'une ligne à l'autre. -->
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="vm:DocumentLigne">
                   <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
@@ -263,10 +266,10 @@
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
                           </ColumnDefinition.Width>
                         </ColumnDefinition>
-                        <ColumnDefinition Width="2.4*" />
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="1.8*" />
-                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="*" MinWidth="240" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="150" />
                         <ColumnDefinition>
                           <ColumnDefinition.Width>
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />

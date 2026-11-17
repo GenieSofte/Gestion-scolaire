@@ -143,12 +143,24 @@ public static class PresentationFicheEnseignant
 
     // ---------- Classes et charge ----------
 
+    /// <summary>« Salle 4 » pour « 4 », mais « Salle 4 » tel quel (jamais « Salle Salle 4 ») ; vide si absente.</summary>
+    public static string LibelleSalle(string? salle)
+    {
+        if (string.IsNullOrWhiteSpace(salle))
+        {
+            return string.Empty;
+        }
+
+        var s = salle.Trim();
+        return s.StartsWith("Salle", StringComparison.CurrentCultureIgnoreCase) ? s : $"Salle {s}";
+    }
+
     private static string DetailAffectation(AffectationFiche a)
     {
         var morceaux = new List<string>();
         if (!string.IsNullOrWhiteSpace(a.Salle))
         {
-            morceaux.Add($"Salle {a.Salle!.Trim()}");
+            morceaux.Add(LibelleSalle(a.Salle));
         }
 
         morceaux.Add(EffectifTexte(a.Effectif));
@@ -220,7 +232,7 @@ public static class PresentationFicheEnseignant
         var prochain = duJour.FirstOrDefault(c => c.Debut > heure);
 
         var cours = duJour.Select(c => new CoursLigne(
-            $"{c.Debut:hh\\hmm} – {c.Fin:hh\\hmm}", c.Classe, c.Matiere, string.IsNullOrWhiteSpace(c.Salle) ? string.Empty : $"Salle {c.Salle!.Trim()}",
+            $"{c.Debut:hh\\hmm} – {c.Fin:hh\\hmm}", c.Classe, c.Matiere, LibelleSalle(c.Salle),
             c.Debut <= heure && heure < c.Fin, ReferenceEquals(c, prochain), c.Fin <= heure)).ToList();
 
         string resume;
@@ -423,7 +435,7 @@ public static class PresentationFicheEnseignant
             {
                 var premiere = g.First();
                 var matieres = string.Join(", ", g.Select(a => a.Matiere).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(m => m, StringComparer.CurrentCultureIgnoreCase));
-                var salle = string.IsNullOrWhiteSpace(premiere.Salle) ? string.Empty : $" · Salle {premiere.Salle!.Trim()}";
+                var salle = string.IsNullOrWhiteSpace(premiere.Salle) ? string.Empty : $" · {LibelleSalle(premiere.Salle)}";
                 return new ClasseTableauLigne(
                     g.Key, premiere.Classe, matieres, premiere.Effectif, EffectifTexte(premiere.Effectif), salle, g.Any(a => a.ProfesseurPrincipal));
             })

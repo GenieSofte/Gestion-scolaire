@@ -15,6 +15,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Controls.SelecteurDateFrancais.Activer();
     }
 
     public override void OnFrameworkInitializationCompleted()

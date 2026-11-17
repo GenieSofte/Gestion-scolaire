@@ -1095,10 +1095,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         var bareme = EvaluationSelectionnee.Bareme;
         var comptees = notes.Select(l => l.Valeur!.Value).Concat(Enumerable.Repeat(0m, absents)).ToList();
         ResumeMoyenne = comptees.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(comptees.Average())} / {CalculsNotes.FormaterNote(bareme)}" : "—";
-        ResumeMeilleure = notes.Count > 0 ? $"{CalculsNotes.FormaterNote(notes.Max(l => l.Valeur!.Value))} / {CalculsNotes.FormaterNote(bareme)}" : "—";
-        ResumePlusFaible = notes.Count > 0 ? $"{CalculsNotes.FormaterNote(notes.Min(l => l.Valeur!.Value))} / {CalculsNotes.FormaterNote(bareme)}" : "—";
-        ResumeReussite = notes.Count > 0
-            ? $"{(int)Math.Round(100m * notes.Count(l => l.Valeur!.Value >= bareme / 2m) / notes.Count, MidpointRounding.AwayFromZero)} %"
+        // Un absent compte 0 (RAPPORT §114) : moyenne, extrêmes et réussite sur le même effectif « comptees ».
+        ResumeMeilleure = comptees.Count > 0 ? $"{CalculsNotes.FormaterNote(comptees.Max())} / {CalculsNotes.FormaterNote(bareme)}" : "—";
+        ResumePlusFaible = comptees.Count > 0 ? $"{CalculsNotes.FormaterNote(comptees.Min())} / {CalculsNotes.FormaterNote(bareme)}" : "—";
+        ResumeReussite = comptees.Count > 0
+            ? $"{(int)Math.Round(100m * comptees.Count(v => v >= bareme / 2m) / comptees.Count, MidpointRounding.AwayFromZero)} %"
             : "—";
         OnPropertyChanged(nameof(ResumeLigne));
     }
@@ -1868,12 +1869,17 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             var bulletinsAnnee = bulletins.Where(b => idsClasses.Contains(b.ClasseId)).ToList();
             var bulletinsParClasse = bulletinsAnnee.GroupBy(b => b.ClasseId).ToDictionary(g => g.Key, g => g.ToList());
             var inscriptionsParClasse = _inscriptions.Where(i => i.AnneeScolaireId == periode.AnneeScolaireId)
-                .GroupBy(i => i.ClasseId).ToDictionary(g => g.Key, g => g.Select(i => i.EleveId).Distinct().Count());
+                .GroupBy(i => i.ClasseId).ToDictionary(g => g.Key, g => g.Select(i => i.EleveId).ToHashSet());
 
+            int totalAvecBulletin = 0, totalEleves = 0;
             foreach (var classe in classesAnnee)
             {
-                var effectif = inscriptionsParClasse.GetValueOrDefault(classe.Id, 0);
+                var inscrits = inscriptionsParClasse.GetValueOrDefault(classe.Id) ?? [];
                 var bulletinsClasse = bulletinsParClasse.GetValueOrDefault(classe.Id, []);
+                // Élèves inscrits ayant au moins un bulletin (versions et fichiers régénérés ne comptent qu'une fois) : jamais plus que l'effectif.
+                var elevesAvecBulletin = bulletinsClasse.Select(b => b.EleveId).Where(inscrits.Contains).Distinct().Count();
+                totalAvecBulletin += elevesAvecBulletin;
+                totalEleves += inscrits.Count;
                 var moyenneClasse = bulletinsClasse.Select(b => b.Synthese?.MoyenneClasse).FirstOrDefault(m => m.HasValue);
 
                 var statut = bulletinsClasse.Count == 0 ? ClasseBulletinLigne.LibelleNonGenere
@@ -1882,11 +1888,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
                     : ClasseBulletinLigne.LibelleGeneres;
 
                 LignesBulletins.Add(new ClasseBulletinLigne(
-                    classe.Id, classe.Nom, effectif, bulletinsClasse.Count, moyenneClasse is { } m ? CalculsNotes.FormaterMoyenne(m) : "—", statut));
+                    classe.Id, classe.Nom, inscrits.Count, elevesAvecBulletin, moyenneClasse is { } m ? CalculsNotes.FormaterMoyenne(m) : "—", statut));
             }
 
-            var totalEleves = classesAnnee.Sum(c => inscriptionsParClasse.GetValueOrDefault(c.Id, 0));
-            StatBulletinsGeneres = $"{bulletinsAnnee.Count} / {totalEleves}";
+            StatBulletinsGeneres = $"{totalAvecBulletin} / {totalEleves}";
             StatClassesPubliees = $"{bulletinsParClasse.Count(kv => kv.Value.All(b => b.Statut == StatutBulletinApi.Publie))} / {classesAnnee.Count}";
         }
         catch (Exception)

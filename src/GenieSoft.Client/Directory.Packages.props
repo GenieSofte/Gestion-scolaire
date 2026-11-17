@@ -34,6 +34,7 @@
         <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
         <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.6" />
         <PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
 
         <!-- GenieSoft.Client.Data : unifié sur net10.0 avec le reste de la
              solution (RAPPORT.md §38) — cible désormais la même famille EF

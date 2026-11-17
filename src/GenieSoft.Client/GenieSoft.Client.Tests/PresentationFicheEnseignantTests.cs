@@ -372,4 +372,12 @@ public class PresentationFicheEnseignantTests
         Assert.Equal("presences", item.Action);
         Assert.Equal("Traiter", item.ActionLibelle);
     }
+
+    [Theory]
+    [InlineData("4", "Salle 4")]
+    [InlineData("Salle 4", "Salle 4")]
+    [InlineData(" salle B2 ", "salle B2")]
+    [InlineData(null, "")]
+    public void LibelleSalle_ne_double_jamais_le_prefixe(string? salle, string attendu) =>
+        Assert.Equal(attendu, PresentationFicheEnseignant.LibelleSalle(salle));
 }

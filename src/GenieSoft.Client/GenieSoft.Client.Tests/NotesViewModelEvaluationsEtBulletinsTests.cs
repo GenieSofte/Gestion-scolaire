@@ -490,6 +490,21 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
     }
 
     [Fact]
+    public async Task Bulletins_generes_compte_les_eleves_distincts_pas_les_fichiers()
+    {
+        var banc = await BancNotes.CreerAsync(preparer: b => b.Bulletins.Liste.AddRange(
+        [
+            Bulletin(b, b.Aminata, StatutBulletinApi.Genere, 11.5m),
+            Bulletin(b, b.Aminata, StatutBulletinApi.Genere, 11.5m),
+            Bulletin(b, b.Aminata, StatutBulletinApi.Publie, 11.5m),
+        ]));
+        await banc.Vm.ChargementBulletins;
+
+        Assert.Equal("1 / 3", banc.Vm.StatBulletinsGeneres);
+        Assert.Equal(1, Assert.Single(banc.Vm.LignesBulletins).NombreBulletins);
+    }
+
+    [Fact]
     public async Task Une_classe_sans_bulletin_est_non_generee()
     {
         var banc = await BancNotes.CreerAsync();

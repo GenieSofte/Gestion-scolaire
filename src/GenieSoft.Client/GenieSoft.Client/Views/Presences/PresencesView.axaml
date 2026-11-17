@@ -445,7 +445,7 @@
 
                 <!-- .table-result-count (:299) : désormais le vrai nombre de
                      lignes affichées après recherche (AppliquerFiltreRegistre). -->
-                <TextBlock Grid.Column="2" Classes="small" Text="{Binding NombreLignesRegistre}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="small" Text="{Binding CompteurRegistre}" VerticalAlignment="Center" />
               </Grid>
 
               <!-- Chargement/erreur de l'onglet "Registre des absences". -->
@@ -495,16 +495,19 @@
                     </ComboBox.ItemTemplate>
                   </ComboBox>
                 </controls:Field>
-                <controls:Field Label="Du" Width="150">
+                <controls:Field Label="Justification" Width="150">
+                  <ComboBox SelectedIndex="{Binding IndexFiltreJustification}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Tous" />
+                    <ComboBoxItem Content="En attente" />
+                  </ComboBox>
+                </controls:Field>
+                <controls:Field Label="Du" Width="250">
                   <DatePicker SelectedDate="{Binding DateDebutFiltreRegistre}" HorizontalAlignment="Stretch" />
                 </controls:Field>
-                <controls:Field Label="Au" Width="150">
+                <controls:Field Label="Au" Width="250">
                   <DatePicker SelectedDate="{Binding DateFinFiltreRegistre}" HorizontalAlignment="Stretch" />
                 </controls:Field>
                 <Button Classes="ghost sm" Content="Réinitialiser les filtres" Command="{Binding ReinitialiserFiltresRegistreCommand}" VerticalAlignment="Bottom" />
-                <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreJustificationVisible}" Retire="SurRetraitFiltreJustification" VerticalAlignment="Bottom">
-                  <TextBlock Text="Justification : En attente" />
-                </controls:Chip>
               </WrapPanel>
 
               <!-- .table-scroll (presences.html:306, design-system.css:451). -->
