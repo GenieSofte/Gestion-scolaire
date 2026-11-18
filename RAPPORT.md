@@ -12110,3 +12110,34 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
 - Paiements : pas de colonne année (déduite de l'échéancier).
 - Aucun écran ne choisit l'année d'une assignation : toujours l'année active (préparer la rentrée avant son début demande d'attendre que la nouvelle année couvre la date, ou l'API avec `AnneeScolaireId`).
 - Push en protocole v1 (lot atomique) : deux doublons dans le même lot ne se voient pas.
+
+## 154. Rôles : données « effacées » après un changement de rôle, et administrateur principal (2026-11-18)
+
+### 154.1 Constat
+- **Données invisibles** : le serveur n'envoie à un poste que les tables permises par le rôle connecté, mais fait avancer le curseur
+  quand même (TirerChangementsHandler). Administrateur → Comptable → Administrateur : tout ce qui a changé pendant la période
+  comptable n'était jamais re-tiré. Rien n'était effacé sur le serveur.
+- **Aucune protection des administrateurs** : n'importe quel administrateur pouvait rétrograder ou désactiver le seul autre
+  administrateur, ou lui-même ; l'école pouvait rester sans administrateur.
+
+### 154.2 Fait
+- Poste : `StockageCurseur.AjusterAuxDroitsAsync` garde les droits communs à tous les tirages faits (`droits_synchronisation`) ;
+  si la session a un droit de plus, le curseur repart de 0 (re-tirage complet, fusion sans doublon). « *complet » marque un compte
+  non limité au périmètre enseignant. Un poste synchronisé avant ce suivi re-tire une fois.
+- Serveur : `Utilisateur.EstAdministrateurPrincipal`, un par école. Posé à l'amorçage ; migration `AdministrateurPrincipal` :
+  l'administrateur actif le plus ancien de chaque école existante.
+- `ProtectionAdministrateurPrincipal` : personne d'autre ne change son rôle, ne le désactive ni ne réinitialise son mot de passe ;
+  lui-même ne peut ni se rétrograder ni se désactiver (403 avec message). Réactivation et réinitialisation par le support permises.
+- `POST api/utilisateurs/moi/transmettre-administration-principale` : le principal transmet le titre à un administrateur actif,
+  confirmé par son mot de passe ; une seule transaction ; journal d'audit `transmission_administration_principale`.
+- Poste : badge et bandeau sur la fiche, actions interdites masquées (fiche et liste), le libellé « Administrateur principal » dans
+  la liste, modale de transmission.
+
+### 154.3 Tests
+- Poste : re-tirage après élargissement des droits, poste ancien (StockageCurseurTests) ; fiche du principal (UtilisateursFicheViewModelTests).
+- Serveur : AdministrateurPrincipalTests (8 cas), amorçage.
+
+### 154.4 Limites
+- Une école sans administrateur actif au moment de la migration n'a pas de principal : le support en désigne un.
+- Le re-tirage complet est proportionnel à l'historique de l'école (fait une fois, au premier cycle après l'élargissement).
+- Les lignes reçues avant une réduction des droits restent sur le poste (comportement antérieur, inchangé).

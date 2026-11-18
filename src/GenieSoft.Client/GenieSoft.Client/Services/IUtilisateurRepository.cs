@@ -31,4 +31,9 @@ public interface IUtilisateurRepository
 
     /// <summary>Attribue (ou remplace) le rôle principal d'un utilisateur (audit RBAC, 2026-10-07).</summary>
     Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct);
+
+    /// <summary>L'administrateur principal connecté transmet son titre à <paramref name="successeurId"/> (RAPPORT.md §154).
+    /// Implémentation par défaut pour les doubles de test qui n'en ont pas besoin.</summary>
+    Task TransmettreAdministrationPrincipaleAsync(Guid successeurId, string motDePasse, CancellationToken ct) =>
+        throw new NotSupportedException();
 }

@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.AssignerRoleUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.TransmettreAdministrationPrincipale;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerStatutActifUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
@@ -122,7 +123,7 @@ public sealed class UtilisateursController : ControllerBase
     [RequierPermission("utilisateur.desactiver")]
     public async Task<IActionResult> ChangerStatut(Guid id, ChangerStatutActifUtilisateurRequeteApi requete, CancellationToken ct)
     {
-        var commande = new ChangerStatutActifUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Actif);
+        var commande = new ChangerStatutActifUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Actif, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -140,6 +141,20 @@ public sealed class UtilisateursController : ControllerBase
     {
         var commande = new AssignerRoleUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.RoleId, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>L'administrateur principal transmet son titre à un autre administrateur actif (RAPPORT.md §154), confirmé par son mot
+    /// de passe. Le serveur refuse si l'appelant n'est pas l'administrateur principal.</summary>
+    /// <param name="requete">Le successeur et le mot de passe de l'appelant.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>204 en cas de succès.</returns>
+    [HttpPost("moi/transmettre-administration-principale")]
+    [RequierPermission("utilisateur.modifier")]
+    public async Task<IActionResult> TransmettreAdministrationPrincipale(TransmettreAdministrationPrincipaleRequeteApi requete, CancellationToken ct)
+    {
+        await _mediateur.Send(new TransmettreAdministrationPrincipaleCommand(
+            _utilisateurCourant.EtablissementId!.Value, _utilisateurCourant.UtilisateurId!.Value, requete.SuccesseurId, requete.MotDePasse), ct);
         return NoContent();
     }
 }
@@ -174,3 +189,8 @@ public sealed record ChangerStatutActifUtilisateurRequeteApi(bool Actif);
 /// <summary>Corps de la requête pour attribuer un rôle.</summary>
 /// <param name="RoleId">Identifiant du rôle à attribuer.</param>
 public sealed record AssignerRoleUtilisateurRequeteApi(Guid RoleId);
+
+/// <summary>Corps de la transmission du titre d'administrateur principal.</summary>
+/// <param name="SuccesseurId">L'administrateur actif qui reçoit le titre.</param>
+/// <param name="MotDePasse">Le mot de passe de l'administrateur principal actuel, pour confirmer.</param>
+public sealed record TransmettreAdministrationPrincipaleRequeteApi(Guid SuccesseurId, string MotDePasse);

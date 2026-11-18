@@ -403,13 +403,18 @@
                                 <Button Classes="dropdown-item"
                                         Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).VoirFicheCommand, ElementName=ListeUtilisateurs}"
                                         CommandParameter="{Binding}">
+                                  <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                      <Binding Path="((vm:UtilisateursListeViewModel)DataContext).PeutModifierCompte" ElementName="ListeUtilisateurs" />
+                                      <Binding Path="PeutReinitialiser" />
+                                    </MultiBinding>
+                                  </Button.IsVisible>
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconKey}" />
                                     <TextBlock Text="Voir la fiche" />
                                   </StackPanel>
                                 </Button>
                                 <Button Classes="dropdown-item"
-                                        IsVisible="{Binding ((vm:UtilisateursListeViewModel)DataContext).PeutModifierCompte, ElementName=ListeUtilisateurs}"
                                         Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).ReinitialiserMotDePasseCommand, ElementName=ListeUtilisateurs}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

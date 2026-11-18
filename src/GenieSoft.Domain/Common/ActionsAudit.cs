@@ -31,6 +31,7 @@ public static class ActionsAudit
     public const string ActivationCompte = "activation_compte";
     public const string DesactivationCompte = "desactivation_compte";
     public const string ChangementRole = "changement_role";
+    public const string TransmissionAdministrationPrincipale = "transmission_administration_principale";
 
     /// <summary>Décisions DÉFINITIVES de l'onglet Paramètres &gt; Identité (RAPPORT.md §93) : chacune est irréversible.</summary>
     public const string ActivationCycle = "activation_cycle";

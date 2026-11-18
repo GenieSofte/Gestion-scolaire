@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -114,6 +115,7 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
             : "—";
         RoleAffiche = utilisateur?.RoleAffiche ?? "Aucun rôle";
         RoleIdAffiche = utilisateur?.RoleId;
+        EstAdministrateurPrincipal = utilisateur?.EstAdministrateurPrincipal ?? false;
 
         FilAriane =
         [
@@ -140,6 +142,47 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     /// propre mot de passe n'a rien de dangereux (aucun risque de
     /// verrouillage), reste donc permis même sur son propre compte.</summary>
     private bool PeutAgirSurLeCompte => _utilisateurId != Guid.Empty;
+
+    /// <summary>RAPPORT.md §154 : compte protégé. Le serveur refuse de toute façon ; l'écran ne propose que ce qui est permis.</summary>
+    public bool EstAdministrateurPrincipal { get; }
+
+    public bool AfficherChangerRole => PeutModifierCompte && !EstAdministrateurPrincipal;
+    public bool AfficherReinitialiser => PeutModifierCompte && (!EstAdministrateurPrincipal || EstCompteConnecte);
+    public bool AfficherBasculerActif => PeutDesactiverCompte && !EstCompteConnecte && !EstAdministrateurPrincipal;
+    public bool AfficherTransmettre => PeutModifierCompte && EstAdministrateurPrincipal && EstCompteConnecte;
+
+    public string? MessageProtection => !EstAdministrateurPrincipal ? null
+        : EstCompteConnecte
+            ? "Vous êtes l'administrateur principal : votre compte est protégé. Pour changer de rôle, transmettez d'abord ce titre à un autre administrateur."
+            : "Administrateur principal : personne d'autre ne peut changer son rôle, le désactiver ni réinitialiser son mot de passe.";
+
+    /// <summary>« Transmettre le rôle d'administrateur principal » : seulement sur sa propre fiche. Après la transmission, retour à la
+    /// liste, qui se recharge avec le nouveau titulaire.</summary>
+    [RelayCommand]
+    private async Task TransmettreAdministrationPrincipaleAsync()
+    {
+        IReadOnlyList<UtilisateurApiDto> candidats;
+        try
+        {
+            candidats = (await _serviceUtilisateurs.ObtenirUtilisateursAsync(CancellationToken.None))
+                .Where(u => u.Actif && u.Id != _utilisateurId && u.RoleId == IdRoleAdministrateur).ToList();
+        }
+        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreurTransmission = ex is AppelApiEchoueException ? ex.Message : TraducteurErreurs.VersMessageHumain(ex);
+            return;
+        }
+
+        MessageErreurTransmission = null;
+        if (await ServiceModal.Instance.OuvrirAsync(new TransmettreAdministrationPrincipaleViewModel(candidats, _serviceUtilisateurs)) == true)
+            NavigationDemandee?.Invoke(this, "utilisateurs");
+    }
+
+    [ObservableProperty]
+    public partial string? MessageErreurTransmission { get; set; }
+
+    /// <summary>Rôle système Administrateur (même identifiant fixe que RoleConfiguration côté serveur).</summary>
+    private static readonly Guid IdRoleAdministrateur = Guid.Parse("00000000-0000-0000-0002-000000000001");
 
     /// <summary>Couvre "Désactiver ce compte"/"Réactiver" uniquement — exclut
     /// le compte connecté, contrairement à <see cref="PeutAgirSurLeCompte"/>.</summary>

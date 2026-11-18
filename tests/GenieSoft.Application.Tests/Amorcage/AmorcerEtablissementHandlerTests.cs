@@ -64,6 +64,21 @@ public class AmorcerEtablissementHandlerTests
         Assert.Equal("D.R.E.S", cree.DirectionRegionale);
     }
 
+    /// <summary>RAPPORT.md §154 : le compte créé avec l'école en est l'administrateur principal.</summary>
+    [Fact]
+    public async Task Handle_fait_du_premier_compte_l_administrateur_principal()
+    {
+        var roleAdministrateur = new Role("ADMINISTRATEUR", "Administrateur", systeme: true, etablissementId: null);
+        var handler = CreerHandler(Niger(), roleAdministrateur, out _, out var utilisateurs, out _, out _);
+        Utilisateur? cree = null;
+        utilisateurs.Setup(r => r.Ajouter(It.IsAny<Utilisateur>())).Callback<Utilisateur>(u => cree = u);
+
+        await handler.Handle(new AmorcerEtablissementCommand("NE", "Complexe Scolaire Le Sahel", Secteur.Prive, "admin.sahel",
+            "MotDePasseSolide123!", "Aminata Souleymane"), CancellationToken.None);
+
+        Assert.True(cree?.EstAdministrateurPrincipal);
+    }
+
     /// <summary>Le code que le tableau de bord affiche, et que le poste neuf demande au premier lancement (2026-10-28).</summary>
     [Fact]
     public async Task Handle_donne_a_l_ecole_son_code_de_rattachement_des_postes()

@@ -7,6 +7,8 @@ using GenieSoft.Domain.Interfaces;
 using GenieSoft.Domain.Regles;
 using MediatR;
 
+using GenieSoft.Application.Utilisateurs;
+
 namespace GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 
 public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<ReinitialiserMotDePasseCommand, ReinitialiserMotDePasseResult>
@@ -35,6 +37,7 @@ public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<Reinitialis
         // Portée établissement : une cible d'un autre établissement est indiscernable d'un identifiant inexistant.
         var cible = await _utilisateurs.ObtenirParIdAsync(request.UtilisateurCibleId, request.EtablissementId, ct)
             ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
+        ProtectionAdministrateurPrincipal.VerifierReinitialisation(cible, request.AdministrateurId);
 
         var maintenant = _horloge.Maintenant;
 

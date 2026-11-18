@@ -12,6 +12,9 @@ public sealed class Utilisateur : EntiteEtablissement
     public string? Telephone { get; private set; }
     public string? Email { get; private set; }
     public bool Actif { get; private set; }
+    /// <summary>Le compte qui a créé l'école, ou celui à qui il l'a transmis : un seul par établissement. Personne d'autre ne peut
+    /// changer son rôle, le désactiver ni réinitialiser son mot de passe, et lui-même ne peut que transmettre ce titre (RAPPORT.md §154).</summary>
+    public bool EstAdministrateurPrincipal { get; private set; }
     public DateTime? DerniereConnexion { get; private set; }
     public int TentativesEchec { get; private set; }
     public DateTime? VerrouilleJusquA { get; private set; }
@@ -161,6 +164,14 @@ public sealed class Utilisateur : EntiteEtablissement
     public void Activer(DateTime maintenant)
     {
         Actif = true;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Appelé seulement par l'amorçage de l'école et par la transmission (qui retire le titre à l'ancien titulaire).</summary>
+    public void DefinirAdministrateurPrincipal(bool estPrincipal, DateTime maintenant)
+    {
+        EstAdministrateurPrincipal = estPrincipal;
         Version++;
         MarquerModifie(maintenant);
     }

@@ -62,6 +62,45 @@ public class UtilisateursFicheViewModelTests
         IdUtilisateur, "Halima Issoufou", "halima.issoufou", actif,
         "+227 90000000", "halima.issoufou@ecole.ne", new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc), 2, null);
 
+    /// <summary>RAPPORT.md §154 : sur la fiche de l'administrateur principal, un autre administrateur ne voit ni « Changer de rôle »,
+    /// ni « Réinitialiser », ni « Désactiver » ; le principal, sur sa propre fiche, voit seulement « Transmettre ».</summary>
+    [Fact]
+    public void Fiche_de_l_administrateur_principal_ne_propose_que_ce_qui_est_permis()
+    {
+        string[] droits = [CodesPermission.UtilisateurConsulter, CodesPermission.UtilisateurModifier, CodesPermission.UtilisateurDesactiver];
+        UtilisateurLigne Principal() => new(IdUtilisateur, "Halima Issoufou", "halima.issoufou", true, estAdministrateurPrincipal: true);
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Autre administrateur", droits);
+            ContexteFicheUtilisateur.Prochain = Principal();
+            var vueParUnAutre = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+            Assert.False(vueParUnAutre.AfficherChangerRole);
+            Assert.False(vueParUnAutre.AfficherReinitialiser);
+            Assert.False(vueParUnAutre.AfficherBasculerActif);
+            Assert.False(vueParUnAutre.AfficherTransmettre);
+            Assert.NotNull(vueParUnAutre.MessageProtection);
+
+            SessionUtilisateur.Ouvrir("jeton", IdUtilisateur, "Halima Issoufou", droits);
+            ContexteFicheUtilisateur.Prochain = Principal();
+            var saPropreFiche = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+            Assert.False(saPropreFiche.AfficherChangerRole);
+            Assert.True(saPropreFiche.AfficherReinitialiser);
+            Assert.True(saPropreFiche.AfficherTransmettre);
+
+            ContexteFicheUtilisateur.Prochain = CreerLigne();
+            SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Autre administrateur", droits);
+            var compteOrdinaire = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+            Assert.True(compteOrdinaire.AfficherChangerRole);
+            Assert.True(compteOrdinaire.AfficherBasculerActif);
+            Assert.Null(compteOrdinaire.MessageProtection);
+        }
+        finally
+        {
+            ContexteFicheUtilisateur.Prochain = null;
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public void ConsommeLeContexteEtExposeLIdentiteReelle()
     {

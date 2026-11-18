@@ -208,7 +208,7 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
                 var ligne = new UtilisateurLigne(
                     utilisateur.Id, utilisateur.NomComplet, utilisateur.NomUtilisateur, utilisateur.Actif,
                     utilisateur.Telephone, utilisateur.Email, utilisateur.DerniereConnexion, utilisateur.TentativesEchec, utilisateur.VerrouilleJusquA,
-                    utilisateur.RoleId, utilisateur.RoleNom);
+                    utilisateur.RoleId, utilisateur.RoleNom, utilisateur.EstAdministrateurPrincipal);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(UtilisateurLigne.EstSelectionne)) RecalculerSelection();
@@ -391,6 +391,11 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
         if (ligne.EstCompteConnecte)
         {
             MessageErreurAction = "Vous ne pouvez pas désactiver votre propre compte.";
+            return;
+        }
+        if (ligne.EstAdministrateurPrincipal)
+        {
+            MessageErreurAction = "L'administrateur principal ne peut pas être désactivé.";
             return;
         }
 

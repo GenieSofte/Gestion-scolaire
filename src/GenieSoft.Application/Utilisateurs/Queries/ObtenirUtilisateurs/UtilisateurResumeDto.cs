@@ -11,4 +11,4 @@ namespace GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
 public sealed record UtilisateurResumeDto(
     Guid Id, string NomUtilisateur, string NomComplet, bool Actif,
     string? Telephone, string? Email, DateTime? DerniereConnexion, int TentativesEchec, DateTime? VerrouilleJusquA,
-    Guid? RoleId, string? RoleNom);
+    Guid? RoleId, string? RoleNom, bool EstAdministrateurPrincipal = false);

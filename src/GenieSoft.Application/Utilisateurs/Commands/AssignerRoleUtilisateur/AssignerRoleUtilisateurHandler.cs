@@ -5,6 +5,8 @@ using GenieSoft.Domain.Interfaces;
 using GenieSoft.Domain.Regles;
 using MediatR;
 
+using GenieSoft.Application.Utilisateurs;
+
 namespace GenieSoft.Application.Utilisateurs.Commands.AssignerRoleUtilisateur;
 
 /// <summary>Un utilisateur n'a qu'un seul rôle principal à la fois (cohérent avec la ComboBox "Rôle"
@@ -36,6 +38,7 @@ public sealed class AssignerRoleUtilisateurHandler : IRequestHandler<AssignerRol
         var utilisateur = await _utilisateurs.ObtenirParIdAsync(request.UtilisateurId, request.EtablissementId, ct);
         if (utilisateur is null)
             throw new RessourceReferenceeIntrouvableException("utilisateur");
+        ProtectionAdministrateurPrincipal.VerifierRoleOuStatut(utilisateur, request.AttribuePar);
 
         var role = await _roles.ObtenirParIdAsync(request.RoleId, ct);
         if (role is null || (!role.Systeme && role.EtablissementId != request.EtablissementId))

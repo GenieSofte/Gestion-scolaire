@@ -11,7 +11,9 @@ namespace GenieSoft.Client.Services;
 public sealed record UtilisateurApiDto(
     Guid Id, string NomUtilisateur, string NomComplet, bool Actif,
     string? Telephone, string? Email, DateTime? DerniereConnexion, int TentativesEchec, DateTime? VerrouilleJusquA,
-    Guid? RoleId, string? RoleNom);
+    Guid? RoleId, string? RoleNom, bool EstAdministrateurPrincipal = false);
+
+public sealed record TransmettreAdministrationPrincipaleApiRequest(Guid SuccesseurId, string MotDePasse);
 
 /// <summary>Corps de la requête POST /api/utilisateurs (voir backend/README.md, section Utilisateurs). Le mot
 /// de passe n'est plus fourni ici depuis le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur.
@@ -130,6 +132,16 @@ public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
     /// <param name="ct">Jeton d'annulation.</param>
     /// <returns>Le mot de passe temporaire généré, à transmettre immédiatement à l'utilisateur.</returns>
     /// <exception cref="AppelApiEchoueException">Mot de passe de l'administrateur incorrect, ou l'Api a refusé ou échoué la requête.</exception>
+    public async Task TransmettreAdministrationPrincipaleAsync(Guid successeurId, string motDePasse, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/utilisateurs/moi/transmettre-administration-principale");
+        httpRequete.Content = JsonContent.Create(new TransmettreAdministrationPrincipaleApiRequest(successeurId, motDePasse));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+        // 400 = mot de passe refusé (à afficher sous le champ) ; 403 = transmission refusée par la règle du serveur.
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
+    }
+
     public async Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, string motDePasseAdministrateur, CancellationToken ct)
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/utilisateurs/{utilisateurId}/reinitialiser-mot-de-passe");

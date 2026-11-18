@@ -10826,6 +10826,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EstAdministrateurPrincipal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_administrateur_principal");
+
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

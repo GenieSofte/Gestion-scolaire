@@ -896,6 +896,413 @@ Créer l'année scolaire et ses périodes de notation (trimestres ou semestres),
 :::
 
 ::: {.conseil}
-**Conseil :** les autres onglets se règlent une fois pour toutes en début d'utilisation : types d'évaluation, niveaux et filières,
-modèles de bulletin.
+**Conseil :** les autres onglets, décrits ci-dessous, se règlent une fois pour toutes en début d'utilisation.
+:::
+
+### Les règles de l'établissement
+
+::: {.fiche}
+**Pour :** Direction (administrateur) **Durée :** 10 minutes, une fois
+:::
+
+::: {.objectif}
+Fixer les règles qui s'appliquent à toute l'école : moyenne de passage, note de conduite, numérotation des matricules, délai de
+justification des absences et blocage du bulletin en cas d'impayé.
+:::
+
+![Paramètres, Académique, Règles](captures/parametres-academique-regles.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Règles** | L'onglet des règles académiques. |
+| 2 | Passage en classe supérieure | La moyenne annuelle minimale (sur 20, par pas de 0,25) proposée au conseil de classe pour le passage. |
+| 3 | Conduite | La note de conduite donnée d'office à chaque élève, et son coefficient dans la moyenne générale. Vide : la conduite se note par des évaluations. |
+| 4 | Numérotation des matricules | **Saisie manuelle** ou **Numérotation automatique** (préfixe, année, nombre de chiffres, premier numéro). |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Académique**, puis l'onglet **Règles** (1).
+2. Saisissez le seuil de passage (2), puis la note et le coefficient de conduite (3).
+3. Plus bas, dans **Règles de fonctionnement**, réglez le **délai de justification d'une absence** et le **blocage du bulletin en cas
+   d'impayé**.
+4. Enregistrez avec la barre qui apparaît en bas de l'écran.
+5. Pour la numérotation automatique (4) : choisissez le préfixe (ex. `UDO-`), l'année, le nombre de chiffres (4 donne 0001),
+   puis **Activer la numérotation automatique** et confirmez.
+
+::: {.resultat}
+**Résultat attendu :** la pastille **Appliqué** s'affiche sous chaque règle ; le prochain élève inscrit reçoit son matricule tout
+seul.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** réglez ces règles avant la première saisie de notes. Un changement ne modifie jamais les données déjà
+enregistrées : il vaut pour la suite.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Les champs sont grisés.* → Seul un administrateur modifie les règles ; les autres comptes les consultent seulement.
+- *« Repartir de 1 chaque année » n'est pas proposé.* → Il faut que l'année figure dans le matricule.
+:::
+
+### Niveaux et filières
+
+::: {.fiche}
+**Pour :** Direction (administrateur) **Durée :** 10 minutes, une fois
+:::
+
+::: {.objectif}
+Déclarer les niveaux réellement ouverts dans l'école (CP, 6ème, Terminale…) et, pour l'enseignement professionnel, les filières.
+Ce sont eux qui permettent de créer les classes et de fixer les tarifs.
+:::
+
+![Paramètres, Académique, Niveaux et filières](captures/parametres-academique-niveaux.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Niveaux et filières** | L'onglet des niveaux. |
+| 2 | Un cycle | Jardin d'enfants, Primaire, Collège, Lycée, avec le nombre de niveaux créés. |
+| 3 | Les niveaux du cycle | Chaque niveau, avec l'examen qui le termine (BEPC, CAP…) s'il y en a un. |
+| 4 | Lycée | Les niveaux du lycée, y compris les niveaux professionnels (CAP Électricité…). |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Académique**, puis **Niveaux et filières** (1).
+2. Sous le cycle voulu (2), cliquez sur **Ajouter un niveau**, saisissez son nom (ex. `6ème`), puis **Ajouter le niveau**.
+3. Enseignement professionnel : plus bas, créez d'abord un **type de filière** (ex. CFPT), puis vos filières (ex. Électricité) avec
+   **Ajouter la filière**.
+
+::: {.resultat}
+**Résultat attendu :** le niveau apparaît dans son cycle (3) ; il est proposé dans **Nouvelle classe** et dans les **Tarifs**.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** créez seulement les niveaux que l'école utilise vraiment : les listes restent courtes pour tout le monde.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Un cycle est marqué « Cycle non activé ».* → Activez-le dans **Identité**, rubrique **Décisions définitives**.
+- *Un niveau ne peut pas être archivé.* → Une classe l'utilise encore : archivez ou modifiez d'abord la classe.
+:::
+
+### Types d'évaluation
+
+::: {.fiche}
+**Pour :** Direction (administrateur) **Durée :** 2 minutes
+:::
+
+::: {.objectif}
+Choisir les types proposés lors de la saisie des notes : devoir, composition, interrogation…
+:::
+
+![Paramètres, Académique, Types d'évaluation](captures/parametres-academique-evaluations.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Types d'évaluation** | L'onglet des types. |
+| 2 | Les types existants | Ceux fournis par GénieSchool (non modifiables) et les vôtres (**Renommer**, **Archiver**). |
+| 3 | Ajouter un type d'évaluation | Le formulaire pour en créer un nouveau. |
+| 4 | **Libellé** et **Code** | Le nom affiché (ex. Travaux pratiques) et son code court (ex. TP), proposé d'après le libellé. |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Académique**, puis **Types d'évaluation** (1).
+2. Sous **Ajouter un type d'évaluation** (3), saisissez le libellé ; vérifiez le code proposé (4).
+3. Cliquez sur **Ajouter le type**.
+
+::: {.resultat}
+**Résultat attendu :** le nouveau type est proposé dans **Notes & bulletins › Ajouter une évaluation**.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le code ne se modifie plus.* → C'est voulu : il est fixé à la création. Archivez le type et créez-en un autre si besoin.
+:::
+
+### Modèles de bulletin
+
+::: {.fiche}
+**Pour :** Direction (administrateur) **Durée :** 5 minutes
+:::
+
+::: {.objectif}
+Choisir la présentation des bulletins (calcul de la moyenne, rang, colonnes) pour l'école et, si besoin, pour chaque niveau.
+:::
+
+![Paramètres, Académique, Bulletins](captures/parametres-academique-bulletins.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Bulletins** | L'onglet des modèles. |
+| 2 | Les modèles | Chaque modèle et sa règle : moyenne des notes de classe et de la composition avec rang, ou moyenne des devoirs sans rang… |
+| 3 | **· modèle par défaut** | Le modèle utilisé par toute l'école quand un niveau n'en a pas d'autre. |
+| 4 | Modèle de chaque niveau | Pour donner un modèle différent à un niveau (ex. classes professionnelles). |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Académique**, puis **Bulletins** (1).
+2. Pour adapter un modèle fourni : **Dupliquer**, puis **Modifier** la copie (en-tête, rangs, colonnes, cases de conduite).
+3. Cliquez sur **Utiliser par défaut** sur le modèle de l'école (3).
+4. Si un niveau doit être différent, choisissez son modèle dans **Modèle de chaque niveau** (4).
+
+::: {.resultat}
+**Résultat attendu :** les prochains bulletins générés prennent le modèle du niveau de la classe.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** générez un bulletin d'essai après chaque changement de modèle et relisez-le avant la publication.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le bouton Modifier n'apparaît pas.* → Les modèles fournis par GénieSchool ne se modifient pas : dupliquez-les d'abord.
+- *« Définition illisible sur ce poste ».* → Le modèle vient d'une version plus récente du logiciel : mettez ce poste à jour.
+:::
+
+### Statuts des élèves et des enseignants
+
+::: {.fiche}
+**Pour :** Direction (administrateur) **Durée :** 2 minutes
+:::
+
+::: {.objectif}
+Définir les situations possibles d'un dossier (Actif, Transféré, Diplômé…), utilisées à l'inscription et lors de l'archivage.
+:::
+
+![Paramètres, Académique, Statuts des élèves](captures/parametres-academique-statuts-eleves.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Statuts des élèves** | L'onglet des statuts d'élèves. |
+| 2 | Un statut | Son nom et s'il compte **dans les effectifs** ou **hors effectifs**. |
+| 3 | **Libellé** | Le nom du nouveau statut (ex. Transféré). |
+| 4 | Hors effectifs / Dans les effectifs | Un élève hors effectifs n'est plus compté dans les classes ni dans les statistiques. |
+
+![Paramètres, Académique, Statuts des enseignants](captures/parametres-academique-statuts-enseignants.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Statuts des enseignants** | L'onglet des statuts d'enseignants. |
+| 2 | Les statuts | Actif, Détaché, En congé, Retraité… proposés dans **Nouvel enseignant**. |
+| 3 | **Libellé** | Le nom du nouveau statut (ex. Vacataire). |
+| 4 | **Ajouter le statut** | Enregistre le statut. |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Académique**, puis **Statuts des élèves** ou **Statuts des enseignants**.
+2. Saisissez le libellé ; pour un élève, choisissez **Hors effectifs** ou **Dans les effectifs**.
+3. Relisez, puis cliquez sur **Ajouter le statut**.
+
+::: {.resultat}
+**Résultat attendu :** le statut est proposé à l'inscription et dans **Archiver / Réactiver**.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Faute de frappe dans un statut.* → Un statut ne se renomme ni ne se supprime : relisez-le **avant** de l'ajouter.
+:::
+
+### Frais de scolarité : types de frais
+
+::: {.fiche}
+**Pour :** Direction, comptabilité (administrateur) **Durée :** 5 minutes, une fois
+:::
+
+::: {.objectif}
+Lister ce que l'école facture : scolarité, inscription, cantine, transport… C'est la première étape avant les tarifs.
+:::
+
+![Paramètres, Frais de scolarité, Types de frais](captures/parametres-frais-types.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Types de frais** | L'onglet des types. |
+| 2 | Les types existants | Chacun peut être **renommé** ou archivé ; un type archivé reste dans l'historique. |
+| 3 | **Nom du type de frais** | De 2 à 60 caractères, différent des autres. |
+| 4 | Ajouter un type de frais | Avec **Quand ce frais est-il payé ?** : **à chaque période** (scolarité) ou **une seule fois par an** (inscription). |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, puis **Frais de scolarité**, onglet **Types de frais** (1).
+2. Saisissez le nom (3) et choisissez s'il est payé à chaque période ou une fois par an (4).
+3. Cliquez sur **Ajouter le type de frais**.
+
+::: {.resultat}
+**Résultat attendu :** le type devient une colonne de la grille des **Tarifs**.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Deux types presque identiques (ex. « uniform » et « Uniforme »).* → Archivez le doublon ; une faute se corrige avec **Renommer**.
+- *Un type restauré n'a plus de tarif.* → C'est voulu : saisissez à nouveau ses tarifs.
+:::
+
+### Frais de scolarité : rythmes de paiement
+
+::: {.fiche}
+**Pour :** Direction, comptabilité (administrateur) **Durée :** 2 minutes, une fois
+:::
+
+::: {.objectif}
+Définir les échéances de paiement : trimestres, mensualités, année complète…
+:::
+
+![Paramètres, Frais de scolarité, Rythmes de paiement](captures/parametres-frais-rythmes.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Rythmes de paiement** | L'onglet des rythmes. |
+| 2 | Les rythmes existants | 1er trimestre, 2e trimestre… Année complète. |
+| 3 | **Nom de la période** | De 2 à 40 caractères (ex. Trimestre 1). |
+| 4 | **Ajouter la période** | Enregistre le rythme. |
+
+**Étapes**
+
+1. Ouvrez **Frais de scolarité**, onglet **Rythmes de paiement** (1).
+2. Saisissez le nom (3), puis **Ajouter la période** (4).
+
+::: {.resultat}
+**Résultat attendu :** le rythme apparaît dans le choix **Période** des **Tarifs**.
+:::
+
+::: {.conseil}
+**Conseil :** la date limite de paiement ne se fixe pas ici, mais au moment d'**assigner des frais** à un élève (Finances).
+:::
+
+### Frais de scolarité : tarifs par niveau
+
+::: {.fiche}
+**Pour :** Direction, comptabilité (administrateur) **Durée :** 15 minutes par an
+:::
+
+::: {.objectif}
+Fixer le montant de chaque type de frais, niveau par niveau et période par période. Ce montant est proposé automatiquement quand
+on assigne des frais à un élève.
+:::
+
+![Paramètres, Frais de scolarité, Tarifs](captures/parametres-frais-tarifs.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Onglets des frais | **Tarifs**, **Types de frais**, **Rythmes de paiement**. |
+| 2 | **Période** | Le rythme dont on saisit les tarifs. |
+| 3 | **Type d'enseignement** | **Général** ou **Professionnel** : chacun a sa grille. |
+| 4 | Alerte | Le nombre de cases encore sans tarif pour cette période. |
+| 5 | Un niveau | Une ligne par niveau, avec le nombre de tarifs manquants. |
+| 6 | **Appliquer à tous** | Donne le même montant à tous les niveaux pour ce type de frais. |
+| 7 | **Copier…** | Recopie les tarifs d'un autre niveau sur cette ligne. |
+
+**Étapes**
+
+1. Cliquez sur **Paramètres**, **Frais de scolarité**, onglet **Tarifs** (1).
+2. Choisissez la période (2) et le type d'enseignement (3).
+3. Cliquez sur une case **—** et saisissez le montant ; ou utilisez **Appliquer à tous** (6) pour toute une colonne.
+4. Pour un niveau qui reprend les montants d'un autre : **Copier…** (7).
+5. Passez à la période suivante et recommencez.
+
+::: {.resultat}
+**Résultat attendu :** l'alerte (4) disparaît quand toutes les cases ont un tarif ; dans **Finances › Assigner des frais**, les montants
+sont proposés tout seuls.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques :** utilisez **Appliquer à tous** puis corrigez seulement les niveaux qui diffèrent : c'est plus rapide et
+plus sûr.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *La grille est vide.* → Créez d'abord les niveaux (**Académique › Niveaux et filières**), les types de frais et les rythmes.
+- *Un encadré parle de tarifs « hors matrice ».* → Ils n'ont pas de niveau : cliquez sur **Convertir** ou **Retirer**.
+- *Le montant d'un élève est différent.* → C'est permis : le tarif est seulement proposé, il reste modifiable à l'assignation.
+:::
+
+### Compte et sécurité
+
+::: {.fiche}
+**Pour :** Tous les utilisateurs (journal : administrateurs) **Durée :** 3 minutes
+:::
+
+::: {.objectif}
+Voir son compte, changer son mot de passe, préparer des codes de secours, surveiller les postes de l'école et consulter le journal
+de qui a fait quoi.
+:::
+
+![Paramètres, Compte et sécurité](captures/parametres-securite.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | **Compte et sécurité** | Votre espace personnel. |
+| 2 | Mon compte | Identifiant, rôle, établissement et date de la dernière connexion. |
+| 3 | Documents légaux | **Conditions d'utilisation** et **Politique de confidentialité**. |
+| 4 | **Se déconnecter** | Ferme votre session sur ce poste. |
+| 5 | **Mot de passe** | Changer votre mot de passe (valable sur tous les postes de l'école). |
+
+**Changer son mot de passe**
+
+1. Cliquez sur **Paramètres**, puis **Compte et sécurité** (1).
+2. Dans **Mot de passe** (5), saisissez le mot de passe actuel, puis le nouveau deux fois.
+3. Respectez les règles affichées : **12 caractères au moins**, différent de l'actuel, sans votre identifiant, sans répétition ni
+   suite évidente.
+4. Cliquez sur **Mettre à jour le mot de passe**.
+
+**Préparer ses codes de secours**
+
+Plus bas, la carte **Codes de secours** (elle demande une connexion Internet) :
+
+1. Cliquez sur **Générer de nouveaux codes**.
+2. Imprimez ou recopiez les codes et rangez-les en lieu sûr.
+3. En cas d'oubli du mot de passe, l'écran de connexion permet d'en choisir un nouveau avec un de ces codes, sans l'aide de
+   personne. Chaque code ne sert qu'une fois.
+
+![Compte et sécurité, Postes de l'établissement](captures/parametres-securite-suite.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Postes de l'établissement | Tous les ordinateurs et tablettes de l'école connus de ce poste. |
+| 2 | Dernière synchronisation | Quand chaque poste a envoyé ses données pour la dernière fois. |
+| 3 | Alerte | Un poste sans synchronisation depuis plus d'une semaine : ses saisies n'ont pas rejoint les autres postes. |
+
+![Compte et sécurité, Journal d'audit](captures/parametres-securite-journal.png)
+
+| N° | Élément | À quoi il sert |
+|:-:|---|---|
+| 1 | Journal d'audit | Qui a fait quoi et quand : connexions, paramètres, comptes, mots de passe. |
+| 2 | Une entrée sensible | Exemple : un **échec de connexion**. Plusieurs échecs de suite méritent une vérification. |
+| 3 | **Voir tout le journal** | Ouvre le journal complet. |
+
+::: {.resultat}
+**Résultat attendu :** après la mise à jour, un message confirme le changement ; le nouveau mot de passe sert dès la prochaine
+connexion, sur tous les postes.
+:::
+
+::: {.bonne-pratique}
+**Bonnes pratiques**
+
+- Générez vos codes de secours dès le premier jour.
+- Regardez les **Postes** chaque semaine : un poste en alerte doit être synchronisé.
+- Ne partagez jamais votre compte : le journal enregistre chaque action sous votre nom.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Chargement impossible » sur les codes de secours.* → Le poste n'est pas connecté : vérifiez Internet, puis **Réessayer**.
+- *Mot de passe oublié et pas de code de secours.* → Demandez à l'administrateur de l'école de le réinitialiser.
+- *Le journal d'audit n'apparaît pas.* → Il est réservé aux administrateurs. Personne, même eux, ne peut le modifier ni l'effacer.
+:::
+
+::: {.conseil}
+**L'administrateur principal :** le compte qui a créé l'école porte le badge **Administrateur principal**. Personne d'autre ne peut
+changer son rôle, le désactiver ni réinitialiser son mot de passe. Pour céder sa place (départ, changement de direction), il ouvre sa
+propre fiche dans **Utilisateurs**, menu **…**, puis **Transmettre le rôle d'administrateur principal**. Il choisit un autre
+administrateur et confirme avec son mot de passe. Il reste administrateur.
 :::

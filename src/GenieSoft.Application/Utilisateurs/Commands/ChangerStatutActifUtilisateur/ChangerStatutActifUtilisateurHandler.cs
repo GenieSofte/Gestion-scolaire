@@ -2,6 +2,8 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
+using GenieSoft.Application.Utilisateurs;
+
 namespace GenieSoft.Application.Utilisateurs.Commands.ChangerStatutActifUtilisateur;
 
 public sealed class ChangerStatutActifUtilisateurHandler : IRequestHandler<ChangerStatutActifUtilisateurCommand, Unit>
@@ -26,7 +28,10 @@ public sealed class ChangerStatutActifUtilisateurHandler : IRequestHandler<Chang
         if (request.Actif)
             utilisateur.Activer(_horloge.Maintenant);
         else
+        {
+            ProtectionAdministrateurPrincipal.VerifierRoleOuStatut(utilisateur, request.ActeurId);
             utilisateur.Desactiver(_horloge.Maintenant);
+        }
 
         await _uow.EnregistrerAsync(ct);
 

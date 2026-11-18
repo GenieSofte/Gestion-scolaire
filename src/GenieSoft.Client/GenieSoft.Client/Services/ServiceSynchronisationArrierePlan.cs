@@ -150,10 +150,9 @@ public sealed class ServiceSynchronisationArrierePlan
             using var client = new HttpClient { BaseAddress = new Uri(ConfigurationClient.Actuelle.ApiBaseUrl) };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Jeton);
 
-            if (_curseurActuel == 0)
-            {
-                _curseurActuel = await StockageCurseur.LireAsync(contexte, ct);
-            }
+            // « *complet » : un enseignant ne reçoit que ses classes ; un compte non enseignant doit donc re-tirer ce qu'il a filtré.
+            string[] droits = [.. SessionUtilisateur.Permissions, .. SessionUtilisateur.EstEnseignant ? Array.Empty<string>() : ["*complet"]];
+            _curseurActuel = await StockageCurseur.AjusterAuxDroitsAsync(contexte, droits, ct);
 
             var moteur = new MoteurSynchronisation(contexte);
             var resultat = await moteur.SynchroniserAsync(_appareilId, client, _curseurActuel, ct, session.UtilisateurId);

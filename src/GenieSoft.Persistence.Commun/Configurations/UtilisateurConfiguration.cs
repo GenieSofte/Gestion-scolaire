@@ -18,6 +18,7 @@ public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisat
         builder.Property(u => u.Telephone).HasColumnName("telephone").HasMaxLength(30);
         builder.Property(u => u.Email).HasColumnName("email").HasMaxLength(200);
         builder.Property(u => u.Actif).HasColumnName("actif").IsRequired();
+        builder.Property(u => u.EstAdministrateurPrincipal).HasColumnName("est_administrateur_principal").IsRequired().HasDefaultValue(false);
         builder.Property(u => u.DerniereConnexion).HasColumnName("derniere_connexion");
         builder.Property(u => u.TentativesEchec).HasColumnName("tentatives_echec").IsRequired();
         builder.Property(u => u.VerrouilleJusquA).HasColumnName("verrouille_jusqu_a");

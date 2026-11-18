@@ -33,7 +33,7 @@ public sealed class ObtenirUtilisateursHandler : IRequestHandler<ObtenirUtilisat
             resultats.Add(new UtilisateurResumeDto(
                 u.Id, u.NomUtilisateur, u.NomComplet, u.Actif,
                 u.Telephone, u.Email, u.DerniereConnexion, u.TentativesEchec, u.VerrouilleJusquA,
-                roleId, roleNom));
+                roleId, roleNom, u.EstAdministrateurPrincipal));
         }
 
         return resultats;

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using GenieSoft.Client.ViewModels.Eleves;
@@ -96,6 +97,55 @@ public static class Scenarios
         [
             (1, "texte:Académique"), (2, "texte:Années scolaires+texte:Statuts des enseignants"), (3, "libelle:Vos années"),
         ], [OngletAcademique]),
+        new("parametres-academique-regles", "Paramètres",
+        [
+            (1, "texte:Règles"), (2, "carte:Passage en classe supérieure"), (3, "carte:Conduite"), (4, "texte:Numérotation des matricules"),
+        ], [c => Parametres(c, "academique", "regles")]),
+        new("parametres-academique-niveaux", "Paramètres",
+        [
+            (1, "texte:Niveaux et filières#1"), (2, "texte:Jardin d'enfants+texte:1 niveau"), (3, "texte:3ème+texte:6ème"), (4, "texte:Lycée"),
+        ], [c => Parametres(c, "academique", "niveaux")]),
+        new("parametres-academique-evaluations", "Paramètres",
+        [
+            (1, "texte:Types d'évaluation#1"), (2, "texte:Composition+texte:Travaux pratiques"), (3, "texte:Ajouter un type d'évaluation"), (4, "champ:ex. Travaux pratiques+champ:ex. TP"),
+        ], [c => Parametres(c, "academique", "evaluations")]),
+        new("parametres-academique-bulletins", "Paramètres",
+        [
+            (1, "texte:Bulletins#1"), (2, "texte:Collège / lycée — composition et rang+texte:Moyenne de matière : moyenne des devoirs · sans rang"), (3, "texte:· modèle par défaut"), (4, "texte:Modèle de chaque niveau"),
+        ], [c => Parametres(c, "academique", "bulletins")]),
+        new("parametres-academique-statuts-eleves", "Paramètres",
+        [
+            (1, "texte:Statuts des élèves#1"), (2, "texte:Actif+texte:Dans les effectifs"), (3, "champ:ex. Transféré"), (4, "libelle:Hors effectifs#5+libelle:Dans les effectifs#2")
+        ], [c => Parametres(c, "academique", "statuts-eleves")]),
+        new("parametres-academique-statuts-enseignants", "Paramètres",
+        [
+            (1, "texte:Statuts des enseignants#1"), (2, "texte:Actif+texte:Retraité"), (3, "champ:ex. Vacataire"), (4, "texte:Ajouter le statut"),
+        ], [c => Parametres(c, "academique", "statuts-enseignants")]),
+        new("parametres-frais-tarifs", "Paramètres",
+        [
+            (1, "texte:Tarifs#1+texte:Rythmes de paiement"), (2, "texte:1er trimestre+texte:Année complète"), (3, "texte:Général+texte:Professionnel"), (4, "debut:46 cases sans tarif"), (5, "libelle:Grande section"), (6, "texte:Appliquer à tous#2"), (7, "texte:Copier…#1"),
+        ], [c => Parametres(c, "frais", "tarifs")]),
+        new("parametres-frais-types", "Paramètres",
+        [
+            (1, "texte:Types de frais#1"), (2, "texte:Cantine+texte:Frais d'inscription"), (3, "champ:ex. Scolarité"), (4, "texte:Ajouter un type de frais"),
+        ], [c => Parametres(c, "frais", "types")]),
+        new("parametres-frais-rythmes", "Paramètres",
+        [
+            (1, "texte:Rythmes de paiement#1"), (2, "texte:1er trimestre+texte:Année complète"), (3, "champ:ex. Trimestre 1"), (4, "texte:Ajouter la période"),
+        ], [c => Parametres(c, "frais", "periodes")]),
+        new("parametres-securite", "Paramètres",
+        [
+            (1, "texte:Compte et sécurité"), (2, "texte:Identifiant+texte:Dernière connexion"), (3, "texte:Conditions d'utilisation+texte:Politique de confidentialité"), (4, "texte:Se déconnecter"), (5, "libelle:Mot de passe#1"),
+        ], [c => Parametres(c, "securite", null)]),
+        new("parametres-securite-suite", "Paramètres",
+        [
+            (1, "libelle:Postes de l'établissement"), (2, "libelle:Synchronisé hier · 16/11/2026 16:12"),
+            (3, "debut:Pas de synchronisation depuis plus d'une semaine#1"),
+        ], [c => Parametres(c, "securite", null), c => Defiler(c, "Postes de l'établissement")]),
+        new("parametres-securite-journal", "Paramètres",
+        [
+            (1, "libelle:Journal d'audit"), (2, "libelle:Échec de connexion"), (3, "texte:Voir tout le journal"),
+        ], [c => Parametres(c, "securite", null), c => Defiler(c, "Journal d'audit")]),
     ];
 
     /// <summary>Sélectionne l'élève d'exemple (3e ligne, dossier de démonstration complet) : ouvre le volet de consultation.</summary>
@@ -169,6 +219,27 @@ public static class Scenarios
     private static Task OngletAcademique(ContexteCapture c)
     {
         Vue<GenieSoft.Client.ViewModels.Parametres.ParametresViewModel>(c).SelectionnerOngletCommand.Execute("academique");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Ouvre un onglet de Paramètres et, s'il en a, une de ses sections (Académique, Frais de scolarité).</summary>
+    private static Task Parametres(ContexteCapture c, string onglet, string? section)
+    {
+        var vm = Vue<GenieSoft.Client.ViewModels.Parametres.ParametresViewModel>(c);
+        vm.SelectionnerOngletCommand.Execute(onglet);
+        if (section is not null)
+            (onglet == "frais" ? vm.Frais.SelectionnerSectionCommand : vm.Academique.SelectionnerSectionCommand).Execute(section);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Fait défiler la page jusqu'au titre donné (bas d'un écran long).</summary>
+    private static Task Defiler(ContexteCapture c, string titre)
+    {
+        var bloc = c.Fenetre.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == titre && t.IsEffectivelyVisible);
+        var defilement = bloc.GetVisualAncestors().OfType<ScrollViewer>().First();
+        // Le titre en haut de la vue, pas seulement « visible » en bas comme le ferait BringIntoView.
+        if (bloc.TranslatePoint(default, (Avalonia.Visual)defilement.Content!) is { } p)
+            defilement.Offset = new Avalonia.Vector(0, Math.Max(0, p.Y - 24));
         return Task.CompletedTask;
     }
 

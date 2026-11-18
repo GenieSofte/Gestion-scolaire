@@ -45,6 +45,7 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
                 InscriptionDejaExistanteException id => (StatusCodes.Status409Conflict, id.Message, false),
                 PaysDejaExistantException pd => (StatusCodes.Status409Conflict, pd.Message, false),
                 RessourceReferenceeIntrouvableException rr => (StatusCodes.Status404NotFound, rr.Message, false),
+                AdministrateurPrincipalProtegeException app => (StatusCodes.Status403Forbidden, app.Message, false),
                 DomainException => (StatusCodes.Status400BadRequest, "La requête ne respecte pas une règle métier.", false),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }
                     => (StatusCodes.Status409Conflict, "Cette ressource existe déjà.", false),

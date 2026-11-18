@@ -57,6 +57,8 @@
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}"
                                Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
+              <controls:Badge Classes="info" Content="Administrateur principal" VerticalAlignment="Center"
+                               IsVisible="{Binding EstAdministrateurPrincipal}" />
             </StackPanel>
           </StackPanel>
 
@@ -71,13 +73,13 @@
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <Button Classes="dropdown-item" Command="{Binding ChangerRoleCommand}" IsVisible="{Binding PeutModifierCompte}">
+                    <Button Classes="dropdown-item" Command="{Binding ChangerRoleCommand}" IsVisible="{Binding AfficherChangerRole}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconShieldCheck}" />
                         <TextBlock Text="Changer de rôle" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item" Command="{Binding ReinitialiserMotDePasseCommand}" IsVisible="{Binding PeutModifierCompte}">
+                    <Button Classes="dropdown-item" Command="{Binding ReinitialiserMotDePasseCommand}" IsVisible="{Binding AfficherReinitialiser}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconKey}" />
                         <TextBlock Text="Réinitialiser le mot de passe" />
@@ -87,13 +89,14 @@
                          pluridisciplinaire) : garde-fou anti-auto-verrouillage,
                          un administrateur ne doit jamais pouvoir se désactiver
                          lui-même par erreur. -->
-                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}">
-                      <Button.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                          <Binding Path="!EstCompteConnecte" />
-                          <Binding Path="PeutDesactiverCompte" />
-                        </MultiBinding>
-                      </Button.IsVisible>
+                    <Button Classes="dropdown-item" Command="{Binding TransmettreAdministrationPrincipaleCommand}"
+                            IsVisible="{Binding AfficherTransmettre}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconShieldCheck}" />
+                        <TextBlock Text="Transmettre le rôle d'administrateur principal" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}" IsVisible="{Binding AfficherBasculerActif}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconLock}" />
                         <TextBlock Text="{Binding TexteBasculerActif}" />
@@ -105,6 +108,20 @@
             </Button>
           </StackPanel>
         </Grid>
+
+        <!-- RAPPORT.md §154 : pourquoi certaines actions manquent sur ce compte. -->
+        <controls:Banner Classes="info" Icon="{DynamicResource IconShieldCheck}" Text="{Binding MessageProtection}"
+                         IsVisible="{Binding MessageProtection, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreurTransmission}"
+                         IsVisible="{Binding MessageErreurTransmission, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <!-- Panneau "mot de passe temporaire" (2026-10-06, §62) : même
              convention que UtilisateursNouveauView — affiché une seule fois,

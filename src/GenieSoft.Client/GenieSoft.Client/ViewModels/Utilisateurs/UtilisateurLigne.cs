@@ -47,7 +47,13 @@ public partial class UtilisateurLigne : ObservableObject
 
     /// <summary>"Désactiver"/"Réactiver" (menu de ligne) ne sont proposés que
     /// si l'action a un sens ET que la ligne n'est pas le compte connecté.</summary>
-    public bool PeutDesactiver => EstActif && !EstCompteConnecte && GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
+    /// <summary>RAPPORT.md §154 : compte protégé (badge, aucune action de désactivation proposée).</summary>
+    public bool EstAdministrateurPrincipal { get; }
+
+    /// <summary>Le mot de passe de l'administrateur principal ne se réinitialise que depuis son propre compte.</summary>
+    public bool PeutReinitialiser => !EstAdministrateurPrincipal || EstCompteConnecte;
+
+    public bool PeutDesactiver => EstActif && !EstCompteConnecte && !EstAdministrateurPrincipal && GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
     public bool PeutReactiver => EstInactif && !EstCompteConnecte && GardeDroits.Autorise(CodesPermission.UtilisateurDesactiver);
 
     [ObservableProperty]
@@ -56,8 +62,10 @@ public partial class UtilisateurLigne : ObservableObject
     public UtilisateurLigne(
         Guid id, string nomComplet, string identifiant, bool actif,
         string? telephone = null, string? email = null, DateTime? derniereConnexion = null,
-        int tentativesEchec = 0, DateTime? verrouilleJusquA = null, Guid? roleId = null, string? roleNom = null)
+        int tentativesEchec = 0, DateTime? verrouilleJusquA = null, Guid? roleId = null, string? roleNom = null,
+        bool estAdministrateurPrincipal = false)
     {
+        EstAdministrateurPrincipal = estAdministrateurPrincipal;
         Id = id;
         Nom = nomComplet;
         Identifiant = identifiant;
@@ -68,7 +76,7 @@ public partial class UtilisateurLigne : ObservableObject
         TentativesEchec = tentativesEchec;
         VerrouilleJusquA = verrouilleJusquA;
         RoleId = roleId;
-        RoleAffiche = roleNom ?? "Aucun rôle";
+        RoleAffiche = estAdministrateurPrincipal ? "Administrateur principal" : roleNom ?? "Aucun rôle";
         EstCompteConnecte = id == SessionUtilisateur.UtilisateurId;
         Initiales = CalculerInitiales(nomComplet);
     }

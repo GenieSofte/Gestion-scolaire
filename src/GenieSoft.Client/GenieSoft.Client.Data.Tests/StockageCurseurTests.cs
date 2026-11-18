@@ -36,6 +36,34 @@ public class StockageCurseurTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Droits_elargis_apres_un_tirage_restreint_font_repartir_le_curseur_de_zero()
+    {
+        var contexte = CreerBase();
+        string[] admin = ["eleve.consulter", "paiement.consulter"], comptable = ["paiement.consulter"];
+        Assert.Equal(0, await StockageCurseur.AjusterAuxDroitsAsync(contexte, admin, Ct));
+        await StockageCurseur.EcrireAsync(contexte, 100, Ct);
+
+        Assert.Equal(100, await StockageCurseur.AjusterAuxDroitsAsync(contexte, comptable, Ct)); // moins de droits : on continue
+        await StockageCurseur.EcrireAsync(contexte, 200, Ct);
+
+        // Redevenu administrateur : les élèves sautés entre 100 et 200 doivent être re-tirés.
+        Assert.Equal(0, await StockageCurseur.AjusterAuxDroitsAsync(contexte, admin, Ct));
+        Assert.Equal(0, await StockageCurseur.LireAsync(contexte, Ct));
+        await StockageCurseur.EcrireAsync(contexte, 300, Ct);
+        Assert.Equal(300, await StockageCurseur.AjusterAuxDroitsAsync(contexte, admin, Ct)); // mêmes droits : pas de re-tirage
+    }
+
+    [Fact]
+    public async Task Poste_synchronise_avant_le_suivi_des_droits_re_tire_une_fois()
+    {
+        var contexte = CreerBase();
+        await StockageCurseur.EcrireAsync(contexte, 50, Ct);
+        Assert.Equal(0, await StockageCurseur.AjusterAuxDroitsAsync(contexte, ["eleve.consulter"], Ct));
+        await StockageCurseur.EcrireAsync(contexte, 60, Ct);
+        Assert.Equal(60, await StockageCurseur.AjusterAuxDroitsAsync(contexte, ["eleve.consulter"], Ct));
+    }
+
+    [Fact]
     public async Task Base_vide_se_lit_comme_zero()
     {
         var contexte = CreerBase();

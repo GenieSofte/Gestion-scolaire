@@ -96,3 +96,4 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-11-16 : types de frais « payé à chaque période » / « une seule fois par an » (Tarifs, assignation, RAPPORT §152).
 - 2026-11-16 : échéanciers rattachés à une année scolaire (doublons par année, migrations serveur et poste, RAPPORT §153).
 - 2026-11-16 : 7 défauts d'écran vus aux captures du manuel (colonnes Documents alignées, email/salle fiche enseignant, texte présence fiche classe, registre des absences : dates lisibles, compteur libellé, justification « Tous » par défaut ; statistiques d'évaluation avec l'absent à 0 partout ; bulletins générés = élèves distincts ; sous-onglets Paramètres › Académique à la ligne).
+- 2026-11-18 : changement de rôle sans perte de données (re-tirage quand les droits s'élargissent) et administrateur principal protégé, transmissible (RAPPORT §154).

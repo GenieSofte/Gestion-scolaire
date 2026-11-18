@@ -470,7 +470,7 @@ public static class MigrationsLocales
     private static void Etape16(DbConnection cx, string scriptCreation)
     {
         CreerTableSiAbsente(cx, scriptCreation, "classe");
-        CreerTableSiAbsente(cx, scriptCreation, "utilisateur", RetirerColonnes("tampon_securite", "mot_de_passe_temporaire_expire_le", "reinitialise_par_support_le"));
+        CreerTableSiAbsente(cx, scriptCreation, "utilisateur", RetirerColonnes("tampon_securite", "mot_de_passe_temporaire_expire_le", "reinitialise_par_support_le", "est_administrateur_principal"));
         CreerTableSiAbsente(cx, scriptCreation, "inscription");
         CreerTableSiAbsente(cx, scriptCreation, "periode_notation");
         CreerTableSiAbsente(cx, scriptCreation, "gabarit_bulletin", RetirerColonnes("definition", "version", "famille_id", "archive"));
