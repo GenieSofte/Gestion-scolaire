@@ -21,6 +21,7 @@ public static class LibellesAudit
             ["connexion"] = ("Connexion", VarianteBadgeAudit.Info),
             ["echec_connexion"] = ("Échec de connexion", VarianteBadgeAudit.Warn),
             ["tentative_compte_verrouille"] = ("Tentative sur un compte verrouillé", VarianteBadgeAudit.Warn),
+            ["transmission_administration_principale"] = ("Transmission de l'administration principale", VarianteBadgeAudit.Warn),
             ["creation"] = ("Création", VarianteBadgeAudit.Success),
             ["modification"] = ("Modification", VarianteBadgeAudit.Info),
             ["archivage"] = ("Archivage", VarianteBadgeAudit.Warn),

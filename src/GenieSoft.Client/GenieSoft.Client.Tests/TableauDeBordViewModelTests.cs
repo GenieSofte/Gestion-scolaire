@@ -156,6 +156,47 @@ public class TableauDeBordViewModelTests
         return (vm, finances, presences, periodes, bulletins, inscriptions, journal, etablissement);
     }
 
+    private sealed class FakeEcheancierRepository(params EcheancierApiDto[] echeanciers) : IEcheancierRepository
+    {
+        public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EcheancierApiDto>>(echeanciers);
+        public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<AssignationEleveApiDto>> ObtenirAssignationsParEleveAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>RAPPORT.md §156 : le tableau de bord comptait 0 élève en retard alors que Finances en montrait. Il applique maintenant la
+    /// même règle (échéance dépassée et solde restant), sur les mêmes échéanciers.</summary>
+    [Fact]
+    public async Task Les_echeances_depassees_comptent_en_retard_comme_dans_Finances()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Halima Issoufou", []);
+            EcheancierApiDto Ech(Guid eleve, decimal total, decimal paye, int jours) => new(Guid.NewGuid(), eleve, Guid.NewGuid(), Guid.NewGuid(), total,
+                DateTime.Today.AddDays(jours), paye, total - paye, StatutEcheancierApi.Actif, AnneeScolaireId: IdAnnee);
+            var echeanciers = new FakeEcheancierRepository(
+                Ech(Guid.NewGuid(), 50_000, 10_000, -10), // partiel, échéance dépassée : en retard
+                Ech(Guid.NewGuid(), 50_000, 0, -3),       // rien payé, dépassée : impayé, compté en retard
+                Ech(Guid.NewGuid(), 50_000, 20_000, 15),  // partiel, pas encore dû
+                Ech(Guid.NewGuid(), 50_000, 50_000, -30)); // soldé
+
+            var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), new FakeJournalAuditRepository(),
+                new FakeEtablissementRepository(), new FakeAnneeScolaireRepository(), echeanciers);
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal(2, vm.NombreEnRetard);
+            Assert.Equal(1, vm.NombrePartiel);
+            Assert.Equal(1, vm.NombreSolde);
+            Assert.Contains("90 000", vm.TexteMontantEnRetard);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public async Task Salutation_utilise_le_prenom_reel_de_la_session()
     {

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -65,6 +64,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly ISessionExamenRepository _serviceSessionsExamen;
+    private readonly IEtablissementRepository? _serviceEtablissement;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private Dictionary<Guid, EleveApiDto> _elevesParId = [];
@@ -206,14 +206,17 @@ public partial class StatistiquesViewModel : ViewModelBase
 
     public StatistiquesViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>(),
+               ConteneurApplication.Fournisseur.GetService<IEtablissementRepository>())
     {
     }
 
     public StatistiquesViewModel(
         IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
-        IAnneeScolaireRepository serviceAnneesScolaires, ISessionExamenRepository serviceSessionsExamen)
+        IAnneeScolaireRepository serviceAnneesScolaires, ISessionExamenRepository serviceSessionsExamen,
+        IEtablissementRepository? serviceEtablissement = null)
     {
+        _serviceEtablissement = serviceEtablissement;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
         _serviceInscriptions = serviceInscriptions;
@@ -530,40 +533,42 @@ public partial class StatistiquesViewModel : ViewModelBase
         TexteTauxReussiteDetail = $"{admis} admis(es) sur {totalAvecResultat} résultat(s)";
     }
 
-    /// <summary>En-tête, "Exporter" : construit un vrai rapport texte de la
-    /// vue filtrée courante — le sélecteur de fichiers du système
-    /// (Avalonia.Platform.Storage) n'a rien à faire ici, voir le
-    /// code-behind (même séparation que Finances/Documents).</summary>
-    public (string NomFichier, byte[] Contenu) ConstruireExportTexte()
+    /// <summary>« Exporter » : la photographie de la vue filtrée, en nombres bruts, pour le PDF et le classeur Excel. L'en-tête de
+    /// l'école est facultatif : sans réseau, le rapport sort quand même, avec « Établissement ».</summary>
+    public async Task<RapportStatistiques> ConstruireRapportAsync(CancellationToken ct = default)
     {
-        var builder = new StringBuilder();
-        builder.AppendLine("STATISTIQUES DE L'ÉTABLISSEMENT");
-        builder.AppendLine(new string('-', 32));
-        builder.AppendLine();
-        builder.AppendLine($"Année scolaire : {AnneeSelectionnee?.Libelle ?? "—"}");
-        builder.AppendLine($"Cycle : {CycleSelectionne.Libelle}");
-        builder.AppendLine($"Classe : {ClasseSelectionnee?.Libelle ?? "Toutes les classes"}");
-        builder.AppendLine($"Sexe : {SexeSelectionnee.Libelle}");
-        builder.AppendLine();
-        builder.AppendLine($"Effectif total : {TexteEffectifTotal}");
-        builder.AppendLine($"Nombre de classes : {TexteNombreClasses} ({TexteNombreClassesDelta})");
-        builder.AppendLine($"Répartition filles/garçons : {TexteRepartitionSexe} ({TexteRepartitionSexeDetail})");
-        builder.AppendLine($"Taux de réussite (BEPC+BAC) : {TexteTauxReussite} ({TexteTauxReussiteDetail})");
-        builder.AppendLine();
+        EtablissementApiDto? etablissement = null;
+        try { if (_serviceEtablissement is not null) etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(ct); }
+        catch (Exception) { /* Rapport sans nom ni logo d'école. */ }
+        return ConstruireRapport(etablissement?.Nom ?? "Établissement",
+            GenieSoft.Client.ViewModels.EmploiDuTemps.IdentiteEcoleEdt.DecoderDataUri(etablissement?.LogoUrl), DateTime.Now);
+    }
 
-        AjouterBloc(builder, "Résultats BEPC", BepcDisponible, ResultatsBepc);
-        AjouterBloc(builder, "Résultats Baccalauréat", BaccalaureatDisponible, ResultatsBaccalaureat);
-        AjouterBloc(builder, "Effectif par âge", true, EffectifParAge);
+    public RapportStatistiques ConstruireRapport(string ecole, byte[]? logo, DateTime maintenant)
+    {
+        var eleves = ObtenirElevesFiltres().ToList();
+        var avecSexe = eleves.Where(l => l.Eleve.Sexe is not null).ToList();
+        var classes = new List<LigneClasseRapport>();
+        foreach (var cycle in new[] { CycleApi.Primaire, CycleApi.College, CycleApi.Lycee })
+            foreach (var groupe in eleves.Where(l => l.Classe.Cycle == cycle).GroupBy(l => l.Classe.Id)
+                         .OrderBy(g => g.First().Classe.Nom, StringComparer.Ordinal))
+                classes.Add(new LigneClasseRapport(LibelleCycle(cycle), groupe.First().Classe.Nom, groupe.Count(),
+                    groupe.Count(l => l.Eleve.Sexe == "Féminin"), groupe.Count(l => l.Eleve.Sexe is not null && l.Eleve.Sexe != "Féminin")));
 
-        builder.AppendLine("Effectif par classe");
-        foreach (var groupe in EffectifParClasse)
-        {
-            builder.AppendLine($"  {groupe.Titre}");
-            foreach (var ligne in groupe.Lignes) builder.AppendLine($"    {ligne.Libelle} : {ligne.Valeur}");
-        }
+        static int Nombre(IEnumerable<EffectifBarLigne> lignes, string libelle) =>
+            lignes.Where(l => l.Libelle == libelle).Sum(l => int.Parse(l.Valeur, CultureInfo.InvariantCulture));
+        ResultatExamenRapport Examen(string nom, bool disponible, IReadOnlyCollection<EffectifBarLigne> lignes) =>
+            new(nom, disponible, Nombre(lignes, "Admis"), Nombre(lignes, "Ajourné"), Nombre(lignes, "En attente"));
 
-        var nomFichier = $"statistiques-{DateTime.Today:yyyy-MM-dd}.txt";
-        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+        return new RapportStatistiques(
+            ecole, logo, AnneeSelectionnee?.Libelle ?? "—", CycleSelectionne.Libelle, ClasseSelectionnee?.Libelle ?? "Toutes les classes",
+            SexeSelectionnee.Libelle, maintenant, SessionUtilisateur.NomComplet ?? "—",
+            eleves.Count, eleves.Select(l => l.Classe.Id).Distinct().Count(),
+            avecSexe.Count == 0 ? null : avecSexe.Count(l => l.Eleve.Sexe == "Féminin"),
+            avecSexe.Count == 0 ? null : avecSexe.Count(l => l.Eleve.Sexe != "Féminin"),
+            [Examen("BEPC", BepcDisponible, ResultatsBepc), Examen("Baccalauréat", BaccalaureatDisponible, ResultatsBaccalaureat)],
+            EffectifParAge.Select(l => new LigneAgeRapport(l.Libelle, int.Parse(l.Valeur, CultureInfo.InvariantCulture))).ToList(),
+            classes);
     }
 
     /// <summary>À appeler par le code-behind avant d'ouvrir le sélecteur de
@@ -592,20 +597,6 @@ public partial class StatistiquesViewModel : ViewModelBase
     {
         EstEnCoursExport = false;
         MessageErreurExport = $"Impossible d'enregistrer le fichier : {raison}";
-    }
-
-    private static void AjouterBloc(StringBuilder builder, string titre, bool disponible, IEnumerable<EffectifBarLigne> lignes)
-    {
-        builder.AppendLine(titre);
-        if (!disponible)
-        {
-            builder.AppendLine("  Aucune donnée disponible.");
-            builder.AppendLine();
-            return;
-        }
-
-        foreach (var ligne in lignes) builder.AppendLine($"  {ligne.Libelle} : {ligne.Valeur}");
-        builder.AppendLine();
     }
 
     private static int CalculerAge(DateTime dateNaissance)

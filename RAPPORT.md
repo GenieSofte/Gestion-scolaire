@@ -12141,3 +12141,66 @@ Plan suivi : `docs/superpowers/plans/2026-10-26-carte-scolaire-lot6-qr.md`.
 - Une école sans administrateur actif au moment de la migration n'a pas de principal : le support en désigne un.
 - Le re-tirage complet est proportionnel à l'historique de l'école (fait une fois, au premier cycle après l'élargissement).
 - Les lignes reçues avant une réduction des droits restent sur le poste (comportement antérieur, inchangé).
+
+## 155. Statistiques : export en rapport PDF et classeur Excel (2026-11-19)
+
+### 155.1 Constat
+« Exporter » écrivait un fichier .txt brut : illisible pour une direction, impossible à retravailler.
+
+### 155.2 Fait
+- `RapportStatistiques` : photographie de la vue filtrée en nombres bruts (`StatistiquesViewModel.ConstruireRapport`), lue par les
+  deux formats ; plus aucun recalcul à part. Nom, logo de l'école en en-tête (facultatif hors ligne).
+- `GenerateurPdfStatistiques` (Skia, A4 portrait) : bandeau sauge et liseré miel, filtres appliqués, 4 chiffres clés en couleur
+  (effectif, classes, filles avec barre filles/garçons, taux de réussite), examens en barres empilées admis/ajournés/en attente,
+  âges en barres, tableau des classes par cycle avec sous-totaux et total général ; en-tête de colonnes répété sur chaque page,
+  pied « Édité le … par … · Page x / y ». Chaque couleur est doublée de son chiffre (noir et blanc, daltonisme).
+- `GenerateurExcelStatistiques` (.xlsx écrit à la main, sans dépendance) : feuilles Synthèse, Examens, Âges, Classes ; vrais
+  nombres, taux et totaux en formules (valeur précalculée incluse), SUBTOTAL qui suit les filtres, en-têtes figés, filtre
+  automatique, formats « # ##0 » et « 0,0 % », mise en page A4.
+- Bouton « Exporter » : menu Rapport PDF / Classeur Excel ; nom de fichier `Statistiques_<École>_<Année>[_<Cycle>]_<date>`.
+- L'ancien export texte est retiré.
+
+### 155.3 Tests
+ExportStatistiquesTests (PDF valide, pagination, cas vide, formats français, feuilles, cellules numériques, formules, nom de
+fichier) ; StatistiquesViewModelTests (rapport conforme à la vue).
+
+### 155.4 Limites
+- Effectif par classe et filles/garçons : comptés sur les élèves dont le sexe est renseigné (garçons = sexe renseigné autre que féminin).
+- Pas de graphique natif Excel (le directeur peut en insérer un depuis les données).
+
+## 156. Tableau de bord : 0 élève en retard alors que Finances en montre (2026-11-19)
+- Cause : la carte lisait le statut `EnRetard` de la synthèse financière du serveur, que SyntheseFinanciereCalculateur ne produit
+  jamais (il ne compare pas l'échéance à aujourd'hui) ; d'où 0 en permanence.
+- Fait : `TableauDeBordViewModel` calcule le statut de chaque élève sur les échéanciers de l'année active avec
+  `StatutFinancierEleve`, la règle de Finances. « En retard » = En retard + Impayé (comme la carte de Finances) ; « Partiel » =
+  quelque chose payé, rien d'échu ; « Soldé » = plus rien à payer. Montant affiché = reste à payer de ces élèves.
+- Test : TableauDeBordViewModelTests.Les_echeances_depassees_comptent_en_retard_comme_dans_Finances.
+- Limite : la synthèse serveur garde son statut incomplet (le tableau de bord web, s'il l'utilise, reste à corriger côté serveur).
+
+## 157. Finances : colonnes des 4 tableaux alignées (2026-11-19)
+- Cause : la page était dans un ScrollViewer à défilement horizontal ; Avalonia y mesure le contenu en largeur infinie, et les
+  colonnes proportionnelles (2.2*, 0.9*…) prenaient la largeur de leur texte, ligne par ligne. D'où des cellules décalées sous
+  leurs titres, un tableau qui débordait (Statut coupé) et des cartes du haut qui ne passaient jamais à la ligne.
+- Fait : défilement horizontal désactivé ; `controls:ColonnesTableau.Definition` pose la même définition (ressource texte) sur
+  l'en-tête et sur chaque ligne : largeurs fixes, une seule colonne élastique « *min ». Paiements : « Payé / Dû » remplacé par
+  Payé (barre de progression, « sur X FCFA » en dessous) et Reste en gras, montants alignés à droite, reste et échéance en rouge
+  si échu, nom et classe en info-bulle. Dépenses : Fournisseur élastique, montant à droite. Salaires : montants à droite, « — »
+  quand aucun salaire n'est prévu (le badge d'état le dit). Assignations : badge non étiré.
+- Tests : ColonnesTableauTests (lecture, une seule étoile, définition partagée, pas de défilement horizontal).
+- Limites : en fenêtre très étroite (moins d'environ 1 000 px de contenu), les colonnes de droite sont rognées au lieu de se
+  masquer ; pas encore de ligne de total ni d'en-tête figé au défilement.
+
+## §158 — Reçu en double exemplaire sur une feuille, signé par le seul comptable
+
+- Une feuille A4 = deux moitiés identiques (gabarit `MoitieRecu` affiché deux fois) : « EXEMPLAIRE ÉCOLE » en haut,
+  « EXEMPLAIRE PARENT » en bas, ligne pointillée « DÉCOUPER ICI » au centre exact. Même rendu à l'écran, en PDF, à
+  l'impression ; le Word place les deux moitiés dans deux rangées d'au moins une demi-page.
+- Les deux moitiés viennent du même `DocumentRecu` (`Exemplaires`) : numéro, montant et élève ne peuvent pas différer.
+- Signataires Secrétariat / Chef d'établissement / Parent ou tuteur supprimés : un seul bloc « Le Comptable — signature et
+  cachet ». Le signataire de Paramètres › Identité reste utilisé par les bulletins et certificats.
+- Ajouts : élève en 4 colonnes alignées, colonne « Désignation », somme en toutes lettres (`NombreEnLettres`, règles
+  françaises : soixante et onze, quatre-vingts, deux cents, mille invariable), « Reste à payer sur l'année ».
+- `RenduPageBulletin.ZoneEnPng` cherche aussi la zone (logo) dans les modèles, pour l'image du Word.
+- Tests : exemplaires, somme en lettres (14 cas), Word (2 exemplaires, 2 « Le Comptable », plus d'ancien signataire),
+  rendu (page de 1123 px), PDF d'une seule page A4. Vérifié sur capture (reçu valide et annulé).
+- Limite : pas de glyphe ciseaux (police non garantie) ; Word non ouvert dans Microsoft Word.

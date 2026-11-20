@@ -14,31 +14,32 @@ public partial class StatistiquesView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>"Exporter" (2026-09-20, fiabilisé le 2026-10-06 — audit du
-    /// module Statistiques) : le sélecteur de fichiers du système
-    /// (Avalonia.Platform.Storage) est une dépendance de plateforme, elle
-    /// n'a rien à faire dans StatistiquesViewModel — même séparation que
-    /// FinancesView/DocumentsView. L'échec d'écriture (disque plein, droits
-    /// refusés) n'était auparavant intercepté par rien et ne produisait
-    /// aucun message ; il est maintenant traduit en bannière d'erreur, et le
-    /// succès en bannière de confirmation, à la manière de
-    /// NouvelleSessionExamenViewModel.EstEnCours.</summary>
+    /// <summary>« Exporter » › Rapport PDF ou Classeur Excel : la vue filtrée courante (StatistiquesViewModel.ConstruireRapportAsync).
+    /// Le sélecteur de fichiers est une dépendance de plateforme, il reste ici ; les erreurs d'écriture deviennent une bannière.</summary>
     private async void SurClicExporter(object? sender, RoutedEventArgs e)
     {
+        Documents.EnregistrementExportBulletins.FermerMenu(sender);
         if (DataContext is not StatistiquesViewModel viewModel) return;
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null) return;
+        var excel = (sender as Control)?.Tag as string == "xlsx";
 
         viewModel.DemarrerExport();
-
         try
         {
-            var (nomFichier, contenu) = viewModel.ConstruireExportTexte();
+            var rapport = await viewModel.ConstruireRapportAsync();
+            using var flux = new MemoryStream();
+            if (excel) GenerateurExcelStatistiques.Ecrire(rapport, flux);
+            else GenerateurPdfStatistiques.Ecrire(rapport, flux);
 
             var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Exporter le rapport",
-                SuggestedFileName = nomFichier,
+                Title = excel ? "Enregistrer le classeur Excel" : "Enregistrer le rapport PDF",
+                SuggestedFileName = rapport.NomFichier(excel ? "xlsx" : "pdf"),
+                ShowOverwritePrompt = true,
+                FileTypeChoices = [excel
+                    ? new FilePickerFileType("Classeur Excel") { Patterns = ["*.xlsx"] }
+                    : new FilePickerFileType("Document PDF") { Patterns = ["*.pdf"] }],
             });
             if (cible is null)
             {
@@ -46,14 +47,22 @@ public partial class StatistiquesView : UserControl
                 return;
             }
 
-            await using var flux = await cible.OpenWriteAsync();
-            await flux.WriteAsync(contenu);
+            await using (var sortie = await cible.OpenWriteAsync())
+            {
+                if (sortie.CanSeek) sortie.SetLength(0);
+                await sortie.WriteAsync(flux.ToArray());
+            }
 
             viewModel.SignalerExportReussi(cible.Name);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            viewModel.SignalerExportEchoue(ex.Message);
+            viewModel.SignalerExportEchoue(ex switch
+            {
+                UnauthorizedAccessException => "ce dossier est protégé en écriture. Choisissez un autre emplacement (Documents, Bureau…).",
+                IOException => "le fichier est peut-être ouvert dans un autre programme, ou le disque est plein. Fermez-le, puis réessayez.",
+                _ => "l'export n'a pas abouti. Réessayez ; si le problème continue, redémarrez l'application.",
+            });
         }
     }
 }

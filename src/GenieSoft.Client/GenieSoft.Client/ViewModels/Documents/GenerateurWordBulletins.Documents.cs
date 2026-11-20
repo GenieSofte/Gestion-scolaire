@@ -39,54 +39,68 @@ public static partial class GenerateurWordBulletins
 
     private static IReadOnlyList<XElement> PageRecu(DocumentRecu recu, Contexte contexte)
     {
-        var blocs = new List<XElement>
-        {
-            Entete(recu.Entete, contexte),
-            Paragraphe(new Para("center", Avant: 16),
-                Texte(recu.Titre, new Typo(18.67, Gras: true, Couleur: SaugeFonce, Espacement: 4.1))),
-            Paragraphe(new Para("center", Avant: 2.3, Apres: recu.Annule ? 6 : 14),
-                Texte(recu.SousTitre, new Typo(12, Couleur: EncrePale, Espacement: 0.6))),
-        };
+        // Deux moitiés de hauteur fixe (au moins la moitié du corps) : la ligne de découpe tombe au milieu de la feuille, comme à l'écran.
+        var grille = Grille(Reste);
+        var moitie = (HauteurCorps - Securite) / 2;
+        XElement Moitie(ExemplaireRecu exemplaire) => Rangee(moitie,
+            Cellule(new CaseTableau(grille[0], Marges.Aucune, Vertical: "top"), [.. MoitieRecu(exemplaire, contexte), Paragraphe(new Para())]));
 
-        if (recu.Annule)
-        {
-            blocs.Add(Paragraphe(new Para("center", Apres: 14),
-                Texte("REÇU ANNULÉ — ce reçu n'a plus de valeur.", new Typo(12.67, Gras: true, Couleur: Alerte))));
-        }
-
-        blocs.Add(IdentiteRecu(recu.Identite));
-        blocs.Add(Espace(14));
-        blocs.Add(TableauRecu(recu));
-        blocs.Add(Paragraphe(new Para(Avant: 14),
-            Texte("Solde restant sur l'année scolaire : ", new Typo(12.67, Couleur: EncrePale)),
-            Texte(recu.SoldeRestant, new Typo(12.67, Gras: true))));
-        blocs.Add(Espace(22));
-        blocs.Add(SignaturesRecu(recu.Signatures));
-        return blocs;
+        return
+        [
+            Table(grille, new Cadre(),
+            [
+                Moitie(recu.Exemplaires[0]),
+                Rangee(null, Cellule(new CaseTableau(grille[0], Marges.Aucune, Vertical: "center"),
+                    Paragraphe(new Para("center"), Texte("- - - - - - - - - - - - - - - - - -   DÉCOUPER ICI   - - - - - - - - - - - - - - - - - -",
+                        new Typo(8.5, Couleur: EncrePale, Espacement: 1.5))))),
+                Moitie(recu.Exemplaires[1]),
+            ]),
+        ];
     }
 
-    /// <summary>L'élève, son matricule, sa classe et le mode de paiement, en deux colonnes dans un cadre.</summary>
+    /// <summary>Une moitié : en-tête, exemplaire, titre, élève, montant, somme en lettres et signature du comptable.</summary>
+    private static IEnumerable<XElement> MoitieRecu(ExemplaireRecu exemplaire, Contexte contexte)
+    {
+        var recu = exemplaire.Document;
+        yield return Entete(recu.Entete, contexte);
+        yield return Paragraphe(new Para("right", Avant: 4),
+            Texte(exemplaire.Libelle, new Typo(9.5, Gras: true, Couleur: SaugeFonce, Espacement: 1)));
+        yield return Paragraphe(new Para(Apres: recu.Annule ? 4 : 8),
+            Texte(recu.Titre, new Typo(16, Gras: true, Couleur: SaugeFonce, Espacement: 3)),
+            Texte("    " + recu.SousTitre, new Typo(11, Couleur: EncreDouce)));
+        if (recu.Annule)
+        {
+            yield return Paragraphe(new Para("center", Apres: 8),
+                Texte("REÇU ANNULÉ — ce reçu n'a plus de valeur.", new Typo(12, Gras: true, Couleur: Alerte)));
+        }
+
+        yield return IdentiteRecu(recu.Identite);
+        yield return Espace(9);
+        yield return TableauRecu(recu);
+        yield return Espace(9);
+        yield return SignatureRecu(recu);
+    }
+
+    /// <summary>L'élève, son matricule, sa classe et le mode de paiement : quatre colonnes alignées dans un cadre.</summary>
     private static XElement IdentiteRecu(IdentiteDocumentRecu identite)
     {
-        var grille = Grille(351.8, Reste);
-        var haut = new Marges(11.3, 8, 11.3, 4);
-        var bas = new Marges(11.3, 4, 11.3, 8);
+        var grille = Grille(Reste, 130, 130, 150);
+        var marges = new Marges(10, 7, 10, 7);
         var libelle = new Typo(10.67, Couleur: EncrePale);
         var valeur = new Typo(12.67, Gras: true);
 
-        XElement Case(int largeur, Marges marges, string nom, string texte, Typo typo) => Cellule(
+        XElement Case(int largeur, string nom, string texte, Typo typo) => Cellule(
             new CaseTableau(largeur, marges, Vertical: "top"),
-            Paragraphe(new Para(Apres: 2), Texte(nom, libelle)),
+            Paragraphe(new Para(Apres: 1), Texte(nom, libelle)),
             Paragraphe(new Para(), Texte(texte, typo)));
 
         return Table(grille, Cadre.Tout(CadreEpais),
         [
             Rangee(null,
-                Case(grille[0], haut, "Élève", identite.NomEleve, new Typo(14, Gras: true)),
-                Case(grille[1], haut, "Matricule", identite.Matricule, valeur)),
-            Rangee(null,
-                Case(grille[0], bas, "Classe", identite.Classe, valeur),
-                Case(grille[1], bas, "Mode de paiement", identite.ModePaiement, valeur)),
+                Case(grille[0], "Élève", identite.NomEleve, new Typo(13, Gras: true)),
+                Case(grille[1], "Matricule", identite.Matricule, valeur),
+                Case(grille[2], "Classe", identite.Classe, valeur),
+                Case(grille[3], "Mode de paiement", identite.ModePaiement, valeur)),
         ]);
     }
 
@@ -102,7 +116,7 @@ public static partial class GenerateurWordBulletins
         return Table(grille, Cadre.Tout(CadreEpais),
         [
             Rangee(null,
-                Cellule(new CaseTableau(grille[0], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(new Para(), Texte("MOTIF", titre))),
+                Cellule(new CaseTableau(grille[0], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(new Para(), Texte("DÉSIGNATION", titre))),
                 Cellule(new CaseTableau(grille[1], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(new Para("right"), Texte("MONTANT", titre)))),
             Rangee(null,
                 Cellule(new CaseTableau(grille[0], ligne, Bas: TraitFin), Paragraphe(new Para(), Texte(recu.Motif, new Typo(12.67)))),
@@ -113,28 +127,21 @@ public static partial class GenerateurWordBulletins
         ]);
     }
 
-    /// <summary>Trois signatures côte à côte : le secrétariat, le signataire de l'établissement (fonction et nom), le parent ou tuteur.</summary>
-    private static XElement SignaturesRecu(SignaturesDocumentRecu signatures)
+    /// <summary>À gauche la somme en lettres et le reste à payer ; à droite la seule signature, celle du comptable.</summary>
+    private static XElement SignatureRecu(DocumentRecu recu)
     {
-        var tiers = Corps / 15.0 / 3;
-        var grille = Grille(tiers, tiers, Reste);
-        var marges = new Marges(15, 0, 15, 0);
-        var trait = new Bord(Encre, 0.8);
-        var pale = new Typo(10.67, Couleur: EncrePale);
-
-        XElement Signature(int largeur, string libelle, bool gras = false, string? nom = null) => Cellule(
-            new CaseTableau(largeur, marges, Vertical: "bottom"),
-            Paragraphe(new Para(Interligne: 44)),
-            Paragraphe(new Para("center", TraitHaut: trait, EcartTrait: 3),
-                Texte(libelle, gras ? new Typo(10.67, Gras: true, Couleur: EncreDouce) : pale)),
-            string.IsNullOrEmpty(nom) ? null : Paragraphe(new Para("center"), Texte(nom, pale)));
-
+        var grille = Grille(Reste, 190);
+        var pale = new Typo(11, Couleur: EncrePale);
         return Table(grille, new Cadre(),
         [
             Rangee(null,
-                Signature(grille[0], "Le Secrétariat"),
-                Signature(grille[1], signatures.Fonction, gras: true, nom: signatures.Nom),
-                Signature(grille[2], "Parent ou tuteur")),
+                Cellule(new CaseTableau(grille[0], new Marges(0, 0, 24, 0), Vertical: "top"),
+                    Paragraphe(new Para(Apres: 5), Texte("Arrêté à la somme de : ", pale), Texte(recu.MontantEnLettres, new Typo(11, Gras: true))),
+                    Paragraphe(new Para(), Texte("Reste à payer sur l'année : ", pale), Texte(recu.SoldeRestant, new Typo(11, Gras: true)))),
+                Cellule(new CaseTableau(grille[1], Marges.Aucune, Vertical: "top"),
+                    Paragraphe(new Para("center"), Texte(DocumentRecu.Signataire, new Typo(10.67, Gras: true, Couleur: EncreDouce))),
+                    Paragraphe(new Para(Interligne: 44)),
+                    Paragraphe(new Para("center", TraitHaut: new Bord(Encre, 0.8), EcartTrait: 3), Texte("Signature et cachet", new Typo(9.5, Couleur: EncrePale))))),
         ]);
     }
 

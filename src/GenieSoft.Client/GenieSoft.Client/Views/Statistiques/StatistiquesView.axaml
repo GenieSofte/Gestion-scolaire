@@ -101,11 +101,38 @@
             </TextBlock>
           </controls:PageHeader.Subtitle>
           <controls:PageHeader.Actions>
-            <Button Classes="secondary" Classes.loading="{Binding EstEnCoursExport}" IsEnabled="{Binding !EstEnCoursExport}" Click="SurClicExporter">
+            <!-- Exporter : rapport PDF à imprimer ou classeur Excel à retravailler (StatistiquesView.SurClicExporter). -->
+            <Button Classes="secondary" Classes.loading="{Binding EstEnCoursExport}" IsEnabled="{Binding !EstEnCoursExport}"
+                    ToolTip.Tip="Enregistrer les statistiques affichées, avec les filtres choisis">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Exporter" />
+                <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
               </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel MinWidth="280">
+                    <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconFileText}" />
+                        <StackPanel>
+                          <TextBlock Text="Rapport PDF" FontWeight="{DynamicResource WeightMedium}" />
+                          <TextBlock Classes="xs" Text="À imprimer ou à envoyer, en couleurs" Foreground="{DynamicResource InkMutedBrush}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Click="SurClicExporter" Tag="xlsx">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconBarChart}" />
+                        <StackPanel>
+                          <TextBlock Text="Classeur Excel" FontWeight="{DynamicResource WeightMedium}" />
+                          <TextBlock Classes="xs" Text="Chiffres et formules, à retravailler" Foreground="{DynamicResource InkMutedBrush}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
             </Button>
           </controls:PageHeader.Actions>
         </controls:PageHeader>

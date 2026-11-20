@@ -68,12 +68,16 @@ public class ExportRecuEtCertificatTests
         Assert.Contains("Airtel Money", texte);
         Assert.Contains("Frais de scolarité — Trimestre 1", texte);
         Assert.Contains("TOTAL RÉGLÉ", texte);
-        Assert.Contains("Solde restant sur l'année scolaire : 40 000 FCFA", texte);
-        Assert.Contains("Le Secrétariat", texte);
-        Assert.Contains("Parent ou tuteur", texte);
-        Assert.Contains("Directeur", texte);
-        Assert.Contains("Amadou Sahel", texte);
-        Assert.Equal(2, Regex.Matches(texte, "60 000 FCFA").Count); // la ligne du paiement et le total réglé
+        Assert.Contains("Reste à payer sur l'année : 40 000 FCFA", texte);
+        Assert.Contains("Arrêté à la somme de : Soixante mille francs CFA", texte);
+        Assert.Contains("DÉCOUPER ICI", texte);
+        // Deux exemplaires sur la même page, signés par le seul comptable.
+        Assert.True(texte.IndexOf("EXEMPLAIRE ÉCOLE", StringComparison.Ordinal) < texte.IndexOf("EXEMPLAIRE PARENT", StringComparison.Ordinal));
+        Assert.Equal(2, Regex.Matches(texte, "Le Comptable").Count);
+        Assert.DoesNotContain("Secrétariat", texte);
+        Assert.DoesNotContain("tuteur", texte);
+        Assert.DoesNotContain("Directeur", texte);
+        Assert.Equal(4, Regex.Matches(texte, "60 000 FCFA").Count); // ligne du paiement et total réglé, dans chaque exemplaire
         Assert.DoesNotContain("REÇU ANNULÉ", texte);
         Assert.Single(corps.Descendants<SectionProperties>());
 
@@ -96,8 +100,9 @@ public class ExportRecuEtCertificatTests
         using var docx = Ouvrir(memoire);
         var corps = docx.MainDocumentPart!.Document.Body!;
         Assert.Contains("REÇU ANNULÉ — ce reçu n'a plus de valeur.", corps.InnerText);
-        var rouge = corps.Descendants<Run>().Single(r => r.InnerText.StartsWith("REÇU ANNULÉ", StringComparison.Ordinal));
-        Assert.Equal("9B2C2C", rouge.RunProperties!.Color!.Val!.Value);
+        var rouges = corps.Descendants<Run>().Where(r => r.InnerText.StartsWith("REÇU ANNULÉ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, rouges.Count); // sur les deux exemplaires
+        Assert.All(rouges, r => Assert.Equal("9B2C2C", r.RunProperties!.Color!.Val!.Value));
     }
 
     [Fact]
@@ -297,7 +302,7 @@ public class ExportRecuEtCertificatTests
     {
         var recu = DocumentsAdministratifsTests.UnRecu();
         var vue = new DocumentRecuView { DataContext = recu };
-        var fenetre = new Window { Width = 900, Height = 1000, Content = vue };
+        var fenetre = new Window { Width = 900, Height = 1200, Content = vue };
         fenetre.Show();
 
         var textes = vue.GetVisualDescendants().OfType<TextBlock>().Select(TexteDe).ToList();
@@ -305,12 +310,16 @@ public class ExportRecuEtCertificatTests
         Assert.Contains("COMPLEXE SCOLAIRE LE SAHEL", textes);
         Assert.Contains("REÇU DE PAIEMENT", textes);
         Assert.Contains("Aminata Souleymane", textes);
-        Assert.Contains("Directeur", textes);
-        Assert.Contains("Amadou Sahel", textes);
-        Assert.Contains("Solde restant sur l'année scolaire : 40 000 FCFA", textes);
+        Assert.Equal(2, textes.Count(t => t == "Le Comptable")); // une seule signature, sur chaque exemplaire
+        Assert.Contains("EXEMPLAIRE ÉCOLE", textes);
+        Assert.Contains("EXEMPLAIRE PARENT", textes);
+        Assert.Contains("DÉCOUPER ICI", textes);
+        Assert.Contains("Reste à payer sur l'année : 40 000 FCFA", textes);
+        Assert.DoesNotContain(textes, t => t.Contains("Directeur", StringComparison.Ordinal) || t.Contains("tuteur", StringComparison.Ordinal));
         Assert.DoesNotContain(textes, t => t.Contains("Halima Garba", StringComparison.Ordinal));
         Assert.DoesNotContain(textes, t => t.Contains("NE-NIA-00214", StringComparison.Ordinal));
         Assert.Equal(794, vue.Bounds.Width);
+        Assert.Equal(1123, ((Avalonia.Controls.Control)vue.Content!).Bounds.Height); // une feuille A4, pas plus
         var visibles = vue.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(TexteDe);
         Assert.DoesNotContain(visibles, t => t.StartsWith("REÇU ANNULÉ", StringComparison.Ordinal)); // pas de bandeau sur un reçu valide
         fenetre.Close();

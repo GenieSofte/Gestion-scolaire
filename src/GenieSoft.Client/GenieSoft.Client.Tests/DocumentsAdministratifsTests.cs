@@ -64,9 +64,37 @@ public class DocumentsAdministratifsTests
         Assert.Equal("60 000 FCFA", recu.Montant);
         Assert.Equal("40 000 FCFA", recu.SoldeRestant);
         Assert.False(recu.Annule);
-        Assert.Equal(new SignaturesDocumentRecu("Directeur", "Amadou Sahel"), recu.Signatures);
+        Assert.Equal("Soixante mille francs CFA", recu.MontantEnLettres);
         Assert.Equal(new PiedDocumentBulletin("Fait à Niamey, le 02/09/2026", "Reçu n° REC-2026-000042", "Page 1 / 1"), recu.Pied);
     }
+
+    [Fact]
+    public void Le_recu_sort_en_deux_exemplaires_identiques_ecole_puis_parent()
+    {
+        var recu = UnRecu();
+
+        Assert.Equal(["EXEMPLAIRE ÉCOLE", "EXEMPLAIRE PARENT"], recu.Exemplaires.Select(e => e.Libelle));
+        Assert.All(recu.Exemplaires, e => Assert.Same(recu, e.Document));
+        Assert.Equal("Le Comptable", DocumentRecu.Signataire);
+    }
+
+    [Theory]
+    [InlineData(0, "zéro")]
+    [InlineData(1, "un")]
+    [InlineData(21, "vingt et un")]
+    [InlineData(71, "soixante et onze")]
+    [InlineData(80, "quatre-vingts")]
+    [InlineData(81, "quatre-vingt-un")]
+    [InlineData(99, "quatre-vingt-dix-neuf")]
+    [InlineData(200, "deux cents")]
+    [InlineData(201, "deux cent un")]
+    [InlineData(1000, "mille")]
+    [InlineData(80000, "quatre-vingt mille")]
+    [InlineData(141500, "cent quarante et un mille cinq cents")]
+    [InlineData(1000000, "un million")]
+    [InlineData(2300000, "deux millions trois cent mille")]
+    public void La_somme_est_ecrite_en_toutes_lettres(long montant, string attendu) =>
+        Assert.Equal(attendu, ConstructeurDocumentRecu.NombreEnLettres(montant));
 
     [Fact]
     public void Le_logo_de_l_etablissement_est_repris_sur_le_recu()
@@ -100,7 +128,6 @@ public class DocumentsAdministratifsTests
         Assert.Equal("—", recu.Entete.AnneeScolaire);
         Assert.Equal(new IdentiteDocumentRecu("—", "—", "—", "—"), recu.Identite);
         Assert.Equal("Fait le 02/09/2026", recu.Pied.FaitA);
-        Assert.Equal(new SignaturesDocumentRecu("Le Chef d'établissement", string.Empty), recu.Signatures);
         Assert.Equal("0 FCFA", recu.SoldeRestant);
     }
 

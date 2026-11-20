@@ -58,6 +58,14 @@ public partial class PaiementLigne : ObservableObject
     public string PayeDuLibelle => $"{FormaterFcfa(TotalPaye)} / {FormaterFcfa(TotalDu)} FCFA";
     public string SoldeLibelle => $"{FormaterFcfa(Solde)} FCFA";
 
+    /// <summary>Colonne « Payé » (RAPPORT.md §157) : le montant payé, « sur » le dû en dessous, et la part payée pour la barre.</summary>
+    public string PayeLibelle => $"{FormaterFcfa(TotalPaye)} FCFA";
+    public string SurDuLibelle => $"sur {FormaterFcfa(TotalDu)} FCFA";
+    public double PourcentagePaye => TotalDu <= 0 ? 100 : (double)Math.Min(100m, TotalPaye * 100m / TotalDu);
+
+    /// <summary>Reste et échéance en rouge dès qu'une échéance est dépassée (En retard ou Impayé).</summary>
+    public bool EstEchu => Statut != StatutPaiementCalcule.AJour;
+
     public string EcheanceAffichee => Solde <= 0
         ? "Réglée"
         : EcheanceProchaine is { } date ? date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")) : "—";

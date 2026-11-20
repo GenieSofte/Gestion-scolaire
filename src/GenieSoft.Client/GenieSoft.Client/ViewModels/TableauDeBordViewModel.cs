@@ -25,11 +25,9 @@ namespace GenieSoft.Client.ViewModels;
 /// /api/syntheses-financieres), bulletins générés (GET /api/bulletins +
 /// /api/periodes-notation), évolution des inscriptions (GET /api/inscriptions) et
 /// activité récente (GET /api/journal-audit). Un seul chiffre reste structurellement
-/// incomplet : "Paiements en retard" (NombreEnRetard/MontantEnRetard) — le calcul
-/// backend (SyntheseFinanciereCalculateur) ne compare jamais Echeancier.Echeance à
-/// aujourd'hui, donc StatutPaiementEleve.EnRetard n'est encore jamais produit ; ce
-/// chiffre affichera 0 tant que ça reste vrai côté Sidikou (demande transmise,
-/// RAPPORT.md §35). Le graphique d'évolution des inscriptions est une approximation
+/// incomplet était "Paiements en retard" : le statut EnRetard de la synthèse serveur n'est jamais produit. Depuis le 2026-11-19
+/// (RAPPORT.md §156), il est calculé sur les échéanciers de l'année active avec la règle de Finances (StatutFinancierEleve).
+/// Le graphique d'évolution des inscriptions est une approximation
 /// assumée : cumul du nombre d'enregistrements Inscription (tous statuts confondus)
 /// par semaine, pas un décompte d'élèves actifs distincts à chaque instant T.
 ///
@@ -53,6 +51,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
 
     private readonly IEleveRepository _serviceEleves;
     private readonly ISyntheseFinanciereRepository _serviceSynthesesFinancieres;
+    private readonly IEcheancierRepository? _serviceEcheanciers;
     private readonly IPresenceRepository _servicePresences;
     private readonly IPeriodeNotationRepository _servicePeriodesNotation;
     private readonly IBulletinRepository _serviceBulletins;
@@ -175,7 +174,8 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+        ConteneurApplication.Fournisseur.GetService<IEcheancierRepository>())
     {
     }
 
@@ -188,8 +188,10 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         IInscriptionRepository serviceInscriptions,
         IJournalAuditRepository serviceJournalAudit,
         IEtablissementRepository serviceEtablissement,
-        IAnneeScolaireRepository serviceAnneesScolaires)
+        IAnneeScolaireRepository serviceAnneesScolaires,
+        IEcheancierRepository? serviceEcheanciers = null)
     {
+        _serviceEcheanciers = serviceEcheanciers;
         _serviceEleves = serviceEleves;
         _serviceSynthesesFinancieres = serviceSynthesesFinancieres;
         _servicePresences = servicePresences;
@@ -275,11 +277,46 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>Un statut par élève, calculé comme dans Finances (mêmes échéanciers de l'année active, même StatutFinancierEleve) : le
+    /// tableau de bord et Finances ne peuvent plus donner deux nombres d'élèves en retard différents. « En retard » regroupe ici
+    /// En retard et Impayé, comme la carte « élève(s) en retard » de Finances.</summary>
+    private async Task<IReadOnlyList<SyntheseFinanciereApiDto>> CalculerSynthesesAsync(IEcheancierRepository serviceEcheanciers)
+    {
+        var tacheEcheanciers = serviceEcheanciers.ObtenirEcheanciersAsync(CancellationToken.None);
+        var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
+        await Task.WhenAll(tacheEcheanciers, tacheAnnees);
+
+        var aujourdHui = DateTime.UtcNow.Date;
+        var anneeActive = tacheAnnees.Result.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
+            ?? tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+        var echeanciers = anneeActive is null
+            ? tacheEcheanciers.Result
+            : tacheEcheanciers.Result.Where(e => e.AnneeScolaireId is null || e.AnneeScolaireId == anneeActive.Id);
+
+        return echeanciers.GroupBy(e => e.EleveId).Select(g =>
+        {
+            var totalDu = g.Sum(e => e.MontantTotal) - g.Sum(e => e.MontantReduction);
+            var totalPaye = g.Sum(e => e.MontantPaye);
+            var solde = Math.Max(0m, totalDu - totalPaye);
+            var prochaine = g.Where(e => e.Solde > 0 && e.Echeance.HasValue).OrderBy(e => e.Echeance).FirstOrDefault()?.Echeance;
+            var statut = Finances.StatutFinancierEleve.Calculer(solde, totalPaye, prochaine, DateTime.Today) switch
+            {
+                Finances.StatutPaiementCalcule.AJour when solde <= 0 => StatutPaiementEleveApi.Solde,
+                Finances.StatutPaiementCalcule.AJour when totalPaye > 0 => StatutPaiementEleveApi.Partiel,
+                Finances.StatutPaiementCalcule.AJour => StatutPaiementEleveApi.AJour,
+                _ => StatutPaiementEleveApi.EnRetard,
+            };
+            return new SyntheseFinanciereApiDto(g.Key, g.Key, totalDu, totalPaye, solde, statut);
+        }).ToList();
+    }
+
     private async Task ChargerSynthesesFinancieresAsync()
     {
         try
         {
-            var syntheses = await _serviceSynthesesFinancieres.ObtenirSynthesesFinancieresAsync(CancellationToken.None);
+            var syntheses = _serviceEcheanciers is null
+                ? await _serviceSynthesesFinancieres.ObtenirSynthesesFinancieresAsync(CancellationToken.None)
+                : await CalculerSynthesesAsync(_serviceEcheanciers);
 
             NombreAJour = syntheses.Count(s => s.StatutPaiement == StatutPaiementEleveApi.AJour);
             NombrePartiel = syntheses.Count(s => s.StatutPaiement == StatutPaiementEleveApi.Partiel);

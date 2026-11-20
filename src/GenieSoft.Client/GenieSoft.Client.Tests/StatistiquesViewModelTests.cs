@@ -237,7 +237,7 @@ public class StatistiquesViewModelTests
     }
 
     [Fact]
-    public async Task ConstruireExportTexte_contient_les_valeurs_reelles()
+    public async Task ConstruireRapport_reprend_les_chiffres_de_la_vue_filtree()
     {
         SessionUtilisateur.Fermer();
         try
@@ -246,12 +246,13 @@ public class StatistiquesViewModelTests
             var vm = CreerViewModel();
             await AttendreChargementAsync(vm);
 
-            var (nomFichier, contenu) = vm.ConstruireExportTexte();
-            var texte = System.Text.Encoding.UTF8.GetString(contenu);
+            var rapport = vm.ConstruireRapport("École test", null, new DateTime(2026, 11, 19, 10, 0, 0));
 
-            Assert.EndsWith(".txt", nomFichier);
-            Assert.Contains("Effectif total : 3", texte);
-            Assert.Contains("Année scolaire : 2026-2027", texte);
+            Assert.Equal(3, rapport.Effectif);
+            Assert.Equal("2026-2027", rapport.Annee);
+            Assert.Equal(rapport.Effectif, rapport.Classes.Sum(c => c.Effectif));
+            Assert.Equal(int.Parse(vm.TexteNombreClasses), rapport.NombreClasses);
+            Assert.EndsWith(".pdf", rapport.NomFichier("pdf"));
         }
         finally
         {

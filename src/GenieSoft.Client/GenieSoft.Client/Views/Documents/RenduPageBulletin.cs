@@ -3,6 +3,8 @@ using System.Buffers.Binary;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using System.Linq;
 using Avalonia.Skia.Helpers;
 using GenieSoft.Client.ViewModels.Documents;
 using SkiaSharp;
@@ -102,7 +104,9 @@ public static class RenduPageBulletin
     /// résolution de l'écran ; null si la zone est absente ou masquée.</summary>
     public static byte[]? ZoneEnPng(UserControl page, SKPicture dessin, string nomZone, int facteur = 4)
     {
-        var zone = page.FindControl<Control>(nomZone);
+        // Une zone placée dans un modèle (le reçu en deux exemplaires) n'est pas dans la portée de noms de la page : la première trouvée suffit.
+        var zone = page.FindControl<Control>(nomZone)
+            ?? page.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == nomZone);
         if (zone is null || !zone.IsEffectivelyVisible || zone.Bounds.Width <= 0 || zone.Bounds.Height <= 0
             || zone.TranslatePoint(new Point(0, 0), page) is not { } origine)
         {

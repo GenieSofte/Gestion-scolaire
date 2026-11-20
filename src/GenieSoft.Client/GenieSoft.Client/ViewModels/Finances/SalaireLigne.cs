@@ -12,7 +12,7 @@ public sealed class SalaireLigne
 
     public string PrevuAffiche => Ligne.Remuneration switch
     {
-        null => "Aucun salaire prévu",
+        null => "—", // l'état « Sans salaire prévu » le dit déjà, en badge (RAPPORT.md §157)
         { Mode: ModeRemuneration.Horaire } r => $"{Fcfa(r.Montant)}/h",
         { } r => Fcfa(r.Montant),
     };

@@ -175,7 +175,7 @@ public class RecuViewModelTests
             Assert.Equal("Airtel Money", document.Identite.ModePaiement);
             Assert.Equal("60 000 FCFA", document.Montant);
             Assert.Equal("0 FCFA", document.SoldeRestant);
-            Assert.Equal(new SignaturesDocumentRecu("Directeur", "Amadou Sahel"), document.Signatures);
+            Assert.Equal("Soixante mille francs CFA", document.MontantEnLettres);
             Assert.Equal("Fait à Niamey, le 02/09/2026", document.Pied.FaitA);
         }
         finally

@@ -696,11 +696,11 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
-| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et, plus à droite, **Solde net**. |
+| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et **Solde net** (les cartes passent à la ligne si la fenêtre est étroite). |
 | 2 | Onglets | **Paiements**, **Dépenses**, **Assignations** (frais attribués), **Salaires**. |
 | 3 | Zone de recherche | Un élève ou une classe. |
 | 4 | Filtres **Tous / À jour / En retard / Impayé** | Ne montre que les élèves dans cette situation. |
-| 5 | Une ligne d'élève | Classe, **Payé / Dû**, puis solde, prochaine échéance et statut. |
+| 5 | Une ligne d'élève | Classe, **Payé** (avec une barre de progression et le montant dû en dessous), **Reste**, prochaine échéance et statut. Le reste et l'échéance passent en rouge dès qu'une échéance est dépassée. |
 | 6 | **Assigner des frais** | Attribue des frais (scolarité, inscription…) à un élève et crée son échéancier. |
 
 **Étapes pour trouver les retards**
@@ -710,7 +710,7 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 3. Pour une classe seulement, choisissez-la dans **Toutes les classes**.
 
 ::: {.resultat}
-**Résultat attendu :** la liste ne garde que les élèves en retard, avec le montant restant (**Solde**) et la date d'échéance.
+**Résultat attendu :** la liste ne garde que les élèves en retard, avec le montant restant (**Reste**) et la date d'échéance.
 :::
 
 ::: {.bonne-pratique}
@@ -743,7 +743,7 @@ retard sont signalées. Cochez celles que le versement règle.
 **Étape 3 — Compléter.** Montant, **Date du paiement**, mode de paiement (espèces, Mobile Money…) et, si besoin, un motif. Le numéro
 de reçu est proposé automatiquement.
 
-**Étape 4 — Enregistrer**, puis **Voir le reçu** pour l'imprimer ou l'exporter en PDF ou Word.
+**Étape 4 — Enregistrer**, puis **Voir le reçu** pour l'imprimer ou l'exporter en PDF ou Word. Le reçu sort en **double sur une seule feuille A4** : la moitié du haut (« EXEMPLAIRE ÉCOLE ») reste à l'école, celle du bas (« EXEMPLAIRE PARENT ») est remise à la famille. Pliez puis découpez le long des pointillés « DÉCOUPER ICI ». Seul le comptable signe et appose le cachet.
 
 ::: {.resultat}
 **Résultat attendu :** le solde de l'élève diminue dans la liste, et le reçu apparaît aussi dans **Documents**.

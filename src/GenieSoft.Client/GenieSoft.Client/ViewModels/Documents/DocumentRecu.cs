@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using GenieSoft.Client.Services;
 
@@ -7,10 +8,11 @@ namespace GenieSoft.Client.ViewModels.Documents;
 /// <summary>Les quatre informations de l'élève sur un reçu.</summary>
 public sealed record IdentiteDocumentRecu(string NomEleve, string Matricule, string Classe, string ModePaiement);
 
-/// <summary>Le signataire de l'établissement sur un reçu : sa fonction et son nom (vide quand l'établissement n'en a pas renseigné).</summary>
-public sealed record SignaturesDocumentRecu(string Fonction, string Nom);
+/// <summary>Une moitié de la feuille du reçu : « EXEMPLAIRE ÉCOLE » (gardé par l'école) ou « EXEMPLAIRE PARENT » (remis au parent).</summary>
+public sealed record ExemplaireRecu(string Libelle, DocumentRecu Document);
 
-/// <summary>La page du reçu de paiement (Point 14.5, RAPPORT.md §124) : tout est déjà mis en forme, la vue ne fait que placer les textes.
+/// <summary>La page du reçu de paiement : une feuille A4 en deux moitiés identiques à découper (RAPPORT.md §158), signée par le seul comptable.
+///  (Point 14.5, RAPPORT.md §124) : tout est déjà mis en forme, la vue ne fait que placer les textes.
 /// <paramref name="Annule"/> : le reçu a été annulé, la page le dit en rouge. <paramref name="SoldeRestant"/> : « 60 000 FCFA ».</summary>
 public sealed record DocumentRecu(
     EnteteDocumentBulletin Entete,
@@ -20,10 +22,17 @@ public sealed record DocumentRecu(
     IdentiteDocumentRecu Identite,
     string Motif,
     string Montant,
+    string MontantEnLettres,
     string SoldeRestant,
     bool Annule,
-    SignaturesDocumentRecu Signatures,
-    PiedDocumentBulletin Pied);
+    PiedDocumentBulletin Pied)
+{
+    /// <summary>Le libellé du signataire unique du reçu.</summary>
+    public const string Signataire = "Le Comptable";
+
+    /// <summary>Les deux moitiés de la feuille, tirées du même reçu : elles ne peuvent pas différer.</summary>
+    public IReadOnlyList<ExemplaireRecu> Exemplaires => [new("EXEMPLAIRE ÉCOLE", this), new("EXEMPLAIRE PARENT", this)];
+}
 
 /// <summary>Ce qu'il faut pour écrire un reçu : le reçu, l'élève, sa classe, le mode de paiement, le solde restant et l'identité de l'établissement.</summary>
 public sealed record EntreeDocumentRecu(
@@ -49,7 +58,6 @@ public static class ConstructeurDocumentRecu
         var recu = entree.Recu;
         var etablissement = entree.Etablissement;
         var date = recu.DateEmission.ToString("d MMMM yyyy", Francais);
-        var (fonction, nom) = EnteteEtablissementDocument.Signataire(etablissement);
 
         return new DocumentRecu(
             EnteteEtablissementDocument.Construire(etablissement, entree.Annee?.Libelle ?? "—"),
@@ -63,9 +71,9 @@ public static class ConstructeurDocumentRecu
                 EnteteEtablissementDocument.Texte(entree.ModePaiement?.Libelle) ?? "—"),
             EnteteEtablissementDocument.Texte(recu.Motif) ?? MotifParDefaut,
             FormaterFcfa(recu.Montant),
+            MontantEnLettres(recu.Montant),
             FormaterFcfa(entree.SoldeRestant),
             recu.Annule,
-            new SignaturesDocumentRecu(fonction, nom),
             new PiedDocumentBulletin(
                 EnteteEtablissementDocument.FaitA(etablissement, recu.DateEmission.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
                 $"Reçu n° {recu.NumeroRecu}",
@@ -75,6 +83,63 @@ public static class ConstructeurDocumentRecu
     /// <summary>« 60 000 FCFA » : espace normal comme séparateur de milliers, comme partout dans l'application.</summary>
     public static string FormaterFcfa(decimal montant) =>
         $"{montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ")} FCFA";
+
+    /// <summary>« Soixante mille francs CFA » : la somme écrite en toutes lettres (usage d'un reçu d'argent ; protège contre un chiffre retouché).</summary>
+    public static string MontantEnLettres(decimal montant)
+    {
+        var lettres = NombreEnLettres((long)Math.Round(montant, MidpointRounding.AwayFromZero));
+        return $"{char.ToUpper(lettres[0], Francais)}{lettres[1..]} francs CFA";
+    }
+
+    private static readonly string[] Unites =
+    [
+        "zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix",
+        "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf",
+    ];
+
+    private static readonly string[] Dizaines = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+
+    /// <summary>Un entier en toutes lettres, règles françaises (soixante et onze, quatre-vingts, deux cents, mille invariable).</summary>
+    public static string NombreEnLettres(long n)
+    {
+        if (n < 0) return "moins " + NombreEnLettres(-n);
+        if (n < 1000) return MoinsDeMille((int)n, finale: true);
+
+        var parties = new List<string>();
+        foreach (var (valeur, nom) in new[] { (1_000_000_000L, "milliard"), (1_000_000L, "million") })
+        {
+            var q = n / valeur;
+            if (q == 0) continue;
+            parties.Add($"{NombreEnLettres(q)} {nom}{(q > 1 ? "s" : "")}");
+            n %= valeur;
+        }
+        var milliers = (int)(n / 1000);
+        if (milliers > 0) parties.Add(milliers == 1 ? "mille" : $"{MoinsDeMille(milliers, finale: false)} mille");
+        var reste = (int)(n % 1000);
+        if (reste > 0) parties.Add(MoinsDeMille(reste, finale: true));
+        return string.Join(' ', parties);
+    }
+
+    /// <summary>0 à 999. <paramref name="finale"/> : le nombre termine l'expression, donc « quatre-vingts » et « deux cents » prennent un s.</summary>
+    private static string MoinsDeMille(int n, bool finale)
+    {
+        if (n < 100) return MoinsDeCent(n, finale);
+        var centaines = n / 100;
+        var reste = n % 100;
+        var cent = centaines == 1 ? "cent" : $"{Unites[centaines]} cent{(reste == 0 && finale ? "s" : "")}";
+        return reste == 0 ? cent : $"{cent} {MoinsDeCent(reste, finale)}";
+    }
+
+    private static string MoinsDeCent(int n, bool finale)
+    {
+        if (n < 20) return Unites[n];
+        var d = n / 10;
+        var u = n % 10;
+        if (d is 7 or 9) u += 10;
+        var dizaine = Dizaines[d];
+        if (u == 0) return d == 8 && finale ? "quatre-vingts" : dizaine;
+        return u is 1 or 11 && d < 8 ? $"{dizaine} et {Unites[u]}" : $"{dizaine}-{Unites[u]}";
+    }
 
     /// <summary>Le nom de fichier : « recu-rec-2026-000042-aminata-souleymane.pdf » (sans accent ni espace, comme les autres exports).</summary>
     public static string NomFichier(DocumentRecu document, string extension) =>
