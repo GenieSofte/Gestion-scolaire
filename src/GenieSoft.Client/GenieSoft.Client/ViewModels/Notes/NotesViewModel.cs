@@ -65,6 +65,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private readonly IAnneeScolaireRepository? _serviceAnnees;
     private readonly IServiceDocumentsBulletin? _serviceDocumentsBulletin;
     private readonly IChoixNotesRepository? _serviceChoixNotes;
+    private readonly IServiceReouvertureEvaluation? _serviceReouverture;
     private readonly IFabriqueConseilClasse? _fabriqueConseil;
     private readonly Func<DateTime> _maintenant;
     private readonly Func<bool?> _derniereSynchroReussie;
@@ -239,7 +240,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         { EstAnnulee: true } e => string.IsNullOrWhiteSpace(e.MotifAnnulation)
             ? "Cette évaluation est annulée : ni elle ni ses notes ne comptent plus dans les moyennes."
             : $"Cette évaluation est annulée ({e.MotifAnnulation}) : ni elle ni ses notes ne comptent plus dans les moyennes.",
-        { EstVerrouillee: true } => "Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles et ne peuvent plus être modifiées.",
+        { EstVerrouillee: true } when PeutRouvrirEvaluation => "Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles. Pour corriger une erreur, rouvrez-la (mot de passe et motif demandés).",
+        { EstVerrouillee: true } => "Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles. Pour corriger une erreur, demandez à l'administration ou à la direction de la rouvrir.",
         _ when !PeutSaisir => "Vous pouvez consulter ces notes, mais vous n'avez pas le droit de les modifier.",
         _ => null,
     };
@@ -320,6 +322,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             : GardeDroits.Autorise(CodesPermission.EvaluationValider));
 
     public bool PeutAnnulerEvaluation => EvaluationSelectionnee is { EstAnnulee: false } e && DroitSurEvaluation(e);
+
+    /// <summary>« Rouvrir pour correction » (RAPPORT.md §162) : évaluation verrouillée, non annulée, et droit de valider.</summary>
+    public bool PeutRouvrirEvaluation => EvaluationSelectionnee is { EstVerrouillee: true, EstAnnulee: false }
+        && _serviceReouverture is not null && GardeDroits.Autorise(CodesPermission.EvaluationValider);
 
     public bool PeutRetablirEvaluation => EvaluationSelectionnee is { EstAnnulee: true } e && DroitSurEvaluation(e);
 
@@ -471,7 +477,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             ConteneurApplication.Fournisseur.GetService<IAnneeScolaireRepository>(),
             serviceDocumentsBulletin: ConteneurApplication.Fournisseur.GetService<IServiceDocumentsBulletin>(),
             serviceChoixNotes: ConteneurApplication.Fournisseur.GetService<IChoixNotesRepository>(),
-            fabriqueConseil: ConteneurApplication.Fournisseur.GetService<IFabriqueConseilClasse>())
+            fabriqueConseil: ConteneurApplication.Fournisseur.GetService<IFabriqueConseilClasse>(),
+            serviceReouverture: ConteneurApplication.Fournisseur.GetService<IServiceReouvertureEvaluation>())
     {
     }
 
@@ -483,8 +490,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         IHistoriqueNotesRepository? serviceHistorique = null, IChangementsSortantsRepository? serviceChangements = null,
         IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null,
         IServiceDocumentsBulletin? serviceDocumentsBulletin = null, IChoixNotesRepository? serviceChoixNotes = null,
-        IFabriqueConseilClasse? fabriqueConseil = null)
+        IFabriqueConseilClasse? fabriqueConseil = null, IServiceReouvertureEvaluation? serviceReouverture = null)
     {
+        _serviceReouverture = serviceReouverture;
         _serviceDocumentsBulletin = serviceDocumentsBulletin;
         _serviceChoixNotes = serviceChoixNotes;
         _fabriqueConseil = fabriqueConseil;
@@ -877,6 +885,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(BarreVisible));
         OnPropertyChanged(nameof(PeutModifierEvaluation));
         OnPropertyChanged(nameof(PeutAnnulerEvaluation));
+        OnPropertyChanged(nameof(PeutRouvrirEvaluation));
         OnPropertyChanged(nameof(PeutRetablirEvaluation));
         OnPropertyChanged(nameof(RaisonActionImpossible));
         OnPropertyChanged(nameof(ARaisonActionImpossible));
@@ -1454,6 +1463,62 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         ChargementContexte = ChargerContexteAsync();
         await ChargementContexte;
         MessageConfirmation = $"« {evaluation.Nom} » est annulée : ses notes ne comptent plus. Motif : {AvecPoint(motif)}";
+    }
+
+    /// <summary>Rouvre l'évaluation verrouillée pour corriger une erreur : motif et mot de passe retapé (RAPPORT.md §162).</summary>
+    [RelayCommand]
+    private async Task RouvrirEvaluationAsync()
+    {
+        if (EvaluationSelectionnee is not { } evaluation || _serviceReouverture is null)
+        {
+            return;
+        }
+
+        FermerMessages();
+
+        if (!PeutRouvrirEvaluation)
+        {
+            MessageEchec = GardeDroits.MessageRefus("rouvrir une évaluation verrouillée");
+            return;
+        }
+
+        // Les bulletins déjà générés ne se corrigent pas d'eux-mêmes : on le dit avant, pas après.
+        var bulletins = 0;
+        if (ClasseSelectionnee is { } classe && PeriodeSelectionnee is { } periode)
+        {
+            try
+            {
+                bulletins = (await _serviceBulletins.ObtenirBulletinsAsync(classe.Classe.Id, periode.Id, null, CancellationToken.None)).Count;
+            }
+            catch (Exception)
+            {
+                // Le décompte n'est qu'un avertissement : la réouverture reste possible sans lui.
+            }
+        }
+
+        var modale = new RouvrirEvaluationViewModel(evaluation.Nom, SessionUtilisateur.NomComplet ?? "votre compte", bulletins,
+            (motDePasse, motif, ct) => _serviceReouverture.RouvrirAsync(evaluation.Id, motDePasse, motif, ct));
+        bool? reussi;
+        try
+        {
+            reussi = await ServiceModal.Instance.OuvrirAsync(modale);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        if (reussi != true)
+        {
+            return;
+        }
+
+        _evaluationAChoisir = evaluation.Id;
+        ChargementContexte = ChargerContexteAsync();
+        await ChargementContexte;
+        MessageConfirmation = bulletins > 0
+            ? $"« {evaluation.Nom} » est rouverte : corrigez les notes, verrouillez-la de nouveau, puis régénérez les bulletins de la période."
+            : $"« {evaluation.Nom} » est rouverte : corrigez les notes, puis verrouillez-la de nouveau.";
     }
 
     /// <summary>Rétablit l'évaluation annulée : elle et ses notes comptent de nouveau.</summary>

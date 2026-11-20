@@ -222,7 +222,7 @@ public static class GenerateurPdfStatistiques
         var cartes = new (string Titre, string Valeur, string Detail, SKColor Couleur, SKColor Teinte)[]
         {
             ("Effectif total", Nombre(r.Effectif), "élève(s) inscrit(s)", Sauge, SaugeTeinte),
-            ("Classes", Nombre(r.NombreClasses), "classe(s) avec élèves", Bleu, BleuTeinte),
+            ("Classes", Nombre(r.NombreClasses), "classe(s) ouverte(s)", Bleu, BleuTeinte),
             ("Filles", avecSexe == 0 ? "—" : Pourcent((double)r.Filles!.Value / avecSexe),
                 avecSexe == 0 ? "sexe non renseigné" : $"{Nombre(r.Filles!.Value)} fille(s) · {Nombre(r.Garcons!.Value)} garçon(s)", Violet, VioletTeinte),
             ("Taux de réussite", r.TauxReussite is { } t ? Pourcent(t) : "—",

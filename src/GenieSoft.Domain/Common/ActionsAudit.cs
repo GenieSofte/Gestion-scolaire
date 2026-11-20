@@ -42,6 +42,10 @@ public static class ActionsAudit
     public const string Soumission = "soumission";
     public const string Validation = "validation";
 
+    /// <summary>Évaluation verrouillée rouverte pour correction, mot de passe retapé (RAPPORT.md §162) ; et chaque mot de passe refusé à cette occasion.</summary>
+    public const string Reouverture = "reouverture";
+    public const string ReouvertureRefusee = "reouverture_refusee";
+
     /// <summary>Étapes du stepper d'une session d'examen (PLAN/RECOMMANDATIONS.md, Point 12.4) : transmission de la liste de candidats, convocation, puis résultat individuel de chaque candidat.</summary>
     public const string Transmission = "transmission";
     public const string Convocation = "convocation";

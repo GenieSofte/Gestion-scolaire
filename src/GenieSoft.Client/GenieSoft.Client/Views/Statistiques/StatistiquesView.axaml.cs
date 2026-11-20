@@ -14,6 +14,19 @@ public partial class StatistiquesView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>Chiffres relus d'eux-mêmes après chaque synchronisation, tant que la page est affichée.</summary>
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (DataContext as StatistiquesViewModel)?.SuivreSynchronisation();
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        (DataContext as StatistiquesViewModel)?.ArreterSuiviSynchronisation();
+        base.OnDetachedFromVisualTree(e);
+    }
+
     /// <summary>« Exporter » › Rapport PDF ou Classeur Excel : la vue filtrée courante (StatistiquesViewModel.ConstruireRapportAsync).
     /// Le sélecteur de fichiers est une dépendance de plateforme, il reste ici ; les erreurs d'écriture deviennent une bannière.</summary>
     private async void SurClicExporter(object? sender, RoutedEventArgs e)

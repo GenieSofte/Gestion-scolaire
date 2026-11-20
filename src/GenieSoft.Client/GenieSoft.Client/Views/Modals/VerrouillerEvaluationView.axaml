@@ -46,6 +46,10 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <CheckBox IsVisible="{Binding VerificationExigee}" IsChecked="{Binding NotesVerifiees}">
+        <TextBlock Text="{Binding TexteVerification}" TextWrapping="Wrap" FontWeight="{DynamicResource WeightMedium}" />
+      </CheckBox>
+
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                         Icon="{DynamicResource IconAlertCircle}"
@@ -54,7 +58,7 @@
       <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
         <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnCours}" IsCancel="True" />
         <Button Content="{Binding TexteConfirmer}" Classes="primary" Classes.loading="{Binding EstEnCours}"
-                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding PeutConfirmer}" IsDefault="True" />
       </WrapPanel>
     </StackPanel>
   </Border>

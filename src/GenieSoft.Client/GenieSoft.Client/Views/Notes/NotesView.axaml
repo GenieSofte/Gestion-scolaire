@@ -533,6 +533,13 @@
 
                           <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding ModeSaisieAffiche}">
                             <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" Text="{Binding InfoLectureSeule}" IsVisible="{Binding AUneInfoLectureSeule}" />
+                            <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding RouvrirEvaluationCommand}" IsVisible="{Binding PeutRouvrirEvaluation}"
+                                    ToolTip.Tip="Corriger une erreur : motif et mot de passe demandés, tout reste au journal d'audit">
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
+                                <TextBlock Text="Rouvrir pour correction…" />
+                              </StackPanel>
+                            </Button>
                             <controls:Banner Classes="info" Icon="{DynamicResource IconClock}" IsVisible="{Binding EnAttenteDeValidation}"
                                              Text="Cette évaluation attend la validation de la direction. Vous pouvez encore corriger ses notes tant qu'elle n'est pas validée." />
                             <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space2}">

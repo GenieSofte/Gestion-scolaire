@@ -74,7 +74,7 @@ public static class GenerateurExcelStatistiques
             Ligne(8, 8),
             Ligne(9, 22, Cel("A9", "Chiffres clés", Entete), Cel("B9", null, Entete)),
             Ligne(10, 22, Cel("A10", "Effectif total", CleLibelle), Nb("B10", r.Effectif, CleEntier)),
-            Ligne(11, 22, Cel("A11", "Classes avec élèves", CleLibelle), Nb("B11", r.NombreClasses, CleEntier)),
+            Ligne(11, 22, Cel("A11", "Classes ouvertes", CleLibelle), Nb("B11", r.NombreClasses, CleEntier)),
             Ligne(12, 22, Cel("A12", "Filles", CleLibelle), r.Filles is { } f ? Nb("B12", f, CleEntier) : Cel("B12", "Non renseigné", Texte)),
             Ligne(13, 22, Cel("A13", "Garçons", CleLibelle), r.Garcons is { } g ? Nb("B13", g, CleEntier) : Cel("B13", "Non renseigné", Texte)),
             Ligne(14, 22, Cel("A14", "Part des filles", CleLibelle), r.Filles is { } ff && ff + r.Garcons!.Value > 0

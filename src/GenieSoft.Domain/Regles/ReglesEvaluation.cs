@@ -32,6 +32,21 @@ public static class ReglesEvaluation
         return resultat;
     }
 
+    public const int LongueurMotifReouvertureMin = 10;
+
+    /// <summary>Motif de réouverture d'une évaluation verrouillée (RAPPORT.md §162) : obligatoire et précis (10 à 250 caractères),
+    /// car il reste au journal d'audit comme seule explication d'une note officielle corrigée.</summary>
+    public static ResultatValidation ValiderMotifReouverture(string? motif)
+    {
+        var resultat = new ResultatValidation();
+        var propre = TexteNormalise.Nettoyer(motif);
+        if (propre.Length < LongueurMotifReouvertureMin)
+            resultat.AjouterErreur(ChampMotif, "Expliquez la correction en une phrase (10 caractères au moins), ex. « Moussa : 8 saisi au lieu de 18 ».");
+        else if (propre.Length > LongueurMotifMax)
+            resultat.AjouterErreur(ChampMotif, $"Le motif ne peut pas dépasser {LongueurMotifMax} caractères.");
+        return resultat;
+    }
+
     /// <summary>Valide les champs d'une évaluation. <paramref name="debutPeriode"/> et <paramref name="finPeriode"/> bornent la date ; sans bornes (période inconnue), la date n'est contrôlée que si elle est fournie.</summary>
     public static ResultatValidation Valider(
         string? nom, decimal? noteMaximale, decimal? coefficient, DateTime? date, DateTime? debutPeriode, DateTime? finPeriode)

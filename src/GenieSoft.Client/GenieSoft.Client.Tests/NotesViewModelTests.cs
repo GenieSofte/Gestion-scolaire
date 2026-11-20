@@ -484,7 +484,7 @@ public class NotesViewModelTests : IDisposable
         Assert.True(banc.Vm.EvaluationSelectionnee!.EstVerrouillee);
         Assert.True(banc.Vm.EstEnLectureSeule);
         Assert.All(banc.Vm.Lignes, l => Assert.True(l.EstLectureSeule));
-        Assert.Equal("Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles et ne peuvent plus être modifiées.", banc.Vm.InfoLectureSeule);
+        Assert.Equal("Cette évaluation est verrouillée : ses notes comptent dans les moyennes officielles. Pour corriger une erreur, demandez à l'administration ou à la direction de la rouvrir.", banc.Vm.InfoLectureSeule);
         Assert.Equal("10", banc.Ligne(banc.Aminata).Texte);
         Assert.Equal("16", banc.Ligne(banc.Boubacar).Texte);
         Assert.Null(banc.Vm.ModeAction);

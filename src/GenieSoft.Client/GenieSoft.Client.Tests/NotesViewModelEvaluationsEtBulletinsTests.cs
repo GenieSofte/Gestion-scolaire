@@ -162,9 +162,10 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         var tache = banc.Vm.VerrouillerCommand.ExecuteAsync(null);
         var modale = await ModalesDeTest.AttendreAsync<VerrouillerEvaluationViewModel>();
+        modale.NotesVerifiees = true;
 
         Assert.Equal("Verrouiller « Interrogation » ?", modale.Titre);
-        Assert.Equal("Après verrouillage, ces notes comptent dans les moyennes officielles et ne sont plus modifiables.", modale.Consigne);
+        Assert.Equal("Après verrouillage, ces notes comptent dans les moyennes officielles. Pour corriger ensuite, il faudra la rouvrir avec un mot de passe et un motif.", modale.Consigne);
         Assert.Equal(["1 note saisie", "1 absent (compté 0)", "1 manquante (non comptée)", "Moyenne de l'évaluation : 3,5 / 10"], modale.Recapitulatif);
         Assert.Equal(["1 élève n'a pas de note : elle ne comptera pas dans la moyenne."], modale.Avertissements);
         Assert.Empty(banc.Evaluations.Appels);
@@ -190,6 +191,7 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         var tache = banc.Vm.VerrouillerCommand.ExecuteAsync(null);
         var modale = await ModalesDeTest.AttendreAsync<VerrouillerEvaluationViewModel>();
+        modale.NotesVerifiees = true;
         Assert.Equal("Soumettre « Interrogation » à validation ?", modale.Titre);
         await modale.ConfirmerCommand.ExecuteAsync(null);
         await tache;
@@ -228,6 +230,7 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         var tache = banc.Vm.VerrouillerCommand.ExecuteAsync(null);
         var modale = await ModalesDeTest.AttendreAsync<VerrouillerEvaluationViewModel>();
+        modale.NotesVerifiees = true;
         Assert.Equal("Valider « Interrogation » ?", modale.Titre);
         await modale.ConfirmerCommand.ExecuteAsync(null);
         await tache;
@@ -244,6 +247,7 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         var tache = banc.Vm.VerrouillerCommand.ExecuteAsync(null);
         var modale = await ModalesDeTest.AttendreAsync<VerrouillerEvaluationViewModel>();
+        modale.NotesVerifiees = true;
 
         await modale.ConfirmerCommand.ExecuteAsync(null); // « soumettre » réussit, « valider » échoue
         Assert.Equal("Le verrouillage de « Interrogation » n'a pas abouti. L'évaluation reste modifiable. Réessayez.", modale.MessageErreur);
@@ -267,6 +271,7 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         var tache = banc.Vm.VerrouillerCommand.ExecuteAsync(null);
         var modale = await ModalesDeTest.AttendreAsync<VerrouillerEvaluationViewModel>();
+        modale.NotesVerifiees = true;
         await modale.ConfirmerCommand.ExecuteAsync(null);
         modale.AnnulerCommand.Execute(null);
         await tache;

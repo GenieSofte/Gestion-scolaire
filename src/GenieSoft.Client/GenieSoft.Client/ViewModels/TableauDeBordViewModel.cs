@@ -59,6 +59,8 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     private readonly IJournalAuditRepository _serviceJournalAudit;
     private readonly IEtablissementRepository _serviceEtablissement;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IClasseRepository? _serviceClasses;
+    private int? _effectifInscrits;
 
     /// <summary>Délai (jours) au-delà duquel une absence/un retard non
     /// justifié doit apparaître en "attention requise" — chargé depuis
@@ -175,7 +177,8 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
-        ConteneurApplication.Fournisseur.GetService<IEcheancierRepository>())
+        ConteneurApplication.Fournisseur.GetService<IEcheancierRepository>(),
+        ConteneurApplication.Fournisseur.GetService<IClasseRepository>())
     {
     }
 
@@ -189,8 +192,10 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         IJournalAuditRepository serviceJournalAudit,
         IEtablissementRepository serviceEtablissement,
         IAnneeScolaireRepository serviceAnneesScolaires,
-        IEcheancierRepository? serviceEcheanciers = null)
+        IEcheancierRepository? serviceEcheanciers = null,
+        IClasseRepository? serviceClasses = null)
     {
+        _serviceClasses = serviceClasses;
         _serviceEcheanciers = serviceEcheanciers;
         _serviceEleves = serviceEleves;
         _serviceSynthesesFinancieres = serviceSynthesesFinancieres;
@@ -226,7 +231,8 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             try
             {
                 eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
-                TexteElevesInscrits = eleves.Count.ToString("N0", CultureInfo.InvariantCulture);
+                _effectifInscrits = await CompterInscritsAsync(eleves);
+                TexteElevesInscrits = _effectifInscrits.Value.ToString("N0", CultureInfo.InvariantCulture);
             }
             catch (Exception ex)
             {
@@ -237,7 +243,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             await ChargerSynthesesFinancieresAsync();
             await ChargerInscriptionsAsync();
             if (VoitPresences) await ChargerPresencesAsync();
-            await ChargerBulletinsAsync(eleves);
+            await ChargerBulletinsAsync();
             await ChargerActiviteRecenteAsync();
         }
         finally
@@ -260,8 +266,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             await Task.WhenAll(tacheEtablissement, tacheAnnees);
 
             var aujourdHui = DateTime.UtcNow.Date;
-            var anneeActive = tacheAnnees.Result.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
-                ?? tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+            var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
 
             EtablissementEtAnneeAffiche = anneeActive is null
                 ? tacheEtablissement.Result.Nom
@@ -287,8 +292,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         await Task.WhenAll(tacheEcheanciers, tacheAnnees);
 
         var aujourdHui = DateTime.UtcNow.Date;
-        var anneeActive = tacheAnnees.Result.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
-            ?? tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+        var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
         var echeanciers = anneeActive is null
             ? tacheEcheanciers.Result
             : tacheEcheanciers.Result.Where(e => e.AnneeScolaireId is null || e.AnneeScolaireId == anneeActive.Id);
@@ -347,6 +351,19 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             TexteCentreDonut = "—";
             ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
+    }
+
+    /// <summary>Même règle que Statistiques et Classes (ReglesEffectif) : élèves actifs inscrits cette année, pas tous les élèves
+    /// jamais créés. Sans le service des classes (anciens tests), les classes supprimées ne peuvent pas être écartées.</summary>
+    private async Task<int> CompterInscritsAsync(IReadOnlyList<EleveApiDto> eleves)
+    {
+        var annee = ReglesEffectif.AnneeEnCours(await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None), DateTime.Today);
+        if (annee is null) return 0;
+        var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+        var classes = _serviceClasses is null
+            ? inscriptions.Select(i => i.ClasseId).Distinct().Select(id => new ClasseApiDto(id, "", Guid.Empty, null, annee.Id, null, default, default, null)).ToList()
+            : await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+        return ReglesEffectif.Inscrits(eleves, classes, inscriptions, annee.Id).Count;
     }
 
     private async Task ChargerInscriptionsAsync()
@@ -430,7 +447,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    private async Task ChargerBulletinsAsync(IReadOnlyList<EleveApiDto>? eleves)
+    private async Task ChargerBulletinsAsync()
     {
         try
         {
@@ -447,7 +464,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             LibellePeriodeBulletins = periodeActive.Nom;
 
             var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(null, periodeActive.Id, null, CancellationToken.None);
-            var elevesActifs = eleves?.Count(e => e.Actif) ?? 0;
+            var elevesActifs = _effectifInscrits ?? 0;
             var elevesAvecBulletin = bulletins.Select(b => b.EleveId).Distinct().Count();
 
             TexteBulletinsGeneres = elevesActifs == 0

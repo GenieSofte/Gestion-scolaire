@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.RouvrirEvaluationView"
+             x:DataType="vm:RouvrirEvaluationViewModel">
+  <!-- « Rouvrir pour correction » (RAPPORT.md §162) : motif, mot de passe retapé, conséquences sur les bulletins, échec sur place. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          MaxWidth="560"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}" IsEnabled="{Binding !EstEnCours}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+        <controls:Icon Data="{DynamicResource IconAlertTriangle}" Foreground="{DynamicResource WarnBrush}" />
+        <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock Text="{Binding Consigne}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}" />
+
+      <controls:Banner Classes="warn" IsVisible="{Binding ABulletins}" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AvertissementBulletins}" />
+
+      <controls:Field Label="Motif de la correction" Error="{Binding ErreurMotif}" IsRequired="True"
+                      Help="Par exemple : Moussa, 8 saisi au lieu de 18.">
+        <TextBox Text="{Binding Motif}" AcceptsReturn="True" TextWrapping="Wrap" Height="72" MaxLength="250"
+                 AutomationProperties.Name="Motif de la réouverture" />
+      </controls:Field>
+
+      <controls:Field Label="{Binding Utilisateur, StringFormat='Votre mot de passe ({0})'}" IsRequired="True"
+                      Help="Demandé à chaque réouverture, même si vous êtes déjà connecté.">
+        <TextBox Text="{Binding MotDePasse}" PasswordChar="•" AutomationProperties.Name="Mot de passe" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}" />
+
+      <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+        <Button Content="Laisser verrouillée" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Rouvrir pour correction" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding PeutConfirmer}" IsDefault="True" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -223,24 +223,51 @@ public partial class StatistiquesViewModel : ViewModelBase
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceSessionsExamen = serviceSessionsExamen;
 
-        _ = ChargerDonneesInitialesAsync();
+        _ = ChargerAsync(silencieux: false);
     }
 
-    private async Task ChargerDonneesInitialesAsync()
+    /// <summary>« Mis à jour à 14:32 » : l'utilisateur voit que les chiffres sont frais.</summary>
+    [ObservableProperty]
+    public partial string TexteMiseAJour { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool EstActualisation { get; set; }
+
+    /// <summary>Bouton « Actualiser » : relit la base sans perdre les filtres choisis.</summary>
+    [RelayCommand]
+    private Task ActualiserAsync() => ChargerAsync(silencieux: true);
+
+    /// <summary>Appelés par la vue à l'affichage et à la fermeture : après chaque synchronisation réussie, les chiffres
+    /// sont relus d'eux-mêmes. L'abonnement suit la vue (événement statique : sans désabonnement, la page fermée resterait en mémoire).</summary>
+    public void SuivreSynchronisation() => EtatSynchronisation.Changed += SurSynchronisation;
+
+    public void ArreterSuiviSynchronisation() => EtatSynchronisation.Changed -= SurSynchronisation;
+
+    private void SurSynchronisation(object? sender, EventArgs e)
     {
-        EstChargement = true;
+        if (EtatSynchronisation.EstEnCours || EtatSynchronisation.DernierCycleReussi != true) return;
+        Dispatcher.UIThread.Post(() => _ = ChargerAsync(silencieux: true));
+    }
+
+    private async Task ChargerAsync(bool silencieux)
+    {
+        if (EstActualisation) return;
+        if (silencieux) EstActualisation = true;
+        else EstChargement = true;
         ErreurChargement = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
             ErreurChargement = "Vous devez être connecté pour consulter les statistiques.";
             EstChargement = false;
+            EstActualisation = false;
             return;
         }
 
         try
         {
             var ct = CancellationToken.None;
+            var anneeAvant = AnneeSelectionnee?.Id;
             var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
@@ -254,12 +281,22 @@ public partial class StatistiquesViewModel : ViewModelBase
             _classesParId = _classes.ToDictionary(c => c.Id);
             _inscriptions = tacheInscriptions.Result;
             _sessions = tacheSessions.Result;
+            // Résultats d'examens relus eux aussi : un cache gardé d'un chargement à l'autre afficherait d'anciens résultats.
+            _candidatsParSession.Clear();
+            _sessionsEnEchec.Clear();
 
-            AnneesDisponibles.Clear();
-            foreach (var annee in tacheAnnees.Result.OrderByDescending(a => a.DateDebut)) AnneesDisponibles.Add(annee);
+            _rechargement = true;
+            try
+            {
+                AnneesDisponibles.Clear();
+                foreach (var annee in tacheAnnees.Result.OrderByDescending(a => a.DateDebut)) AnneesDisponibles.Add(annee);
+                AnneeSelectionnee = AnneesDisponibles.FirstOrDefault(a => a.Id == anneeAvant)
+                    ?? ReglesEffectif.AnneeEnCours(AnneesDisponibles, DateTime.Today);
+            }
+            finally { _rechargement = false; }
 
-            AnneeSelectionnee = AnneesDisponibles.FirstOrDefault();
             if (AnneeSelectionnee is not null) await RecalculerToutAsync();
+            TexteMiseAJour = $"Mis à jour à {DateTime.Now:HH:mm}";
         }
         catch (AppelApiEchoueException ex)
         {
@@ -272,10 +309,17 @@ public partial class StatistiquesViewModel : ViewModelBase
         finally
         {
             EstChargement = false;
+            EstActualisation = false;
         }
     }
 
-    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) => _ = RecalculerToutAsync();
+    /// <summary>Vrai pendant que le chargement remplit la liste des années : le recalcul est fait une seule fois, après.</summary>
+    private bool _rechargement;
+
+    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value)
+    {
+        if (!_rechargement) _ = RecalculerToutAsync();
+    }
     partial void OnCycleSelectionneChanged(OptionCycleFiltre value) => RecalculerClassesDisponibles();
     partial void OnClasseSelectionneeChanged(OptionClasseFiltre? value) => RecalculerEffectifsEtExamens();
     partial void OnSexeSelectionneeChanged(OptionSexeFiltre value) => RecalculerEffectifsEtExamens();
@@ -295,31 +339,30 @@ public partial class StatistiquesViewModel : ViewModelBase
     {
         if (AnneeSelectionnee is null) return;
 
-        var classesAnnee = _classes.Where(c => c.AnneeScolaireId == AnneeSelectionnee.Id);
-        if (CycleSelectionne.Valeur is { } cycle) classesAnnee = classesAnnee.Where(c => c.Cycle == cycle);
-
+        var classeAvant = ClasseSelectionnee?.Classe?.Id;
         ClassesDisponibles.Clear();
         ClassesDisponibles.Add(new OptionClasseFiltre("Toutes les classes", null));
-        foreach (var classe in classesAnnee.OrderBy(c => c.Nom, StringComparer.Ordinal)) ClassesDisponibles.Add(new OptionClasseFiltre(classe.Nom, classe));
+        foreach (var classe in ClassesOuvertes(avecFiltreClasse: false)) ClassesDisponibles.Add(new OptionClasseFiltre(classe.Nom, classe));
 
-        ClasseSelectionnee = ClassesDisponibles[0];
+        ClasseSelectionnee = ClassesDisponibles.FirstOrDefault(o => o.Classe?.Id == classeAvant) ?? ClassesDisponibles[0];
         RecalculerEffectifsEtExamens();
+    }
+
+    /// <summary>Classes de l'année choisie, non supprimées, selon le cycle (et la classe, si demandé), triées par nom.</summary>
+    private List<ClasseApiDto> ClassesOuvertes(bool avecFiltreClasse)
+    {
+        if (AnneeSelectionnee is null) return [];
+        IEnumerable<ClasseApiDto> classes = _classes.Where(c => c.AnneeScolaireId == AnneeSelectionnee.Id && !c.EstSupprime);
+        if (CycleSelectionne.Valeur is { } cycle) classes = classes.Where(c => c.Cycle == cycle);
+        if (avecFiltreClasse && ClasseSelectionnee?.Classe is { } choisie) classes = classes.Where(c => c.Id == choisie.Id);
+        return classes.OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
     }
 
     private IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> ObtenirElevesFiltres()
     {
         if (AnneeSelectionnee is null) return [];
 
-        var inscriptionsAnnee = _inscriptions.Where(i => i.AnneeScolaireId == AnneeSelectionnee.Id);
-        var lignes = new List<(EleveApiDto Eleve, ClasseApiDto Classe)>();
-        foreach (var inscription in inscriptionsAnnee)
-        {
-            if (!_elevesParId.TryGetValue(inscription.EleveId, out var eleve)) continue;
-            if (!_classesParId.TryGetValue(inscription.ClasseId, out var classe)) continue;
-            lignes.Add((eleve, classe));
-        }
-
-        IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> filtrees = lignes;
+        IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> filtrees = ReglesEffectif.Inscrits(_eleves, _classes, _inscriptions, AnneeSelectionnee.Id);
         if (CycleSelectionne.Valeur is { } cycle) filtrees = filtrees.Where(l => l.Classe.Cycle == cycle);
         if (ClasseSelectionnee?.Classe is { } classeChoisie) filtrees = filtrees.Where(l => l.Classe.Id == classeChoisie.Id);
         if (SexeSelectionnee.Code is { } sexe) filtrees = filtrees.Where(l => l.Eleve.Sexe == sexe);
@@ -337,19 +380,24 @@ public partial class StatistiquesViewModel : ViewModelBase
     private void RecalculerEffectifs()
     {
         var elevesFiltres = ObtenirElevesFiltres().ToList();
+        var total = elevesFiltres.Count;
+        TexteEffectifTotal = total.ToString(CultureInfo.InvariantCulture);
 
-        TexteEffectifTotal = elevesFiltres.Count.ToString(CultureInfo.InvariantCulture);
-
-        var classesDistinctes = elevesFiltres.Select(l => l.Classe).DistinctBy(c => c.Id).ToList();
-        TexteNombreClasses = classesDistinctes.Count.ToString(CultureInfo.InvariantCulture);
-        var parCycle = classesDistinctes.GroupBy(c => c.Cycle).ToDictionary(g => g.Key, g => g.Count());
-        var parties = new List<string>();
-        if (parCycle.TryGetValue(CycleApi.Primaire, out var nbPrimaire) && nbPrimaire > 0) parties.Add($"{nbPrimaire} Primaire");
-        if (parCycle.TryGetValue(CycleApi.College, out var nbCollege) && nbCollege > 0) parties.Add($"{nbCollege} Collège");
-        if (parCycle.TryGetValue(CycleApi.Lycee, out var nbLycee) && nbLycee > 0) parties.Add($"{nbLycee} Lycée");
+        // Toutes les classes ouvertes de la sélection, même vides : une classe sans élève existe et doit se voir.
+        var classes = ClassesOuvertes(avecFiltreClasse: true);
+        var effectifParClasse = elevesFiltres.GroupBy(l => l.Classe.Id).ToDictionary(g => g.Key, g => g.Count());
+        TexteNombreClasses = classes.Count.ToString(CultureInfo.InvariantCulture);
+        var parties = new[] { CycleApi.Primaire, CycleApi.College, CycleApi.Lycee }
+            .Select(c => (Cycle: c, Nombre: classes.Count(x => x.Cycle == c)))
+            .Where(p => p.Nombre > 0)
+            .Select(p => $"{p.Nombre} {LibelleCycle(p.Cycle)}")
+            .ToList();
+        var vides = classes.Count(c => !effectifParClasse.ContainsKey(c.Id));
+        if (vides > 0) parties.Add($"{vides} sans élève");
         TexteNombreClassesDelta = string.Join(" · ", parties);
 
         var avecSexe = elevesFiltres.Where(l => l.Eleve.Sexe is not null).ToList();
+        var sansSexe = total - avecSexe.Count;
         RepartitionSexeDisponible = avecSexe.Count > 0;
         if (RepartitionSexeDisponible)
         {
@@ -358,21 +406,21 @@ public partial class StatistiquesViewModel : ViewModelBase
             var pctFilles = Math.Round(filles * 100.0 / avecSexe.Count, 0);
             var pctGarcons = 100 - pctFilles;
             TexteRepartitionSexe = $"{pctFilles:0} % · {pctGarcons:0} %";
-            TexteRepartitionSexeDetail = $"{filles} fille(s) · {garcons} garçon(s)";
+            TexteRepartitionSexeDetail = $"{filles} fille(s) · {garcons} garçon(s)" + (sansSexe > 0 ? $" · {sansSexe} non renseigné(s)" : string.Empty);
             SegmentsSexe = [new(pctGarcons, Pinceau("Sage600Brush")), new(pctFilles, Pinceau("InfoBrush"))];
             TexteCentreDonut = $"{pctGarcons:0} %";
         }
         else
         {
             TexteRepartitionSexe = "Non renseigné";
-            TexteRepartitionSexeDetail = "Aucun élève de cette sélection n'a de sexe renseigné.";
+            TexteRepartitionSexeDetail = total == 0 ? "Aucun élève dans cette sélection." : "Aucun élève de cette sélection n'a de sexe renseigné.";
             SegmentsSexe = [];
             TexteCentreDonut = "—";
         }
 
+        // Tranches d'âge + « Non renseigné » : la somme des barres égale toujours l'effectif total.
         EffectifParAge.Clear();
-        var total = elevesFiltres.Count;
-        var buckets = new (string Libelle, Func<int, bool> DansLaTranche)[]
+        var tranches = new (string Libelle, Func<int, bool> DansLaTranche)[]
         {
             ("≤ 10 ans", age => age <= 10),
             ("11–13 ans", age => age is > 10 and <= 13),
@@ -380,32 +428,28 @@ public partial class StatistiquesViewModel : ViewModelBase
             ("17–19 ans", age => age is > 16 and <= 19),
             ("20 ans et +", age => age > 19),
         };
-        foreach (var (libelle, dansLaTranche) in buckets)
-        {
-            var nombre = elevesFiltres.Count(l => l.Eleve.DateNaissance is { } dateNaissance && dansLaTranche(CalculerAge(dateNaissance)));
-            var pourcentage = total > 0 ? nombre * 100.0 / total : 0;
-            EffectifParAge.Add(new EffectifBarLigne(libelle, pourcentage, nombre.ToString(CultureInfo.InvariantCulture)));
-        }
+        var ages = tranches.Select(t => (t.Libelle, Nombre: elevesFiltres.Count(l => l.Eleve.DateNaissance is { } d && t.DansLaTranche(CalculerAge(d))), Ton: "info")).ToList();
+        var sansDate = elevesFiltres.Count(l => l.Eleve.DateNaissance is null);
+        if (sansDate > 0) ages.Add(("Non renseigné", sansDate, "neutre"));
+        var maxAge = ages.Count > 0 ? ages.Max(a => a.Nombre) : 0;
+        foreach (var (libelle, nombre, ton) in ages)
+            EffectifParAge.Add(Barre(libelle, nombre, maxAge, total, ton));
 
         EffectifParClasse.Clear();
-        var maxClasse = classesDistinctes.Count > 0
-            ? classesDistinctes.Max(c => elevesFiltres.Count(l => l.Classe.Id == c.Id))
-            : 0;
+        var maxClasse = effectifParClasse.Count > 0 ? effectifParClasse.Values.Max() : 0;
         foreach (var cycle in new[] { CycleApi.Primaire, CycleApi.College, CycleApi.Lycee })
         {
-            var classesDuCycle = classesDistinctes.Where(c => c.Cycle == cycle).OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
-            if (classesDuCycle.Count == 0) continue;
-
-            var lignes = classesDuCycle.Select(c =>
-            {
-                var nombre = elevesFiltres.Count(l => l.Classe.Id == c.Id);
-                var pourcentage = maxClasse > 0 ? nombre * 100.0 / maxClasse : 0;
-                return new EffectifBarLigne(c.Nom, pourcentage, nombre.ToString(CultureInfo.InvariantCulture));
-            }).ToList();
-
-            EffectifParClasse.Add(new GroupeEffectifClasse(LibelleCycle(cycle).ToUpperInvariant(), lignes));
+            var lignes = classes.Where(c => c.Cycle == cycle)
+                .Select(c => Barre(c.Nom, effectifParClasse.GetValueOrDefault(c.Id), maxClasse, total, "sauge"))
+                .ToList();
+            if (lignes.Count > 0) EffectifParClasse.Add(new GroupeEffectifClasse(LibelleCycle(cycle).ToUpperInvariant(), lignes));
         }
     }
+
+    /// <summary>Barre proportionnelle au plus grand groupe (lisible), part calculée sur l'ensemble (exacte).</summary>
+    private static EffectifBarLigne Barre(string libelle, int nombre, int max, int total, string ton) =>
+        new(libelle, max > 0 ? nombre * 100.0 / max : 0, nombre.ToString(CultureInfo.InvariantCulture), ton,
+            total > 0 ? $"{Math.Round(nombre * 100.0 / total, 0):0} %" : "—");
 
     private async Task RecalculerResultatsExamensAsync()
     {
@@ -510,9 +554,9 @@ public partial class StatistiquesViewModel : ViewModelBase
         var enAttente = liste.Count(c => c.Resultat == ResultatExamenApi.EnAttente);
         var total = liste.Count;
 
-        cible.Add(new EffectifBarLigne("Admis", admis * 100.0 / total, admis.ToString(CultureInfo.InvariantCulture)));
-        cible.Add(new EffectifBarLigne("Ajourné", ajournes * 100.0 / total, ajournes.ToString(CultureInfo.InvariantCulture)));
-        cible.Add(new EffectifBarLigne("En attente", enAttente * 100.0 / total, enAttente.ToString(CultureInfo.InvariantCulture)));
+        cible.Add(Barre("Admis", admis, total, total, "succes"));
+        cible.Add(Barre("Ajourné", ajournes, total, total, "danger"));
+        cible.Add(Barre("En attente", enAttente, total, total, "attente"));
     }
 
     private void RecalculerTauxReussiteGlobal()
@@ -549,11 +593,14 @@ public partial class StatistiquesViewModel : ViewModelBase
         var eleves = ObtenirElevesFiltres().ToList();
         var avecSexe = eleves.Where(l => l.Eleve.Sexe is not null).ToList();
         var classes = new List<LigneClasseRapport>();
+        var classesOuvertes = ClassesOuvertes(avecFiltreClasse: true);
         foreach (var cycle in new[] { CycleApi.Primaire, CycleApi.College, CycleApi.Lycee })
-            foreach (var groupe in eleves.Where(l => l.Classe.Cycle == cycle).GroupBy(l => l.Classe.Id)
-                         .OrderBy(g => g.First().Classe.Nom, StringComparer.Ordinal))
-                classes.Add(new LigneClasseRapport(LibelleCycle(cycle), groupe.First().Classe.Nom, groupe.Count(),
+            foreach (var classe in classesOuvertes.Where(c => c.Cycle == cycle))
+            {
+                var groupe = eleves.Where(l => l.Classe.Id == classe.Id).ToList();
+                classes.Add(new LigneClasseRapport(LibelleCycle(cycle), classe.Nom, groupe.Count,
                     groupe.Count(l => l.Eleve.Sexe == "Féminin"), groupe.Count(l => l.Eleve.Sexe is not null && l.Eleve.Sexe != "Féminin")));
+            }
 
         static int Nombre(IEnumerable<EffectifBarLigne> lignes, string libelle) =>
             lignes.Where(l => l.Libelle == libelle).Sum(l => int.Parse(l.Valeur, CultureInfo.InvariantCulture));
@@ -563,7 +610,7 @@ public partial class StatistiquesViewModel : ViewModelBase
         return new RapportStatistiques(
             ecole, logo, AnneeSelectionnee?.Libelle ?? "—", CycleSelectionne.Libelle, ClasseSelectionnee?.Libelle ?? "Toutes les classes",
             SexeSelectionnee.Libelle, maintenant, SessionUtilisateur.NomComplet ?? "—",
-            eleves.Count, eleves.Select(l => l.Classe.Id).Distinct().Count(),
+            eleves.Count, classesOuvertes.Count,
             avecSexe.Count == 0 ? null : avecSexe.Count(l => l.Eleve.Sexe == "Féminin"),
             avecSexe.Count == 0 ? null : avecSexe.Count(l => l.Eleve.Sexe != "Féminin"),
             [Examen("BEPC", BepcDisponible, ResultatsBepc), Examen("Baccalauréat", BaccalaureatDisponible, ResultatsBaccalaureat)],

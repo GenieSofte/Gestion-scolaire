@@ -20,18 +20,28 @@
     <vm:StatistiquesViewModel />
   </UserControl.DataContext>
 
+  <UserControl.Styles>
+    <!-- Une couleur par sens : effectifs (sauge), âges (bleu), admis (vert), ajournés (rouge), en attente (ambre), non renseigné (gris). -->
+    <Style Selector="Border.remplissage"><Setter Property="Background" Value="{DynamicResource Sage600Brush}" /></Style>
+    <Style Selector="Border.remplissage[Tag=info]"><Setter Property="Background" Value="{DynamicResource InfoBrush}" /></Style>
+    <Style Selector="Border.remplissage[Tag=succes]"><Setter Property="Background" Value="{DynamicResource SuccessBrush}" /></Style>
+    <Style Selector="Border.remplissage[Tag=danger]"><Setter Property="Background" Value="{DynamicResource DangerBrush}" /></Style>
+    <Style Selector="Border.remplissage[Tag=attente]"><Setter Property="Background" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="Border.remplissage[Tag=neutre]"><Setter Property="Background" Value="{DynamicResource InkFaintBrush}" /></Style>
+  </UserControl.Styles>
+
   <UserControl.Resources>
     <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
 
     <DataTemplate x:Key="GabaritLigneBarre" DataType="vm:EffectifBarLigne">
-      <Grid ColumnDefinitions="112,*,40" ColumnSpacing="{DynamicResource Space3}">
+      <Grid ColumnDefinitions="120,*,44,44" ColumnSpacing="{DynamicResource Space3}">
         <TextBlock Grid.Column="0"
                    Text="{Binding Libelle}"
                    FontSize="{DynamicResource TextSm}"
                    Foreground="{DynamicResource InkMutedBrush}"
                    VerticalAlignment="Center" />
         <Border Grid.Column="1"
-                Height="6"
+                Height="10"
                 CornerRadius="{DynamicResource RadiusPill}"
                 Background="{DynamicResource SurfaceSunkenBrush}"
                 ClipToBounds="True"
@@ -41,14 +51,20 @@
               <ColumnDefinition Width="{Binding Pourcentage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
               <ColumnDefinition Width="{Binding Pourcentage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+            <Border Grid.Column="0" Classes="remplissage" Tag="{Binding Ton}" CornerRadius="{DynamicResource RadiusPill}" />
           </Grid>
         </Border>
         <TextBlock Grid.Column="2"
                    Text="{Binding Valeur}"
                    FontSize="{DynamicResource TextSm}"
-                   FontWeight="{DynamicResource WeightMedium}"
+                   FontWeight="{DynamicResource WeightSemibold}"
                    Foreground="{DynamicResource InkBrush}"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="3"
+                   Text="{Binding Part}"
+                   FontSize="{DynamicResource TextXs}"
+                   Foreground="{DynamicResource InkFaintBrush}"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
       </Grid>
@@ -94,13 +110,22 @@
           <controls:PageHeader.Subtitle>
             <TextBlock Classes="small">
               <TextBlock.Text>
-                <MultiBinding StringFormat="{}Année scolaire {0} — chiffres calculés en direct depuis les données réelles de cet établissement.">
+                <MultiBinding StringFormat="{}Année scolaire {0} — élèves actifs inscrits, relus de la base à chaque ouverture et après chaque synchronisation. {1}">
                   <Binding Path="AnneeSelectionnee.Libelle" />
+                  <Binding Path="TexteMiseAJour" />
                 </MultiBinding>
               </TextBlock.Text>
             </TextBlock>
           </controls:PageHeader.Subtitle>
           <controls:PageHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost" Classes.loading="{Binding EstActualisation}" Command="{Binding ActualiserCommand}"
+                    IsEnabled="{Binding !EstActualisation}" ToolTip.Tip="Relire les chiffres dans la base, sans changer les filtres">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Actualiser" />
+              </StackPanel>
+            </Button>
             <!-- Exporter : rapport PDF à imprimer ou classeur Excel à retravailler (StatistiquesView.SurClicExporter). -->
             <Button Classes="secondary" Classes.loading="{Binding EstEnCoursExport}" IsEnabled="{Binding !EstEnCoursExport}"
                     ToolTip.Tip="Enregistrer les statistiques affichées, avec les filtres choisis">
@@ -134,6 +159,7 @@
                 </Flyout>
               </Button.Flyout>
             </Button>
+            </StackPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
@@ -231,21 +257,21 @@
                  calculer un "+18 depuis la rentrée" honnête). -->
             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
               <controls:StatCard Grid.Column="0"
-                                  Label="Effectif total"
+                                  Label="Effectif total" Foreground="{DynamicResource Sage600Brush}" Background="{DynamicResource SageTintBrush}" BorderBrush="{DynamicResource SageTintBrush}"
                                   Icon="{DynamicResource IconUsers}"
                                   Valeur="{Binding TexteEffectifTotal}" />
               <controls:StatCard Grid.Column="1"
-                                  Label="Nombre de classes"
+                                  Label="Classes ouvertes" Foreground="{DynamicResource InfoBrush}" Background="{DynamicResource InfoTintBrush}" BorderBrush="{DynamicResource InfoTintBrush}"
                                   Icon="{DynamicResource IconLayers}"
                                   Valeur="{Binding TexteNombreClasses}"
                                   Delta="{Binding TexteNombreClassesDelta}" />
               <controls:StatCard Grid.Column="2"
-                                  Label="Répartition filles / garçons"
+                                  Label="Répartition filles / garçons" Foreground="{DynamicResource HoneyInkBrush}" Background="{DynamicResource HoneyTintBrush}" BorderBrush="{DynamicResource HoneyTintBrush}"
                                   Icon="{DynamicResource IconUsers}"
                                   Valeur="{Binding TexteRepartitionSexe}"
                                   Delta="{Binding TexteRepartitionSexeDetail}" />
               <controls:StatCard Grid.Column="3"
-                                  Label="Taux de réussite (BEPC+BAC)"
+                                  Label="Taux de réussite (BEPC+BAC)" Foreground="{DynamicResource SuccessBrush}" Background="{DynamicResource SuccessTintBrush}" BorderBrush="{DynamicResource SuccessTintBrush}"
                                   Icon="{DynamicResource IconBarChart}"
                                   Valeur="{Binding TexteTauxReussite}"
                                   Delta="{Binding TexteTauxReussiteDetail}" />
@@ -336,6 +362,7 @@
               <Border Grid.Column="0" Classes="card card-pad" VerticalAlignment="Top">
                 <StackPanel>
                   <TextBlock Text="Effectif par âge" Classes="card-title" />
+                  <TextBlock Classes="xs" Text="Barres en bleu ; « Non renseigné » : élève sans date de naissance." Foreground="{DynamicResource InkMutedBrush}" />
                   <ItemsControl ItemsSource="{Binding EffectifParAge}" ItemTemplate="{StaticResource GabaritLigneBarre}">
                     <ItemsControl.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
@@ -352,6 +379,7 @@
               <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
                 <StackPanel>
                   <TextBlock Text="Effectif par classe" Classes="card-title" />
+                  <TextBlock Classes="xs" Text="Toutes les classes ouvertes, même vides ; part = part de l'effectif affiché." Foreground="{DynamicResource InkMutedBrush}" />
                   <ItemsControl ItemsSource="{Binding EffectifParClasse}" ItemTemplate="{StaticResource GabaritGroupeClasse}" />
                 </StackPanel>
               </Border>

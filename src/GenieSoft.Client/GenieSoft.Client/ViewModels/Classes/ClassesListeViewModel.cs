@@ -79,6 +79,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IMatiereRepository _serviceMatieres;
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IEleveRepository? _serviceEleves;
     private readonly DuplicationStructureAnnee _duplication;
 
     /// <summary>Classes, affectations et années telles que chargées (non filtrées) : la
@@ -460,7 +461,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// d'équivalent SQLite local pour ce domaine — écart connu (voir la même
     /// remarque sur FinancesViewModel).</summary>
     public ClassesListeViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetService<IEleveRepository>())
     {
     }
 
@@ -470,8 +471,10 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         IInscriptionRepository serviceInscriptions,
         IMatiereRepository serviceMatieres,
         IEnseignantRepository serviceEnseignants,
-        IAnneeScolaireRepository serviceAnneesScolaires)
+        IAnneeScolaireRepository serviceAnneesScolaires,
+        IEleveRepository? serviceEleves = null)
     {
+        _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
         _serviceAffectations = serviceAffectations;
         _serviceInscriptions = serviceInscriptions;
@@ -519,9 +522,10 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 .Where(a => a.ProfesseurPrincipal)
                 .GroupBy(a => a.ClasseId)
                 .ToDictionary(g => g.Key, g => g.First());
-            var effectifsParClasse = tacheInscriptions.Result
-                .GroupBy(i => i.ClasseId)
-                .ToDictionary(g => g.Key, g => g.Count());
+            // Même règle que Statistiques et Tableau de bord : élèves actifs seulement, une fois chacun (ReglesEffectif).
+            var effectifsParClasse = _serviceEleves is null
+                ? tacheInscriptions.Result.GroupBy(i => i.ClasseId).ToDictionary(g => g.Key, g => g.Count())
+                : ReglesEffectif.ParClasse(await _serviceEleves.ObtenirElevesAsync(ct), classes, tacheInscriptions.Result);
 
             _toutesLesClasses.Clear();
 

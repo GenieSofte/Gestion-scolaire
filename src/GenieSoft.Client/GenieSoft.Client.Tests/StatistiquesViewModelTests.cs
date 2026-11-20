@@ -153,7 +153,7 @@ public class StatistiquesViewModelTests
 
             Assert.True(vm.RepartitionSexeDisponible);
             Assert.Equal("50 % · 50 %", vm.TexteRepartitionSexe);
-            Assert.Equal("1 fille(s) · 1 garçon(s)", vm.TexteRepartitionSexeDetail);
+            Assert.Equal("1 fille(s) · 1 garçon(s) · 1 non renseigné(s)", vm.TexteRepartitionSexeDetail);
         }
         finally
         {

@@ -210,11 +210,11 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         _origine = ContexteFicheClasse.Origine;
         ContexteFicheClasse.Origine = null;
 
-        NomAffiche = _classe?.Nom ?? "3ème A";
-        TypeAffiche = _classe?.TypeEnseignementLibelle ?? "Général";
-        EffectifAffiche = _classe?.TexteEffectif ?? "40 / 45 élèves";
-        SalleAffichee = _classe?.Salle ?? "Salle 7";
-        CycleAffiche = _classe?.CycleLibelle ?? "Collège";
+        NomAffiche = _classe?.Nom ?? "—";
+        TypeAffiche = _classe?.TypeEnseignementLibelle ?? "—";
+        EffectifAffiche = _classe?.TexteEffectif ?? "—";
+        SalleAffichee = _classe?.Salle ?? "—";
+        CycleAffiche = _classe?.CycleLibelle ?? "—";
         TitulaireAffiche = _classe?.ATitulaire == true
             ? $"{_classe.TitulaireNom} · {_classe.TitulaireMatiere}"
             : "Aucun titulaire assigné";
@@ -282,11 +282,13 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             }
 
             var elevesParId = tacheEleves.Result.ToDictionary(e => e.Id);
+            // Élèves actifs seulement, une fois chacun : même compte que la carte de la classe (ReglesEffectif).
             var elevesDeLaClasse = tacheInscriptions.Result
                 .Where(i => i.ClasseId == _classe.Id)
                 .Select(i => elevesParId.GetValueOrDefault(i.EleveId))
-                .Where(e => e is not null)
+                .Where(e => e is { Actif: true })
                 .Select(e => e!)
+                .DistinctBy(e => e.Id)
                 .ToList();
 
             Eleves.Clear();
@@ -428,7 +430,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         if (enregistre == true)
         {
             NomAffiche = vm.Nom;
-            // Même repli que le constructeur (_classe?.Salle ?? "Salle 7") :
+            // Même repli que le constructeur (_classe?.Salle ?? "—") :
             // pas une vraie donnée de démonstration ici, juste la valeur de
             // repli déjà utilisée pour "aucune salle renseignée".
             SalleAffichee = string.IsNullOrWhiteSpace(vm.SalleHabituelle) ? "Salle 7" : vm.SalleHabituelle;

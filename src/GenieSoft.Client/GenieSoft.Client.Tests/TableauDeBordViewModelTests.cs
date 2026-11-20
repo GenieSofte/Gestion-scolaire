@@ -266,8 +266,8 @@ public class TableauDeBordViewModelTests
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
             Assert.Equal("T1", vm.LibellePeriodeBulletins);
-            // 1 élève actif (IdEleveActif) avec bulletin sur 1 élève actif au total (IdEleveInactif exclu).
-            Assert.Equal("1 / 1", vm.TexteBulletinsGeneres);
+            // Le dénominateur est l'effectif inscrit de l'année (ReglesEffectif) : aucune inscription ici, donc le compte seul.
+            Assert.Equal("1", vm.TexteBulletinsGeneres);
         }
         finally
         {

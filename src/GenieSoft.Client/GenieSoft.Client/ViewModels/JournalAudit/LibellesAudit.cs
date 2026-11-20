@@ -42,6 +42,8 @@ public static class LibellesAudit
             ["definition_numero_agrement"] = ("Numéro d'agrément défini", VarianteBadgeAudit.Info),
             ["soumission"] = ("Soumission", VarianteBadgeAudit.Info),
             ["validation"] = ("Validation", VarianteBadgeAudit.Success),
+            ["reouverture"] = ("Réouverture pour correction", VarianteBadgeAudit.Warn),
+            ["reouverture_refusee"] = ("Réouverture refusée", VarianteBadgeAudit.Danger),
             ["transmission"] = ("Transmission", VarianteBadgeAudit.Info),
             ["convocation"] = ("Convocation", VarianteBadgeAudit.Info),
             ["enregistrement_resultat"] = ("Résultat enregistré", VarianteBadgeAudit.Success),

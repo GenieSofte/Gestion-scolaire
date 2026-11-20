@@ -12241,3 +12241,37 @@ fichier) ; StatistiquesViewModelTests (rapport conforme à la vue).
   formules, filtre, volet figé), PDF (paysage, pages), pagination sans perte ni doublon de 0 à 120 élèves, âge révolu.
   Vérifié visuellement : PDF (classe et école), Excel ouvert dans LibreOffice.
 - Limites : pas ouvert dans Microsoft Excel ; la capture de la liste dans le manuel n'est pas refaite.
+
+## §161 — Effectifs justes partout : une seule règle de comptage (Statistiques, Tableau de bord, Classes)
+
+- Constat : chaque écran comptait à sa façon, d'où des chiffres faux et contradictoires.
+  - Tableau de bord « Élèves inscrits » : tous les élèves jamais créés (archivés, non inscrits, années passées).
+  - Statistiques : élèves archivés comptés ; classes supprimées dans le filtre ; année par défaut = la plus récente créée
+    (une année préparée d'avance affichait 0) ; « Nombre de classes » = seulement les classes ayant des élèves ;
+    élèves sans date de naissance absents des tranches d'âge (somme ≠ effectif) ; données lues une seule fois.
+  - Classes (carte et fiche) : élèves archivés comptés ; fiche avec valeurs inventées (« 40 / 45 élèves », « 3ème A », « Salle 7 »).
+- Règle unique `Services/ReglesEffectif.cs` : un élève compte s'il est actif, inscrit l'année choisie dans une classe non
+  supprimée, une seule fois (inscription la plus récente). Année en cours = celle qui contient aujourd'hui.
+- Statistiques : bouton « Actualiser », relecture automatique après chaque synchronisation réussie, heure de mise à jour,
+  filtres conservés ; « Classes ouvertes » (même vides, « N sans élève ») ; tranche « Non renseigné » ; part en % sur chaque barre ;
+  couleurs par sens (effectifs sauge, âges bleu, admis vert, ajournés rouge, en attente ambre) ; cartes teintées.
+  PDF/Excel alignés (« Classes ouvertes », classes vides listées).
+- Tests : `ReglesEffectifTests` (inactif, classe supprimée, autre année, double inscription, année en cours) ; deux attentes mises à jour.
+
+## §162 — Notes : verrouillage protégé, réouverture pour correction avec mot de passe
+
+- Avant : une évaluation verrouillée (validée) ne pouvait plus jamais être corrigée ; la modale de verrouillage se validait d'un clic.
+- Prévenir : la modale Verrouiller/Valider exige la case « J'ai vérifié les notes » (texte renforcé s'il reste des élèves sans
+  note) ; Soumettre, réversible, ne l'exige pas. La consigne annonce la réouverture possible.
+- Corriger : « Rouvrir pour correction… » (sous le bandeau de lecture seule) pour qui détient `evaluation.valider`
+  (administration, direction). Motif obligatoire (10 à 250 caractères), mot de passe du compte connecté RETAPÉ à chaque fois.
+  Mauvais mot de passe = échec de connexion (5 essais puis compte bloqué) + entrée « Réouverture refusée » au journal.
+  Succès : `Evaluation.Rouvrir` → Brouillon, entrée « Réouverture pour correction » (motif, auteur) ; chaque note corrigée
+  garde ancienne/nouvelle valeur dans l'historique existant ; l'évaluation doit être reverrouillée.
+- Bulletins : la modale annonce combien de bulletins de la classe et de la période sont déjà générés ; le message final rappelle de les régénérer.
+- Écart assumé : pas d'autorisation par le mot de passe d'un administrateur tapé sur le poste d'un enseignant. Le serveur
+  (VerifierCycleEvaluation) n'accepte une réouverture que d'un compte ayant `evaluation.valider` ; il ne peut pas vérifier un
+  mot de passe tapé ailleurs, l'accepter ouvrirait une faille. L'enseignant voit « demandez à l'administration ou à la direction ».
+- Pas de migration (aucune colonne ajoutée : la trace est au journal d'audit).
+- Tests : domaine (Rouvrir : succès, motif trop court, brouillon, annulée), modales (case obligatoire, motif, mot de passe refusé
+  puis accepté). Non testé sur base réelle : ServiceReouvertureEvaluationLocal (pas de banc SQLite pour les services locaux).

@@ -205,4 +205,43 @@ public class EvaluationTests
 
         Assert.Throws<DomainException>(() => evaluation.Valider(Guid.NewGuid(), Maintenant));
     }
+
+    [Fact]
+    public void Rouvrir_une_evaluation_verrouillee_la_remet_en_brouillon()
+    {
+        var evaluation = CreerEvaluation();
+        evaluation.Soumettre(Guid.NewGuid(), Maintenant);
+        evaluation.Valider(Guid.NewGuid(), Maintenant);
+
+        evaluation.Rouvrir("Moussa : 8 saisi au lieu de 18", Maintenant);
+
+        Assert.Equal(StatutEvaluation.Brouillon, evaluation.Statut);
+        Assert.Null(evaluation.ValidePar);
+        Assert.Null(evaluation.SoumisPar);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("erreur")]
+    public void Rouvrir_exige_un_motif_precis(string motif)
+    {
+        var evaluation = CreerEvaluation();
+        evaluation.Soumettre(Guid.NewGuid(), Maintenant);
+        evaluation.Valider(Guid.NewGuid(), Maintenant);
+
+        Assert.Throws<DomainException>(() => evaluation.Rouvrir(motif, Maintenant));
+        Assert.Equal(StatutEvaluation.Validee, evaluation.Statut);
+    }
+
+    [Fact]
+    public void Rouvrir_refuse_un_brouillon_ou_une_evaluation_annulee()
+    {
+        Assert.Throws<DomainException>(() => CreerEvaluation().Rouvrir("Motif assez long ici", Maintenant));
+
+        var annulee = CreerEvaluation();
+        annulee.Soumettre(Guid.NewGuid(), Maintenant);
+        annulee.Valider(Guid.NewGuid(), Maintenant);
+        annulee.Annuler("Sujet diffusé", Guid.NewGuid(), Maintenant);
+        Assert.Throws<DomainException>(() => annulee.Rouvrir("Motif assez long ici", Maintenant));
+    }
 }

@@ -36,6 +36,11 @@ public sealed partial class VerrouillerEvaluationViewModel : ModalViewModelBase<
         _action = action;
         Recapitulatif = recapitulatif;
         Avertissements = avertissements;
+        // Soumettre reste réversible (l'évaluation reste modifiable) : la case n'est exigée que pour ce qui fige les notes.
+        VerificationExigee = mode != ModeVerrouillage.Soumettre;
+        TexteVerification = avertissements.Count > 0
+            ? "J'ai vérifié les notes, et je confirme que les élèves signalés resteront sans note."
+            : "J'ai vérifié les notes une par une.";
 
         (Titre, Consigne, TexteConfirmer, _messageEchec) = mode switch
         {
@@ -46,12 +51,12 @@ public sealed partial class VerrouillerEvaluationViewModel : ModalViewModelBase<
                 $"La soumission de « {nomEvaluation} » n'a pas abouti. L'évaluation reste modifiable. Réessayez."),
             ModeVerrouillage.Valider => (
                 $"Valider « {nomEvaluation} » ?",
-                "Après validation, ces notes comptent dans les moyennes officielles et ne sont plus modifiables.",
+                "Après validation, ces notes comptent dans les moyennes officielles. Pour corriger ensuite, il faudra la rouvrir avec un mot de passe et un motif.",
                 "Valider",
                 $"La validation de « {nomEvaluation} » n'a pas abouti. L'évaluation reste modifiable. Réessayez."),
             _ => (
                 $"Verrouiller « {nomEvaluation} » ?",
-                "Après verrouillage, ces notes comptent dans les moyennes officielles et ne sont plus modifiables.",
+                "Après verrouillage, ces notes comptent dans les moyennes officielles. Pour corriger ensuite, il faudra la rouvrir avec un mot de passe et un motif.",
                 "Verrouiller",
                 $"Le verrouillage de « {nomEvaluation} » n'a pas abouti. L'évaluation reste modifiable. Réessayez."),
         };
@@ -69,7 +74,19 @@ public sealed partial class VerrouillerEvaluationViewModel : ModalViewModelBase<
 
     public bool AvertissementsPresents => Avertissements.Count > 0;
 
+    /// <summary>« J'ai vérifié » : un geste conscient avant de figer les notes, au lieu d'un clic réflexe (RAPPORT.md §162).</summary>
+    public bool VerificationExigee { get; }
+
+    public string TexteVerification { get; }
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutConfirmer))]
+    public partial bool NotesVerifiees { get; set; }
+
+    public bool PeutConfirmer => !EstEnCours && (!VerificationExigee || NotesVerifiees);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutConfirmer))]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -78,6 +95,7 @@ public sealed partial class VerrouillerEvaluationViewModel : ModalViewModelBase<
     [RelayCommand]
     private async Task ConfirmerAsync()
     {
+        if (!PeutConfirmer) return;
         EstEnCours = true;
         MessageErreur = null;
         try

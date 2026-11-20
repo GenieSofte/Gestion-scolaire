@@ -256,12 +256,12 @@ public class NotesBriquesTests
     }
 
     [Theory]
-    [InlineData(ModeVerrouillage.Verrouiller, "Verrouiller « Devoir 1 » ?", "Verrouiller", "Après verrouillage, ces notes comptent dans les moyennes officielles et ne sont plus modifiables.")]
+    [InlineData(ModeVerrouillage.Verrouiller, "Verrouiller « Devoir 1 » ?", "Verrouiller", "Après verrouillage, ces notes comptent dans les moyennes officielles. Pour corriger ensuite, il faudra la rouvrir avec un mot de passe et un motif.")]
     [InlineData(ModeVerrouillage.Soumettre, "Soumettre « Devoir 1 » à validation ?", "Soumettre", "L'évaluation sera transmise à la direction pour validation. Elle reste modifiable tant qu'elle n'est pas validée.")]
-    [InlineData(ModeVerrouillage.Valider, "Valider « Devoir 1 » ?", "Valider", "Après validation, ces notes comptent dans les moyennes officielles et ne sont plus modifiables.")]
+    [InlineData(ModeVerrouillage.Valider, "Valider « Devoir 1 » ?", "Valider", "Après validation, ces notes comptent dans les moyennes officielles. Pour corriger ensuite, il faudra la rouvrir avec un mot de passe et un motif.")]
     public void La_modale_de_verrouillage_a_son_titre_son_bouton_et_sa_consigne_selon_l_action(ModeVerrouillage mode, string titre, string bouton, string consigne)
     {
-        var modale = new VerrouillerEvaluationViewModel(mode, "Devoir 1", ["2 notes saisies"], [], _ => Task.CompletedTask);
+        var modale = new VerrouillerEvaluationViewModel(mode, "Devoir 1", ["2 notes saisies"], [], _ => Task.CompletedTask) { NotesVerifiees = true };
 
         Assert.Equal(titre, modale.Titre);
         Assert.Equal(bouton, modale.TexteConfirmer);
@@ -272,18 +272,65 @@ public class NotesBriquesTests
     [Fact]
     public async Task La_modale_de_verrouillage_montre_le_message_du_domaine_tel_quel_et_un_message_propre_pour_toute_autre_panne()
     {
-        var domaine = new VerrouillerEvaluationViewModel(ModeVerrouillage.Verrouiller, "Devoir 1", [], [], _ => throw new DomainException("Vous n'avez pas le droit de valider une évaluation. Demandez à un administrateur de le faire."));
+        var domaine = new VerrouillerEvaluationViewModel(ModeVerrouillage.Verrouiller, "Devoir 1", [], [], _ => throw new DomainException("Vous n'avez pas le droit de valider une évaluation. Demandez à un administrateur de le faire.")) { NotesVerifiees = true };
         await domaine.ConfirmerCommand.ExecuteAsync(null);
         Assert.Equal("Vous n'avez pas le droit de valider une évaluation. Demandez à un administrateur de le faire.", domaine.MessageErreur);
 
-        var api = new VerrouillerEvaluationViewModel(ModeVerrouillage.Valider, "Devoir 1", [], [], _ => throw new AppelApiEchoueException("Seule une évaluation soumise peut être validée."));
+        var api = new VerrouillerEvaluationViewModel(ModeVerrouillage.Valider, "Devoir 1", [], [], _ => throw new AppelApiEchoueException("Seule une évaluation soumise peut être validée.")) { NotesVerifiees = true };
         await api.ConfirmerCommand.ExecuteAsync(null);
         Assert.Equal("Seule une évaluation soumise peut être validée.", api.MessageErreur);
 
-        var technique = new VerrouillerEvaluationViewModel(ModeVerrouillage.Soumettre, "Devoir 1", [], [], _ => throw new InvalidOperationException("SQLite Error 5"));
+        var technique = new VerrouillerEvaluationViewModel(ModeVerrouillage.Soumettre, "Devoir 1", [], [], _ => throw new InvalidOperationException("SQLite Error 5")) { NotesVerifiees = true };
         await technique.ConfirmerCommand.ExecuteAsync(null);
         Assert.Equal("La soumission de « Devoir 1 » n'a pas abouti. L'évaluation reste modifiable. Réessayez.", technique.MessageErreur);
         Assert.False(technique.EstEnCours);
+    }
+
+    [Fact]
+    public async Task Verrouiller_exige_la_case_j_ai_verifie_mais_pas_soumettre()
+    {
+        var appels = 0;
+        var modale = new VerrouillerEvaluationViewModel(ModeVerrouillage.Verrouiller, "Devoir 1", [], ["1 élève n'a pas de note"], _ => { appels++; return Task.CompletedTask; });
+        Assert.False(modale.PeutConfirmer);
+        Assert.Contains("resteront sans note", modale.TexteVerification);
+        await modale.ConfirmerCommand.ExecuteAsync(null);
+        Assert.Equal(0, appels);
+
+        modale.NotesVerifiees = true;
+        await modale.ConfirmerCommand.ExecuteAsync(null);
+        Assert.Equal(1, appels);
+
+        Assert.True(new VerrouillerEvaluationViewModel(ModeVerrouillage.Soumettre, "Devoir 1", [], [], _ => Task.CompletedTask).PeutConfirmer);
+    }
+
+    [Fact]
+    public async Task Rouvrir_exige_motif_et_mot_de_passe_et_garde_la_fenetre_ouverte_sur_un_refus()
+    {
+        string? recu = null;
+        var modale = new RouvrirEvaluationViewModel("Devoir 1", "Mariama Issa", 2, (mdp, motif, _) =>
+        {
+            if (mdp != "bon") throw new DomainException(ServiceReouvertureEvaluationLocal.MessageMotDePasseIncorrect);
+            recu = motif;
+            return Task.CompletedTask;
+        });
+        Assert.Contains("2 bulletins", modale.AvertissementBulletins);
+        Assert.False(modale.PeutConfirmer);
+
+        modale.Motif = "court";
+        modale.MotDePasse = "faux";
+        Assert.NotNull(modale.ErreurMotif);
+        Assert.False(modale.PeutConfirmer);
+
+        modale.Motif = "Moussa : 8 saisi au lieu de 18";
+        Assert.True(modale.PeutConfirmer);
+        await modale.ConfirmerCommand.ExecuteAsync(null);
+        Assert.Equal(ServiceReouvertureEvaluationLocal.MessageMotDePasseIncorrect, modale.MessageErreur);
+        Assert.Equal(string.Empty, modale.MotDePasse); // vidé après un refus
+        Assert.Null(recu);
+
+        modale.MotDePasse = "bon";
+        await modale.ConfirmerCommand.ExecuteAsync(null);
+        Assert.Equal("Moussa : 8 saisi au lieu de 18", recu);
     }
 
     // ----- Historique lisible -----

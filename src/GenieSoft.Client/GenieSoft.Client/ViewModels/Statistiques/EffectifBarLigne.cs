@@ -1,22 +1,9 @@
 namespace GenieSoft.Client.ViewModels.Statistiques;
 
-/// <summary>
-/// Une ligne de liste à barres (statistiques.html, une par &lt;li
-/// class="stat-bar-row"&gt; : :211-215 pour "Effectif par âge", :223-236
-/// pour "Effectif par classe"). Réutilisée telle quelle pour les DEUX listes
-/// de StatistiquesView (âge, classe) : même forme de données dans les deux
-/// cas — libellé à gauche, barre de progression au centre, valeur numérique
-/// à droite (statistiques.css:17, .stat-bar-row).
-///
-/// Simple record positionnel (même choix que MatiereLigne/ClasseCarte) :
-/// rien ici n'est mutable, ces listes n'ont ni case à cocher ni tri.
-/// </summary>
-/// <param name="Libelle">Texte affiché à gauche (stat-bar-label, ex. "11-12 ans"
-/// ou "6ème A").</param>
-/// <param name="Pourcentage">Largeur du remplissage de .progress-fill
-/// (style="width:…%" dans le HTML), un littéral par ligne — consommé par
-/// PourcentageEnColonneProgression (Converters/ProgressionConverters.cs),
-/// même converter et même patron que ClassesListeView (brief D2).</param>
-/// <param name="Valeur">Texte affiché à droite (stat-bar-value), déjà
-/// formaté (effectif brut, ex. "210").</param>
-public sealed record EffectifBarLigne(string Libelle, double Pourcentage, string Valeur);
+/// <summary>Une ligne de liste à barres de StatistiquesView : libellé, barre, valeur, part en pourcentage.</summary>
+/// <param name="Libelle">Texte à gauche (« 6ème A », « 11–13 ans », « Admis »).</param>
+/// <param name="Pourcentage">Largeur de la barre, de 0 à 100 (PourcentageEnColonneProgression).</param>
+/// <param name="Valeur">Effectif brut, déjà formaté (« 34 »).</param>
+/// <param name="Ton">Couleur de la barre : « sauge », « info », « succes », « danger », « attente », « neutre » (styles de StatistiquesView).</param>
+/// <param name="Part">Part de l'ensemble, déjà formatée (« 42 % ») ; vide quand elle n'a pas de sens.</param>
+public sealed record EffectifBarLigne(string Libelle, double Pourcentage, string Valeur, string Ton = "sauge", string Part = "");

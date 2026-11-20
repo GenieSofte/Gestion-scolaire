@@ -110,6 +110,25 @@ public sealed class Evaluation : EntiteEtablissement
         MarquerModifie(maintenant);
     }
 
+    /// <summary>Rouvre une évaluation verrouillée pour corriger une erreur (RAPPORT.md §162) : elle repasse en brouillon et devra être
+    /// verrouillée de nouveau. L'auteur, le motif et l'autorisation par mot de passe sont consignés au journal d'audit par l'appelant.</summary>
+    public void Rouvrir(string motif, DateTime maintenant)
+    {
+        if (Annulee)
+            throw new DomainException("Une évaluation annulée ne se rouvre pas : rétablissez-la d'abord.");
+        if (Statut != StatutEvaluation.Validee)
+            throw new DomainException("Seule une évaluation verrouillée peut être rouverte.");
+
+        var resultat = ReglesEvaluation.ValiderMotifReouverture(motif);
+        if (!resultat.EstValide)
+            throw new DomainException(resultat.Erreur(ReglesEvaluation.ChampMotif)!);
+
+        Statut = StatutEvaluation.Brouillon;
+        SoumisPar = null;
+        ValidePar = null;
+        MarquerModifie(maintenant);
+    }
+
     public void Modifier(string nom, DateTime dateEvaluation, decimal? noteMaximale, decimal? coefficient, DateTime maintenant)
     {
         if (Annulee)
