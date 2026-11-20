@@ -144,6 +144,35 @@
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <!-- Exporter (RAPPORT.md §160) : exactement la liste affichée (filtre de classe, statut, recherche) ou la sélection cochée,
+                   en PDF à imprimer ou en classeur Excel. Le libellé dit ce qui va sortir. -->
+              <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" ToolTip.Tip="{Binding TexteExport}"
+                      AutomationProperties.Name="{Binding TexteExport}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                  <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel>
+                      <TextBlock Classes="xs" Text="{Binding TexteExport}" Margin="12,8,12,4" />
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="pdf">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconFileText}" />
+                          <TextBlock Text="PDF à imprimer" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Click="SurClicExporter" Tag="xlsx">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconBarChart}" />
+                          <TextBlock Text="Classeur Excel" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
                 <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                 <Button.Flyout>
@@ -284,6 +313,11 @@
               <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Filtré par classe : {0}'}" />
             </controls:Chip>
           </StackPanel>
+
+          <controls:Banner Classes="success"
+                            IsVisible="{Binding MessageExport, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconCheck}"
+                            Text="{Binding MessageExport}" />
 
           <controls:Banner Classes="warn"
                             IsVisible="{Binding AvertissementFiltreClasse, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -631,16 +665,6 @@
             <!-- .bulk-bar-actions (eleves.html:392) : margin-left:auto en CSS
                  -> la colonne étoile ci-dessus en tient déjà lieu. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : réel depuis le 2026-10-02 (RAPPORT.md §39.17),
-                   même séparation ViewModel/code-behind que FinancesView
-                   pour son propre export CSV (le sélecteur de fichiers
-                   Avalonia n'a rien à faire dans le ViewModel). -->
-              <Button Classes="sm" Click="SurClicExporter">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Exporter" />
-                </StackPanel>
-              </Button>
               <!-- Générer les cartes : la carte de l'élève coché, ou les cartes de la sélection en un fichier (RAPPORT.md §127.6-C, lot 3). -->
               <Button Classes="sm" Command="{Binding GenererCarteCommand}" ToolTip.Tip="{Binding TexteInfoBulleCarte}" IsVisible="{Binding PeutEmettreCarte}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

@@ -32,7 +32,7 @@ public sealed record TuteurFiche(
 public sealed record TuteurLiable(Guid TuteurId, string Prenom, string Nom, string? LienParente, string TelephonePrincipal);
 
 /// <summary>Une pièce à fournir (un type de document de l'établissement) et son état pour CET élève.</summary>
-public sealed record DocumentFiche(Guid TypeDocumentId, string Nom, bool Obligatoire, bool Fourni);
+public sealed record DocumentFiche(Guid TypeDocumentId, string Nom, bool Obligatoire, bool Fourni, DateTime? FourniLe = null, string? FourniPar = null);
 
 /// <summary>Un frais assigné à l'élève : un échéancier, avec le NOM du frais et sa période.</summary>
 public sealed record EcheancierFiche(

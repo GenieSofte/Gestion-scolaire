@@ -10,6 +10,12 @@ public sealed class DocumentEleve : EntiteEtablissement
     public string? CheminFichier { get; private set; }
     public bool Fourni { get; private set; }
 
+    /// <summary>Quand la pièce a été marquée fournie (null tant qu'elle ne l'est pas).</summary>
+    public DateTime? DateFourniture { get; private set; }
+
+    /// <summary>Qui l'a marquée fournie (nom affiché du compte) : en cas de litige, on sait qui a vu le papier.</summary>
+    public string? FourniPar { get; private set; }
+
     private DocumentEleve()
     {
     }
@@ -29,5 +35,25 @@ public sealed class DocumentEleve : EntiteEtablissement
         Fourni = fourni;
         CheminFichier = cheminFichier;
         DateCreation = DateTime.UtcNow;
+        if (fourni) DateFourniture = DateCreation;
+    }
+
+    /// <summary>Le papier a été vu au guichet : la pièce est fournie, sans fichier obligatoire.</summary>
+    public void MarquerFourni(DateTime maintenant, string? par)
+    {
+        Garde.Longueur(par, 150, "Le nom de la personne");
+        Fourni = true;
+        DateFourniture = maintenant;
+        FourniPar = string.IsNullOrWhiteSpace(par) ? null : par.Trim();
+        DateModification = maintenant;
+    }
+
+    /// <summary>Annule un marquage fait par erreur : la pièce redevient à fournir.</summary>
+    public void RetirerFourniture(DateTime maintenant)
+    {
+        Fourni = false;
+        DateFourniture = null;
+        FourniPar = null;
+        DateModification = maintenant;
     }
 }

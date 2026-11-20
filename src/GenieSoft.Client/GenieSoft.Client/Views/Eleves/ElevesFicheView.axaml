@@ -17,9 +17,17 @@
 
   <UserControl.Resources>
     <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+    <!-- Pièces du dossier (RAPPORT.md §159) : Pièce | État | Reçue le | Par | Action, la même définition pour l'en-tête et chaque ligne. -->
+    <x:String x:Key="ColonnesPieces">*200,118,100,150,176</x:String>
   </UserControl.Resources>
 
   <UserControl.Styles>
+    <Style Selector="TextBlock.entete-piece">
+      <Setter Property="FontSize" Value="{DynamicResource TextXs}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <!-- Marges de page : mêmes valeurs que les jetons Space8/Space6/Space24 (large) et Space4/Space4/Space12 (compact). Posées par Style, pas par une valeur locale, pour que la classe
          « compact » puisse les remplacer. -->
     <Style Selector="Border.page-fiche">
@@ -729,30 +737,108 @@
             <TabItem Header="Documents" IsVisible="{Binding VoitDocuments}">
               <Border Classes="card card-pad">
                 <StackPanel Spacing="{DynamicResource Space4}">
-                  <TextBlock Classes="card-title" Text="Pièces du dossier" />
+                  <!-- Titre, compteur et progression. -->
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <StackPanel Spacing="{DynamicResource Space1}">
+                      <TextBlock Classes="card-title" Text="Pièces du dossier" />
+                      <TextBlock Classes="xs" TextWrapping="Wrap"
+                                 Text="Marquez une pièce fournie dès que vous avez vu le papier : aucun fichier n'est nécessaire." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{DynamicResource Space1}" VerticalAlignment="Center" MinWidth="140"
+                                IsVisible="{Binding Documents.ADonnees}">
+                      <TextBlock HorizontalAlignment="Right" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightSemibold}"
+                                 Text="{Binding Documents.Donnees.Compteur}" />
+                      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Documents.Donnees.Progression}" Height="6" MinHeight="6" MinWidth="0" />
+                    </StackPanel>
+                  </Grid>
+
                   <views:SectionEtatView DataContext="{Binding Documents}" />
-                  <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding Documents.ADonnees}">
+                  <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Documents.ADonnees}">
                     <TextBlock Classes="body" Text="{Binding Documents.Donnees.Resume}" TextWrapping="Wrap" />
-                    <ItemsControl ItemsSource="{Binding Documents.Donnees.Pieces}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:PieceFicheLigne">
-                          <Border Classes="ligne-detail">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                              <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                              <StackPanel Grid.Column="1" Spacing="0" MinWidth="0" VerticalAlignment="Center">
-                                <TextBlock Classes="body" Text="{Binding Nom}" TextWrapping="Wrap" />
-                                <TextBlock Classes="xs" Text="Obligatoire" IsVisible="{Binding Obligatoire}" />
-                              </StackPanel>
-                              <controls:Badge Grid.Column="2" VerticalAlignment="Center"
-                                              Classes.success="{Binding Fourni}" Classes.danger="{Binding EstManquante}" Classes.neutral="{Binding EstNonFournieFacultative}"
-                                              Content="{Binding Libelle}" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="xs" TextWrapping="Wrap"
-                               Text="L'enregistrement d'une pièce fournie n'est pas encore possible depuis ce poste : les pièces affichées sont celles déjà enregistrées pour cet élève." />
+
+                    <!-- Pièce obligatoire manquante. -->
+                    <Border IsVisible="{Binding Documents.Donnees.AManquantes}" Padding="12,10"
+                            Background="{DynamicResource DangerTintBrush}" CornerRadius="{DynamicResource RadiusControl}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconAlertTriangle}" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
+                        <TextBlock Classes="body" Foreground="{DynamicResource DangerInkBrush}" FontWeight="{DynamicResource WeightSemibold}"
+                                   Text="{Binding Documents.Donnees.Alerte}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Border>
+
+                    <!-- Confirmation du retrait, sur place. -->
+                    <Border IsVisible="{Binding PieceARetirer, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Background="{DynamicResource WarnTintBrush}" BorderBrush="{DynamicResource WarnBrush}" BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusControl}" Padding="12,10">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                        <TextBlock Classes="body" TextWrapping="Wrap" VerticalAlignment="Center">
+                          <Run Text="Retirer « " /><Run Text="{Binding PieceARetirer.Nom, FallbackValue=''}" FontWeight="{DynamicResource WeightSemibold}" /><Run Text=" » des pièces fournies ? Le dossier peut redevenir incomplet." />
+                        </TextBlock>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <Button Classes="secondary sm" Content="Garder" Command="{Binding AbandonnerRetraitPieceCommand}" />
+                          <Button Classes="destructive sm" Content="Retirer" Command="{Binding ConfirmerRetraitPieceCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+
+                    <!-- Le tableau, colonne en colonne. -->
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" ClipToBounds="True">
+                      <StackPanel>
+                        <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"
+                                Padding="12,10" MinHeight="36">
+                          <Grid controls:ColonnesTableau.Definition="{StaticResource ColonnesPieces}" ColumnSpacing="{DynamicResource Space3}">
+                            <TextBlock Grid.Column="0" Classes="entete-piece" Text="Pièce" />
+                            <TextBlock Grid.Column="1" Classes="entete-piece" Text="État" />
+                            <TextBlock Grid.Column="2" Classes="entete-piece" Text="Reçue le" />
+                            <TextBlock Grid.Column="3" Classes="entete-piece" Text="Par" />
+                            <TextBlock Grid.Column="4" Classes="entete-piece" Text="Action" HorizontalAlignment="Right" />
+                          </Grid>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Documents.Donnees.Pieces}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:PieceFicheLigne">
+                              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,10" MinHeight="52">
+                                <Grid controls:ColonnesTableau.Definition="{StaticResource ColonnesPieces}" ColumnSpacing="{DynamicResource Space3}">
+                                  <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                                    <controls:Icon Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                                      <TextBlock Classes="body" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Nom}"
+                                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Nom}" />
+                                      <TextBlock Classes="xs" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                  </Grid>
+                                  <controls:Badge Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                  Classes.success="{Binding Fourni}" Classes.danger="{Binding EstManquante}" Classes.neutral="{Binding EstNonFournieFacultative}"
+                                                  Content="{Binding Libelle}" />
+                                  <TextBlock Grid.Column="2" Classes="body" VerticalAlignment="Center" Text="{Binding ReceptionLe}" />
+                                  <TextBlock Grid.Column="3" Classes="body" VerticalAlignment="Center" Text="{Binding ReceptionPar}"
+                                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ReceptionPar}" />
+                                  <Panel Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsVisible="{Binding $parent[UserControl].((vm:ElevesFicheViewModel)DataContext).PeutGererPieces}">
+                                    <Button Classes="primary sm" IsVisible="{Binding !Fourni}"
+                                            Command="{Binding $parent[UserControl].((vm:ElevesFicheViewModel)DataContext).MarquerPieceFournieCommand}"
+                                            CommandParameter="{Binding}">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                        <controls:Icon Data="{DynamicResource IconCheck}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Marquer fournie" VerticalAlignment="Center" />
+                                      </StackPanel>
+                                    </Button>
+                                    <Button Classes="ghost sm" IsVisible="{Binding Fourni}" Content="Annuler"
+                                            Command="{Binding $parent[UserControl].((vm:ElevesFicheViewModel)DataContext).DemanderRetraitPieceCommand}"
+                                            CommandParameter="{Binding}" />
+                                  </Panel>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <TextBlock Classes="xs" TextWrapping="Wrap" IsVisible="{Binding !PeutMarquerPieces}"
+                               Text="Vous pouvez consulter les pièces ; seuls les comptes autorisés (secrétariat, administration) les enregistrent." />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" IsVisible="{Binding !ActifAffiche}"
+                               Text="Ce dossier n'est plus actif : ses pièces se consultent seulement." />
                   </StackPanel>
                 </StackPanel>
               </Border>

@@ -83,6 +83,14 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IEleveRepository _serviceEleves;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
     private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IClasseRepository? _serviceClasses;
+    private readonly IEtablissementRepository? _serviceEtablissement;
+
+    /// <summary>Classe de chaque élève (sa dernière inscription), pour la colonne Classe de l'export (RAPPORT.md §160).</summary>
+    private Dictionary<Guid, string> _classeParEleve = [];
+
+    /// <summary>Les élèves que l'écran montre, tous filtres appliqués, avant pagination : ce que « Tout sélectionner » coche et ce qu'exporte « Exporter ».</summary>
+    private List<EleveLigne> _visibles = [];
     private readonly IServiceFicheEleve _serviceFiche;
 
     /// <summary>Classe sur laquelle filtrer, consommée une seule fois au
@@ -344,6 +352,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             : visibles.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase);
 
         var visiblesListe = visibles.ToList();
+        _visibles = visiblesListe;
         var total = visiblesListe.Count;
         NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
         if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
@@ -353,6 +362,8 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         foreach (var ligne in visiblesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
             LignesAffichees.Add(ligne);
 
+        RecalculerSelection();
+        OnPropertyChanged(nameof(TexteExport));
         TexteToolbar = $"{total} sur {Lignes.Count}";
         TexteAffichage = total == 0
             ? "Aucun élève"
@@ -557,36 +568,109 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         await ServiceModal.Instance.OuvrirAsync(new ImporterPhotosViewModel(
             _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>()));
 
-    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-02,
-    /// RAPPORT.md §39.17) : construit un vrai CSV des lignes cochées — même
-    /// séparation que FinancesViewModel/FinancesView (le sélecteur de
-    /// fichiers du système n'a rien à faire ici). Durci par rapport à ce
-    /// patron : chaque champ est échappé s'il contient ';'/'"'/un retour à
-    /// la ligne, pour ne jamais corrompre les colonnes d'un nom qui en
-    /// contiendrait.</summary>
-    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
-    {
-        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
-        var builder = new StringBuilder();
-        builder.AppendLine("Nom;Prenom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent;Statut");
-        foreach (var ligne in selection)
-        {
-            builder.AppendLine(string.Join(';',
-                ChamperCsv(ligne.NomFamille),
-                ChamperCsv(ligne.Prenom),
-                ChamperCsv(ligne.Matricule),
-                ligne.DateNaissance == default ? string.Empty : ligne.DateNaissance.ToString("yyyy-MM-dd"),
-                ChamperCsv(ligne.Sexe ?? string.Empty),
-                ChamperCsv(ligne.LieuNaissance ?? string.Empty),
-                ChamperCsv(ligne.EtablissementPrecedent ?? string.Empty),
-                ligne.StatutLibelle));
-        }
+    // ====================================================================================================
+    // Export de la liste (RAPPORT.md §160) : exactement ce que l'écran montre
+    // ====================================================================================================
 
-        var nomFichier = $"eleves-{DateTime.Today:yyyy-MM-dd}.csv";
-        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    /// <summary>Les élèves exportés : la sélection cochée parmi les visibles s'il y en a une, sinon tous les visibles.</summary>
+    public IReadOnlyList<EleveLigne> ElevesAExporter()
+    {
+        var coches = _visibles.Where(l => l.EstSelectionne).ToList();
+        return coches.Count > 0 ? coches : _visibles;
     }
 
-    private static string ChamperCsv(string valeur) => Utilitaires.ChampCsv.Ecrire(valeur);
+    /// <summary>« Exporter 42 élèves (6ème A) », « Exporter les 3 élèves sélectionnés ».</summary>
+    public string TexteExport
+    {
+        get
+        {
+            var coches = _visibles.Count(l => l.EstSelectionne);
+            if (coches > 0) return coches == 1 ? "Exporter l'élève sélectionné" : $"Exporter les {coches} élèves sélectionnés";
+            var n = _visibles.Count;
+            var quoi = n == 1 ? "1 élève" : $"{n} élèves";
+            return FiltreClasseActif ? $"Exporter {quoi} ({FiltreClasseNom})" : $"Exporter {quoi}";
+        }
+    }
+
+    public bool PeutExporter => _visibles.Count > 0;
+
+    [ObservableProperty]
+    public partial string? MessageExport { get; set; }
+
+    /// <summary>Construit l'export : en-tête de l'école, lignes triées par classe puis nom, filtres écrits en clair.</summary>
+    public async Task<ExportListeEleves> ConstruireExportAsync(CancellationToken ct = default)
+    {
+        EtablissementApiDto? etablissement = null;
+        try { if (_serviceEtablissement is not null) etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(ct); }
+        catch (Exception) { /* Export sans nom ni logo d'école. */ }
+        return ConstruireExport(etablissement?.Nom ?? "Établissement",
+            GenieSoft.Client.ViewModels.EmploiDuTemps.IdentiteEcoleEdt.DecoderDataUri(etablissement?.LogoUrl), DateTime.Now);
+    }
+
+    public ExportListeEleves ConstruireExport(string ecole, byte[]? logo, DateTime maintenant)
+    {
+        var eleves = ElevesAExporter();
+        var lignes = ExportListeEleves.Lignes(eleves, id => _classeParEleve.GetValueOrDefault(id), maintenant);
+        var classes = lignes.Select(l => l.Classe).Distinct().ToList();
+        var classeUnique = FiltreClasseActif ? FiltreClasseNom : classes.Count == 1 && classes[0] != ExportListeEleves.NonInscrit ? classes[0] : null;
+
+        var filtres = new List<string>();
+        filtres.Add(FiltreClasseActif ? $"Classe : {FiltreClasseNom}" : "Toutes les classes");
+        filtres.Add(FiltreStatut switch { FiltreStatutEleve.Actifs => "Élèves actifs", FiltreStatutEleve.Inactifs => "Élèves inactifs", _ => "Actifs et inactifs" });
+        if (!string.IsNullOrWhiteSpace(TermeRecherche)) filtres.Add($"Recherche : « {TermeRecherche.Trim()} »");
+        if (eleves.Count < _visibles.Count) filtres.Add("Sélection");
+
+        return new ExportListeEleves(ecole, logo, _anneeCourante ?? "—", classeUnique, string.Join("  ·  ", filtres), lignes, maintenant,
+            SessionUtilisateur.NomComplet ?? "—");
+    }
+
+    /// <summary>Après l'écriture du fichier : message et ligne au journal d'audit (une liste d'élèves est une donnée personnelle).</summary>
+    public void SignalerExport(ExportListeEleves export, string format)
+    {
+        MessageExport = export.Eleves.Count == 1 ? "1 élève exporté." : $"{export.Eleves.Count} élèves exportés.";
+        try
+        {
+            using var contexte = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            JournalAuditDecisions.Ajouter(contexte, GenieSoft.Domain.Common.ActionsAudit.Export, "ListeEleves", null,
+                new Dictionary<string, object?> { ["format"] = format, ["eleves"] = export.Eleves.Count, ["filtres"] = export.Filtres },
+                module: GenieSoft.Domain.Common.ModulesAudit.Eleve);
+            contexte.SaveChanges();
+        }
+        catch (Exception)
+        {
+            // L'audit ne doit jamais faire échouer un export déjà écrit.
+        }
+    }
+
+    private string? _anneeCourante;
+
+    /// <summary>Classe de chaque élève = celle de sa dernière inscription. Ne fait jamais échouer la liste : sans classes, la colonne dit « Non inscrit ».</summary>
+    private async Task ChargerClassesDesElevesAsync()
+    {
+        if (_serviceClasses is null) return;
+        try
+        {
+            var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+            var classes = (await _serviceClasses.ObtenirClassesAsync(CancellationToken.None)).ToDictionary(c => c.Id);
+            var dernieres = inscriptions
+                .Where(i => classes.ContainsKey(i.ClasseId))
+                .GroupBy(i => i.EleveId)
+                .Select(g => g.OrderByDescending(i => i.DateCreation ?? DateTime.MinValue).First())
+                .ToList();
+            _classeParEleve = dernieres.ToDictionary(i => i.EleveId, i => classes[i.ClasseId].Nom);
+
+            var annees = ConteneurApplication.Fournisseur.GetService<IAnneeScolaireRepository>();
+            if (annees is not null && dernieres.Count > 0)
+            {
+                var anneeId = dernieres.GroupBy(i => i.AnneeScolaireId).OrderByDescending(g => g.Count()).First().Key;
+                _anneeCourante = (await annees.ObtenirAnneesScolairesAsync(CancellationToken.None)).FirstOrDefault(a => a.Id == anneeId)?.Libelle;
+            }
+        }
+        catch (Exception)
+        {
+            _classeParEleve = [];
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -648,22 +732,28 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     public partial string TexteAffichage { get; set; } = string.Empty;
 
     /// <summary>Case "tout sélectionner" de l'en-tête. Cochée seulement quand TOUTES les lignes le sont.</summary>
+    /// <summary>Ne coche que les élèves visibles (filtre de classe, statut, recherche) : avant §160 il cochait toute l'école, et
+    /// l'export d'une classe filtrée sortait alors tous les élèves.</summary>
     public bool ToutSelectionne
     {
-        get => Lignes.Count > 0 && Lignes.All(l => l.EstSelectionne);
+        get => _visibles.Count > 0 && _visibles.All(l => l.EstSelectionne);
         set
         {
-            foreach (var ligne in Lignes) ligne.EstSelectionne = value;
+            foreach (var ligne in _visibles) ligne.EstSelectionne = value;
         }
     }
 
-    public ElevesListeViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>())
+    public ElevesListeViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+        serviceClasses: ConteneurApplication.Fournisseur.GetService<IClasseRepository>(), serviceEtablissement: ConteneurApplication.Fournisseur.GetService<IEtablissementRepository>())
     {
     }
 
     public ElevesListeViewModel(
-        IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves, IInscriptionRepository serviceInscriptions, IServiceFicheEleve? serviceFiche = null)
+        IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves, IInscriptionRepository serviceInscriptions, IServiceFicheEleve? serviceFiche = null,
+        IClasseRepository? serviceClasses = null, IEtablissementRepository? serviceEtablissement = null)
     {
+        _serviceClasses = serviceClasses;
+        _serviceEtablissement = serviceEtablissement;
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
         _serviceInscriptions = serviceInscriptions;
@@ -711,6 +801,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             // échouer l'affichage des élèves eux-mêmes, déjà obtenus avec
             // succès ci-dessus — voir le commentaire de tête
             // d'AvertissementFiltreClasse.
+            await ChargerClassesDesElevesAsync();
             if (_filtreClasseId is { } classeId)
             {
                 try
@@ -807,8 +898,9 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     private void RecalculerSelection()
     {
-        NombreSelectionnes = Lignes.Count(l => l.EstSelectionne);
+        NombreSelectionnes = _visibles.Count(l => l.EstSelectionne);
         OnPropertyChanged(nameof(ToutSelectionne));
+        OnPropertyChanged(nameof(TexteExport));
     }
 
     /// <summary>eleves.html:395, data-bulk-clear : décoche toutes les lignes,

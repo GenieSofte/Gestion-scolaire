@@ -16,6 +16,8 @@ public sealed class DocumentEleveConfiguration : IEntityTypeConfiguration<Docume
         builder.Property(d => d.TypeDocumentId).HasColumnName("type_document_id").IsRequired();
         builder.Property(d => d.CheminFichier).HasColumnName("chemin_fichier").HasMaxLength(500);
         builder.Property(d => d.Fourni).HasColumnName("fourni").IsRequired();
+        builder.Property(d => d.DateFourniture).HasColumnName("date_fourniture");
+        builder.Property(d => d.FourniPar).HasColumnName("fourni_par").HasMaxLength(150);
         builder.Property(d => d.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(d => d.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

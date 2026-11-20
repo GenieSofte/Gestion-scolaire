@@ -29,18 +29,24 @@ public sealed record TuteurEleveLigne(
     public bool ATelephoneSecondaire => !string.IsNullOrWhiteSpace(TelephoneSecondaire);
 }
 
-/// <summary>Une pièce à fournir (type de document de l'établissement) et son état pour cet élève.</summary>
-public sealed record PieceFicheLigne(string Nom, bool Obligatoire, bool Fourni)
+/// <summary>Une pièce à fournir (type de document de l'établissement) et son état pour cet élève.
+/// <see cref="ReceptionLe"/> et <see cref="ReceptionPar"/> : « 12/09/2026 » et « Aïcha Moussa » quand la pièce est fournie, « — » sinon.</summary>
+public sealed record PieceFicheLigne(Guid TypeDocumentId, string Nom, bool Obligatoire, bool Fourni, string ReceptionLe = "—", string ReceptionPar = "—")
 {
     public bool EstManquante => Obligatoire && !Fourni;
     public bool EstNonFournieFacultative => !Obligatoire && !Fourni;
-    public string Libelle => Fourni ? "Fourni" : Obligatoire ? "Manquant" : "Non fourni";
+    public string Libelle => Fourni ? "Fournie" : Obligatoire ? "Manquante" : "Facultative";
+    public string Detail => Obligatoire ? "Obligatoire" : "Facultative";
 }
 
-/// <summary>Liste de contrôle des pièces et son résumé (« 3 sur 5 pièces fournies »).</summary>
+/// <summary>Liste de contrôle des pièces et son résumé (« 3 sur 5 pièces fournies »). <see cref="Progression"/> : 0 à 100.</summary>
 public sealed record PiecesAffichage(IReadOnlyList<PieceFicheLigne> Pieces, string Resume, int Manquantes)
 {
     public bool AManquantes => Manquantes > 0;
+    public int Fournies => Pieces.Count(p => p.Fourni);
+    public double Progression => Pieces.Count == 0 ? 0 : 100.0 * Fournies / Pieces.Count;
+    public string Compteur => $"{Fournies} / {Pieces.Count}";
+    public string Alerte => Manquantes == 1 ? "1 pièce obligatoire manque au dossier." : $"{Manquantes} pièces obligatoires manquent au dossier.";
 }
 
 /// <summary>Une ligne du parcours de scolarité. <see cref="EstDernier"/> sert à ne pas tracer de trait sous la dernière.</summary>
@@ -199,7 +205,10 @@ public static class PresentationFicheEleve
 
     public static PiecesAffichage Pieces(IReadOnlyList<DocumentFiche> documents)
     {
-        var lignes = documents.Select(d => new PieceFicheLigne(d.Nom, d.Obligatoire, d.Fourni)).ToList();
+        var lignes = documents.Select(d => new PieceFicheLigne(
+            d.TypeDocumentId, d.Nom, d.Obligatoire, d.Fourni,
+            d.Fourni && d.FourniLe is { } le ? le.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "—",
+            d.Fourni && !string.IsNullOrWhiteSpace(d.FourniPar) ? d.FourniPar! : "—")).ToList();
         var fournies = lignes.Count(l => l.Fourni);
         var manquantes = lignes.Count(l => l.EstManquante);
         var resume = lignes.Count == 0

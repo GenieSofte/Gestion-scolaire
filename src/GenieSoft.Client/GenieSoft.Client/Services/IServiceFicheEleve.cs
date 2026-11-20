@@ -24,6 +24,9 @@ public interface IServiceFicheEleve
     /// <summary>Liste de contrôle : un élément par type de document de l'établissement, obligatoires en tête.</summary>
     Task<IReadOnlyList<DocumentFiche>> ObtenirDocumentsAsync(Guid eleveId, CancellationToken ct);
 
+    /// <summary>Marque une pièce fournie (le papier a été vu, sans fichier) ou annule ce marquage (RAPPORT.md §159).</summary>
+    Task DefinirPieceFournieAsync(Guid eleveId, Guid typeDocumentId, bool fournie, CancellationToken ct);
+
     Task<FinancesEleve> ObtenirFinancesAsync(Guid eleveId, CancellationToken ct);
 
     /// <summary>Périodes de notation de l'année de l'inscription la plus récente (toutes les périodes si l'élève n'a aucune inscription), par date de début.</summary>

@@ -107,6 +107,8 @@ public static class DroitsPoussee
         ["enseignant"] = ["enseignant.creer"],                          // ServiceEnseignantsLocal.CreerEnseignantAsync
         ["enseignantmatiere"] = ["enseignant.creer", "enseignant.modifier"], // matières d'un enseignant, à la création et à la modification
         ["photoeleve"] = ["eleve.creer", "eleve.modifier"],             // ServicePhotoEleve : nouvel élève, puis sa fiche
+        ["documenteleve"] = ["document_eleve.creer"],                   // fiche élève › Documents : « Marquer fournie » (RAPPORT.md §159)
+        ["typedocument"] = ["type_document.creer"],                     // Paramètres › Pièces du dossier
         ["historiquestatuteleve"] = ["eleve.changer_statut"],           // ServiceElevesLocal.ChangerStatutAsync
         ["presence"] = ["presence.creer"],                              // l'appel (ServicePresencesLocal.CreerPresenceAsync)
         ["historiquepresence"] = ["presence.creer", "presence.modifier", "presence.justifier"], // les trois écritures de ServicePresencesLocal
@@ -174,6 +176,8 @@ public static class DroitsPoussee
         ["visuelofficiel"] = ["etablissement.signature_gerer"],
         // Remplacer ou retirer la photo d'un élève : comme la fiche (RAPPORT.md §127.6, lot 5).
         ["photoeleve"] = ["eleve.modifier"],
+        ["documenteleve"] = ["document_eleve.creer"],                   // marquer / retirer une pièce
+        ["typedocument"] = ["type_document.creer"],                     // renommer, rendre obligatoire, désactiver
         // Réglages de l'établissement (tour de sécurité du 2026-10-28) : identité, mentions, règles académiques, numérotation des
         // matricules (ServiceEtablissementLocal, ServiceMatriculesLocal) ; signature numérique de la carte (ServiceVisuelsOfficielsLocal).
         ["etablissement"] = ["etablissement.modifier", "etablissement.signature_gerer"],
@@ -202,9 +206,9 @@ public static class DroitsPoussee
     /// (sanctions, incidents, autorisations de sortie, alertes, barèmes, synthèses de période), ou jamais (journaux du serveur).</summary>
     private static readonly HashSet<string> TablesJamaisEcritesParUnPoste =
     [
-        "alerteabsence", "autorisationsortie", "baremenotation", "documenteleve", "historiquescolaire", "incidentdisciplinaire",
+        "alerteabsence", "autorisationsortie", "baremenotation", "historiquescolaire", "incidentdisciplinaire",
         "journalconflit", "journalsynchronisation", "lignebulletin", "motifabsence", "sanction", "syntheseperiodeeleve",
-        "typedocument", "typeincident", "typesanction",
+        "typeincident", "typesanction",
     ];
 
     /// <summary>Créées par le serveur seul : bulletins et leur synthèse (génération en ligne), établissement (amorçage).</summary>

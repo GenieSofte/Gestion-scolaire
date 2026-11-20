@@ -81,6 +81,11 @@
                   AutomationProperties.Name="Section Bulletins">
             <TextBlock Text="Bulletins" />
           </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstPieces}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="pieces"
+                  AutomationProperties.Name="Section Pièces du dossier">
+            <TextBlock Text="Pièces du dossier" />
+          </Button>
           <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstStatutsEleves}"
                   Command="{Binding SelectionnerSectionCommand}" CommandParameter="statuts-eleves"
                   AutomationProperties.Name="Section Statuts des élèves">
@@ -105,6 +110,9 @@
     </Panel>
     <Panel IsVisible="{Binding SectionEstEvaluations}">
       <views:TypesEvaluationView DataContext="{Binding TypesEvaluation}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstPieces}">
+      <views:PiecesDossierView DataContext="{Binding Pieces}" />
     </Panel>
     <Panel IsVisible="{Binding SectionEstBulletins}">
       <views:ModelesBulletinView DataContext="{Binding Modeles}" />

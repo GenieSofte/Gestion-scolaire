@@ -371,7 +371,7 @@ public static class GenerateurPdfStatistiques
         return valeur.ToString(valeur % 1 == 0 ? "0" : "0.0", Fr) + " %";
     }
 
-    private static void Texte(SKCanvas c, string texte, float x, float y, SKTypeface police, float taille, SKColor couleur,
+    internal static void Texte(SKCanvas c, string texte, float x, float y, SKTypeface police, float taille, SKColor couleur,
         SKTextAlign alignement = SKTextAlign.Left, float largeurMax = 1000f)
     {
         using var font = Font(police, taille);
@@ -379,16 +379,16 @@ public static class GenerateurPdfStatistiques
         c.DrawText(GenerateurPdfEmploiDuTemps.Ellipse(texte, font, largeurMax), x, y, alignement, font, paint);
     }
 
-    private static SKFont Font(SKTypeface police, float taille) =>
+    internal static SKFont Font(SKTypeface police, float taille) =>
         new(police, taille) { Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None, Edging = SKFontEdging.Antialias };
 
-    private static void Remplir(SKCanvas c, SKRoundRect r, SKColor couleur)
+    internal static void Remplir(SKCanvas c, SKRoundRect r, SKColor couleur)
     {
         using var paint = new SKPaint { Color = couleur, IsAntialias = true };
         c.DrawRoundRect(r, paint);
     }
 
-    private static void Remplir(SKCanvas c, SKRect r, SKColor couleur)
+    internal static void Remplir(SKCanvas c, SKRect r, SKColor couleur)
     {
         using var paint = new SKPaint { Color = couleur, IsAntialias = true };
         c.DrawRect(r, paint);
@@ -400,7 +400,7 @@ public static class GenerateurPdfStatistiques
         c.DrawRoundRect(r, paint);
     }
 
-    private static void DessinerImage(SKCanvas c, SKImage image, SKRect cadre)
+    internal static void DessinerImage(SKCanvas c, SKImage image, SKRect cadre)
     {
         var echelle = Math.Min(cadre.Width / image.Width, cadre.Height / image.Height);
         var (l, h) = (image.Width * echelle, image.Height * echelle);
@@ -408,7 +408,7 @@ public static class GenerateurPdfStatistiques
         c.DrawImage(image, cible, new SKSamplingOptions(SKCubicResampler.Mitchell));
     }
 
-    private sealed class Polices : IDisposable
+    internal sealed class Polices : IDisposable
     {
         public SKTypeface Regular { get; } = Charger("PublicSans-Regular.otf", SKFontStyle.Normal);
         public SKTypeface Medium { get; } = Charger("PublicSans-Medium.otf", SKFontStyle.Normal);

@@ -10,6 +10,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
@@ -64,7 +65,12 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
+    [NotifyPropertyChangedFor(nameof(PeutGererPieces))]
     public partial bool ActifAffiche { get; set; }
+
+    /// <summary>La pièce dont on demande le retrait (confirmation sur la ligne même) ; null : aucune.</summary>
+    [ObservableProperty]
+    public partial PieceFicheLigne? PieceARetirer { get; set; }
 
     /// <summary>Le VRAI statut du dossier (« Actif », « Transféré »…) dès qu'il est lu ; « Actif » / « Inactif » avant.</summary>
     public string StatutAffiche => Statut.Donnees?.Libelle ?? (ActifAffiche ? "Actif" : "Inactif");
@@ -142,6 +148,10 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     public bool PeutEnregistrerPaiement { get; } = GardeDroits.Autorise(CodesPermission.PaiementCreer);
     public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.EcheancierCreer);
     public bool PeutJustifier { get; } = GardeDroits.Autorise(CodesPermission.PresenceJustifier);
+    public bool PeutMarquerPieces { get; } = GardeDroits.Autorise(CodesPermission.DocumentEleveCreer);
+
+    /// <summary>Les boutons des pièces : il faut le droit, et un dossier actif (un dossier archivé se consulte seulement).</summary>
+    public bool PeutGererPieces => PeutMarquerPieces && ActifAffiche;
     // Chaque section exige sa permission de consultation (RAPPORT.md §148) : le Comptable voit identité, scolarité, tuteurs et finances,
     // jamais les notes ni les présences ; l'enseignant ne voit ni finances, ni pièces, ni tuteurs (§146). Sans permission, la donnée n'est
     // d'ailleurs pas synchronisée sur le poste.
@@ -813,6 +823,60 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
         Confirmer($"{(evenement.EstAbsence ? "L'absence" : "Le retard")} du {evenement.Date} a été justifié.");
         await Presences.ChargerAsync();
+        await Alertes.ChargerAsync();
+    }
+
+    // ====================================================================================================
+    // Pièces du dossier (RAPPORT.md §159)
+    // ====================================================================================================
+
+    /// <summary>Le papier a été vu au guichet : un clic, sans confirmation (geste fréquent, et réversible).</summary>
+    [RelayCommand]
+    private Task MarquerPieceFournieAsync(PieceFicheLigne? piece) => DefinirPieceAsync(piece, fournie: true);
+
+    /// <summary>Premier temps du retrait : la ligne demande confirmation sur place.</summary>
+    [RelayCommand]
+    private void DemanderRetraitPiece(PieceFicheLigne? piece) => PieceARetirer = piece is { Fourni: true } ? piece : null;
+
+    [RelayCommand]
+    private void AbandonnerRetraitPiece() => PieceARetirer = null;
+
+    [RelayCommand]
+    private async Task ConfirmerRetraitPieceAsync()
+    {
+        var piece = PieceARetirer;
+        PieceARetirer = null;
+        await DefinirPieceAsync(piece, fournie: false);
+    }
+
+    private async Task DefinirPieceAsync(PieceFicheLigne? piece, bool fournie)
+    {
+        if (piece is null || piece.Fourni == fournie) return;
+        if (!PeutGererPieces)
+        {
+            Echouer(PeutMarquerPieces
+                ? "Ce dossier n'est plus actif : ses pièces se consultent seulement."
+                : GardeDroits.MessageRefus("enregistrer une pièce du dossier"));
+            return;
+        }
+
+        try
+        {
+            await _fiche.DefinirPieceFournieAsync(IdEleve, piece.TypeDocumentId, fournie, CancellationToken.None);
+        }
+        catch (DomainException ex)
+        {
+            Echouer(ex.Message);
+            return;
+        }
+        catch (Exception)
+        {
+            Echouer($"« {piece.Nom} » n'a pas pu être enregistrée. Réessayez.");
+            return;
+        }
+
+        Confirmer(fournie ? $"« {piece.Nom} » est marquée fournie." : $"« {piece.Nom} » n'est plus marquée fournie.");
+        await Documents.ChargerAsync();
         await Alertes.ChargerAsync();
     }
 }

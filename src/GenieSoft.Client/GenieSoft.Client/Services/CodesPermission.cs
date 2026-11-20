@@ -73,6 +73,9 @@ public static class CodesPermission
     public const string PresenceConsulter = "presence.consulter";
     public const string TuteurConsulter = "tuteur.consulter";
     public const string DocumentEleveConsulter = "document_eleve.consulter";
+    public const string DocumentEleveCreer = "document_eleve.creer";
+    public const string TypeDocumentConsulter = "type_document.consulter";
+    public const string TypeDocumentCreer = "type_document.creer";
 
     // Fiche Élève (RAPPORT.md §106) : mêmes codes que les [RequierPermission] d'ElevesController, TuteursController, ElevesTuteursController,
     // PaiementsController, EcheanciersController et PresencesController. La CONSULTATION de la fiche (identité, notes, présences, finances,

@@ -1603,6 +1603,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
 
+                    b.Property<DateTime?>("DateFourniture")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_fourniture");
+
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
@@ -1624,6 +1628,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Fourni")
                         .HasColumnType("boolean")
                         .HasColumnName("fourni");
+
+                    b.Property<string>("FourniPar")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("fourni_par");
 
                     b.Property<string>("HorodatagesChamps")
                         .IsRequired()
@@ -10456,6 +10465,18 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId");
 
                     b.ToTable("type_document", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0009-000000000001"),
+                            DateCreation = new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Certificat de nationalité",
+                            Obligatoire = true,
+                            Systeme = true
+                        });
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.TypeEvaluation", b =>

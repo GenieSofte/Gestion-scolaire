@@ -24,8 +24,9 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
     public ParametresAcademiqueViewModel(
         AnneesScolairesViewModel annees, ReglesAcademiquesViewModel regles, NiveauxFilieresViewModel niveaux,
         TypesEvaluationViewModel typesEvaluation, StatutsElevesViewModel statutsEleves, StatutsEnseignantsViewModel statutsEnseignants,
-        ModelesBulletinViewModel? modeles = null)
+        ModelesBulletinViewModel? modeles = null, PiecesDossierViewModel? pieces = null)
     {
+        Pieces = pieces ?? new PiecesDossierViewModel();
         Annees = annees;
         Regles = regles;
         Niveaux = niveaux;
@@ -52,6 +53,9 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 
     public TypesEvaluationViewModel TypesEvaluation { get; }
 
+    /// <summary>Les pièces que l'école demande aux familles (RAPPORT.md §159).</summary>
+    public PiecesDossierViewModel Pieces { get; }
+
     public StatutsElevesViewModel StatutsEleves { get; }
 
     public StatutsEnseignantsViewModel StatutsEnseignants { get; }
@@ -72,6 +76,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
     public bool SectionEstRegles => SectionCle == "regles";
     public bool SectionEstNiveaux => SectionCle == "niveaux";
     public bool SectionEstEvaluations => SectionCle == "evaluations";
+    public bool SectionEstPieces => SectionCle == "pieces";
     public bool SectionEstBulletins => SectionCle == "bulletins";
     public bool SectionEstStatutsEleves => SectionCle == "statuts-eleves";
     public bool SectionEstStatutsEnseignants => SectionCle == "statuts-enseignants";
@@ -82,6 +87,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         OnPropertyChanged(nameof(SectionEstRegles));
         OnPropertyChanged(nameof(SectionEstNiveaux));
         OnPropertyChanged(nameof(SectionEstEvaluations));
+        OnPropertyChanged(nameof(SectionEstPieces));
         OnPropertyChanged(nameof(SectionEstBulletins));
         OnPropertyChanged(nameof(SectionEstStatutsEleves));
         OnPropertyChanged(nameof(SectionEstStatutsEnseignants));
@@ -96,7 +102,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 
     partial void OnEstCompactChanged(bool value)
     {
-        foreach (var section in new SectionParametresViewModelBase[] { Annees, Regles, Niveaux, TypesEvaluation, StatutsEleves, StatutsEnseignants })
+        foreach (var section in new SectionParametresViewModelBase[] { Annees, Regles, Niveaux, TypesEvaluation, Pieces, StatutsEleves, StatutsEnseignants })
         {
             section.EstCompact = value;
         }

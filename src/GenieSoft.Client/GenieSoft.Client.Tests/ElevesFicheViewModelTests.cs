@@ -381,6 +381,66 @@ public class ElevesFicheViewModelTests
     }
 
     [Fact]
+    public async Task Marquer_une_piece_fournie_met_a_jour_le_tableau_le_compteur_et_les_alertes()
+    {
+        try
+        {
+            var acte = Guid.NewGuid();
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(
+                s => s.Documents = [new DocumentFiche(acte, "Acte de naissance", true, false), new DocumentFiche(Guid.NewGuid(), "Photo d'identité", false, false)],
+                permissions: [.. FicheEleveFabrique.PermissionsConsultation, "document_eleve.creer"]);
+            Assert.True(vm.PeutGererPieces);
+            Assert.Equal("0 / 2", vm.Documents.Donnees!.Compteur);
+            Assert.Contains("1 pièce obligatoire manquante", vm.Alertes.Donnees!.Select(a => a.Titre));
+
+            await vm.MarquerPieceFournieCommand.ExecuteAsync(vm.Documents.Donnees.Pieces[0]);
+
+            var piece = vm.Documents.Donnees!.Pieces[0];
+            Assert.True(piece.Fourni);
+            Assert.Equal("Fournie", piece.Libelle);
+            Assert.Equal("12/09/2026", piece.ReceptionLe);
+            Assert.Equal("Aïcha Moussa", piece.ReceptionPar);
+            Assert.Equal("1 / 2", vm.Documents.Donnees.Compteur);
+            Assert.DoesNotContain("1 pièce obligatoire manquante", vm.Alertes.Donnees!.Select(a => a.Titre));
+
+            // Le retrait demande une confirmation sur place ; « Garder » n'enlève rien.
+            vm.DemanderRetraitPieceCommand.Execute(piece);
+            Assert.Same(piece, vm.PieceARetirer);
+            vm.AbandonnerRetraitPieceCommand.Execute(null);
+            Assert.True(vm.Documents.Donnees!.Pieces[0].Fourni);
+
+            vm.DemanderRetraitPieceCommand.Execute(vm.Documents.Donnees.Pieces[0]);
+            await vm.ConfirmerRetraitPieceCommand.ExecuteAsync(null);
+            Assert.False(vm.Documents.Donnees!.Pieces[0].Fourni);
+            Assert.Equal("—", vm.Documents.Donnees.Pieces[0].ReceptionLe);
+            Assert.Null(vm.PieceARetirer);
+            Assert.Equal(2, service.Appels["DefinirPiece"]);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Theory]
+    [InlineData(false, true)]   // consultation seule : pas de bouton
+    [InlineData(true, false)]   // dossier archivé : lecture seule
+    public async Task Sans_le_droit_ou_sur_un_dossier_archive_les_pieces_se_consultent_seulement(bool droit, bool actif)
+    {
+        try
+        {
+            var acte = Guid.NewGuid();
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(
+                s => s.Documents = [new DocumentFiche(acte, "Acte de naissance", true, false)], actif: actif,
+                permissions: droit ? [.. FicheEleveFabrique.PermissionsConsultation, "document_eleve.creer"] : FicheEleveFabrique.PermissionsConsultation);
+            Assert.False(vm.PeutGererPieces);
+
+            await vm.MarquerPieceFournieCommand.ExecuteAsync(vm.Documents.Donnees!.Pieces[0]);
+
+            Assert.False(service.Appels.ContainsKey("DefinirPiece"));
+            Assert.False(vm.Documents.Donnees!.Pieces[0].Fourni);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
     public async Task Sans_aucun_motif_d_alerte_l_etat_est_vide_et_le_dit()
     {
         try

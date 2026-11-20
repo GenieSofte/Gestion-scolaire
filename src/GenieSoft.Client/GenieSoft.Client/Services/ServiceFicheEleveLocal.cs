@@ -5,7 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
@@ -133,18 +135,71 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var etablissementId = Etablissement;
 
-        // Un type est visible s'il est du système ou propre à l'établissement.
+        // Un type est visible s'il est du système ou propre à l'établissement. Si l'école a déjà sa propre pièce du même nom qu'une pièce
+        // du système (« Certificat de nationalité » créé à la main avant §159), seule la sienne s'affiche : pas de doublon.
         var types = await contexte.TypesDocument.AsNoTracking()
             .Where(t => !t.EstSupprime && (t.EtablissementId == null || t.EtablissementId == etablissementId)).ToListAsync(ct);
-        var fournis = await contexte.DocumentsEleve.AsNoTracking()
-            .Where(d => d.EleveId == eleveId && d.EtablissementId == etablissementId && !d.EstSupprime && d.Fourni)
-            .Select(d => d.TypeDocumentId).ToListAsync(ct);
-        var fournisSet = fournis.ToHashSet();
+        var nomsEcole = types.Where(t => !t.Systeme).Select(t => NomPiece(t.Nom)).ToHashSet();
+        var documents = (await contexte.DocumentsEleve.AsNoTracking()
+                .Where(d => d.EleveId == eleveId && d.EtablissementId == etablissementId && !d.EstSupprime && d.Fourni)
+                .ToListAsync(ct))
+            .GroupBy(d => d.TypeDocumentId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(d => d.DateFourniture ?? d.DateCreation).First());
 
         return types
+            .Where(t => !t.Systeme || !nomsEcole.Contains(NomPiece(t.Nom)))
             .OrderByDescending(t => t.Obligatoire).ThenBy(t => t.Nom, StringComparer.CurrentCultureIgnoreCase)
-            .Select(t => new DocumentFiche(t.Id, t.Nom, t.Obligatoire, fournisSet.Contains(t.Id)))
+            .Select(t => documents.TryGetValue(t.Id, out var d)
+                ? new DocumentFiche(t.Id, t.Nom, t.Obligatoire, true, d.DateFourniture ?? d.DateCreation, d.FourniPar)
+                : new DocumentFiche(t.Id, t.Nom, t.Obligatoire, false))
             .ToList();
+    }
+
+    private static string NomPiece(string nom) => string.Join(' ', nom.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+
+    public async Task DefinirPieceFournieAsync(Guid eleveId, Guid typeDocumentId, bool fournie, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.DocumentEleveCreer, GardeDroits.MessageRefus("enregistrer une pièce du dossier"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = Etablissement;
+        var maintenant = DateTime.UtcNow;
+
+        var eleve = await contexte.Eleves.FirstOrDefaultAsync(e => e.Id == eleveId && e.EtablissementId == etablissementId && !e.EstSupprime, ct)
+            ?? throw new DomainException("Élève introuvable.");
+        var type = await contexte.TypesDocument.FirstOrDefaultAsync(
+                t => t.Id == typeDocumentId && !t.EstSupprime && (t.EtablissementId == null || t.EtablissementId == etablissementId), ct)
+            ?? throw new DomainException("Cette pièce n'existe plus dans la liste de l'école.");
+
+        // Une seule ligne par élève et par pièce : on réutilise celle qui existe (même non fournie) au lieu d'en créer une seconde.
+        var document = await contexte.DocumentsEleve
+            .Where(d => d.EleveId == eleve.Id && d.TypeDocumentId == type.Id && d.EtablissementId == etablissementId && !d.EstSupprime)
+            .OrderByDescending(d => d.Fourni).FirstOrDefaultAsync(ct);
+
+        if (fournie)
+        {
+            if (document is null)
+            {
+                document = new DocumentEleve(etablissementId, eleve.Id, type.Id);
+                contexte.DocumentsEleve.Add(document);
+            }
+            else if (document.Fourni)
+            {
+                return; // déjà fournie (double clic, autre poste) : rien à faire
+            }
+
+            document.MarquerFourni(maintenant, SessionUtilisateur.NomComplet);
+        }
+        else
+        {
+            if (document is not { Fourni: true }) return;
+            document.RetirerFourniture(maintenant);
+        }
+
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(DocumentEleve), document.Id,
+            new Dictionary<string, object?> { ["piece"] = type.Nom, ["fournie"] = fournie, ["eleve_id"] = eleve.Id },
+            module: ModulesAudit.Eleve);
+        await contexte.SaveChangesAsync(ct);
     }
 
     public async Task<FinancesEleve> ObtenirFinancesAsync(Guid eleveId, CancellationToken ct)

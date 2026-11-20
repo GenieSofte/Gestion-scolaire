@@ -307,7 +307,9 @@ public class PresentationFicheEleveTests
 
         Assert.Equal("1 sur 3 pièces fournies · 1 obligatoire manquante", affichage.Resume);
         Assert.Equal(1, affichage.Manquantes);
-        Assert.Equal(["Fourni", "Manquant", "Non fourni"], affichage.Pieces.Select(p => p.Libelle).ToArray());
+        Assert.Equal(["Fournie", "Manquante", "Facultative"], affichage.Pieces.Select(p => p.Libelle).ToArray());
+        Assert.Equal("1 / 3", affichage.Compteur);
+        Assert.Equal("1 pièce obligatoire manque au dossier.", affichage.Alerte);
         Assert.True(affichage.Pieces[1].EstManquante);
         Assert.True(affichage.Pieces[2].EstNonFournieFacultative);
     }

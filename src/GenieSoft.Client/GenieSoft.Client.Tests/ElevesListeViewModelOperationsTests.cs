@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,8 +54,10 @@ public class ElevesListeViewModelOperationsTests
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository
     {
+        public List<InscriptionApiDto> Inscriptions { get; } = [];
+
         public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>(Inscriptions);
 
         public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
@@ -153,23 +156,93 @@ public class ElevesListeViewModelOperationsTests
 
     // ---------- Exporter ----------
 
+    private sealed class FakeClasseRepository(params ClasseApiDto[] classes) : IClasseRepository
+    {
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>(classes);
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static ClasseApiDto Classe(string nom) =>
+        new(Guid.NewGuid(), nom, Guid.NewGuid(), null, Guid.NewGuid(), 40, CycleApi.College, TypeEnseignementApi.General, null);
+
+    /// <summary>Trois élèves : Amina et Moussa en 6ème A, Zara en 5ème B ; la liste arrive (ou non) filtrée sur la 6ème A.</summary>
+    private static ElevesListeViewModel CreerAvecClasses(bool filtreSixieme, out ClasseApiDto sixieme)
+    {
+        sixieme = Classe("6ème A");
+        var cinquieme = Classe("5ème B");
+        var (amina, moussa, zara) = (Eleve("Amina", "Abdou"), Eleve("Moussa", "Issa"), Eleve("Zara", "Kané"));
+        var inscriptions = new FakeInscriptionRepository();
+        inscriptions.Inscriptions.AddRange([
+            new(Guid.NewGuid(), amina.Id, sixieme.AnneeScolaireId, sixieme.Id, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive, new DateTime(2026, 9, 1)),
+            new(Guid.NewGuid(), moussa.Id, sixieme.AnneeScolaireId, sixieme.Id, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive, new DateTime(2026, 9, 1)),
+            new(Guid.NewGuid(), zara.Id, cinquieme.AnneeScolaireId, cinquieme.Id, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive, new DateTime(2026, 9, 1))]);
+        if (filtreSixieme) ContexteFiltreClasseEleves.Prochain = (sixieme.Id, sixieme.Nom);
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Aïcha Moussa", []);
+        return new ElevesListeViewModel(new FakeEleveRepository { Eleves = [amina, moussa, zara] }, new FakeStatutEleveRepository(), inscriptions,
+            serviceFiche: new FauxServiceFicheEleve(), serviceClasses: new FakeClasseRepository(sixieme, cinquieme));
+    }
+
     [Fact]
-    public void ConstruireExportCsvNExporteQueLesLignesCocheesEtEchappeLesChampsSensibles()
+    public void Filtree_sur_une_classe_tout_selectionner_et_l_export_ne_prennent_que_les_eleves_de_cette_classe()
     {
         SessionUtilisateur.Fermer();
         try
         {
-            var eleves = new FakeEleveRepository { Eleves = [Eleve("Amina", "Point-virgule;Dedans"), Eleve("Moussa", "M")] };
+            var vm = CreerAvecClasses(filtreSixieme: true, out _);
+
+            vm.ToutSelectionne = true;
+
+            Assert.Equal(2, vm.NombreSelectionnes);
+            Assert.False(vm.Lignes.Single(l => l.Prenom == "Zara").EstSelectionne); // avant §160 : cochée, donc exportée
+            var export = vm.ConstruireExport("Complexe Le Sahel", null, new DateTime(2026, 11, 20));
+            Assert.Equal(["ABDOU", "ISSA"], export.Eleves.Select(e => e.Nom));
+            Assert.Equal("6ème A", export.ClasseUnique);
+            Assert.Equal("Liste des élèves — 6ème A", export.Titre);
+            Assert.Equal("eleves-6eme-a-2026-11-20.xlsx", export.NomFichier("xlsx"));
+            Assert.Contains("Classe : 6ème A", export.Filtres);
+        }
+        finally { SessionUtilisateur.Fermer(); ContexteFiltreClasseEleves.Prochain = null; }
+    }
+
+    [Fact]
+    public void Sans_selection_l_export_prend_la_liste_affichee_avec_la_classe_de_chaque_eleve_triee_par_classe()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerAvecClasses(filtreSixieme: false, out _);
+            Assert.Equal("Exporter 3 élèves", vm.TexteExport);
+
+            var export = vm.ConstruireExport("Complexe Le Sahel", null, new DateTime(2026, 11, 20));
+
+            Assert.Equal(["5ème B", "6ème A", "6ème A"], export.Eleves.Select(e => e.Classe));
+            Assert.Null(export.ClasseUnique);
+
+            // Une sélection cochée l'emporte sur la liste affichée.
+            vm.Lignes.Single(l => l.Prenom == "Moussa").EstSelectionne = true;
+            Assert.Equal("Exporter l'élève sélectionné", vm.TexteExport);
+            Assert.Equal(["ISSA"], vm.ConstruireExport("École", null, DateTime.Now).Eleves.Select(e => e.Nom));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void La_recherche_limite_aussi_l_export_et_un_eleve_sans_inscription_est_non_inscrit()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var eleves = new FakeEleveRepository { Eleves = [Eleve("Amina", "Abdou"), Eleve("Moussa", "Issa")] };
             var vm = CreerViewModelConnecte(eleves);
-            vm.Lignes[0].EstSelectionne = true;
+            vm.TermeRecherche = "Amina";
 
-            var (nomFichier, contenu) = vm.ConstruireExportCsv();
-            var texte = Encoding.UTF8.GetString(contenu);
+            var export = vm.ConstruireExport("École", null, new DateTime(2026, 11, 20));
 
-            Assert.Contains("eleves-", nomFichier);
-            Assert.Contains("Nom;Prenom;Matricule", texte);
-            Assert.Contains("\"Point-virgule;Dedans\";Amina", texte);
-            Assert.DoesNotContain("Moussa", texte);
+            Assert.Equal(ExportListeEleves.NonInscrit, Assert.Single(export.Eleves).Classe);
+            Assert.Contains("Recherche : « Amina »", export.Filtres);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

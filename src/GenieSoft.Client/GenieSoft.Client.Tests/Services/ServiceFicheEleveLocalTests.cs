@@ -209,6 +209,66 @@ public class ServiceFicheEleveLocalTests : IDisposable
         Assert.False(pieces[^1].Obligatoire);
     }
 
+    [Fact]
+    public async Task Marquer_une_piece_fournie_enregistre_qui_et_quand_puis_l_annulation_la_remet_a_fournir_sans_doublon()
+    {
+        var monde = await CreerMondeAsync();
+        var acte = await EcrireAsync(c =>
+        {
+            var type = new TypeDocument($"Acte {Guid.NewGuid():N}"[..12], true, false, monde.EtablissementId);
+            c.TypesDocument.Add(type);
+            return Task.FromResult(type);
+        });
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Aïcha Moussa", [CodesPermission.DocumentEleveCreer]);
+
+        await Service.DefinirPieceFournieAsync(monde.EleveId, acte.Id, true, Ct);
+        await Service.DefinirPieceFournieAsync(monde.EleveId, acte.Id, true, Ct); // double clic : sans effet
+
+        var piece = (await Service.ObtenirDocumentsAsync(monde.EleveId, Ct)).Single(p => p.TypeDocumentId == acte.Id);
+        Assert.True(piece.Fourni);
+        Assert.Equal("Aïcha Moussa", piece.FourniPar);
+        Assert.NotNull(piece.FourniLe);
+        Assert.False((await Service.ObtenirDocumentsAsync(monde.AutreEleveId, Ct)).Single(p => p.TypeDocumentId == acte.Id).Fourni);
+
+        await Service.DefinirPieceFournieAsync(monde.EleveId, acte.Id, false, Ct);
+        await Service.DefinirPieceFournieAsync(monde.EleveId, acte.Id, true, Ct);
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        Assert.Single(await contexte.DocumentsEleve.Where(d => d.EleveId == monde.EleveId && d.TypeDocumentId == acte.Id).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Sans_le_droit_marquer_une_piece_est_refuse()
+    {
+        var monde = await CreerMondeAsync();
+        var acte = await EcrireAsync(c =>
+        {
+            var type = new TypeDocument($"Acte {Guid.NewGuid():N}"[..12], true, false, monde.EtablissementId);
+            c.TypesDocument.Add(type);
+            return Task.FromResult(type);
+        });
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Comptable", [CodesPermission.DocumentEleveConsulter]);
+
+        await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => Service.DefinirPieceFournieAsync(monde.EleveId, acte.Id, true, Ct));
+    }
+
+    [Fact]
+    public async Task Le_certificat_de_nationalite_est_propose_a_toutes_les_ecoles_sans_doublon_avec_une_piece_du_meme_nom()
+    {
+        var monde = await CreerMondeAsync();
+        Assert.Contains(await Service.ObtenirDocumentsAsync(monde.EleveId, Ct), p => p.TypeDocumentId == TypeDocument.IdCertificatNationalite && p.Obligatoire);
+
+        var propre = await EcrireAsync(c =>
+        {
+            var type = new TypeDocument("certificat  de nationalité", false, false, monde.EtablissementId);
+            c.TypesDocument.Add(type);
+            return Task.FromResult(type);
+        });
+
+        var pieces = (await Service.ObtenirDocumentsAsync(monde.EleveId, Ct)).Where(p => p.Nom.Contains("nationalité", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Equal(propre.Id, Assert.Single(pieces).TypeDocumentId);
+    }
+
     // ----- Finances -----
 
     [Fact]

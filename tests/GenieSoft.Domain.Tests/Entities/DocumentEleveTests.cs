@@ -57,4 +57,33 @@ public class DocumentEleveTests
         var chemin = new string('a', 501);
         Assert.Throws<DomainException>(() => new DocumentEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), cheminFichier: chemin));
     }
+
+    [Fact]
+    public void Marquer_fourni_puis_retirer_garde_qui_et_quand_puis_les_efface()
+    {
+        var document = new DocumentEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var le = new DateTime(2026, 9, 12, 8, 0, 0, DateTimeKind.Utc);
+
+        document.MarquerFourni(le, "  Aïcha Moussa ");
+        Assert.True(document.Fourni);
+        Assert.Equal(le, document.DateFourniture);
+        Assert.Equal("Aïcha Moussa", document.FourniPar);
+
+        document.RetirerFourniture(le.AddHours(1));
+        Assert.False(document.Fourni);
+        Assert.Null(document.DateFourniture);
+        Assert.Null(document.FourniPar);
+    }
+
+    [Fact]
+    public void Une_piece_systeme_ne_se_modifie_pas()
+    {
+        var systeme = new TypeDocument(TypeDocument.NomCertificatNationalite, true, true, null);
+        Assert.Throws<DomainException>(() => systeme.Modifier("Autre", false, DateTime.UtcNow));
+
+        var propre = new TypeDocument("Acte", true, false, Guid.NewGuid());
+        propre.Modifier("  Acte de naissance ", false, DateTime.UtcNow);
+        Assert.Equal("Acte de naissance", propre.Nom);
+        Assert.False(propre.Obligatoire);
+    }
 }

@@ -33,7 +33,8 @@ public class LocalTypeDocumentRepositoryTests
 
             var types = await repository.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
 
-            Assert.Equal(2, types.Count);
+            Assert.Equal(3, types.Count); // + le Certificat de nationalité, pièce système posée par migration (RAPPORT.md §159)
+            Assert.Contains(types, t => t.Id == TypeDocument.IdCertificatNationalite);
             Assert.Contains(types, t => t.Id == systeme.Id);
             Assert.Contains(types, t => t.Id == proprePourEtablissement.Id);
             Assert.DoesNotContain(types, t => t.Id == autreEtablissement.Id);

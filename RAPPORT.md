@@ -12204,3 +12204,40 @@ fichier) ; StatistiquesViewModelTests (rapport conforme à la vue).
 - Tests : exemplaires, somme en lettres (14 cas), Word (2 exemplaires, 2 « Le Comptable », plus d'ancien signataire),
   rendu (page de 1123 px), PDF d'une seule page A4. Vérifié sur capture (reçu valide et annulé).
 - Limite : pas de glyphe ciseaux (police non garantie) ; Word non ouvert dans Microsoft Word.
+
+## §159 — Pièces du dossier : marquer une pièce fournie sans fichier, Certificat de nationalité
+
+- Fiche élève › Documents : tableau colonne en colonne (Pièce | État | Reçue le | Par | Action, `ColonnesPieces`), compteur
+  « n / total » avec barre, bandeau rouge si une obligatoire manque. « Marquer fournie » en un clic (sans confirmation, réversible) ;
+  « Annuler » demande confirmation sur place (Garder / Retirer). Boutons visibles seulement avec `document_eleve.creer` et un
+  dossier actif ; le service refuse aussi (`GardeDroits`). Une seule ligne par élève et par pièce (réutilisée, double clic sans effet).
+- Domaine : `DocumentEleve.MarquerFourni(date, par)` / `RetirerFourniture` ; colonnes `date_fourniture`, `fourni_par` (migration
+  PiecesFournies, serveur et poste). Journal d'audit à chaque geste.
+- Synchronisation : `documenteleve` et `typedocument` sortent des tables « jamais écrites par un poste » ; création/modification
+  exigent `document_eleve.creer` / `type_document.creer` (DroitsPoussee). Une pièce système ne se modifie pas depuis un poste.
+- « Certificat de nationalité » : pièce système (HasData, id fixe 0009-…-0001), obligatoire, présente pour toutes les écoles. Si une
+  école avait déjà sa propre pièce du même nom, seule la sienne s'affiche dans la fiche (pas de doublon).
+- Paramètres › Académique › « Pièces du dossier » (`PiecesDossierViewModel`, `ServicePiecesDossierLocal`) : ajouter, modifier sur
+  place (nom, obligatoire), retirer (archivage : l'historique des élèves est conservé) ; pièces système verrouillées ; noms uniques.
+- Tests : domaine, droits de poussée, service local (marquer/annuler/doublon/droit/nationalité), service des pièces, ViewModel
+  (marquer, confirmer/garder le retrait, droit absent, dossier archivé), vues Paramètres. Captures vérifiées.
+- Limites : la capture de l'onglet Documents du manuel n'est pas refaite ; pas encore d'envoi du scan (prévu sur la même ligne).
+
+## §160 — Export de la liste des élèves : PDF et Excel, colonne Classe, filtre de classe respecté
+
+- Causes : l'export était un CSV des lignes cochées ; la liste ne connaissait pas la classe ; « Tout sélectionner » cochait
+  `Lignes` (toute l'école) au lieu des élèves visibles, donc une liste filtrée sur une classe exportait toute l'école.
+- Correction à la source : `_visibles` (filtres classe + statut + recherche, avant pagination) ; « Tout sélectionner »,
+  `NombreSelectionnes` et l'export ne portent que sur eux. Export = sélection cochée parmi les visibles, sinon tous les visibles.
+- Classe de chaque élève = sa dernière inscription (IInscriptionRepository + IClasseRepository, échec silencieux → « Non inscrit ») ;
+  année = celle de la majorité des inscriptions.
+- Bouton « Exporter ▾ » toujours visible (PDF à imprimer / Classeur Excel), libellé « Exporter 42 élèves (6ème A) » ;
+  ancien CSV de la barre de sélection retiré. Message de réussite et ligne au journal d'audit (action `export`).
+- `ExportListeEleves` (tri classe puis nom, âge révolu, nom de fichier `eleves-6eme-a-2026-11-20.xlsx`),
+  `GenerateurExcelListeEleves` (bandeau, titres figés, filtre automatique, zébrage, statut coloré, dates Excel, total en formules
+  SUBTOTAL/COUNTIF), `GenerateurPdfListeEleves` (A4 paysage, bandeau + 3 pastilles, titres répétés, synthèse, colonne Classe
+  masquée pour une seule classe). Polices et aides de dessin reprises de GenerateurPdfStatistiques (rendues internes).
+- Tests : filtre de classe + Tout sélectionner (le bug), sélection prioritaire, recherche, Non inscrit, Excel (colonnes, dates,
+  formules, filtre, volet figé), PDF (paysage, pages), pagination sans perte ni doublon de 0 à 120 élèves, âge révolu.
+  Vérifié visuellement : PDF (classe et école), Excel ouvert dans LibreOffice.
+- Limites : pas ouvert dans Microsoft Excel ; la capture de la liste dans le manuel n'est pas refaite.

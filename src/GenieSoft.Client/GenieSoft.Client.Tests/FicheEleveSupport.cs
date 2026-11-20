@@ -58,6 +58,15 @@ internal sealed class FauxServiceFicheEleve : IServiceFicheEleve
     }
 
     public Task<IReadOnlyList<DocumentFiche>> ObtenirDocumentsAsync(Guid eleveId, CancellationToken ct) => Task.FromResult<IReadOnlyList<DocumentFiche>>(Lire("Documents", Documents));
+
+    public Task DefinirPieceFournieAsync(Guid eleveId, Guid typeDocumentId, bool fournie, CancellationToken ct)
+    {
+        Lire("DefinirPiece", 0);
+        Documents = [.. Documents.Select(d => d.TypeDocumentId == typeDocumentId
+            ? d with { Fourni = fournie, FourniLe = fournie ? new DateTime(2026, 9, 12) : null, FourniPar = fournie ? "Aïcha Moussa" : null }
+            : d)];
+        return Task.CompletedTask;
+    }
     public Task<FinancesEleve> ObtenirFinancesAsync(Guid eleveId, CancellationToken ct) => Task.FromResult(Lire("Finances", Finances));
     public Task<IReadOnlyList<PeriodeFiche>> ObtenirPeriodesAsync(Guid eleveId, CancellationToken ct) => Task.FromResult<IReadOnlyList<PeriodeFiche>>(Lire("Periodes", Periodes));
 

@@ -39,6 +39,7 @@ public static class MigrationsLocales
         (17, Etape17),
         (18, Etape18),
         (19, Etape19),
+        (20, Etape20),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -509,6 +510,16 @@ public static class MigrationsLocales
     {
         CreerTableSiAbsente(cx, scriptCreation, "enseignant", RetirerColonnes("utilisateur_id", "numero_carte_identite", "annees_experience"),
             indexesAIgnorer: ["IX_enseignant_utilisateur_id"]);
+    }
+
+    /// <summary>Pièces du dossier (RAPPORT.md §159) : la migration PiecesFournies ajoute "date_fourniture" et "fourni_par" à
+    /// "document_eleve" et pose le Certificat de nationalité dans "type_document". Une base très ancienne peut n'avoir aucune de ces
+    /// deux tables (« no such table: document_eleve ») : elles sont créées ici, "document_eleve" SANS ces colonnes, que la migration
+    /// pose ensuite une seule fois, comme Etape17. "type_document" d'abord : "document_eleve" la référence par clé étrangère.</summary>
+    private static void Etape20(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "type_document");
+        CreerTableSiAbsente(cx, scriptCreation, "document_eleve", RetirerColonnes("date_fourniture", "fourni_par"));
     }
 
     /// <summary>Retire du CREATE TABLE généré depuis le modèle courant les colonnes qu'une migration postérieure à InitialCreate

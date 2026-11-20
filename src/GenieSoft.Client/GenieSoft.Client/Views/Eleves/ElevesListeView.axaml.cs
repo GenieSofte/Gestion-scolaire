@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -21,27 +23,48 @@ public partial class ElevesListeView : UserControl
     private void SurRetraitFiltreClasse(object? sender, RoutedEventArgs e)
         => (DataContext as ElevesListeViewModel)?.RetirerFiltreClasseCommand.Execute(null);
 
-    /// <summary>Barre de sélection groupée, "Exporter" (2026-10-02, RAPPORT.md
-    /// §39.17) : même séparation que FinancesView.SurClicExporter — le
-    /// sélecteur de fichiers du système (Avalonia.Platform.Storage) est une
-    /// dépendance de plateforme, elle n'a rien à faire dans
-    /// ElevesListeViewModel.</summary>
+    /// <summary>« Exporter » (RAPPORT.md §160) : PDF ou Excel de la liste affichée. Le fichier est construit avant le choix
+    /// de l'emplacement (le sélecteur de fichiers reste ici, hors du ViewModel).</summary>
     private async void SurClicExporter(object? sender, RoutedEventArgs e)
     {
+        Documents.EnregistrementExportBulletins.FermerMenu(sender);
         if (DataContext is not ElevesListeViewModel viewModel) return;
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null) return;
+        var excel = (sender as Control)?.Tag as string == "xlsx";
 
-        var (nomFichier, contenu) = viewModel.ConstruireExportCsv();
-
-        var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        try
         {
-            Title = "Exporter la sélection",
-            SuggestedFileName = nomFichier,
-        });
-        if (cible is null) return;
+            var export = await viewModel.ConstruireExportAsync();
+            using var flux = new MemoryStream();
+            if (excel) GenerateurExcelListeEleves.Ecrire(export, flux);
+            else GenerateurPdfListeEleves.Ecrire(export, flux);
 
-        await using var flux = await cible.OpenWriteAsync();
-        await flux.WriteAsync(contenu);
+            var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = excel ? "Enregistrer la liste en Excel" : "Enregistrer la liste en PDF",
+                SuggestedFileName = export.NomFichier(excel ? "xlsx" : "pdf"),
+                ShowOverwritePrompt = true,
+                FileTypeChoices = [excel
+                    ? new FilePickerFileType("Classeur Excel") { Patterns = ["*.xlsx"] }
+                    : new FilePickerFileType("Document PDF") { Patterns = ["*.pdf"] }],
+            });
+            if (cible is null) return;
+
+            await using (var sortie = await cible.OpenWriteAsync())
+            {
+                if (sortie.CanSeek) sortie.SetLength(0);
+                await sortie.WriteAsync(flux.ToArray());
+            }
+
+            viewModel.SignalerExport(export, excel ? "xlsx" : "pdf");
+        }
+        catch (Exception)
+        {
+            viewModel.MessageExport = null;
+            await GenieSoft.Client.Services.ServiceModal.Instance.ConfirmerAsync("Export impossible",
+                "Le fichier n'a pas pu être enregistré. Vérifiez qu'il n'est pas ouvert dans un autre programme, puis réessayez.",
+                _ => System.Threading.Tasks.Task.CompletedTask, texteConfirmer: "Compris", texteAnnuler: "Fermer");
+        }
     }
 }

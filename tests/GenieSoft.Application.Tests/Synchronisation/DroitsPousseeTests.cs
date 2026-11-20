@@ -12,6 +12,9 @@ public class DroitsPousseeTests
     [InlineData("utilisateur", "Modification", NatureDecisionPoussee.Refusee)]
     [InlineData("paiement", "Creation", NatureDecisionPoussee.ParDroits)]
     [InlineData("paiement", "Modification", NatureDecisionPoussee.Refusee)]
+    [InlineData("documenteleve", "Creation", NatureDecisionPoussee.ParDroits)]
+    [InlineData("documenteleve", "Modification", NatureDecisionPoussee.ParDroits)]
+    [InlineData("typedocument", "Modification", NatureDecisionPoussee.ParDroits)]
     public void Decision_d_une_table_deja_controlee(string table, string operation, NatureDecisionPoussee attendue) =>
         Assert.Equal(attendue, DroitsPoussee.Decision(table, operation).Nature);
 

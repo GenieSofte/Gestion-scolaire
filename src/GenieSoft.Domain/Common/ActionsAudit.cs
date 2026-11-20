@@ -57,6 +57,9 @@ public static class ActionsAudit
     /// gardés par la carte elle-même, la réimpression seulement par ce journal.</summary>
     public const string Reimpression = "reimpression";
 
+    /// <summary>Export d'une liste nominative (élèves) en PDF ou Excel : des données personnelles sortent du logiciel (RAPPORT.md §160).</summary>
+    public const string Export = "export";
+
     /// <summary>Signature ou cachet de l'établissement (RAPPORT.md §127.5, lot 4) : déposé, remplacé, retiré. Le journal garde le type et l'empreinte,
     /// jamais l'image.</summary>
     public const string DepotVisuelOfficiel = "depot_visuel_officiel";

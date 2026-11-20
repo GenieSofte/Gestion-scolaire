@@ -116,7 +116,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
         {
             var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).ToList();
             Assert.Equal(
-                ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Statuts des élèves", "Statuts des enseignants"],
+                ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Pièces du dossier", "Statuts des élèves", "Statuts des enseignants"],
                 onglets.Select(b => (string)((TextBlock)b.Content!).Text!).ToArray());
             Assert.True(onglets[0].Classes.Contains("selected"));
             Assert.True(vue.GetVisualDescendants().OfType<AnneesScolairesView>().Single().IsEffectivelyVisible);
@@ -146,7 +146,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
             var noms = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).Select(AutomationProperties.GetName).ToList();
 
             Assert.All(noms, n => Assert.StartsWith("Section ", n));
-            Assert.Equal(6, noms.Count);
+            Assert.Equal(7, noms.Count);
         }
         finally { fenetre.Close(); }
     }
@@ -161,7 +161,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
         {
             var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet") && b.IsEffectivelyVisible).ToList();
             Assert.Equal(
-                ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Bulletins", "Statuts des élèves", "Statuts des enseignants"],
+                ["Années scolaires", "Règles", "Niveaux et filières", "Types d'évaluation", "Bulletins", "Pièces du dossier", "Statuts des élèves", "Statuts des enseignants"],
                 onglets.Select(b => (string)((TextBlock)b.Content!).Text!).ToArray());
             Assert.False(vue.GetVisualDescendants().OfType<ModelesBulletinView>().Single().IsEffectivelyVisible);
 

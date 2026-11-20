@@ -1,0 +1,66 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using GenieSoft.Client.Data;
+using GenieSoft.Client.Services;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Client.Tests.Services;
+
+/// <summary>Paramètres › Pièces du dossier (RAPPORT.md §159) sur une vraie base SQLite locale.</summary>
+[Collection("État applicatif statique séquentiel")]
+public class ServicePiecesDossierLocalTests : IDisposable
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+    private readonly ServicePiecesDossierLocal _service = new();
+
+    public ServicePiecesDossierLocalTests() => SessionUtilisateur.Fermer();
+
+    public void Dispose() => SessionUtilisateur.Fermer();
+
+    private static async Task<Guid> NouvelleEcoleAsync(params string[] permissions)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissement = new Etablissement(Guid.NewGuid(), "École de Test", Secteur.Prive);
+        contexte.Etablissements.Add(etablissement);
+        await contexte.SaveChangesAsync(Ct);
+        ConfigurationClientDeTest.DefinirEtablissement(etablissement.Id);
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Secrétariat", permissions);
+        return etablissement.Id;
+    }
+
+    [Fact]
+    public async Task Ajouter_modifier_puis_retirer_une_piece_avec_le_certificat_de_nationalite_verrouille()
+    {
+        await NouvelleEcoleAsync(CodesPermission.TypeDocumentCreer);
+
+        await _service.AjouterAsync("  Extrait   de naissance ", true, Ct);
+        var pieces = await _service.ObtenirAsync(Ct);
+        var extrait = pieces.Single(p => p.Nom == "Extrait de naissance");
+        Assert.True(extrait.Obligatoire);
+        Assert.Contains(pieces, p => p.Id == TypeDocument.IdCertificatNationalite && p.Systeme);
+
+        // Pas de doublon, ni face à une pièce de GénieSchool.
+        await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("extrait de naissance", false, Ct));
+        await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("Certificat de nationalité", false, Ct));
+
+        await _service.ModifierAsync(extrait.Id, "Acte de naissance", false, Ct);
+        Assert.False((await _service.ObtenirAsync(Ct)).Single(p => p.Id == extrait.Id).Obligatoire);
+
+        await Assert.ThrowsAsync<DomainException>(() => _service.RetirerAsync(TypeDocument.IdCertificatNationalite, Ct));
+        await _service.RetirerAsync(extrait.Id, Ct);
+        Assert.DoesNotContain(await _service.ObtenirAsync(Ct), p => p.Id == extrait.Id);
+    }
+
+    [Fact]
+    public async Task Sans_le_droit_la_liste_se_consulte_seulement()
+    {
+        await NouvelleEcoleAsync(CodesPermission.TypeDocumentConsulter);
+
+        Assert.NotEmpty(await _service.ObtenirAsync(Ct));
+        await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("Photo", true, Ct));
+    }
+}

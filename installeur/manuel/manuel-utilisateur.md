@@ -84,6 +84,17 @@ Retrouver n'importe quel élève en quelques secondes, voir son statut, et ouvri
 **Conseil :** la recherche générale **Rechercher… (Ctrl + K)**, en haut du menu, trouve un élève depuis n'importe quel écran.
 :::
 
+**Exporter la liste (PDF ou Excel).** Le bouton **Exporter**, en haut à droite, enregistre **exactement la liste affichée** :
+avec le filtre d'une classe (bouton « Voir les élèves » d'une classe), seuls les élèves de cette classe sortent ; la recherche et
+le filtre Actifs / Inactifs s'appliquent aussi. Si vous avez coché des élèves, seuls ceux-là sont exportés. Le menu dit ce qui va
+sortir (« Exporter 42 élèves (6ème A) »), puis propose :
+
+- **PDF à imprimer** : A4 paysage, en-tête de l'école, une ligne sur deux teintée, effectif et filles / garçons en fin de liste ;
+- **Classeur Excel** : titres de colonnes figés avec filtres, vraies dates (triables), total en formules.
+
+Les colonnes : N°, Matricule, Nom, Prénom, **Classe**, Sexe, Date de naissance, Âge, Lieu de naissance, Statut. La liste est triée
+par classe puis par nom. Chaque export est noté au **Journal d'audit** : une liste d'élèves contient des données personnelles.
+
 ### Consulter un élève sans quitter la liste
 
 ::: {.fiche}
@@ -221,6 +232,12 @@ la liste.
 **Bonnes pratiques :** traitez les alertes à chaque passage sur une fiche ; une alerte « pièces manquantes » réglée tôt évite un
 dossier incomplet en fin d'année.
 :::
+
+**Pièces du dossier (onglet Documents).** Quand la famille apporte un papier (acte de naissance, certificat de nationalité…),
+ouvrez l'onglet **Documents** et cliquez sur **Marquer fournie** sur sa ligne : aucun fichier n'est à envoyer, il suffit d'avoir vu
+le papier. La date et votre nom s'inscrivent dans les colonnes **Reçue le** et **Par**, et le compteur en haut à droite avance.
+En cas d'erreur, **Annuler** sur la ligne, puis **Retirer** pour confirmer. Seuls le secrétariat et l'administration voient ces boutons ;
+un dossier archivé se consulte seulement.
 
 ::: {.erreur}
 **Erreurs fréquentes et solutions**
@@ -870,7 +887,7 @@ Créer l'année scolaire et ses périodes de notation (trimestres ou semestres),
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
 | 1 | **Académique** | Les réglages pédagogiques de l'école. |
-| 2 | Onglets | **Années scolaires**, **Règles**, **Niveaux et filières**, **Types d'évaluation**, **Bulletins**, **Statuts des élèves**… |
+| 2 | Onglets | **Années scolaires**, **Règles**, **Niveaux et filières**, **Types d'évaluation**, **Bulletins**, **Pièces du dossier**, **Statuts des élèves**… |
 | 3 | **Vos années** | Les années déjà créées (l'année **En cours** est signalée) et le formulaire **Nouvelle année scolaire**. |
 
 **Étapes**
@@ -987,6 +1004,17 @@ Ce sont eux qui permettent de créer les classes et de fixer les tarifs.
 - *Un cycle est marqué « Cycle non activé ».* → Activez-le dans **Identité**, rubrique **Décisions définitives**.
 - *Un niveau ne peut pas être archivé.* → Une classe l'utilise encore : archivez ou modifiez d'abord la classe.
 :::
+
+### Pièces du dossier
+
+::: {.objectif}
+Choisir les papiers que l'école demande aux familles. Ils apparaissent dans l'onglet **Documents** de chaque élève.
+:::
+
+Le tableau montre chaque pièce, si elle est **Obligatoire** ou **Facultative**, pour combien d'élèves elle est déjà fournie et son
+origine. Le **Certificat de nationalité** est fourni par GénieSchool (cadenas) : il ne se modifie pas. Pour vos pièces :
+**Modifier** (nom, obligatoire) sur place, ou **Retirer** de la liste ; ce qui a déjà été enregistré pour les élèves est conservé.
+En bas, **Ajouter une pièce** : un nom, la case **Obligatoire**, puis **Ajouter la pièce**.
 
 ### Types d'évaluation
 
