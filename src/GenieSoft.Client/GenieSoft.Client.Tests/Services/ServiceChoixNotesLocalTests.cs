@@ -212,7 +212,7 @@ public class ServiceChoixNotesLocalTests : IDisposable
 
         SessionUtilisateur.Fermer();
         SessionUtilisateur.Ouvrir(null, monde.UtilisateurId, "Mariama Issa", Direction);
-        await Choix.NeutraliserNoteAsync(monde.NoteId, "Fraude", Ct);
+        await Choix.NeutraliserNoteAsync(monde.NoteId, "Fraude", Ct, MotDePasse);
         Assert.True((await LireNoteAsync(monde.NoteId)).Neutralisee);
 
         SessionUtilisateur.Fermer();
@@ -305,8 +305,36 @@ public class ServiceChoixNotesLocalTests : IDisposable
         Assert.True((await LireEvaluationAsync(soumise.EvaluationId)).Annulee);
 
         var validee = await CreerMondeAsync(Direction, StatutEvaluation.Validee);
-        await Choix.AnnulerEvaluationAsync(validee.EvaluationId, "Sujet diffusé", Ct);
+        await Choix.AnnulerEvaluationAsync(validee.EvaluationId, "Sujet diffusé", Ct, MotDePasse);
         Assert.True((await LireEvaluationAsync(validee.EvaluationId)).Annulee);
+    }
+
+    private const string MotDePasse = "Secret-1234567";
+
+    /// <summary>RAPPORT.md §164 : sur une évaluation verrouillée, la direction doit RETAPER son mot de passe ; sans lui ou avec un faux, rien
+    /// ne change, l'essai raté est compté (comme à la connexion) et noté au journal ; le bon mot de passe remet le compteur à zéro.</summary>
+    [Fact]
+    public async Task Sur_une_evaluation_verrouillee_annuler_ou_neutraliser_exige_le_mot_de_passe_retape()
+    {
+        var monde = await CreerMondeAsync(Direction, StatutEvaluation.Validee);
+
+        var sans = await Assert.ThrowsAsync<DomainException>(() => Choix.AnnulerEvaluationAsync(monde.EvaluationId, "Sujet diffusé", Ct));
+        var faux = await Assert.ThrowsAsync<DomainException>(() => Choix.NeutraliserNoteAsync(monde.NoteId, "Fraude", Ct, "mauvais"));
+        Assert.Equal(ServiceReouvertureEvaluationLocal.MessageMotDePasseIncorrect, sans.Message);
+        Assert.Equal(ServiceReouvertureEvaluationLocal.MessageMotDePasseIncorrect, faux.Message);
+        Assert.False((await LireEvaluationAsync(monde.EvaluationId)).Annulee);
+        Assert.False((await LireNoteAsync(monde.NoteId)).Neutralisee);
+
+        await using (var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut())
+        {
+            Assert.Equal(2, (await contexte.Utilisateurs.AsNoTracking().SingleAsync(u => u.Id == monde.UtilisateurId, Ct)).TentativesEchec);
+            Assert.Equal(2, await contexte.JournauxAudit.AsNoTracking().CountAsync(j => j.EntiteId == monde.EvaluationId && j.Action == ActionsAudit.ReouvertureRefusee, Ct));
+        }
+
+        await Choix.AnnulerEvaluationAsync(monde.EvaluationId, "Sujet diffusé", Ct, MotDePasse);
+        Assert.True((await LireEvaluationAsync(monde.EvaluationId)).Annulee);
+        await using (var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut())
+            Assert.Equal(0, (await contexte.Utilisateurs.AsNoTracking().SingleAsync(u => u.Id == monde.UtilisateurId, Ct)).TentativesEchec);
     }
 
     [Fact]

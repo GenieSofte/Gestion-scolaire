@@ -380,8 +380,8 @@ public class EmploiDuTempsViewModelTests
 
     [Theory]
     [InlineData(82, true, true, true)]   // 1 h : matière / enseignant / horaire / salle
-    [InlineData(68, true, true, false)]  // la salle part en premier
-    [InlineData(50, true, false, false)] // puis l'enseignant : l'horaire reste
+    [InlineData(68, true, true, true)]   // trois lignes : matière, enseignant, « horaire · salle »
+    [InlineData(50, true, false, true)]  // l'enseignant part en premier : « horaire · salle » reste
     [InlineData(30, false, false, false)] // très court : la matière seule
     public void Bloc_garde_matiere_puis_horaire_puis_enseignant_puis_salle(double hauteur, bool horaire, bool sousTitre, bool salle)
     {
@@ -473,6 +473,101 @@ public class EmploiDuTempsViewModelTests
             servicePeriodes: fakePeriodes) { Aujourdhui = () => Lundi16.AddDays(2) };
         vm.DateAffichee = Lundi16.AddDays(2);
         return (vm, creneaux, fakePeriodes);
+    }
+
+    private sealed class FakeOrganisation(bool? hebdomadaire) : IServiceOrganisationEdt
+    {
+        public Task<bool?> ObtenirAsync(CancellationToken ct) => Task.FromResult(hebdomadaire);
+        public Task DefinirAsync(bool valeur, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>Comme <see cref="Construire"/>, avec le réglage de l'école (Paramètres › Académique › Règles, RAPPORT.md §163).</summary>
+    private static EmploiDuTempsViewModel ConstruireRegle(bool hebdomadaire, List<PeriodeEdtApiDto> periodes, params (int Jour, Guid? Periode)[] cours)
+    {
+        var matiere = new MatiereApiDto(Guid.NewGuid(), "Mathématiques", null);
+        var prof = new EnseignantApiDto(Guid.NewGuid(), "Zara", "Tahirou", Guid.NewGuid(), true, null, null, null, null, null);
+        var creneaux = new FakeCreneauEdtRepository(cours.Select(c => new CreneauEdtApiDto(Guid.NewGuid(), ClasseP, matiere.Id, prof.Id, AnneeP, c.Jour,
+            TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle 1", c.Periode)).ToList());
+        var vm = new EmploiDuTempsViewModel(creneaux, new FakeMatiereRepository([matiere]), new FakeEnseignantRepository([prof]),
+            new FakeClasseRepository([new ClasseApiDto(ClasseP, "6e A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.Lycee, TypeEnseignementApi.General, null)]),
+            new FakeAnneeScolaireRepository([new AnneeScolaireApiDto(AnneeP, "2026-2027", new DateTime(2026, 10, 1), new DateTime(2027, 6, 30))]),
+            servicePeriodes: new FakePeriodes(periodes), serviceOrganisation: new FakeOrganisation(hebdomadaire)) { Aujourdhui = () => Lundi16.AddDays(2) };
+        vm.DateAffichee = Lundi16.AddDays(2);
+        return vm;
+    }
+
+    [Fact]
+    public void Regle_toute_l_annee_montre_la_grille_de_l_annee_sans_semaines_ni_gestion_de_periodes()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer, CodesPermission.CreneauEdtModifier]);
+        try
+        {
+            var semaine = Semaine(Lundi16);
+            var vm = ConstruireRegle(false, [semaine], (1, null), (2, semaine.Id));
+            Assert.False(vm.AfficherNavigation);
+            Assert.Equal("Emploi du temps de l'année", vm.TitreEcran);
+            Assert.Equal(1, vm.Colonnes.Sum(c => c.Blocs.Count)); // le cours de la semaine personnalisée est masqué
+            Assert.False(vm.PeutGererPeriodes); // « Nouvelle période » ne peut plus faire basculer l'écran
+            Assert.Equal(6, vm.Colonnes.Count); // dimanche vide masqué
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void Regle_chaque_semaine_montre_la_semaine_personnalisee_sinon_le_modele_de_l_annee()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer, CodesPermission.CreneauEdtModifier]);
+        try
+        {
+            var semaine = Semaine(Lundi16);
+            var vm = ConstruireRegle(true, [semaine], (1, null), (2, semaine.Id));
+            Assert.True(vm.AfficherNavigation);
+            Assert.Equal("Semaine du 16 au 21 novembre 2026", vm.LibellePeriode);
+            Assert.Equal([2], vm.Colonnes.SelectMany(c => c.Blocs.Select(_ => vm.Colonnes.IndexOf(c) + 1)));
+            Assert.False(vm.SuitLeModeleDeLAnnee);
+
+            vm.PeriodeSuivanteCommand.Execute(null); // semaine non personnalisée : le modèle de l'année
+            Assert.Equal([1], vm.Colonnes.SelectMany(c => c.Blocs.Select(_ => vm.Colonnes.IndexOf(c) + 1)));
+            Assert.True(vm.SuitLeModeleDeLAnnee);
+            Assert.True(vm.PeutGererPeriodes);
+            Assert.Equal("Personnaliser cette semaine", vm.LibelleNouvellePeriode);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void Un_cours_de_l_annee_ne_gene_pas_la_semaine_personnalisee_de_sa_classe_mais_gene_les_autres_classes()
+    {
+        var classeA = Guid.NewGuid();
+        var classeB = Guid.NewGuid();
+        var ecole = Guid.NewGuid();
+        var annee = new GenieSoft.Domain.Entities.PeriodeEdt(ecole, classeA, AnneeP, new DateTime(2026, 9, 1), new DateTime(2027, 6, 30), "Année entière");
+        var semaineA = new GenieSoft.Domain.Entities.PeriodeEdt(ecole, classeA, AnneeP, Lundi16, Lundi16.AddDays(5), null);
+        var anneeB = new GenieSoft.Domain.Entities.PeriodeEdt(ecole, classeB, AnneeP, new DateTime(2026, 9, 1), new DateTime(2027, 6, 30), "Année entière");
+        var periodes = new[] { annee, semaineA, anneeB }.ToDictionary(p => p.Id);
+
+        // Classe A : son cours de l'année est remplacé par la semaine personnalisée → pas de conflit (ni à la reprise d'une semaine).
+        Assert.False(ServiceCreneauxEdtLocal.ActifsEnMemeTemps(periodes, semaineA.Id, classeA, annee.Id, classeA));
+        Assert.False(ServiceCreneauxEdtLocal.ActifsEnMemeTemps(periodes, null, classeA, semaineA.Id, classeA));
+        // Classe B n'a pas personnalisé cette semaine : son cours de l'année a lieu → conflit possible (même enseignant, même salle).
+        Assert.True(ServiceCreneauxEdtLocal.ActifsEnMemeTemps(periodes, semaineA.Id, classeA, anneeB.Id, classeB));
+        // Deux cours de l'année : toujours en même temps.
+        Assert.True(ServiceCreneauxEdtLocal.ActifsEnMemeTemps(periodes, annee.Id, classeA, anneeB.Id, classeB));
+    }
+
+    [Fact]
+    public void Regle_toute_l_annee_propose_de_reprendre_une_semaine_quand_la_classe_n_a_que_des_semaines()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.CreneauEdtCreer, CodesPermission.CreneauEdtModifier]);
+        try
+        {
+            var s1 = Semaine(Lundi16);
+            var s2 = Semaine(Lundi16.AddDays(7));
+            var vm = ConstruireRegle(false, [s1, s2], (1, s1.Id), (3, s2.Id));
+            Assert.True(vm.PeutReprendreSemaine);
+            Assert.Contains("23", vm.LibelleReprendreSemaine); // la plus récente
+        }
+        finally { SessionUtilisateur.Fermer(); }
     }
 
     private static PeriodeEdtApiDto Semaine(DateTime lundi) => new(Guid.NewGuid(), ClasseP, AnneeP, lundi, lundi.AddDays(5), null);

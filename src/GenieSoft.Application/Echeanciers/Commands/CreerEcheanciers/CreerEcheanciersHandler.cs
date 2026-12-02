@@ -95,7 +95,8 @@ public sealed class CreerEcheanciersHandler : IRequestHandler<CreerEcheanciersCo
         {
             var echeancier = new Echeancier(
                 request.EtablissementId, request.EleveId, request.TypeFraisId, periode.Id, anneeId, request.MontantTotal, echeance,
-                request.MontantReduction, request.MotifReduction);
+                request.MontantReduction, request.MotifReduction,
+                Echeancier.IdentifiantLibre(echeanciersExistants, request.EtablissementId, request.EleveId, request.TypeFraisId, periode.Id, anneeId, !typeFrais.Recurrent));
             _echeanciers.Ajouter(echeancier);
             idsCrees.Add(echeancier.Id);
         }

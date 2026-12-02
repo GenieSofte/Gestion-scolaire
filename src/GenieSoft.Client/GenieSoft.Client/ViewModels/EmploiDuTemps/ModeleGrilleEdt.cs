@@ -23,10 +23,17 @@ public sealed record BlocCreneauEdt(
     Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, string Accent, string Fond, string Encre, string PlageAffichee,
     bool AConflit = false, string? InfoConflit = null)
 {
-    // Hauteurs cumulées (marge 8 + matière 20 + horaire 16 + sous-titre 17 + salle 16 px) : 1 h = 82 px, tout tient.
+    // Trois lignes au plus (RAPPORT.md §163) : matière 20 + sous-titre 17 + « horaire · salle » 16, marge 8 = 61 px. Un cours
+    // d'une heure (82 px) garde donc de l'air ; avant, quatre lignes s'y tassaient et la salle touchait le bord.
     public bool AfficherHoraire => Hauteur >= 44;
     public bool AfficherSousTitre => Hauteur >= 61;
-    public bool AfficherSalle => !string.IsNullOrWhiteSpace(Salle) && Hauteur >= 77;
+    public bool AfficherSalle => !string.IsNullOrWhiteSpace(Salle) && AfficherHoraire;
+
+    /// <summary>« 08h00 – 09h00 · Salle 7 » : l'horaire et la salle sur une seule ligne.</summary>
+    public string Infos => string.IsNullOrWhiteSpace(Salle) ? PlageAffichee : $"{PlageAffichee} · {Salle}";
+
+    /// <summary>Info-bulle : tout le cours en clair (le texte du bloc peut être abrégé), ou la raison du conflit.</summary>
+    public string Detail => InfoConflit ?? $"{Matiere}\n{SousTitre}\n{Infos}";
 
     /// <summary>Comme le PDF : nom complet s'il tient (sur 2 lignes quand le bloc dépasse une heure), sinon l'abréviation
     /// (SVT, EPS, Hist-Géo…) ; le nom complet reste dans la légende. Choix fait à la mesure par Controls/TexteAbregeable.</summary>

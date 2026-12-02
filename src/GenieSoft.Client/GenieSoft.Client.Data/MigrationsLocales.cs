@@ -190,6 +190,7 @@ public static class MigrationsLocales
         "matricule_remise_annuelle",
         "note_conduite_par_defaut",
         "coefficient_conduite",
+        "emploi_du_temps_hebdomadaire",
     ];
 
     /// <summary>SessionExamen et CandidatExamen rejoignent la synchronisation
@@ -284,7 +285,8 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "type_frais");
         CreerTableSiAbsente(cx, scriptCreation, "periode_frais");
         CreerTableSiAbsente(cx, scriptCreation, "echeancier", RetirerColonnesDeReduction,
-            indexesAIgnorer: ["IX_echeancier_etablissement_id_annee_scolaire_id"]); // posé par EcheancierAnneeScolaire
+            indexesAIgnorer: ["IX_echeancier_etablissement_id_annee_scolaire_id", // posé par EcheancierAnneeScolaire
+                "ux_echeancier_frais_actif"]); // posé par EcheancierUniqueFraisActif (Finances, Travail 1a)
         CreerTableSiAbsente(cx, scriptCreation, "paiement");
         CreerTableSiAbsente(cx, scriptCreation, "recu");
     }
@@ -304,7 +306,10 @@ public static class MigrationsLocales
             !ligne.TrimStart().StartsWith("\"montant_reduction\"", StringComparison.Ordinal) &&
             !ligne.TrimStart().StartsWith("\"motif_reduction\"", StringComparison.Ordinal) &&
             // posée ensuite par EcheancierAnneeScolaire (RAPPORT §153), même raison
-            !ligne.TrimStart().StartsWith("\"annee_scolaire_id\"", StringComparison.Ordinal));
+            !ligne.TrimStart().StartsWith("\"annee_scolaire_id\"", StringComparison.Ordinal) &&
+            // posées ensuite par FinancesEtatsEcheancesRemboursements (RAPPORT §166), même raison
+            !new[] { "pourcentage_reduction", "etat", "motif_etat", "etat_change_le", "etat_change_par" }
+                .Any(c => ligne.TrimStart().StartsWith("\"" + c + "\"", StringComparison.Ordinal)));
 
         return string.Join('\n', lignesGardees);
     }

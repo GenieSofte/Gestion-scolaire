@@ -18,7 +18,7 @@ namespace GenieSoft.Client.Services;
 /// même sauvegarde que le changement ; annuler ou rétablir une évaluation écrit le Journal d'audit. Droits : voir l'interface.</summary>
 public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
 {
-    public async Task NeutraliserNoteAsync(Guid noteId, string motif, CancellationToken ct)
+    public async Task NeutraliserNoteAsync(Guid noteId, string motif, CancellationToken ct, string? motDePasse = null)
     {
         var par = ExigerUtilisateur("neutraliser la note");
 
@@ -26,6 +26,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var (note, evaluation) = await ObtenirNoteAsync(contexte, noteId, etablissementId, ct);
         ExigerDroitSurNote(evaluation, "neutraliser une note");
+        await ExigerMotDePasseSiVerrouilleeAsync(contexte, motDePasse, evaluation, "Neutralisation d'une note", ct);
 
         var maintenant = DateTime.UtcNow;
         note.Neutraliser(motif, par, maintenant);
@@ -34,7 +35,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         await contexte.SaveChangesAsync(ct);
     }
 
-    public async Task RetablirNoteAsync(Guid noteId, CancellationToken ct)
+    public async Task RetablirNoteAsync(Guid noteId, CancellationToken ct, string? motDePasse = null)
     {
         var par = ExigerUtilisateur("rétablir la note");
 
@@ -42,6 +43,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var (note, evaluation) = await ObtenirNoteAsync(contexte, noteId, etablissementId, ct);
         ExigerDroitSurNote(evaluation, "rétablir une note");
+        await ExigerMotDePasseSiVerrouilleeAsync(contexte, motDePasse, evaluation, "Rétablissement d'une note", ct);
 
         var maintenant = DateTime.UtcNow;
         var motifInitial = note.MotifNeutralisation;
@@ -57,7 +59,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         await contexte.SaveChangesAsync(ct);
     }
 
-    public async Task AnnulerEvaluationAsync(Guid evaluationId, string motif, CancellationToken ct)
+    public async Task AnnulerEvaluationAsync(Guid evaluationId, string motif, CancellationToken ct, string? motDePasse = null)
     {
         var par = ExigerUtilisateur("annuler l'évaluation");
 
@@ -65,6 +67,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var evaluation = await ObtenirEvaluationAsync(contexte, evaluationId, etablissementId, ct);
         ExigerDroitSurEvaluation(evaluation, "annuler une évaluation");
+        await ExigerMotDePasseSiVerrouilleeAsync(contexte, motDePasse, evaluation, "Annulation de l'évaluation", ct);
 
         evaluation.Annuler(motif, par, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Annulation, nameof(Evaluation), evaluation.Id,
@@ -73,7 +76,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         await contexte.SaveChangesAsync(ct);
     }
 
-    public async Task RetablirEvaluationAsync(Guid evaluationId, CancellationToken ct)
+    public async Task RetablirEvaluationAsync(Guid evaluationId, CancellationToken ct, string? motDePasse = null)
     {
         ExigerUtilisateur("rétablir l'évaluation");
 
@@ -81,6 +84,7 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var evaluation = await ObtenirEvaluationAsync(contexte, evaluationId, etablissementId, ct);
         ExigerDroitSurEvaluation(evaluation, "rétablir une évaluation");
+        await ExigerMotDePasseSiVerrouilleeAsync(contexte, motDePasse, evaluation, "Rétablissement de l'évaluation", ct);
 
         var motifInitial = evaluation.MotifAnnulation;
         evaluation.Retablir(DateTime.UtcNow);
@@ -88,6 +92,14 @@ public sealed class ServiceChoixNotesLocal : IChoixNotesRepository
             new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Annulee"] = false },
             new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Motif"] = motifInitial }, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Évaluation verrouillée : ses résultats sont officiels, le mot de passe retapé est exigé (RAPPORT.md §164).</summary>
+    private static async Task ExigerMotDePasseSiVerrouilleeAsync(
+        GenieSoftLocalDbContext contexte, string? motDePasse, Evaluation evaluation, string geste, CancellationToken ct)
+    {
+        if (evaluation.Statut == StatutEvaluation.Validee)
+            await ServiceReouvertureEvaluationLocal.VerifierMotDePasseAsync(contexte, motDePasse, evaluation, geste, ct);
     }
 
     private static Guid ExigerUtilisateur(string action) =>

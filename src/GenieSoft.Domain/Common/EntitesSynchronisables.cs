@@ -96,6 +96,10 @@ public static class EntitesSynchronisables
         typeof(GrilleTarifaire),
         typeof(SessionExamen),
         typeof(CandidatExamen),
+        // Finances, Travail 1 : après les élèves, classes, types et périodes de frais, années et modes de paiement qu'elles référencent.
+        typeof(Remboursement),
+        typeof(EcheanceFrais),
+        typeof(ClasseExclueFrais),
     ];
 
     private static readonly Dictionary<string, Type> ParNomTable =

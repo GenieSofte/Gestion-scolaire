@@ -43,7 +43,7 @@ public static class LibellesAudit
             ["soumission"] = ("Soumission", VarianteBadgeAudit.Info),
             ["validation"] = ("Validation", VarianteBadgeAudit.Success),
             ["reouverture"] = ("Réouverture pour correction", VarianteBadgeAudit.Warn),
-            ["reouverture_refusee"] = ("Réouverture refusée", VarianteBadgeAudit.Danger),
+            ["reouverture_refusee"] = ("Mot de passe refusé (note officielle)", VarianteBadgeAudit.Danger),
             ["transmission"] = ("Transmission", VarianteBadgeAudit.Info),
             ["convocation"] = ("Convocation", VarianteBadgeAudit.Info),
             ["enregistrement_resultat"] = ("Résultat enregistré", VarianteBadgeAudit.Success),

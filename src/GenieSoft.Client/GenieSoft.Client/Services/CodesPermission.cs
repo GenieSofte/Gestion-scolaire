@@ -126,6 +126,11 @@ public static class CodesPermission
     // EcheancierCreer existe déjà plus haut.
     public const string EcheancierModifier = "echeancier.modifier";
 
+    // Finances, Travail 1b : mêmes codes que la synchronisation (DroitsPoussee) revérifie.
+    public const string FraisReduire = "frais.reduire";
+    public const string FraisAnnuler = "frais.annuler";
+    public const string FraisRembourser = "frais.rembourser";
+
     // Dépenses : mêmes codes que les [RequierPermission] de DepensesController.
     public const string DepenseCreer = "depense.creer";
     public const string DepenseAnnuler = "depense.annuler";

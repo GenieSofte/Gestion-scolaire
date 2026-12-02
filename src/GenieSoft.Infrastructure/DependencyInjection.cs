@@ -84,6 +84,8 @@ public static class DependencyInjection
         services.AddScoped<IGrilleTarifaireRepository, EfGrilleTarifaireRepository>();
         services.AddScoped<IRecuRepository, EfRecuRepository>();
         services.AddScoped<IPaiementRepository, EfPaiementRepository>();
+        services.AddScoped<IRemboursementRepository, EfRemboursementRepository>();
+        services.AddScoped<GenieSoft.Application.Common.Interfaces.IVerrouEleve, VerrouElevePostgres>();
         services.AddScoped<ICategorieDepenseRepository, EfCategorieDepenseRepository>();
         services.AddScoped<IDepenseRepository, EfDepenseRepository>();
         services.AddScoped<ISyntheseFinanciereEleveRepository, EfSyntheseFinanciereEleveRepository>();

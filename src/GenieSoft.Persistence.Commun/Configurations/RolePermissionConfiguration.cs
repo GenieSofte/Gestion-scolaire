@@ -208,7 +208,11 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             // Signature et cachet (RAPPORT.md §127.5, lot 4) : la direction seule, toujours en dernier.
             PermissionConfiguration.IdEtablissementSignatureGerer,
             // Absence justifiée hors délai (RAPPORT.md §138) : la direction seule, toujours en dernier.
-            PermissionConfiguration.IdPresenceJustifierHorsDelai
+            PermissionConfiguration.IdPresenceJustifierHorsDelai,
+            // Finances, Travail 1b, toujours en dernier.
+            PermissionConfiguration.IdFraisReduire,
+            PermissionConfiguration.IdFraisAnnuler,
+            PermissionConfiguration.IdFraisRembourser
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -255,6 +259,11 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         builder.HasData(ConstruireAttributions(
             RoleConfiguration.IdRoleComptable,
             [PermissionConfiguration.IdEnseignantConsulter, PermissionConfiguration.IdTuteurConsulter, PermissionConfiguration.IdEleveTuteurConsulter], 30500));
+
+        // Finances, Travail 1b : la comptabilité réduit, annule et rembourse un frais. Tranche à part (30600), même raison.
+        builder.HasData(ConstruireAttributions(
+            RoleConfiguration.IdRoleComptable,
+            [PermissionConfiguration.IdFraisReduire, PermissionConfiguration.IdFraisAnnuler, PermissionConfiguration.IdFraisRembourser], 30600));
     }
 
     /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>

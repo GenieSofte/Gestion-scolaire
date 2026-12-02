@@ -27,6 +27,8 @@ public sealed class ControleReferencesEtablissementEf : IControleReferencesEtabl
         (typeof(AcceptationConditions), nameof(AcceptationConditions.UtilisateurId), typeof(Utilisateur)),
         (typeof(Enseignant), nameof(Enseignant.UtilisateurId), typeof(Utilisateur)),
         (typeof(EntiteBase), nameof(EntiteBase.SupprimeParId), typeof(Utilisateur)),
+        (typeof(Echeancier), nameof(Echeancier.AnneeScolaireId), typeof(AnneeScolaire)),
+        (typeof(Echeancier), nameof(Echeancier.EtatChangePar), typeof(Utilisateur)),
     ];
 
     private readonly DbContext _contexte;

@@ -266,8 +266,9 @@ public class TableauDeBordViewModelTests
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
             Assert.Equal("T1", vm.LibellePeriodeBulletins);
-            // Le dénominateur est l'effectif inscrit de l'année (ReglesEffectif) : aucune inscription ici, donc le compte seul.
-            Assert.Equal("1", vm.TexteBulletinsGeneres);
+            // Numérateur et dénominateur suivent la même règle (ReglesEffectif) : aucune inscription ici, donc aucun élève compté,
+            // et le bulletin d'un élève non inscrit n'est pas compté (sinon « 105 / 100 »).
+            Assert.Equal("0", vm.TexteBulletinsGeneres);
         }
         finally
         {

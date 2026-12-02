@@ -181,6 +181,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     // Justifier une absence après le délai des règles académiques (RAPPORT.md §138) : direction seulement.
     public static readonly Guid IdPresenceJustifierHorsDelai = Guid.Parse("00000000-0000-0000-0003-000000000169");
     public static readonly Guid IdEcheancierModifier = Guid.Parse("00000000-0000-0000-0003-000000000163");
+    // Finances, Travail 1b : réduire, annuler/exonérer et rembourser un frais d'élève — direction et comptabilité.
+    public static readonly Guid IdFraisReduire = Guid.Parse("00000000-0000-0000-0003-000000000170");
+    public static readonly Guid IdFraisAnnuler = Guid.Parse("00000000-0000-0000-0003-000000000171");
+    public static readonly Guid IdFraisRembourser = Guid.Parse("00000000-0000-0000-0003-000000000172");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -366,7 +370,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdCarteScolaireEmettre, "carte_scolaire", "emettre"),
             Seed(IdCarteScolaireRemplacer, "carte_scolaire", "remplacer"),
             Seed(IdEtablissementSignatureGerer, "etablissement", "signature_gerer"),
-            Seed(IdPresenceJustifierHorsDelai, "presence", "justifier_hors_delai"));
+            Seed(IdPresenceJustifierHorsDelai, "presence", "justifier_hors_delai"),
+            Seed(IdFraisReduire, "frais", "reduire"),
+            Seed(IdFraisAnnuler, "frais", "annuler"),
+            Seed(IdFraisRembourser, "frais", "rembourser"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

@@ -249,18 +249,29 @@ public partial class StatistiquesViewModel : ViewModelBase
         Dispatcher.UIThread.Post(() => _ = ChargerAsync(silencieux: true));
     }
 
+    /// <summary>Une synchronisation ou un « Actualiser » arrivé pendant une lecture : on relit une fois de plus à la fin, sinon l'écran
+    /// afficherait « Mis à jour » avec des chiffres lus avant la synchronisation.</summary>
+    private bool _relire;
+
     private async Task ChargerAsync(bool silencieux)
     {
-        if (EstActualisation) return;
+        if (EstActualisation || _lectureEnCours)
+        {
+            _relire = true;
+            return;
+        }
+
+        _lectureEnCours = true;
         if (silencieux) EstActualisation = true;
         else EstChargement = true;
-        ErreurChargement = null;
+        if (!silencieux) ErreurChargement = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
             ErreurChargement = "Vous devez être connecté pour consulter les statistiques.";
             EstChargement = false;
             EstActualisation = false;
+            _lectureEnCours = false;
             return;
         }
 
@@ -281,7 +292,7 @@ public partial class StatistiquesViewModel : ViewModelBase
             _classesParId = _classes.ToDictionary(c => c.Id);
             _inscriptions = tacheInscriptions.Result;
             _sessions = tacheSessions.Result;
-            // Résultats d'examens relus eux aussi : un cache gardé d'un chargement à l'autre afficherait d'anciens résultats.
+            // Résultats d'examens relus eux aussi (toutes les lectures ont réussi) : un cache gardé afficherait d'anciens résultats.
             _candidatsParSession.Clear();
             _sessionsEnEchec.Clear();
 
@@ -298,20 +309,30 @@ public partial class StatistiquesViewModel : ViewModelBase
             if (AnneeSelectionnee is not null) await RecalculerToutAsync();
             TexteMiseAJour = $"Mis à jour à {DateTime.Now:HH:mm}";
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex)
         {
-            ErreurChargement = ex.Message;
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
+            // Toute panne (base locale verrouillée par la synchronisation…) est dite. Au premier chargement, l'écran d'erreur remplace
+            // tout (jamais « Aucune année scolaire » à la place d'une base illisible) ; en actualisation, les chiffres affichés restent,
+            // mais l'en-tête dit qu'ils n'ont pas pu être relus.
+            var message = ex is AppelApiEchoueException ? ex.Message : TraducteurErreurs.VersMessageHumain(ex);
+            if (silencieux && AnneesDisponibles.Count > 0) TexteMiseAJour = $"Actualisation impossible ({message}) : chiffres de la lecture précédente.";
+            else ErreurChargement = message;
         }
         finally
         {
             EstChargement = false;
             EstActualisation = false;
+            _lectureEnCours = false;
+        }
+
+        if (_relire)
+        {
+            _relire = false;
+            await ChargerAsync(silencieux: true);
         }
     }
+
+    private bool _lectureEnCours;
 
     /// <summary>Vrai pendant que le chargement remplit la liste des années : le recalcul est fait une seule fois, après.</summary>
     private bool _rechargement;
@@ -358,11 +379,20 @@ public partial class StatistiquesViewModel : ViewModelBase
         return classes.OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>Élèves comptés pour l'année choisie. L'année en cours ne compte que les élèves actifs ; une année passée garde son
+    /// effectif historique (un élève parti depuis était bien inscrit cette année-là).</summary>
+    private IReadOnlyList<(EleveApiDto Eleve, ClasseApiDto Classe)> ElevesComptes()
+    {
+        if (AnneeSelectionnee is null) return [];
+        var enCours = ReglesEffectif.AnneeEnCours(AnneesDisponibles, DateTime.Today)?.Id == AnneeSelectionnee.Id;
+        return ReglesEffectif.Inscrits(_eleves, _classes, _inscriptions, AnneeSelectionnee.Id, seulementActifs: enCours);
+    }
+
     private IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> ObtenirElevesFiltres()
     {
         if (AnneeSelectionnee is null) return [];
 
-        IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> filtrees = ReglesEffectif.Inscrits(_eleves, _classes, _inscriptions, AnneeSelectionnee.Id);
+        IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> filtrees = ElevesComptes();
         if (CycleSelectionne.Valeur is { } cycle) filtrees = filtrees.Where(l => l.Classe.Cycle == cycle);
         if (ClasseSelectionnee?.Classe is { } classeChoisie) filtrees = filtrees.Where(l => l.Classe.Id == classeChoisie.Id);
         if (SexeSelectionnee.Code is { } sexe) filtrees = filtrees.Where(l => l.Eleve.Sexe == sexe);
@@ -477,13 +507,9 @@ public partial class StatistiquesViewModel : ViewModelBase
             _candidatsParSession[session.Id] = await _serviceSessionsExamen.ObtenirCandidatsAsync(session.Id, CancellationToken.None);
             _sessionsEnEchec.Remove(session.Id);
         }
-        catch (AppelApiEchoueException)
+        catch (Exception)
         {
-            _candidatsParSession.Remove(session.Id);
-            _sessionsEnEchec.Add(session.Id);
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
+            // Toute panne : « Résultats indisponibles, Réessayer », jamais « aucun résultat ».
             _candidatsParSession.Remove(session.Id);
             _sessionsEnEchec.Add(session.Id);
         }
@@ -540,7 +566,9 @@ public partial class StatistiquesViewModel : ViewModelBase
             return;
         }
 
-        IEnumerable<CandidatExamenApiDto> filtres = candidats;
+        // Même règle que l'effectif (ReglesEffectif) : élèves comptés cette année et dans le périmètre de l'utilisateur.
+        var comptes = ElevesComptes().Select(l => l.Eleve.Id).ToHashSet();
+        IEnumerable<CandidatExamenApiDto> filtres = candidats.Where(c => comptes.Contains(c.EleveId));
         if (ClasseSelectionnee?.Classe is { } classeChoisie) filtres = filtres.Where(c => c.ClasseId == classeChoisie.Id);
         else if (CycleSelectionne.Valeur is { } cycle) filtres = filtres.Where(c => _classesParId.TryGetValue(c.ClasseId, out var classe) && classe.Cycle == cycle);
         if (SexeSelectionnee.Code is { } sexe) filtres = filtres.Where(c => _elevesParId.TryGetValue(c.EleveId, out var eleve) && eleve.Sexe == sexe);

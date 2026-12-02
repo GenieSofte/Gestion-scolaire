@@ -71,6 +71,7 @@ public static class EnregistrementServices
         services.AddSingleton<INoteRepository, ServiceNotesLocal>();
         services.AddSingleton<IChoixNotesRepository, ServiceChoixNotesLocal>();
         services.AddSingleton<IServiceReouvertureEvaluation, ServiceReouvertureEvaluationLocal>();
+        services.AddSingleton<IServiceOrganisationEdt, ServiceOrganisationEdtLocal>();
         services.AddSingleton<IConseilClasseRepository, ServiceConseilClasseLocal>();
         services.AddSingleton<GenieSoft.Client.ViewModels.Modals.IFabriqueConseilClasse, GenieSoft.Client.ViewModels.Modals.FabriqueConseilClasse>();
         services.AddSingleton<IHistoriqueNotesRepository, ServiceHistoriqueNotesLocal>();

@@ -433,7 +433,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             // Même repli que le constructeur (_classe?.Salle ?? "—") :
             // pas une vraie donnée de démonstration ici, juste la valeur de
             // repli déjà utilisée pour "aucune salle renseignée".
-            SalleAffichee = string.IsNullOrWhiteSpace(vm.SalleHabituelle) ? "Salle 7" : vm.SalleHabituelle;
+            SalleAffichee = string.IsNullOrWhiteSpace(vm.SalleHabituelle) ? "—" : vm.SalleHabituelle;
             CycleAffiche = (CycleApi)vm.CycleIndex switch
             {
                 CycleApi.Primaire => "Primaire",

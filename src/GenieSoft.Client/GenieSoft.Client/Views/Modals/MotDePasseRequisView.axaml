@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.MotDePasseRequisView"
+             x:DataType="vm:MotDePasseRequisViewModel">
+  <!-- Geste sur une évaluation verrouillée (RAPPORT.md §164) : mot de passe retapé, échec sur place, rien n'est modifié sans lui. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          MaxWidth="520"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}" IsEnabled="{Binding !EstEnCours}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+        <controls:Icon Data="{DynamicResource IconAlertTriangle}" Foreground="{DynamicResource WarnBrush}" />
+        <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock Text="{Binding Consigne}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}" />
+
+      <controls:Field Label="{Binding Utilisateur, StringFormat='Votre mot de passe ({0})'}" IsRequired="True"
+                      Help="L'évaluation est verrouillée : ses résultats sont officiels.">
+        <TextBox Text="{Binding MotDePasse}" PasswordChar="•" AutomationProperties.Name="Mot de passe" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}" />
+
+      <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+        <Button Content="Ne rien changer" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="{Binding TexteConfirmer}" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding PeutConfirmer}" IsDefault="True" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -13,7 +13,7 @@ public static class StatutFinancierEleve
     /// <param name="aujourdHui">Date de référence (injectée pour les tests).</param>
     public static StatutPaiementCalcule Calculer(decimal solde, decimal totalPaye, DateTime? prochaineEcheance, DateTime aujourdHui)
     {
-        var echeanceDepassee = solde > 0 && prochaineEcheance is { } date && date.Date < aujourdHui.Date;
+        var echeanceDepassee = GenieSoft.Domain.Common.SituationPaiement.EstEnRetard(solde, prochaineEcheance, aujourdHui);
         if (solde <= 0 || !echeanceDepassee)
         {
             return StatutPaiementCalcule.AJour;

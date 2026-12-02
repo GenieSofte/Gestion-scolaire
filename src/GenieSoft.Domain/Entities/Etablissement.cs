@@ -37,6 +37,9 @@ public sealed class Etablissement : EntiteBase
     public decimal? NoteConduiteParDefaut { get; private set; }
     /// <summary>Coefficient de cette conduite dans la moyenne générale ; vide = 1.</summary>
     public decimal? CoefficientConduite { get; private set; }
+    /// <summary>Organisation de l'emploi du temps (RAPPORT.md §163) : vrai = différent chaque semaine, faux = le même toute l'année,
+    /// null = jamais choisi (l'écran déduit alors le mode des périodes saisies, comme avant ce réglage).</summary>
+    public bool? EmploiDuTempsHebdomadaire { get; private set; }
     /// <summary>Numérotation automatique des matricules (RAPPORT.md §139). Faux par défaut : jusqu'au §139, « automatique » n'attribuait
     /// aucun numéro, la saisie restait manuelle.</summary>
     public bool GenerationMatriculeAutomatique { get; private set; }
@@ -297,6 +300,16 @@ public sealed class Etablissement : EntiteBase
         MatriculeRemiseAnnuelle = format.RemiseAnnuelle;
         Version++;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Choisit l'organisation de l'emploi du temps pour toute l'école. Aucun cours ni aucune semaine n'est supprimé :
+    /// seul l'affichage change. Renvoie faux si rien ne change.</summary>
+    public bool DefinirOrganisationEmploiDuTemps(bool hebdomadaire, DateTime maintenant)
+    {
+        if (EmploiDuTempsHebdomadaire == hebdomadaire) return false;
+        EmploiDuTempsHebdomadaire = hebdomadaire;
+        MarquerModifie(maintenant);
+        return true;
     }
 
     /// <summary>Appelé par le serveur à la première plage de numéros attribuée. Renvoie faux si c'était déjà fait.</summary>

@@ -45,6 +45,13 @@
       <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <!-- L'icône « Dupliquer ce jour » n'apparaît qu'au survol de l'en-tête (ou au focus clavier) : elle ne gêne plus la date. -->
+    <Style Selector="Border.colonne-jour Button.copie-jour">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.colonne-jour:pointerover Button.copie-jour, Border.colonne-jour Button.copie-jour:focus-within">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="Button.bloc-creneau-bouton">
       <!-- Le thème de Button impose une hauteur de contrôle (36 px) : sans ceci, chaque cours était
            coupé à cette hauteur quelle que soit sa durée (une heure et deux heures se ressemblaient, la
@@ -73,7 +80,7 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Emploi du temps hebdomadaire" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TitreEcran}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
@@ -224,33 +231,73 @@
               <Border.Margin>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
               </Border.Margin>
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                  <Button Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodePrecedenteCommand}"
-                          ToolTip.Tip="Semaine précédente" AutomationProperties.Name="Semaine précédente">
-                    <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
-                  </Button>
-                  <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" IsVisible="{Binding !AfficherNavigation}" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding LibellePeriode}" FontSize="16" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
-                  <Button Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodeSuivanteCommand}"
-                          ToolTip.Tip="Semaine suivante" AutomationProperties.Name="Semaine suivante">
-                    <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-                  </Button>
-                  <Button Classes="secondary sm" Content="Cette semaine" IsVisible="{Binding AfficherNavigation}" Command="{Binding CetteSemaineCommand}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                  <Button Classes="ghost sm" IsVisible="{Binding PeutDupliquerVersSuivante}" Command="{Binding DupliquerVersSemaineSuivanteCommand}"
-                          ToolTip.Tip="Recopier cette semaine (cours compris) sur la semaine suivante">
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                      <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
-                      <TextBlock Text="Dupliquer vers la semaine suivante" />
-                    </StackPanel>
-                  </Button>
-                  <Button Classes="ghost sm" Content="Modifier la période" IsVisible="{Binding PeutModifierPeriode}" Command="{Binding ModifierPeriodeCommand}" />
-                  <Button Classes="ghost sm" Content="Nouvelle période" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}" />
-                </StackPanel>
+              <!-- Colonnes figées : flèches et « Cette semaine » à gauche, le libellé prend la place restante et se tronque,
+                   les actions de la période sont dans UN menu à droite. Plus rien ne peut se chevaucher (RAPPORT.md §163). -->
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <Button Grid.Column="0" Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodePrecedenteCommand}"
+                        ToolTip.Tip="Semaine précédente" AutomationProperties.Name="Semaine précédente">
+                  <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                </Button>
+                <controls:Icon Grid.Column="1" Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" IsVisible="{Binding !AfficherNavigation}"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Sage600Brush}" />
+                <TextBlock Grid.Column="2" Text="{Binding LibellePeriode}" FontSize="16" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LibellePeriode}" />
+                <Button Grid.Column="3" Classes="ghost icon" IsVisible="{Binding AfficherNavigation}" Command="{Binding PeriodeSuivanteCommand}"
+                        ToolTip.Tip="Semaine suivante" AutomationProperties.Name="Semaine suivante">
+                  <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                </Button>
+                <Button Grid.Column="4" Classes="secondary sm" Content="Cette semaine" IsVisible="{Binding AfficherNavigation}" Command="{Binding CetteSemaineCommand}" />
+                <Button Grid.Column="5" Classes="ghost sm" IsVisible="{Binding AUneActionDePeriode}" ToolTip.Tip="Actions sur cette semaine ou cette période">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Actions" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconXs}" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight">
+                      <StackPanel MinWidth="260">
+                        <Button Classes="dropdown-item" IsVisible="{Binding PeutDupliquerVersSuivante}" Command="{Binding DupliquerVersSemaineSuivanteCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconCopy}" />
+                            <TextBlock Text="Dupliquer vers la semaine suivante" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="dropdown-item" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconPlus}" />
+                            <TextBlock Text="{Binding LibelleNouvellePeriode}" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="dropdown-item" IsVisible="{Binding PeutModifierPeriode}" Command="{Binding ModifierPeriodeCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconEdit}" />
+                            <TextBlock Text="Modifier les dates de la période" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
               </Grid>
             </Border>
+
+            <!-- Réglé « chaque semaine » : cette semaine n'est pas personnalisée, elle suit la grille de l'année. -->
+            <controls:Banner Classes="info" IsVisible="{Binding SuitLeModeleDeLAnnee}" Icon="{DynamicResource IconInfo}"
+                             Text="Cette semaine suit l'emploi du temps de l'année. Pour la changer sans toucher aux autres semaines, choisissez Actions › Personnaliser cette semaine.">
+              <controls:Banner.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+              </controls:Banner.Margin>
+            </controls:Banner>
+
+            <!-- Réglé « toute l'année » mais la classe n'a que des semaines : en reprendre une, sans rien effacer. -->
+            <Button Classes="primary" HorizontalAlignment="Center" IsVisible="{Binding PeutReprendreSemaine}" Command="{Binding ReprendreSemaineCommand}">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+              </Button.Margin>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="{Binding LibelleReprendreSemaine}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Button>
 
             <StackPanel IsVisible="{Binding SemaineSansEmploiDuTemps}" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
               <controls:EmptyState Icon="{DynamicResource IconCalendar}"
@@ -263,7 +310,7 @@
                     <TextBlock Text="Créer à partir de la semaine précédente" />
                   </StackPanel>
                 </Button>
-                <Button Classes="secondary" Content="Créer une période" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}" />
+                <Button Classes="secondary" Content="{Binding LibelleNouvellePeriode}" IsVisible="{Binding PeutGererPeriodes}" Command="{Binding NouvellePeriodeCommand}" />
               </StackPanel>
             </StackPanel>
 
@@ -304,18 +351,16 @@
                     <DataTemplate DataType="vm:JourColonneEdt">
                       <Border Classes="colonne-jour" Classes.aujourdhui="{Binding EstAujourdhui}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
                         <Grid>
-                          <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                            <TextBlock.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                            </TextBlock.Margin>
-                          </TextBlock>
+                          <!-- Marges gauche/droite égales à la place de l'icône : le jour reste centré et ne passe jamais dessous. -->
+                          <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" Margin="28,8" />
 
                           <!-- « Dupliquer ce jour vers… » (Point 8.4) : visible seulement si la
                                colonne a des cours. Le menu liste les six autres jours ; le
                                ElementName vise la racine de la vue car le Popup du Flyout vit
                                dans un arbre visuel séparé (même raison que MatieresListeView). -->
-                          <Button Classes="ghost icon sm" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  ToolTip.Tip="Dupliquer ce jour vers…">
+                          <Button Classes="ghost icon sm copie-jour" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  ToolTip.Tip="Dupliquer ce jour vers…" AutomationProperties.Name="Dupliquer ce jour vers un autre jour">
                             <Button.IsVisible>
                               <MultiBinding Converter="{x:Static BoolConverters.And}">
                                 <Binding Path="!!Blocs.Count" />
@@ -432,20 +477,19 @@
                                       CommandParameter="{Binding Id}">
                                 <Border Classes="bloc-creneau"
                                         Classes.conflit="{Binding AConflit}"
-                                        ToolTip.Tip="{Binding InfoConflit}"
+                                        ToolTip.Tip="{Binding Detail}"
                                         Background="{Binding Fond, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
                                         TextElement.Foreground="{Binding Encre, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
                                   <Grid ColumnDefinitions="4,*">
                                     <Border Grid.Column="0" Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
-                                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Stretch">
                                       <StackPanel.Margin>
                                         <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
                                       </StackPanel.Margin>
                                       <controls:TexteAbregeable Complet="{Binding Matiere}" Abrege="{Binding MatiereAbregee}" LignesMax="{Binding LignesMatiere}" MaxLines="{Binding LignesMatiere}"
                                                                                 TextWrapping="Wrap" FontSize="15" FontWeight="{DynamicResource WeightBold}" TextAlignment="Center" TextTrimming="WordEllipsis" />
-                                      <TextBlock Text="{Binding SousTitre}" IsVisible="{Binding AfficherSousTitre}" FontSize="{DynamicResource TextSm}" TextAlignment="Center" TextTrimming="WordEllipsis" />
-                                      <TextBlock Text="{Binding PlageAffichee}" IsVisible="{Binding AfficherHoraire}" FontSize="{DynamicResource TextXs}" TextAlignment="Center" TextTrimming="WordEllipsis" Opacity="0.85" />
-                                      <TextBlock Text="{Binding Salle}" IsVisible="{Binding AfficherSalle}" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" TextAlignment="Center" TextTrimming="WordEllipsis" Opacity="0.85" />
+                                      <TextBlock Text="{Binding SousTitre}" IsVisible="{Binding AfficherSousTitre}" FontSize="{DynamicResource TextSm}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                      <TextBlock Text="{Binding Infos}" IsVisible="{Binding AfficherHoraire}" FontSize="{DynamicResource TextXs}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85" />
                                     </StackPanel>
                                     <controls:Icon Grid.Column="1" Data="{DynamicResource IconAlertCircle}" Size="{DynamicResource IconXs}"
                                                    Foreground="{DynamicResource DangerBrush}"

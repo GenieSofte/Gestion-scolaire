@@ -74,6 +74,7 @@ public sealed class MoteurSynchronisation
                     ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
 
                 var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+                await RecalculerEcheanciersTiresAsync(reponsePull.Changements, ct);
                 totalRecus += reponsePull.Changements.Count;
                 totalIgnores += ignores;
 
@@ -390,6 +391,37 @@ public sealed class MoteurSynchronisation
             // RAPPORT.md §83 : vide l'ensemble précis d'entités que FusionChampsHelper vient
             // de traiter (voir AppliquerChangementRecuAsync) une fois leur sauvegarde terminée.
             _contexte.EntitesSynchroniseesEnCours.Clear();
+        }
+    }
+
+    /// <summary>Finances, Travail 1a : le payé d'un échéancier se déduit des paiements du poste, y compris ceux pas encore envoyés. La
+    /// valeur du serveur ne les compte pas encore : l'adopter afficherait un solde trop haut et inviterait à encaisser deux fois.</summary>
+    private async Task RecalculerEcheanciersTiresAsync(IReadOnlyList<ChangementEntrantDto> changements, CancellationToken ct)
+    {
+        var echeancierIds = changements.Where(c => c.NomTable == "echeancier").Select(c => c.EnregistrementId).ToHashSet();
+        var autres = changements.Where(c => c.NomTable is "paiement" or "recu").Select(c => c.EnregistrementId).ToList();
+        if (autres.Count > 0)
+            echeancierIds.UnionWith(await _contexte.Paiements
+                .Where(p => autres.Contains(p.Id) || (p.RecuId != null && autres.Contains(p.RecuId.Value)))
+                .Select(p => p.EcheancierId).ToListAsync(ct));
+        if (echeancierIds.Count == 0) return;
+
+        var paiements = new LocalPaiementRepository(_contexte);
+        var maintenant = DateTime.UtcNow;
+        try
+        {
+            foreach (var echeancier in await _contexte.Echeanciers.Where(e => echeancierIds.Contains(e.Id)).ToListAsync(ct))
+            {
+                // Valeur dérivée : ni horodatée ni envoyée, le serveur fait son propre calcul.
+                if (echeancier.RecalculerPaiements(
+                        await paiements.SommeValideParEcheancierAsync(echeancier.Id, echeancier.EtablissementId, ct), maintenant))
+                    _contexte.EntitesSynchroniseesEnCours.Add(echeancier);
+            }
+            await SauvegarderReceptionAsync(ct);
+        }
+        finally
+        {
+            _contexte.ChangeTracker.Clear();
         }
     }
 

@@ -7,6 +7,8 @@ public static class ModulesAudit
 {
     public const string Paiement = "paiement";
     public const string Recu = "recu";
+    public const string Echeancier = "echeancier";
+    public const string Remboursement = "remboursement";
     public const string Depense = "depense";
     public const string Utilisateur = "utilisateur";
     public const string Etablissement = "etablissement";

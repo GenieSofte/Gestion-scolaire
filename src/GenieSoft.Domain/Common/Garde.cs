@@ -23,6 +23,13 @@ public static class Garde
             throw new DomainException($"{nomChamp} ne peut pas dépasser {max} caractères.");
     }
 
+    /// <summary>Finances, Travail 1c : le franc CFA n'a pas de centimes ; un montant à virgule est une erreur de saisie.</summary>
+    public static void FcfaEntier(decimal valeur)
+    {
+        if (valeur != decimal.Truncate(valeur))
+            throw new DomainException("Saisissez un montant en FCFA, sans centimes.");
+    }
+
     /// <summary>
     /// Vérifie qu'un montant reste dans les bornes d'une colonne <c>decimal(precision, echelle)</c>,
     /// soit <c>[-(10^(precision-echelle) - 10^-echelle), 10^(precision-echelle) - 10^-echelle]</c>.

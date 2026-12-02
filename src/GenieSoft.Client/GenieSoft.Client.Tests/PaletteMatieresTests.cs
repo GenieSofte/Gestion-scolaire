@@ -78,4 +78,17 @@ public class PaletteMatieresTests
         Assert.Equal("Ali Sani, Awa Diallo", legende[1].Intervenants);
         Assert.NotEqual(legende[0].Accent, legende[1].Accent);
     }
+
+    [Fact]
+    public void Une_matiere_garde_la_meme_couleur_quelle_que_soit_la_grille()
+    {
+        var ids = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+        var noms = ids.ToDictionary(i => i, i => i.ToString());
+        CreneauEdtApiDto Cours(Guid m) => new(Guid.NewGuid(), Guid.Empty, m, Guid.Empty, Guid.Empty, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+
+        // Grille d'une classe (2 matières) et grille d'un enseignant (toutes) : la matière commune a la même couleur.
+        var petite = EmploiDuTempsViewModel.CalculerLegende([Cours(ids[0]), Cours(ids[5])], noms, new Dictionary<Guid, string>(), c => c.EnseignantId, false);
+        var grande = EmploiDuTempsViewModel.CalculerLegende(ids.Select(Cours), noms, new Dictionary<Guid, string>(), c => c.EnseignantId, false);
+        Assert.Equal(grande.Single(l => l.Matiere == ids[5].ToString()).Accent, petite.Single(l => l.Matiere == ids[5].ToString()).Accent);
+    }
 }

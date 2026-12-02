@@ -279,4 +279,44 @@ public class ReglesAcademiquesViewModelTests : IDisposable
         await vm.EnregistrerReglesCommand.ExecuteAsync(null);
         Assert.Empty(etab.ModificationsAcademiques);
     }
+
+    private sealed class FakeOrganisation(bool? valeur) : IServiceOrganisationEdt
+    {
+        public bool? Valeur { get; private set; } = valeur;
+        public Task<bool?> ObtenirAsync(System.Threading.CancellationToken ct) => Task.FromResult(Valeur);
+        public Task DefinirAsync(bool hebdomadaire, System.Threading.CancellationToken ct) { Valeur = hebdomadaire; return Task.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task Organisation_de_l_emploi_du_temps_dit_la_consequence_puis_s_enregistre()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Direction", [CodesPermission.EtablissementModifier]);
+        var service = new FakeOrganisation(null);
+        var vm = new OrganisationEmploiDuTempsViewModel(service);
+        await vm.ChargerAsync();
+
+        Assert.Contains("Pas encore choisi", vm.EtatActuel);
+        Assert.False(vm.EnregistrerCommand.CanExecute(null));
+
+        vm.SemaineChoisie = true;
+        Assert.True(vm.AChangement);
+        Assert.Contains("Aucun cours n'est supprimé", vm.Consequence);
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.True(service.Valeur);
+        Assert.False(vm.AChangement);
+        Assert.Equal("Actuellement : différent chaque semaine.", vm.EtatActuel);
+        Assert.NotNull(vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task Organisation_de_l_emploi_du_temps_est_en_lecture_seule_sans_le_droit()
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Secrétaire", ["eleve.consulter"]);
+        var vm = new OrganisationEmploiDuTempsViewModel(new FakeOrganisation(false));
+        await vm.ChargerAsync();
+        vm.SemaineChoisie = true;
+        Assert.False(vm.EstModifiable);
+        Assert.False(vm.EnregistrerCommand.CanExecute(null));
+    }
 }

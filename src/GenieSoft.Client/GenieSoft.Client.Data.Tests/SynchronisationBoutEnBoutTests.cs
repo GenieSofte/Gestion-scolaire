@@ -1454,6 +1454,10 @@ public class SynchronisationBoutEnBoutTests
         reponsePeriode.EnsureSuccessStatusCode();
         var periodeFraisId = await reponsePeriode.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
+        var reponseModePaiement = await client.PostAsJsonAsync("/api/modes-paiement", new CreerModePaiementRequeteApi($"ESPECES-{suffixe}", "Espèces"), TestContext.Current.CancellationToken);
+        reponseModePaiement.EnsureSuccessStatusCode();
+        var modePaiementId = await reponseModePaiement.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
         var appareilAId = Guid.NewGuid();
         var contexteA = CreerBaseLocale(out var cheminA);
 
@@ -1465,12 +1469,15 @@ public class SynchronisationBoutEnBoutTests
         // Le paiement est appliqué AVANT toute synchronisation — reproduit l'enchaînement
         // réel (créer l'échéancier, encaisser tout de suite), tous deux encore hors ligne
         // au moment où le premier push partira.
+        // Finances, Travail 1a : le serveur déduit le payé des lignes Paiement, il faut donc la ligne, pas seulement le payé local.
         echeancier.AppliquerPaiement(40000m, DateTime.UtcNow);
+        new LocalPaiementRepository(contexteA).Ajouter(new GenieSoft.Domain.Entities.Paiement(
+            etablissementId, eleveId, echeancierId, 40000m, DateTime.UtcNow, modePaiementId, "TXN-TEST", enregistrePar: null));
         await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var moteurA = new MoteurSynchronisation(contexteA);
         var resultat = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(2, resultat.EnvoyesAvecSucces); // Création de l'échéancier + Modification (paiement)
+        Assert.Equal(3, resultat.EnvoyesAvecSucces); // Création de l'échéancier + Modification + Création du paiement
         Assert.Equal(0, resultat.Conflits);
 
         // curseurActuel: 0 fait aussi tirer la propre boucle de pull de moteurA — donc

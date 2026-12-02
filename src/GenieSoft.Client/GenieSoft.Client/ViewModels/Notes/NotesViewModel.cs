@@ -1451,7 +1451,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         try
         {
-            await _serviceChoixNotes.AnnulerEvaluationAsync(evaluation.Id, motif, CancellationToken.None);
+            if (await AvecMotDePasseSiVerrouilleeAsync(evaluation, $"Annuler « {evaluation.Nom} » ?",
+                    "L'évaluation est verrouillée : l'annuler retire ses notes des moyennes officielles. Le geste reste au journal d'audit.",
+                    "Annuler l'évaluation", (mdp, ct) => _serviceChoixNotes.AnnulerEvaluationAsync(evaluation.Id, motif, ct, mdp)) != true)
+                return;
         }
         catch (Exception ex)
         {
@@ -1483,7 +1486,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         }
 
         // Les bulletins déjà générés ne se corrigent pas d'eux-mêmes : on le dit avant, pas après.
-        var bulletins = 0;
+        // null = décompte impossible : on le dit, au lieu de laisser croire qu'aucun bulletin n'est touché.
+        int? bulletins = null;
         if (ClasseSelectionnee is { } classe && PeriodeSelectionnee is { } periode)
         {
             try
@@ -1516,7 +1520,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         _evaluationAChoisir = evaluation.Id;
         ChargementContexte = ChargerContexteAsync();
         await ChargementContexte;
-        MessageConfirmation = bulletins > 0
+        MessageConfirmation = bulletins is not 0
             ? $"« {evaluation.Nom} » est rouverte : corrigez les notes, verrouillez-la de nouveau, puis régénérez les bulletins de la période."
             : $"« {evaluation.Nom} » est rouverte : corrigez les notes, puis verrouillez-la de nouveau.";
     }
@@ -1543,11 +1547,17 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         bool confirme;
         try
         {
-            confirme = await ServiceModal.Instance.ConfirmerAsync(
-                "Rétablir l'évaluation ?",
-                $"« {evaluation.Nom} » et ses notes compteront de nouveau dans les moyennes.",
-                ct => _serviceChoixNotes.RetablirEvaluationAsync(evaluation.Id, ct),
-                texteConfirmer: "Rétablir");
+            confirme = evaluation.EstVerrouillee
+                ? await ServiceModal.Instance.OuvrirAsync(new MotDePasseRequisViewModel(
+                    $"Rétablir « {evaluation.Nom} » ?",
+                    "L'évaluation est verrouillée : ses notes compteront de nouveau dans les moyennes officielles. Le geste reste au journal d'audit.",
+                    SessionUtilisateur.NomComplet ?? "votre compte", "Rétablir",
+                    (mdp, ct) => _serviceChoixNotes.RetablirEvaluationAsync(evaluation.Id, ct, mdp))) == true
+                : await ServiceModal.Instance.ConfirmerAsync(
+                    "Rétablir l'évaluation ?",
+                    $"« {evaluation.Nom} » et ses notes compteront de nouveau dans les moyennes.",
+                    ct => _serviceChoixNotes.RetablirEvaluationAsync(evaluation.Id, ct),
+                    texteConfirmer: "Rétablir");
         }
         catch (InvalidOperationException)
         {
@@ -1606,7 +1616,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         try
         {
-            await _serviceChoixNotes.NeutraliserNoteAsync(noteId, motif, CancellationToken.None);
+            if (await AvecMotDePasseSiVerrouilleeAsync(EvaluationSelectionnee, $"Neutraliser la note de {ligne.Nom} ?",
+                    "L'évaluation est verrouillée : la note sortira des moyennes officielles. Le geste reste au journal des notes.",
+                    "Neutraliser", (mdp, ct) => _serviceChoixNotes.NeutraliserNoteAsync(noteId, motif, ct, mdp)) != true)
+                return;
         }
         catch (Exception ex)
         {
@@ -1618,6 +1631,29 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         ChargementContexte = ChargerContexteAsync();
         await ChargementContexte;
         MessageConfirmation = $"La note de {ligne.Nom} ({ligne.TexteInitial}) est neutralisée : elle ne compte plus. Motif : {AvecPoint(motif)}";
+    }
+
+    /// <summary>Exécute un geste sur les notes. Évaluation verrouillée : le mot de passe retapé est demandé d'abord (RAPPORT.md §164),
+    /// la fenêtre gère elle-même un mauvais mot de passe ; renvoie faux si la personne renonce. Sinon le geste part tout de suite (ses
+    /// erreurs remontent à l'appelant, comme avant).</summary>
+    private static async Task<bool> AvecMotDePasseSiVerrouilleeAsync(EvaluationPuce? evaluation, string titre, string consigne, string confirmer,
+        Func<string?, CancellationToken, Task> geste)
+    {
+        if (evaluation is not { EstVerrouillee: true })
+        {
+            await geste(null, CancellationToken.None);
+            return true;
+        }
+
+        try
+        {
+            return await ServiceModal.Instance.OuvrirAsync(new MotDePasseRequisViewModel(titre, consigne, SessionUtilisateur.NomComplet ?? "votre compte",
+                confirmer, (mdp, ct) => geste(mdp, ct))) == true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false; // une autre fenêtre est déjà ouverte
+        }
     }
 
     /// <summary>Rétablit une note neutralisée : elle compte de nouveau.</summary>
@@ -1645,7 +1681,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
         try
         {
-            await _serviceChoixNotes.RetablirNoteAsync(noteId, CancellationToken.None);
+            if (await AvecMotDePasseSiVerrouilleeAsync(EvaluationSelectionnee, $"Rétablir la note de {ligne.Nom} ?",
+                    "L'évaluation est verrouillée : la note comptera de nouveau dans les moyennes officielles. Le geste reste au journal des notes.",
+                    "Rétablir", (mdp, ct) => _serviceChoixNotes.RetablirNoteAsync(noteId, ct, mdp)) != true)
+                return;
         }
         catch (Exception ex)
         {

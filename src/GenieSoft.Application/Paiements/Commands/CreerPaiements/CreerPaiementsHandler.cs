@@ -104,7 +104,12 @@ public sealed class CreerPaiementsHandler : IRequestHandler<CreerPaiementsComman
             // refusé (déjà revérifié ci-dessus, mais Echeancier.AppliquerPaiement reste la garde de
             // dernier ressort, celle qui compte réellement — même défense en profondeur que
             // CreerPaiementHandler).
-            echeancier.AppliquerPaiement(item.Montant, maintenant);
+            if (item.Montant <= 0m || item.Montant > echeancier.Solde)
+                echeancier.AppliquerPaiement(item.Montant, maintenant);
+            // Finances, Travail 1a : recalcul depuis les paiements valides en base, plus ceux de ce lot déjà comptés.
+            var dejaDansLeLot = lignesValidees.TakeWhile(l => !ReferenceEquals(l.Item, item)).Where(l => l.Echeancier.Id == echeancier.Id).Sum(l => l.Item.Montant);
+            echeancier.RecalculerPaiements(
+                await _paiements.SommeValideParEcheancierAsync(echeancier.Id, request.EtablissementId, ct) + dejaDansLeLot + item.Montant, maintenant);
 
             var paiement = new Paiement(
                 request.EtablissementId, request.EleveId, item.EcheancierId, item.Montant, request.DatePaiement,

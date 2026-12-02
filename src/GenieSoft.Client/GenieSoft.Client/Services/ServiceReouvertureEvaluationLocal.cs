@@ -23,34 +23,19 @@ public interface IServiceReouvertureEvaluation
 /// réouverture à la synchronisation (PousserChangementsHandler.VerifierCycleEvaluation exige evaluation.valider du compte qui pousse).</summary>
 public sealed class ServiceReouvertureEvaluationLocal : IServiceReouvertureEvaluation
 {
-    public const string MessageMotDePasseIncorrect = "Mot de passe incorrect. L'évaluation reste verrouillée.";
-    public const string MessageCompteBloque = "Trop d'essais : votre compte est bloqué quelques minutes. L'évaluation reste verrouillée.";
+    public const string MessageMotDePasseIncorrect = "Mot de passe incorrect : rien n'a été modifié.";
+    public const string MessageCompteBloque = "Trop d'essais : votre compte est bloqué quelques minutes. Rien n'a été modifié.";
 
     public async Task RouvrirAsync(Guid evaluationId, string motDePasse, string motif, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.EvaluationValider, GardeDroits.MessageRefus("rouvrir une évaluation verrouillée"));
-        var utilisateurId = SessionUtilisateur.UtilisateurId
-            ?? throw new DomainException("Aucun utilisateur connecté : impossible de rouvrir l'évaluation.");
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
-        var utilisateur = await new LocalUtilisateurRepository(contexte).ObtenirParIdAsync(utilisateurId, etablissementId, ct)
-            ?? throw new DomainException("Votre compte est introuvable sur ce poste.");
         var evaluation = await new LocalEvaluationRepository(contexte).ObtenirParIdAsync(evaluationId, etablissementId, ct)
             ?? throw new DomainException("Évaluation introuvable.");
+        var utilisateur = await VerifierMotDePasseAsync(contexte, motDePasse, evaluation, "Réouverture pour correction", ct);
         var maintenant = DateTime.UtcNow;
-
-        if (utilisateur.EstVerrouille(maintenant))
-            throw new DomainException(MessageCompteBloque);
-
-        if (string.IsNullOrEmpty(motDePasse) || !new LocalPasswordHasher().Verifier(motDePasse, utilisateur.MotDePasseHash))
-        {
-            utilisateur.EnregistrerEchecConnexion(maintenant, PolitiqueVerrouillageCompte.SeuilTentatives, PolitiqueVerrouillageCompte.DureeVerrouillage);
-            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ReouvertureRefusee, nameof(Evaluation), evaluationId,
-                new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Raison"] = "Mot de passe incorrect" }, null, ModulesAudit.Notes);
-            await contexte.SaveChangesAsync(ct);
-            throw new DomainException(utilisateur.EstVerrouille(maintenant) ? MessageCompteBloque : MessageMotDePasseIncorrect);
-        }
 
         evaluation.Rouvrir(motif, maintenant);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Reouverture, nameof(Evaluation), evaluationId,
@@ -64,5 +49,38 @@ public sealed class ServiceReouvertureEvaluationLocal : IServiceReouvertureEvalu
             },
             new Dictionary<string, object?> { ["Statut"] = "Validée" }, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Mot de passe du compte connecté, RETAPÉ, exigé pour tout geste qui change les résultats officiels d'une évaluation
+    /// verrouillée (RAPPORT.md §162, §164) : la réouverture, l'annulation et le rétablissement de l'évaluation, la neutralisation et le
+    /// rétablissement d'une note. Un poste resté ouvert ne suffit pas. Un mauvais mot de passe compte comme un échec de connexion
+    /// (5 essais, puis compte bloqué), est noté au journal d'audit avec le geste tenté, et RIEN n'est modifié ; un bon mot de passe
+    /// remet le compteur à zéro. Renvoie le compte vérifié (son nom va au journal du geste).</summary>
+    public static async Task<Utilisateur> VerifierMotDePasseAsync(
+        GenieSoftLocalDbContext contexte, string? motDePasse, Evaluation evaluation, string geste, CancellationToken ct)
+    {
+        var utilisateurId = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté : geste impossible.");
+        var utilisateur = await new LocalUtilisateurRepository(contexte).ObtenirParIdAsync(utilisateurId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Votre compte est introuvable sur ce poste.");
+        var maintenant = DateTime.UtcNow;
+
+        if (!utilisateur.Actif)
+            throw new DomainException("Ce compte a été désactivé : rien n'a été modifié.");
+        if (utilisateur.EstVerrouille(maintenant))
+            throw new DomainException(MessageCompteBloque);
+
+        if (string.IsNullOrEmpty(motDePasse) || !new LocalPasswordHasher().Verifier(motDePasse, utilisateur.MotDePasseHash))
+        {
+            utilisateur.EnregistrerEchecConnexion(maintenant, PolitiqueVerrouillageCompte.SeuilTentatives, PolitiqueVerrouillageCompte.DureeVerrouillage);
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ReouvertureRefusee, nameof(Evaluation), evaluation.Id,
+                new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Geste"] = geste, ["Raison"] = "Mot de passe incorrect" }, null, ModulesAudit.Notes);
+            await contexte.SaveChangesAsync(ct); // seuls le compteur et la trace sont enregistrés
+            throw new DomainException(utilisateur.EstVerrouille(maintenant) ? MessageCompteBloque : MessageMotDePasseIncorrect);
+        }
+
+        // Mot de passe juste : les essais ratés sont remis à zéro, comme à la connexion (sinon une faute demain bloquerait le compte).
+        if (utilisateur.TentativesEchec > 0) utilisateur.EnregistrerConnexionReussie(maintenant);
+        return utilisateur;
     }
 }

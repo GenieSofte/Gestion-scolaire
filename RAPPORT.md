@@ -12275,3 +12275,151 @@ fichier) ; StatistiquesViewModelTests (rapport conforme à la vue).
 - Pas de migration (aucune colonne ajoutée : la trace est au journal d'audit).
 - Tests : domaine (Rouvrir : succès, motif trop court, brouillon, annulée), modales (case obligatoire, motif, mot de passe refusé
   puis accepté). Non testé sur base réelle : ServiceReouvertureEvaluationLocal (pas de banc SQLite pour les services locaux).
+
+## §163 — Emploi du temps : réglage année / semaine dans Paramètres › Académique › Règles, audit et débordements
+
+- Audit (captures 1500 et 1100 px) :
+  1. Mode deviné : une 2e période ou une période courte faisait basculer l'écran en semaines (« Nouvelle période » suffisait).
+  2. Couleur d'une matière instable : calculée sur les seules matières de la grille (classe ≠ enseignant ≠ PDF).
+  3. « Semaine du 16 au 21 » alors que Dimanche 22 était affiché ; dimanche vide toujours affiché.
+  4. Débordements : « Cette semaine » recouvert par « Dupliquer » ; date du jour sous l'icône de copie ; 4 lignes tassées dans un
+     cours d'une heure (salle au bord, nom coupé).
+- Réglage `Etablissement.EmploiDuTempsHebdomadaire` (bool?, migrations serveur et poste, colonne ajoutée aux colonnes
+  postérieures de MigrationsLocales). Carte « Emploi du temps » EN TÊTE de l'onglet Règles, deux cases illustrées, conséquence
+  dite avant d'enregistrer, droit `etablissement.modifier`, audit avant/après. Null = jamais choisi : ancien comportement
+  (déduction), pour qu'aucune école ne voie son emploi du temps disparaître à la mise à jour.
+- Écran : « toute l'année » = cours sans période ou de période longue, pas de gestion de périodes ; si une classe n'a que des
+  semaines, bouton « Reprendre la semaine du … comme emploi du temps de l'année » (copie, rien n'est effacé).
+  « Chaque semaine » = une semaine personnalisée montre ses cours, sinon le modèle de l'année (bandeau qui le dit),
+  « Personnaliser cette semaine » dans le menu Actions. Conflits calculés avec la même règle que l'affichage.
+- Mise en page : barre de période en colonnes fixes (libellé tronqué, actions dans un menu « Actions ») ; dimanche masqué s'il
+  est vide ; en-têtes de jour avec marge réservée, icône de copie au survol ; cases de cours en 3 lignes (« horaire · salle »),
+  info-bulle avec le détail complet ; couleur par matière calculée sur toutes les matières de l'école (écran, légende, PDF).
+- Tests : modes année/semaine, modèle de l'année, reprise d'une semaine, couleur stable, carte de réglage (droits, conséquence).
+- Hors périmètre, signalé : le droit `etablissement.signature_gerer` autorise aussi la modification de toute la ligne
+  établissement à la synchronisation (déjà vrai pour tous les réglages).
+
+## §164 — Revue ECC (code, sécurité, échecs silencieux) et corrections ; mot de passe sur tout geste officiel ; trace serveur
+
+- Revue par 3 agents ECC (C#, sécurité, échecs silencieux) du travail §161-163. Corrigé :
+  - EDT (bloquant) : une période courte peut être dans une longue (`PeriodeEdt.VerifierSansChevauchement`, poste ET serveur) ;
+    conflits de cours avec la même règle que l'écran (`ServiceCreneauxEdtLocal.ActifsEnMemeTemps`) ; « Reprendre la semaine »
+    fonctionne et relit l'écran même sur échec ; trimestres navigables ; libellé d'export = écran.
+  - Pannes locales affichées (Statistiques, EDT, Classes) au lieu d'états vides ; Statistiques : relecture différée si une synchro
+    arrive pendant une lecture, résultats d'examens limités aux élèves comptés (périmètre), effectif historique des années passées.
+  - Classe archivée avec son effectif réel ; « Salle 7 » fictive retirée ; tableau de bord : même règle au numérateur et au
+    dénominateur, horloge locale partout.
+- §164.1 Mot de passe retapé (validé par l'utilisateur) : sur une évaluation VERROUILLÉE, annuler/rétablir l'évaluation et
+  neutraliser/rétablir une note exigent le mot de passe du compte connecté (`ServiceReouvertureEvaluationLocal.VerifierMotDePasseAsync`,
+  règle commune avec la réouverture). Échec = échec de connexion (5 essais), trace « Mot de passe refusé », rien n'est modifié ;
+  succès = compteur remis à zéro. Fenêtre `MotDePasseRequisViewModel`. Tests sur vraie base SQLite.
+- §164.2 Trace serveur : réouverture, annulation ou rétablissement d'une évaluation validée poussés par la direction → le serveur
+  écrit LUI-MÊME l'entrée de journal (`AjouterAuditEvaluationOfficielle`), au nom du compte qui pousse.
+
+## §165 — Audit des échecs silencieux du client (rapport complet, rien n'est encore corrigé)
+
+### Cause racine
+Les écrans ont été écrits à l'époque où le client appelait l'API HTTP : ~150 `catch` n'attrapent que `AppelApiEchoueException` ou
+`HttpRequestException`. Or tous les services sont désormais LOCAUX (SQLite chiffrée) : les vraies pannes (`SqliteException` base
+occupée par la synchronisation, `DbUpdateException`, `IOException`, disque plein, antivirus) passent à travers. La base est en
+`journal_mode=DELETE` : une écriture de synchronisation bloque les lectures, donc le cas n'est pas théorique. Aucune erreur gérée
+n'est journalisée. Le commentaire de `JournalErreursFatales.cs` (« avalée silencieusement ») est faux : une commande qui lève fait
+PLANTER l'application (doc CommunityToolkit, plantage déjà signalé le 2026-10-24).
+
+### Chiffres
+- 85 lancements `_ = XxxAsync()` : 32 laissent passer une panne et affichent un état vide présenté comme réel, 8 remplacent une
+  donnée par une valeur par défaut, 40 corrects, 5 déjà corrigés (§164).
+- 541 commandes, dont 201 asynchrones : 57 n'attrapent que les erreurs HTTP (plantage sur panne locale), ~15 sans aucun filet exposées.
+- 56 `async void` : 15 sans filet. 31 `catch (Exception)` muets : 17 à traiter.
+
+### Gravité HAUTE (argent, effectifs, documents officiels, risque de doublons)
+| # | Écran | Ce que voit l'utilisateur |
+|---|---|---|
+| H1 | Finances | Panne à l'ouverture : « Encaissé 0 FCFA », « 0 élève en retard », « Aucun frais assigné… Assignez des frais » → incite à créer des doublons d'échéanciers |
+| H2 | Finances, actions | Paiement/dépense ENREGISTRÉ puis relecture qui plante → l'utilisateur ressaisit le paiement : doublon d'argent |
+| H3 | Modales Paiement, Salaire, Dépense, Assigner des frais, Rémunération | Panne à l'enregistrement : plantage en pleine saisie, sans message |
+| H4 | Élèves (liste) | « Aucun élève inscrit », 0 sur 0 → incite à recréer/importer |
+| H5 | Export liste élèves PDF/Excel | Lecture des inscriptions ratée → TOUS les élèves sortent « Non inscrit » dans un document officiel |
+| H6 | Cartes scolaires d'une classe | Photos illisibles → cartes imprimables avec cadre vide, message faux |
+| H7 | Portails parent et élève | « Aucune alerte active », aucune note, aucun versement (aucune propriété d'erreur) |
+| H8 | Présences, « Enregistrer l'appel » | Échec au milieu : un second clic recrée des doublons de présences ; plantage possible |
+| H9 | Nouvel élève (et Nouvel utilisateur, Import) | Élève créé puis inscription/tuteur qui plantent : élève sans classe ni tuteur ; « matricule déjà utilisé » affiché pour TOUTE erreur d'écriture |
+| H10 | Import élèves CSV | Panne à la ligne k : plantage, import partiel, compte rendu perdu |
+| H11 | Exports CSV Finances et Examens | Fichier ouvert dans Excel → plantage ; fichier écrasé sans être vidé (lignes fantômes) ; Examens : session passée « Transmise » quand même |
+
+### Gravité MOYENNE (état vide ou faux trompeur, plantage sur action)
+Matières (liste et fiche), Examens nationaux, Stages, Utilisateurs (liste, nouveau), Reçu et Certificat (page blanche), Documents
+(« Aucun document »), Enseignants, Nouvel élève (références : élève créable SANS classe, contrôle anti-doublon de matricule vide),
+Nouvelle inscription, Présences (spinner infini sans « Réessayer »), Fiche classe, Modale créneau EDT, tableau de bord enseignant,
+navigation d'un compte Enseignant (repli sur le tableau de bord de la direction), signature/cachet numériques perdus sans
+avertissement sur bulletins et certificats, certificat exporté depuis Documents sans signature, modales d'archivage sans « reste à
+payer » ni « titulaire de N classes », 22 modales d'écriture qui plantent sur panne locale, écran de verrouillage qui peut planter
+après avoir effacé « rester connecté », 6 exports CSV (Matières, Stages, Enseignants, Classes, modèle d'import) sans filet ni vidage.
+
+### Gravité BASSE
+Panneau d'accueil de l'établissement figé sur « … », restauration de session muette, photos remplacées par l'avatar, compteur de
+modifications non synchronisées qui disparaît, messages techniques bruts (Utilisateurs, Documents), copie presse-papiers et choix de
+photo sans filet, export CSV Finances sans échappement des champs.
+
+### Correctif recommandé (ordre de travail)
+1. Filet global : `Dispatcher.UIThread.UnhandledException` → journal + message humain, plus de plantage (corrige d'un coup les 57
+   commandes et 15 `async void`). Corriger le commentaire de `JournalErreursFatales.cs`.
+2. `ErreursOperation.EstAttendue` et `TraducteurErreurs` : reconnaître les pannes de base locale, message « base occupée par la
+   synchronisation, réessayez », journaliser.
+3. Un helper unique `EssayerAsync` dans `ViewModelBase` (généralise `ChargerAvecVerrouAsync` des Paramètres) : remplace 2 à 4
+   `catch` par méthode sur ~60 méthodes.
+4. Cas HAUTE un par un (H1→H11) : ils demandent plus que le filet (état partiel à relire, doublons à empêcher).
+5. Helper `EcrireFichierAsync` (vidage + erreurs disque) pour les 8 exports CSV.
+6. Les ~16 chargements MOYENNE, puis les cas B, puis BASSE.
+7. Garde-fou : un test qui échoue si un `catch` ne vise que les erreurs HTTP dans un ViewModel.
+
+### Limites de l'audit
+Lecture du code seulement (aucune panne reproduite). Le plantage des commandes est établi par la documentation du toolkit et deux
+commentaires du dépôt, à confirmer par un test. Le non-vidage des fichiers par `OpenWriteAsync` est déduit des `SetLength(0)` déjà
+posés ailleurs. Non audités : services `*Local`, générateurs PDF/Word.
+
+## §166 — Finances, Travail 1 : payé juste, états d'un frais, réduction, crédit, date limite par période (non commité)
+
+### Ce qui change pour l'utilisateur
+- **Payé juste** (1a) : le payé et le solde d'un frais sont recalculés à partir des paiements valides, au serveur comme au poste.
+  Deux postes hors ligne qui encaissent sur le même frais ne s'écrasent plus. Un même frais (élève × type × période × année) ne
+  peut exister qu'une fois : identifiant tiré de la clé (`IdentifiantDeterministe`), index unique `ux_echeancier_frais_actif`,
+  seconde création fusionnée. Le montant d'un frais déjà payé ne change plus.
+- **États** (1b) : un frais peut être annulé, exonéré ou rétabli, motif obligatoire ; date et auteur posés par le serveur, journal
+  d'audit. Ce qui avait été payé devient un **crédit**, calculé (Σ payé au-delà du net − remboursé), jamais enregistré.
+  Table `remboursement` : argent rendu, jamais au-delà du crédit. Un reçu déjà remboursé ne s'annule plus ; rétablir un frais
+  remboursé est refusé ; un frais payé ne se supprime pas (l'annuler).
+- **Réduction** (1c) : action à part, possible après paiement (l'excédent devient crédit) ; un pourcentage est converti en FCFA
+  entiers arrondis ; les centimes sont refusés.
+- **Date limite** (1d) : table `echeance_frais` (type × période × année, dans l'année), copiée sur le frais à sa création côté
+  poste ; table `classe_exclue_frais` ; une seule règle de retard (`SituationPaiement.EstEnRetard`, date seule).
+- **Droits** : `frais.reduire`, `frais.annuler`, `frais.rembourser` (Administrateur, Comptable), revérifiés à la poussée.
+
+### Migrations
+Serveur et poste : `EcheancierUniqueFraisActif` (reprise des doublons, même ligne gardée des deux côtés : plus petit id) et
+`FinancesEtatsEcheancesRemboursements` (3 tables, 5 colonnes, défaut `etat = 'Actif'`, 3 droits). Le poste compte 46 migrations.
+
+### Relecture ECC (C#) et corrections
+Corrigés : création fusionnée exige le droit de modification (s'étend à `EcheanceFrais`/`ClasseExclueFrais`) ; crédit négatif
+refusé (annulation de reçu, rétablissement, baisse de réduction) ; totaux de synthèse sur `NetDu` hors archivés (serveur et poste) ;
+tri de la migration serveur aligné sur le poste ; contrôle du crédit qui échoue fermé ; pourcentage gardé si la réduction ne change
+pas ; centimes revérifiés seulement si le montant change ; montant formaté en fr-FR ; auteur d'un remboursement posé par le serveur ;
+archivage d'un frais payé refusé ; liens `AnneeScolaireId` et `EtatChangePar` sous contrôle d'isolement des écoles.
+
+### Remboursement en ligne et règle des droits commune (demandé après la relecture)
+- **Remboursement en ligne seulement** : `POST /api/remboursements` (droit `frais.rembourser`), crédit vérifié et remboursement
+  enregistré sous un verrou PostgreSQL par élève (`pg_advisory_xact_lock`, `VerrouElevePostgres`). La synchronisation refuse
+  désormais toute ligne `remboursement` (« Un remboursement se fait avec une connexion internet… ») : hors ligne, deux postes
+  auraient pu rendre deux fois le même crédit. Test : deux demandes simultanées de 60 000 sur 100 000 → une seule acceptée.
+- **Règle des droits commune** : `DroitsFrais.Exiger` (domaine) — réduire exige `frais.reduire`, annuler/exonérer/rétablir exige
+  `frais.annuler`. Appelée par le serveur à la poussée et par `ServiceEcheanciersLocal` avant d'enregistrer : refus immédiat sur le
+  poste, même message. Les boutons (cachés sans droit, Rembourser grisé hors ligne) viendront avec les écrans.
+
+### Tests
+Domaine 1 300 + 21 (`EcheancierEtatsTests`), Application 889 (dont 6 contrôles de poussée : droits, crédit, remboursement),
+API 132/132 (les 8 échecs antérieurs corrigés : année scolaire créée avant le frais), Domaine 1 329.
+
+### Reporté
+- Payer un frais avec le crédit (mode « Crédit », exclu des recettes) → Travail 5.
+- Copie de la date limite par l'API → Travail 3. Écrans (annuler, réduire, rembourser, dates limites) → travaux suivants.
+- Fiche élève et tableau de bord (DTO sans état) comptent encore `MontantTotal − Reduction` : à basculer avec les écrans.

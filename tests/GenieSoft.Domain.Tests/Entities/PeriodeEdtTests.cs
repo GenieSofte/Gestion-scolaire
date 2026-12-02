@@ -71,4 +71,18 @@ public class PeriodeEdtTests
         Assert.Throws<DomainException>(() => CreneauEdt.VerifierPeriode(autreClasse, periode));
         Assert.Throws<DomainException>(() => CreneauEdt.VerifierPeriode(bon, null));
     }
+
+    private static PeriodeEdt Annuelle() => new(Ecole, Classe, Annee, new DateTime(2026, 9, 1), new DateTime(2027, 6, 30), PeriodeEdt.LibelleAnneeEntiere);
+
+    [Fact]
+    public void Une_semaine_personnalisee_peut_etre_dans_l_annee_entiere() =>
+        PeriodeEdt.VerifierSansChevauchement(Periode(16, 21), [Annuelle()]);
+
+    [Fact]
+    public void Deux_periodes_longues_ou_deux_semaines_qui_se_recoupent_restent_refusees()
+    {
+        Assert.Throws<DomainException>(() => PeriodeEdt.VerifierSansChevauchement(
+            new PeriodeEdt(Ecole, Classe, Annee, new DateTime(2026, 11, 1), new DateTime(2027, 2, 28), "T2"), [Annuelle()]));
+        Assert.Throws<DomainException>(() => PeriodeEdt.VerifierSansChevauchement(Periode(16, 21), [Periode(20, 25), Annuelle()]));
+    }
 }

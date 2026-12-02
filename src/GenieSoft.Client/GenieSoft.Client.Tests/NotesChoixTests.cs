@@ -289,6 +289,60 @@ public class NotesChoixTests : IDisposable
     }
 
     [Fact]
+    public async Task Sur_une_evaluation_verrouillee_annuler_demande_le_mot_de_passe_et_renoncer_ne_change_rien()
+    {
+        var banc = await BancNotes.CreerAsync(Direction);
+        await ChoisirAsync(banc, banc.IdDevoir);
+
+        // Renoncer à la fenêtre du mot de passe : rien n'est annulé.
+        var tache = banc.Vm.AnnulerEvaluationCommand.ExecuteAsync(null);
+        var motif = await ModalesDeTest.AttendreAsync<AnnulerEvaluationViewModel>();
+        motif.Motif = "Sujet diffusé avant l'épreuve";
+        motif.ConfirmerCommand.Execute(null);
+        var mdp = await ModalesDeTest.AttendreAsync<MotDePasseRequisViewModel>();
+        Assert.False(mdp.PeutConfirmer); // champ vide
+        mdp.AnnulerCommand.Execute(null);
+        await tache;
+        Assert.Empty(banc.Choix.Annulations);
+
+        // Avec le mot de passe : il est transmis au service, qui le vérifie.
+        tache = banc.Vm.AnnulerEvaluationCommand.ExecuteAsync(null);
+        motif = await ModalesDeTest.AttendreAsync<AnnulerEvaluationViewModel>();
+        motif.Motif = "Sujet diffusé avant l'épreuve";
+        motif.ConfirmerCommand.Execute(null);
+        mdp = await ModalesDeTest.AttendreAsync<MotDePasseRequisViewModel>();
+        mdp.MotDePasse = "secret";
+        await mdp.ConfirmerCommand.ExecuteAsync(null);
+        await tache;
+        Assert.Single(banc.Choix.Annulations);
+        Assert.Equal("secret", Assert.Single(banc.Choix.MotsDePasse));
+    }
+
+    [Fact]
+    public async Task Sur_une_evaluation_non_verrouillee_aucun_mot_de_passe_n_est_demande()
+    {
+        var banc = await BancNotes.CreerAsync(Enseignant);
+        await ChoisirAsync(banc, banc.IdInterro);
+        var tache = banc.Vm.AnnulerEvaluationCommand.ExecuteAsync(null);
+        var motif = await ModalesDeTest.AttendreAsync<AnnulerEvaluationViewModel>();
+        motif.Motif = "Faite par erreur";
+        motif.ConfirmerCommand.Execute(null);
+        await tache;
+        Assert.Null(Assert.Single(banc.Choix.MotsDePasse));
+    }
+
+    [Fact]
+    public async Task Un_mauvais_mot_de_passe_garde_la_fenetre_ouverte_et_ne_change_rien()
+    {
+        var modale = new MotDePasseRequisViewModel("Titre", "Consigne", "Direction", "Annuler l'évaluation",
+            (_, _) => throw new GenieSoft.Domain.Exceptions.DomainException(GenieSoft.Client.Services.ServiceReouvertureEvaluationLocal.MessageMotDePasseIncorrect))
+        { MotDePasse = "faux" };
+        await modale.ConfirmerCommand.ExecuteAsync(null);
+        Assert.Equal("Mot de passe incorrect : rien n'a été modifié.", modale.MessageErreur);
+        Assert.Equal(string.Empty, modale.MotDePasse);
+    }
+
+    [Fact]
     public async Task Une_panne_laisse_l_evaluation_comptee_et_le_dit()
     {
         var banc = await BancNotes.CreerAsync(Enseignant);

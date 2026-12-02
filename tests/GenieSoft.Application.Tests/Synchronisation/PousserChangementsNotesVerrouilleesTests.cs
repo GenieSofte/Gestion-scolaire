@@ -25,6 +25,7 @@ public class PousserChangementsNotesVerrouilleesTests
 
     private readonly Guid _etablissementId = Guid.NewGuid();
     private readonly Mock<IRegistreEntitesSynchronisables> _registre = new();
+    private readonly Mock<IJournalAuditRepository> _journal = new();
 
     private static JsonElement Json(object? valeur) => JsonSerializer.SerializeToElement(valeur);
 
@@ -52,7 +53,7 @@ public class PousserChangementsNotesVerrouilleesTests
         uow.Setup(u => u.EntitesSynchroniseesEnCours).Returns(new HashSet<EntiteBase>());
         return new PousserChangementsHandler(
             _registre.Object, new Mock<IChangementServeurRepository>().Object, new Mock<IJournalConflitRepository>().Object,
-            new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object,
+            _journal.Object, uow.Object, horloge.Object,
             utilisateurRoles: perimetre?.UtilisateurRoles, roles: perimetre?.Roles, enseignants: perimetre?.Enseignants,
             affectations: perimetre?.Affectations, inscriptions: perimetre?.Inscriptions);
     }
@@ -107,6 +108,31 @@ public class PousserChangementsNotesVerrouilleesTests
             Changement("evaluation", evaluation.Id, "Modification", new() { [nameof(Evaluation.Coefficient)] = 5m }), DroitsEnseignant);
 
         Assert.Equal("Rejete", resultat.Statut);
+    }
+
+    /// <summary>RAPPORT.md §164 : la direction rouvre ou annule une évaluation verrouillée → le serveur écrit LUI-MÊME la trace, au nom du
+    /// compte qui pousse (le journal poussé par le poste est déclaratif, un poste modifié pourrait l'omettre).</summary>
+    [Theory]
+    [InlineData(nameof(Evaluation.Statut), (int)StatutEvaluation.Brouillon, ActionsAudit.Reouverture)]
+    [InlineData(nameof(Evaluation.Annulee), true, ActionsAudit.Annulation)]
+    public async Task Un_geste_de_la_direction_sur_une_evaluation_verrouillee_est_trace_par_le_serveur(string champ, object valeur, string action)
+    {
+        var evaluation = NouvelleEvaluation(StatutEvaluation.Validee);
+        var champs = new Dictionary<string, object?> { [champ] = valeur };
+        if (champ == nameof(Evaluation.Annulee)) champs[nameof(Evaluation.MotifAnnulation)] = "Sujet diffusé";
+
+        var resultat = await PousserAsync(Changement("evaluation", evaluation.Id, "Modification", champs), DroitsDirection);
+
+        Assert.NotEqual("Rejete", resultat.Statut);
+        _journal.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(e => e.Action == action && e.EntiteId == evaluation.Id && e.Module == ModulesAudit.Notes)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Une_modification_d_une_evaluation_en_brouillon_n_ajoute_pas_de_trace_serveur()
+    {
+        var evaluation = NouvelleEvaluation(StatutEvaluation.Brouillon);
+        await PousserAsync(Changement("evaluation", evaluation.Id, "Modification", new() { [nameof(Evaluation.Coefficient)] = 2m }), DroitsDirection);
+        _journal.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(e => e.TypeEntite == nameof(Evaluation))), Times.Never);
     }
 
     [Fact]

@@ -104,6 +104,26 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
     /// <summary>Refuse le créneau si la classe, l'enseignant ou la salle sont déjà pris au même moment
     /// (Point 8.1 de l'audit) : le message nomme la ressource, le jour et la plage. Seuls comptent les créneaux dont la période recoupe
     /// celle du créneau (une semaine ne gêne pas la suivante) ; un créneau sans période recoupe tout.</summary>
+    /// <summary>Deux cours peuvent-ils se tenir le même jour ? Leurs périodes doivent se recouper ; et un cours de période longue (ou sans
+    /// période) n'a pas lieu pendant une semaine personnalisée de SA classe, qui le remplace (RAPPORT.md §163). Même règle que l'écran.</summary>
+    public static bool ActifsEnMemeTemps(IReadOnlyDictionary<Guid, PeriodeEdt> periodes, Guid? periodeA, Guid classeA, Guid? periodeB, Guid classeB)
+    {
+        (DateTime Debut, DateTime Fin, bool Courte) Plage(Guid? id) =>
+            id is { } x && periodes.TryGetValue(x, out var p) && !p.EstSupprime
+                ? (p.DateDebut.Date, p.DateFin.Date, PeriodeEdt.EstCourte(p.DateDebut, p.DateFin))
+                : (DateTime.MinValue, DateTime.MaxValue, false);
+        var a = Plage(periodeA);
+        var b = Plage(periodeB);
+        if (!(a.Debut <= b.Fin && b.Debut <= a.Fin)) return false;
+        if (a.Courte == b.Courte) return true;
+
+        // L'un est une semaine personnalisée, l'autre un cours de l'année : ce dernier est remplacé si sa classe a une semaine
+        // personnalisée qui couvre ces jours-là.
+        var (semaine, classeAnnuelle) = a.Courte ? (a, classeB) : (b, classeA);
+        return !periodes.Values.Any(p => !p.EstSupprime && p.ClasseId == classeAnnuelle && PeriodeEdt.EstCourte(p.DateDebut, p.DateFin)
+                                         && p.DateDebut.Date <= semaine.Debut && semaine.Fin <= p.DateFin.Date);
+    }
+
     internal static async Task VerifierDisponibiliteAsync(
         GenieSoftLocalDbContext contexte, LocalCreneauEdtRepository repository, Guid classeId, Guid enseignantId, string? salle, Guid anneeScolaireId,
         int jourSemaine, TimeSpan heureDebut, TimeSpan heureFin, Guid? creneauAExclure, Guid? periodeEdtId, CancellationToken ct)
@@ -111,11 +131,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var existants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
         var periodes = await contexte.PeriodesEdt.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         foreach (var ajoutee in contexte.PeriodesEdt.Local) periodes[ajoutee.Id] = ajoutee; // période pas encore enregistrée (duplication)
-        bool Recoupe(Guid? autre) =>
-            periodeEdtId is not { } a || autre is not { } b || !periodes.TryGetValue(a, out var pa) || !periodes.TryGetValue(b, out var pb)
-            || (pa.DateDebut <= pb.DateFin && pb.DateDebut <= pa.DateFin);
         var conflits = DisponibiliteCreneaux.Rechercher(
-            existants.Where(c => Recoupe(c.PeriodeEdtId)).Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle, c.PeriodeEdtId)),
+            existants.Where(c => ActifsEnMemeTemps(periodes, periodeEdtId, classeId, c.PeriodeEdtId, c.ClasseId)).Select(c => new CreneauEdtApiDto(c.Id, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, c.JourSemaine, c.HeureDebut, c.HeureFin, c.Salle, c.PeriodeEdtId)),
             classeId, enseignantId, salle, anneeScolaireId, jourSemaine, heureDebut, heureFin, creneauAExclure);
 
         if (conflits.Count > 0)

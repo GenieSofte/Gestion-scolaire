@@ -65,6 +65,10 @@ public sealed class PousserChangementsHandler
         // Compte lié à la fiche (RAPPORT.md §143) : posé par le serveur à la création du compte. Un poste qui le changerait prendrait le
         // périmètre d'un autre enseignant.
         ["enseignant"] = new[] { nameof(Enseignant.UtilisateurId) },
+        // Finances, Travail 1a : le payé, le solde et le statut se recalculent à partir des paiements valides (RecalculerEcheanciersAsync).
+        // Un poste qui les pousserait écraserait l'encaissement d'un autre poste.
+        ["echeancier"] = new[] { nameof(Echeancier.MontantPaye), nameof(Echeancier.Solde), nameof(Echeancier.Statut),
+            nameof(Echeancier.EtatChangeLe), nameof(Echeancier.EtatChangePar) },
     };
 
     /// <summary>AUDIT Y10 : champs de base que le serveur seul pose, sur toutes les tables. L'archivage passe par EstSupprime ;
@@ -117,6 +121,8 @@ public sealed class PousserChangementsHandler
     private readonly IPeriodeEdtRepository? _periodesEdt;
     private readonly IAnneeScolaireRepository? _anneesScolaires;
     private readonly IEcheancierRepository? _echeanciers;
+    private readonly IPaiementRepository? _paiements;
+    private readonly HashSet<Guid> _echeanciersARecalculer = new();
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
     private PerimetreEnseignant? _perimetre;
@@ -142,8 +148,10 @@ public sealed class PousserChangementsHandler
         IDepenseRepository? depenses = null,
         IPeriodeEdtRepository? periodesEdt = null,
         IAnneeScolaireRepository? anneesScolaires = null,
-        IEcheancierRepository? echeanciers = null)
+        IEcheancierRepository? echeanciers = null,
+        IPaiementRepository? paiements = null)
     {
+        _paiements = paiements;
         _anneesScolaires = anneesScolaires;
         _echeanciers = echeanciers;
         _periodesEdt = periodesEdt;
@@ -188,6 +196,7 @@ public sealed class PousserChangementsHandler
                     resultats.Add(await TraiterChangementAsync(request, changement, ct));
 
                 await _uow.EnregistrerAsync(ct);
+                await RecalculerEcheanciersAsync(request.EtablissementId, ct);
             }
             finally
             {
@@ -207,6 +216,7 @@ public sealed class PousserChangementsHandler
                 var resultat = await TraiterChangementAsync(request, changement, ct);
                 await _uow.EnregistrerAsync(ct);
                 resultats.Add(resultat);
+                await RecalculerEcheanciersAsync(request.EtablissementId, ct);
             }
             catch (OperationCanceledException)
             {
@@ -221,6 +231,7 @@ public sealed class PousserChangementsHandler
             finally
             {
                 _uow.EntitesSynchroniseesEnCours.Clear();
+                _echeanciersARecalculer.Clear();
             }
         }
 
@@ -317,6 +328,124 @@ public sealed class PousserChangementsHandler
         if (Echeancier.MotifDoublon(existants, echeancier.EleveId, echeancier.TypeFraisId, echeancier.PeriodeFraisId, echeancier.AnneeScolaireId,
                 type is { Recurrent: false }, ignorerId: echeancier.Id) is { } motif)
             throw new DomainException(motif);
+    }
+
+    /// <summary>Finances, Travail 1a : un échéancier, un paiement ou un reçu poussé change ce qui a été payé sur un échéancier.</summary>
+    private async Task NoterEcheancierARecalculerAsync(EntiteBase entite, CancellationToken ct)
+    {
+        switch (entite)
+        {
+            case Echeancier echeancier: _echeanciersARecalculer.Add(echeancier.Id); break;
+            case Paiement paiement: _echeanciersARecalculer.Add(paiement.EcheancierId); break;
+            case Recu { PaiementId: { } paiementId }:
+                if (await _registre.ObtenirParIdAsync("paiement", paiementId, ct) is Paiement lie) _echeanciersARecalculer.Add(lie.EcheancierId);
+                break;
+        }
+    }
+
+    /// <summary>Recalcule, APRÈS l'enregistrement du changement (le paiement poussé est alors en base), le payé, le solde et le statut à
+    /// partir des paiements valides. Les champs sont horodatés maintenant : chaque poste adopte la valeur du serveur au prochain tirage.</summary>
+    private async Task RecalculerEcheanciersAsync(Guid etablissementId, CancellationToken ct)
+    {
+        if (_paiements is null || _echeanciersARecalculer.Count == 0) return;
+        var maintenant = _horloge.Maintenant;
+        // Le changement est déjà enregistré : un échec ici ne doit pas le faire déclarer rejeté. Le prochain changement de cet
+        // échéancier relance le calcul.
+        try
+        {
+            await RecalculerAsync(etablissementId, maintenant, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _uow.AbandonnerChangements();
+            // shortcut: aucune reprise automatique ; la ligne se corrige au prochain changement de l'échéancier ou de ses paiements.
+            _logger?.LogWarning(ex, "Recalcul des échéanciers {Ids} échoué", string.Join(",", _echeanciersARecalculer));
+        }
+        finally
+        {
+            _echeanciersARecalculer.Clear();
+        }
+    }
+
+    // shortcut: lecture puis écriture sans verrou ; deux poussées simultanées peuvent laisser un payé périmé jusqu'au changement suivant
+    // de l'échéancier. Passer à un UPDATE ... SET montant_paye = (SELECT SUM ...) si cela se voit en pratique.
+    private async Task RecalculerAsync(Guid etablissementId, DateTime maintenant, CancellationToken ct)
+    {
+        foreach (var id in _echeanciersARecalculer)
+        {
+            if (await _registre.ObtenirParIdAsync("echeancier", id, ct) is not Echeancier echeancier || echeancier.EtablissementId != etablissementId)
+                continue;
+            RecalculerEtHorodater(echeancier, await _paiements!.SommeValideParEcheancierAsync(id, etablissementId, ct), maintenant);
+        }
+        await _uow.EnregistrerAsync(ct);
+    }
+
+    /// <summary>Horodate le payé, le solde et le statut seulement s'ils changent : sinon chaque envoi diffuserait une ligne inchangée.</summary>
+    private static void RecalculerEtHorodater(Echeancier echeancier, decimal totalPaiementsValides, DateTime maintenant)
+    {
+        if (!echeancier.RecalculerPaiements(totalPaiementsValides, maintenant)) return;
+        var horodatages = echeancier.ObtenirHorodatagesChamps();
+        horodatages[nameof(Echeancier.MontantPaye)] = maintenant;
+        horodatages[nameof(Echeancier.Solde)] = maintenant;
+        horodatages[nameof(Echeancier.Statut)] = maintenant;
+        echeancier.DefinirHorodatagesChamps(horodatages);
+    }
+
+    /// <summary>Réduction et état d'un frais avant la fusion, pour savoir ce qu'un poste a changé.</summary>
+    /// <summary>Règle commune au poste et au serveur (<see cref="DroitsFrais"/>) ; les centimes d'une réduction sont revérifiés ici
+    /// seulement quand elle change.</summary>
+    private static void VerifierDroitsEcheancier(PousserChangementsCommand request, Echeancier apres, TermesFrais? avant)
+    {
+        if (DroitsFrais.ReductionChangee(apres, avant)) Garde.FcfaEntier(apres.MontantReduction);
+        var permissions = request.Permissions ?? [];
+        DroitsFrais.Exiger(permissions.Contains, apres, avant);
+    }
+
+    /// <summary>Date et auteur d'un changement d'état posés par le serveur, puis horodatés pour que les postes les adoptent ; le
+    /// changement est noté au journal avec l'avant et l'après.</summary>
+    private void TracerEtatEcheancier(PousserChangementsCommand request, Echeancier apres, TermesFrais? avant, DateTime maintenant)
+    {
+        var etatChange = avant is null ? apres.Etat != EtatEcheancier.Actif : avant.Etat != apres.Etat;
+        var reductionChangee = avant is null ? apres.MontantReduction > 0 : avant.Reduction != apres.MontantReduction;
+        if (etatChange)
+        {
+            apres.TracerEtat(request.UtilisateurId, maintenant);
+            var horodatages = apres.ObtenirHorodatagesChamps();
+            horodatages[nameof(Echeancier.EtatChangeLe)] = maintenant;
+            horodatages[nameof(Echeancier.EtatChangePar)] = maintenant;
+            apres.DefinirHorodatagesChamps(horodatages);
+        }
+        if ((!etatChange && !reductionChangee) || request.UtilisateurId is not { } auteur || auteur == Guid.Empty) return;
+        _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+            request.EtablissementId, auteur, ActionsAudit.Modification, maintenant, ModulesAudit.Echeancier, nameof(Echeancier), apres.Id,
+            avant is null ? null : JsonSerializer.Serialize(new { avant.Etat, avant.MotifEtat, avant.Reduction, avant.MotifReduction }),
+            JsonSerializer.Serialize(new { apres.Etat, apres.MotifEtat, Reduction = apres.MontantReduction, apres.MotifReduction })));
+    }
+
+    /// <summary>Un crédit déjà rendu ne redevient pas une dette cachée (Travail 1b) : rétablir un frais ou baisser sa réduction est refusé
+    /// si l'élève a déjà été remboursé de ce qu'il avait payé dessus.</summary>
+    private async Task VerifierCreditNonNegatifAsync(Guid eleveId, Guid etablissementId, CancellationToken ct)
+    {
+        if (_echeanciers is null || _paiements is null) return;
+        if (CreditEleve.Disponible(await _echeanciers.ObtenirParEleveAsync(eleveId, etablissementId, ct),
+                await _paiements.SommeRembourseeParEleveAsync(eleveId, etablissementId, ct)) < 0)
+            throw new DomainException("Cet élève a déjà été remboursé de ce qu'il avait payé sur ce frais : ce changement n'est pas possible.");
+    }
+
+    /// <summary>La date limite d'un frais tombe dans son année scolaire (Travail 1d).</summary>
+    private async Task VerifierEcheanceFraisAsync(EcheanceFrais echeance, CancellationToken ct)
+    {
+        if (await _registre.ObtenirParIdAsync("anneescolaire", echeance.AnneeScolaireId, ct) is AnneeScolaire annee)
+            EcheanceFrais.VerifierDansAnnee(echeance.DateLimite, annee);
+    }
+
+    /// <summary>Le serveur connaît tous les paiements : il refuse qu'un poste qui ne les a pas encore tirés change le montant d'un frais
+    /// déjà payé (la garde d'Echeancier.Modifier n'existe que sur le poste).</summary>
+    private async Task VerifierMontantEcheancierPayeAsync(Echeancier echeancier, decimal montantAvant, CancellationToken ct)
+    {
+        if (_paiements is null || echeancier.MontantTotal == montantAvant) return;
+        if (await _paiements.SommeValideParEcheancierAsync(echeancier.Id, echeancier.EtablissementId, ct) > 0m)
+            throw new DomainException("Ce frais a déjà reçu un paiement : son montant ne peut plus être modifié.");
     }
 
     private async Task VerifierEmploiDuTempsAsync(EntiteBase entite, CancellationToken ct)
@@ -435,9 +564,19 @@ public sealed class PousserChangementsHandler
         string statut;
         Guid? journalConflitId = null;
 
-        if (changement.TypeOperation == "Creation")
+        var entiteExistante = changement.TypeOperation == "Creation"
+            ? await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct)
+            : null;
+        // Finances, Travail 1a : deux postes fabriquent le même identifiant pour le même frais ; la seconde création se fusionne champ
+        // par champ comme une modification, au lieu d'être ignorée en silence.
+        // Même règle pour la date limite et la classe exclue, elles aussi à identifiant tiré de la clé. Fusionner, c'est modifier : le
+        // droit de modification est exigé en plus.
+        var creationFusionnee = entiteExistante is EntiteEtablissement { } dejaLa && dejaLa.EtablissementId == request.EtablissementId
+            && entiteExistante is Echeancier or EcheanceFrais or ClasseExclueFrais;
+        if (creationFusionnee) DroitsPoussee.Exiger(request.Permissions, changement.NomTable, "Modification");
+
+        if (changement.TypeOperation == "Creation" && !creationFusionnee)
         {
-            var entiteExistante = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
             if (entiteExistante is null)
             {
                 var (champs, horodatages) = ForcerEtablissement(
@@ -457,13 +596,22 @@ public sealed class PousserChangementsHandler
                 VerifierReglesMetier(nouvelleEntite);
                 await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
                 if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
-                if (nouvelleEntite is Echeancier echeancierCree) await VerifierDoublonEcheancierAsync(echeancierCree, ct);
+                if (nouvelleEntite is EcheanceFrais echeanceFraisCreee) await VerifierEcheanceFraisAsync(echeanceFraisCreee, ct);
+                if (nouvelleEntite is Echeancier echeancierCree)
+                {
+                    Garde.FcfaEntier(echeancierCree.MontantTotal);
+                    VerifierDroitsEcheancier(request, echeancierCree, avant: null);
+                    TracerEtatEcheancier(request, echeancierCree, avant: null, maintenant);
+                    await VerifierDoublonEcheancierAsync(echeancierCree, ct);
+                    RecalculerEtHorodater(echeancierCree, 0m, maintenant); // le solde poussé est écarté : la ligne naît à son net
+                }
                 await VerifierEmploiDuTempsAsync(nouvelleEntite, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
                 _registre.Ajouter(nouvelleEntite);
                 _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
+                await NoterEcheancierARecalculerAsync(nouvelleEntite, ct);
 
                 AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
                 AjouterAuditAcceptationConditions(request, changement, champs, maintenant);
@@ -530,23 +678,43 @@ public sealed class PousserChangementsHandler
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
             var evaluationAvant = entite is Evaluation evaluationExistante ? EtatEvaluation.De(evaluationExistante) : null;
+            var montantEcheancierAvant = (entite as Echeancier)?.MontantTotal;
+            var echeancierAvant = entite is Echeancier ech ? TermesFrais.De(ech) : null;
+            var creditEcheancierAvant = (entite as Echeancier)?.Credit;
+            var archiveAvant = entite.EstSupprime;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);
             if (entite is Presence presenceModifiee) VerifierJustificationPresence(request.Permissions, presenceModifiee, justificationAvant);
-            if (entite is Evaluation evaluationModifiee) VerifierCycleEvaluation(request.Permissions, evaluationModifiee, evaluationAvant);
+            if (entite is Evaluation evaluationModifiee)
+            {
+                VerifierCycleEvaluation(request.Permissions, evaluationModifiee, evaluationAvant);
+                AjouterAuditEvaluationOfficielle(request, evaluationModifiee, evaluationAvant, maintenant);
+            }
             if (entite is Note noteModifiee) await VerifierNoteModifiableAsync(request.Permissions, noteModifiee, ct);
             PoserTraceArchivage(entite, request.UtilisateurId, maintenant);
             VerifierReglesMetier(entite);
             await VerifierNoteConduiteAsync(request, entite, ct);
             if (entite is Depense depenseModifiee) await VerifierPlafondSalaireAsync(depenseModifiee, ct);
+            if (entite is Echeancier echeancierModifie)
+            {
+                await VerifierMontantEcheancierPayeAsync(echeancierModifie, montantEcheancierAvant!.Value, ct);
+                if (echeancierModifie.MontantTotal != montantEcheancierAvant) Garde.FcfaEntier(echeancierModifie.MontantTotal);
+                if (!archiveAvant && echeancierModifie.EstSupprime && echeancierModifie.MontantPaye > 0)
+                    throw new DomainException("Ce frais a déjà reçu un paiement : annulez-le plutôt que de le supprimer.");
+                if (echeancierModifie.Credit < creditEcheancierAvant) await VerifierCreditNonNegatifAsync(echeancierModifie.EleveId, echeancierModifie.EtablissementId, ct);
+                VerifierDroitsEcheancier(request, echeancierModifie, echeancierAvant);
+                TracerEtatEcheancier(request, echeancierModifie, echeancierAvant, maintenant);
+            }
+            if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
+            await NoterEcheancierARecalculerAsync(entite, ct);
 
             if (resultatFusion.AUnConflit)
             {
@@ -564,7 +732,7 @@ public sealed class PousserChangementsHandler
             }
         }
 
-        var typeOperationJournal = changement.TypeOperation == "Creation" ? "Creation" : "Modification";
+        var typeOperationJournal = changement.TypeOperation == "Creation" && !creationFusionnee ? "Creation" : "Modification";
         _changementsServeur.Ajouter(new ChangementServeur(
             request.EtablissementId, changement.NomTable, changement.EnregistrementId, typeOperationJournal,
             changement.IdChangementClient, maintenant));
@@ -623,6 +791,9 @@ public sealed class PousserChangementsHandler
                 throw new DomainException("Le montant du paiement doit être supérieur à zéro.");
             case Recu { Montant: <= 0 }:
                 throw new DomainException("Le montant du reçu doit être supérieur à zéro.");
+            case Echeancier echeancier:
+                Echeancier.VerifierRegles(echeancier);
+                break;
             case RemunerationEnseignant remuneration:
                 RemunerationEnseignant.Verifier(remuneration.Id, remuneration.EnseignantId, remuneration.Mode, remuneration.Montant);
                 break;
@@ -868,6 +1039,23 @@ public sealed class PousserChangementsHandler
     /// (request.UtilisateurId), sinon aucune entrée (jamais d'échec de la
     /// création pour autant).
     /// </summary>
+    /// <summary>Une évaluation VERROUILLÉE (validée) rouverte, annulée ou rétablie : le serveur écrit LUI-MÊME la trace (RAPPORT.md §164),
+    /// au nom du compte qui pousse. Le journal poussé par le poste reste, mais il est déclaratif : un poste modifié pourrait l'omettre.
+    /// Ne refuse rien (VerifierCycleEvaluation a déjà exigé evaluation.valider) ; sans utilisateur connu, aucune trace.</summary>
+    private void AjouterAuditEvaluationOfficielle(PousserChangementsCommand request, Evaluation evaluation, EtatEvaluation? avant, DateTime maintenant)
+    {
+        if (avant is not { Statut: StatutEvaluation.Validee } || request.UtilisateurId is not { } utilisateur || utilisateur == Guid.Empty) return;
+
+        var rouverte = evaluation.Statut != StatutEvaluation.Validee;
+        if (!rouverte && evaluation.Annulee == avant.Annulee) return;
+
+        var action = rouverte ? ActionsAudit.Reouverture : evaluation.Annulee ? ActionsAudit.Annulation : ActionsAudit.Restauration;
+        _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+            request.EtablissementId, utilisateur, action, maintenant, ModulesAudit.Notes, nameof(Evaluation), evaluation.Id,
+            JsonSerializer.Serialize(new { avant.Nom, Statut = avant.Statut.ToString(), avant.Annulee }),
+            JsonSerializer.Serialize(new { evaluation.Nom, Statut = evaluation.Statut.ToString(), evaluation.Annulee, evaluation.MotifAnnulation, TraceServeur = true })));
+    }
+
     private void AjouterAuditPaiementOuRecuPousse(
         PousserChangementsCommand request,
         ChangementEntrantDto changement,

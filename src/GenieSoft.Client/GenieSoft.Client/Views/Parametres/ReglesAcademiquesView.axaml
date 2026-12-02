@@ -7,6 +7,40 @@
   <!-- Section « Règles » de Paramètres > Académique (RAPPORT.md §96, Phase 1) : trois cartes, UNE logique de sauvegarde (modifier puis
        « Enregistrer » dans la barre collée en bas de l'écran, avec « Annuler »). Le résultat de l'enregistrement s'affiche dans cette
        barre, comme pour l'onglet Identité. Chaque réglage dit honnêtement s'il est déjà appliqué par l'application. -->
+  <UserControl.Styles>
+    <!-- Case de choix en carte (organisation de l'emploi du temps) : tout le bloc est cliquable, le choix se voit par la bordure et le fond. -->
+    <Style Selector="RadioButton.choix-carte">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_Cadre" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="14,12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <Ellipse x:Name="PART_Puce" Width="16" Height="16" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="1.5"
+                       VerticalAlignment="Top" Margin="0,2,0,0" />
+              <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.choix-carte:pointerover /template/ Border#PART_Cadre">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="RadioButton.choix-carte:checked /template/ Border#PART_Cadre">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="RadioButton.choix-carte:checked /template/ Ellipse#PART_Puce">
+      <Setter Property="Fill" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="StrokeThickness" Value="5" />
+    </Style>
+    <Style Selector="RadioButton.choix-carte:disabled">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="{DynamicResource Space4}">
     <StackPanel Spacing="{DynamicResource Space1}">
       <TextBlock Classes="card-title" Text="Règles académiques" />
@@ -28,6 +62,53 @@
     </StackPanel>
 
     <TextBlock Classes="xs" Text="Chargement des règles de l'établissement…" IsVisible="{Binding EstEnCoursChargement}" />
+
+    <!-- ===================== Emploi du temps (RAPPORT.md §163) : son propre enregistrement ===================== -->
+    <Border Classes="card card-pad" IsVisible="{Binding AUneOrganisation}">
+      <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding Organisation}" x:DataType="vm:OrganisationEmploiDuTempsViewModel">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Icon Data="{DynamicResource IconCalendar}" Size="{DynamicResource IconSm}" Foreground="{DynamicResource Sage600Brush}" />
+            <TextBlock Classes="card-title" Text="Emploi du temps" />
+          </StackPanel>
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="Comment votre école organise ses cours. L'écran Emploi du temps s'adapte à ce choix, pour toutes les classes." />
+        </StackPanel>
+
+        <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding EtatActuel}" Foreground="{DynamicResource InkMutedBrush}" />
+        <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ErreurChargement}" Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding ChargementEchoue}" />
+
+        <!-- Deux grandes cases à choix unique, chacune avec ce qu'elle change : on choisit en lisant, pas en devinant. -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}" IsEnabled="{Binding EstModifiable}">
+          <RadioButton Grid.Column="0" GroupName="OrganisationEdt" IsChecked="{Binding AnneeChoisie}" Classes="choix-carte" VerticalAlignment="Stretch"
+                       HorizontalAlignment="Stretch" AutomationProperties.Name="Le même emploi du temps toute l'année">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <TextBlock Text="Le même toute l'année" FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Une seule grille par classe, sans dates. Le cas le plus courant." />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Grid.Column="1" GroupName="OrganisationEdt" IsChecked="{Binding SemaineChoisie}" Classes="choix-carte" VerticalAlignment="Stretch"
+                       HorizontalAlignment="Stretch" AutomationProperties.Name="Un emploi du temps différent chaque semaine">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <TextBlock Text="Différent chaque semaine" FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Navigation semaine par semaine, avec les dates. La grille de l'année sert de modèle." />
+            </StackPanel>
+          </RadioButton>
+        </Grid>
+
+        <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}" Text="{Binding Consequence}"
+                         IsVisible="{Binding Consequence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding EstAutorise}">
+          <Button Classes="primary sm" Content="Enregistrer l'organisation" Command="{Binding EnregistrerCommand}" />
+          <Button Classes="ghost sm" Content="Annuler" Command="{Binding AnnulerCommand}" IsVisible="{Binding AChangement}" />
+        </StackPanel>
+
+        <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageSucces}"
+                         IsVisible="{Binding MessageSucces, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                         IsVisible="{Binding MessageErreur, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
 
     <!-- ===================== Passage en classe supérieure ===================== -->
     <Border Classes="card card-pad">

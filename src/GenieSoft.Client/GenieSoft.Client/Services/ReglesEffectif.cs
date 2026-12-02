@@ -20,12 +20,16 @@ public static class ReglesEffectif
             ?? liste.OrderBy(a => a.DateDebut).FirstOrDefault();
     }
 
-    /// <summary>Les élèves comptés pour une année, chacun une seule fois, avec sa classe (la plus récente inscription l'emporte).</summary>
+    /// <summary>Les élèves comptés pour une année, chacun une seule fois, avec sa classe (la plus récente inscription l'emporte).
+    /// <paramref name="seulementActifs"/> : vrai pour l'année en cours ; faux pour une année passée, dont l'effectif est HISTORIQUE (un
+    /// élève parti depuis, diplômé ou transféré, était bien inscrit cette année-là). <paramref name="classesArchivees"/> : compter aussi
+    /// les classes supprimées (effectif affiché sur la carte d'une classe archivée).</summary>
     public static IReadOnlyList<(EleveApiDto Eleve, ClasseApiDto Classe)> Inscrits(
-        IEnumerable<EleveApiDto> eleves, IEnumerable<ClasseApiDto> classes, IEnumerable<InscriptionApiDto> inscriptions, Guid anneeId)
+        IEnumerable<EleveApiDto> eleves, IEnumerable<ClasseApiDto> classes, IEnumerable<InscriptionApiDto> inscriptions, Guid anneeId,
+        bool seulementActifs = true, bool classesArchivees = false)
     {
-        var elevesActifs = eleves.Where(e => e.Actif).ToDictionary(e => e.Id);
-        var classesOuvertes = classes.Where(c => !c.EstSupprime).ToDictionary(c => c.Id);
+        var elevesActifs = eleves.Where(e => e.Actif || !seulementActifs).ToDictionary(e => e.Id);
+        var classesOuvertes = classes.Where(c => !c.EstSupprime || classesArchivees).ToDictionary(c => c.Id);
         return inscriptions
             .Where(i => i.AnneeScolaireId == anneeId)
             .OrderByDescending(i => i.DateCreation ?? DateTime.MinValue)
@@ -35,7 +39,8 @@ public static class ReglesEffectif
             .ToList();
     }
 
-    /// <summary>Effectif de chaque classe, toutes années (une classe n'appartient qu'à une année), même règle que <see cref="Inscrits"/>.</summary>
+    /// <summary>Effectif de chaque classe, toutes années (une classe n'appartient qu'à une année), même règle que <see cref="Inscrits"/> :
+    /// élèves actifs, une fois chacun. Les classes archivées gardent leur effectif (leur fiche liste toujours leurs élèves).</summary>
     public static Dictionary<Guid, int> ParClasse(
         IEnumerable<EleveApiDto> eleves, IEnumerable<ClasseApiDto> classes, IEnumerable<InscriptionApiDto> inscriptions)
     {
@@ -43,7 +48,7 @@ public static class ReglesEffectif
         var listeClasses = classes.ToList();
         var listeInscriptions = inscriptions.ToList();
         return listeInscriptions.Select(i => i.AnneeScolaireId).Distinct()
-            .SelectMany(annee => Inscrits(listeEleves, listeClasses, listeInscriptions, annee))
+            .SelectMany(annee => Inscrits(listeEleves, listeClasses, listeInscriptions, annee, classesArchivees: true))
             .GroupBy(l => l.Classe.Id)
             .ToDictionary(g => g.Key, g => g.Count());
     }

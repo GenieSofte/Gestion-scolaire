@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Regles;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,6 +8,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -52,8 +54,11 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
 
         var echeancier = new Echeancier(
             ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, anneeId,
-            requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction);
+            requete.MontantTotal, requete.Echeance ?? await DateLimiteAsync(contexte, requete.TypeFraisId, requete.PeriodeFraisId, anneeId, ct),
+            requete.MontantReduction, requete.MotifReduction,
+            Echeancier.IdentifiantLibre(echeanciersExistants, ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, anneeId, typeFrais is { Recurrent: false }));
 
+        DroitsFrais.Exiger(GardeDroits.Autorise, echeancier, avant: null);
         repository.Ajouter(echeancier);
         await contexte.SaveChangesAsync(ct);
 
@@ -73,7 +78,9 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         if (echeancier is null)
             throw new DomainException("Échéancier introuvable.");
 
+        var avant = TermesFrais.De(echeancier);
         echeancier.Modifier(requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction, DateTime.UtcNow);
+        DroitsFrais.Exiger(GardeDroits.Autorise, echeancier, avant); // même règle que le serveur : refus immédiat, pas à la synchronisation
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -127,8 +134,11 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         foreach (var (periodeFraisId, echeance) in periodesValidees)
         {
             var echeancier = new Echeancier(
-                etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, anneeId, requete.MontantTotal, echeance,
-                requete.MontantReduction, requete.MotifReduction);
+                etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, anneeId, requete.MontantTotal,
+                echeance ?? await DateLimiteAsync(contexte, requete.TypeFraisId, periodeFraisId, anneeId, ct),
+                requete.MontantReduction, requete.MotifReduction,
+                Echeancier.IdentifiantLibre(echeanciersExistants, etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, anneeId, typeFrais is { Recurrent: false }));
+            DroitsFrais.Exiger(GardeDroits.Autorise, echeancier, avant: null);
             repository.Ajouter(echeancier);
             idsCrees.Add(echeancier.Id);
         }
@@ -166,4 +176,12 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
             .Select(e => new AssignationEleveApiDto(e.Id, nombreParEleve.GetValueOrDefault(e.Id, 0)))
             .ToList();
     }
+
+    /// <summary>Finances, Travail 1d : sans date saisie, le frais reçoit la date limite définie pour son type, sa période et son année.
+    /// Elle est copiée : la changer ensuite ne touche pas ce frais.</summary>
+    private static async Task<DateTime?> DateLimiteAsync(GenieSoftLocalDbContext contexte, Guid typeFraisId, Guid periodeFraisId, Guid anneeId, CancellationToken ct) =>
+        await contexte.EcheancesFrais
+            .Where(e => e.TypeFraisId == typeFraisId && e.PeriodeFraisId == periodeFraisId && e.AnneeScolaireId == anneeId && !e.EstSupprime)
+            .Select(e => (DateTime?)e.DateLimite)
+            .FirstOrDefaultAsync(ct);
 }

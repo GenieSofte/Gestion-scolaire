@@ -15,13 +15,14 @@ public sealed partial class RouvrirEvaluationViewModel : ModalViewModelBase<bool
 {
     private readonly Func<string, string, CancellationToken, Task> _action;
 
-    public RouvrirEvaluationViewModel(string nomEvaluation, string nomUtilisateur, int bulletinsGeneres, Func<string, string, CancellationToken, Task> action)
+    public RouvrirEvaluationViewModel(string nomEvaluation, string nomUtilisateur, int? bulletinsGeneres, Func<string, string, CancellationToken, Task> action)
     {
         _action = action;
         Titre = $"Rouvrir « {nomEvaluation} » pour correction ?";
         Utilisateur = nomUtilisateur;
         AvertissementBulletins = bulletinsGeneres switch
         {
+            null => "Impossible de vérifier si des bulletins de cette classe existent déjà : s'il y en a, régénérez-les après la correction.",
             0 => null,
             1 => "1 bulletin de cette classe est déjà généré pour la période : régénérez-le après la correction.",
             _ => $"{bulletinsGeneres} bulletins de cette classe sont déjà générés pour la période : régénérez-les après la correction.",

@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
@@ -22,7 +23,8 @@ public sealed class ObtenirEcheanciersHandler : IRequestHandler<ObtenirEcheancie
     }
 
     private static StatutEcheancier CalculerStatutEffectif(Echeancier echeancier, DateTime maintenant) =>
-        echeancier.Statut == StatutEcheancier.Actif && echeancier.Echeance.HasValue && echeancier.Echeance.Value < maintenant && echeancier.Solde > 0
+        // Travail 1d : EnRetard n'est jamais enregistré ; il se calcule ici par la règle commune (SituationPaiement).
+        echeancier.Statut == StatutEcheancier.Actif && SituationPaiement.EstEnRetard(echeancier.Solde, echeancier.Echeance, maintenant)
             ? StatutEcheancier.EnRetard
             : echeancier.Statut;
 }

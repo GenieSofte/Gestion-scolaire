@@ -122,10 +122,10 @@ public class EcheancierTests
     }
 
     [Fact]
-    public void Constructeur_accepte_un_montant_total_de_exactement_9_999_999_999_99()
+    public void Constructeur_accepte_un_montant_total_de_exactement_9_999_999_999()
     {
-        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 9_999_999_999.99m, null);
-        Assert.Equal(9_999_999_999.99m, echeancier.MontantTotal);
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 9_999_999_999m, null);
+        Assert.Equal(9_999_999_999m, echeancier.MontantTotal);
     }
 
     [Fact]
@@ -271,5 +271,53 @@ public class EcheancierTests
     {
         var existant = Ech(T1, Annee1);
         Assert.Null(Echeancier.MotifDoublon([existant], Eleve, Type, T1, Annee1, typeAnnuel: true, ignorerId: existant.Id));
+    }
+
+    [Fact]
+    public void Identifiant_tire_de_la_cle_est_le_meme_sur_deux_postes_et_change_avec_la_cle()
+    {
+        var ecole = Guid.NewGuid();
+        var a = new Echeancier(ecole, Eleve, Type, T1, Annee1, 1000m, null);
+        var b = new Echeancier(ecole, Eleve, Type, T1, Annee1, 1000m, null);
+        Assert.Equal(a.Id, b.Id);
+        Assert.NotEqual(a.Id, new Echeancier(ecole, Eleve, Type, T2, Annee1, 1000m, null).Id);
+        Assert.NotEqual(a.Id, new Echeancier(ecole, Eleve, Type, T1, Annee2, 1000m, null).Id);
+        Assert.NotEqual(a.Id, new Echeancier(Guid.NewGuid(), Eleve, Type, T1, Annee1, 1000m, null).Id);
+    }
+
+    [Fact]
+    public void Identifiant_d_un_frais_annuel_ignore_la_periode()
+    {
+        var ecole = Guid.NewGuid();
+        Assert.Equal(Echeancier.IdentifiantPour(ecole, Eleve, Type, T1, Annee1, typeAnnuel: true),
+                     Echeancier.IdentifiantPour(ecole, Eleve, Type, T2, Annee1, typeAnnuel: true));
+        Assert.NotEqual(Echeancier.IdentifiantPour(ecole, Eleve, Type, T1, Annee1), Echeancier.IdentifiantPour(ecole, Eleve, Type, T2, Annee1));
+    }
+
+    [Fact]
+    public void Identifiant_libre_evite_celui_d_une_ligne_archivee()
+    {
+        var ecole = Guid.NewGuid();
+        var archivee = new Echeancier(ecole, Eleve, Type, T1, Annee1, 1000m, null);
+        Assert.NotEqual(archivee.Id, Echeancier.IdentifiantLibre([archivee], ecole, Eleve, Type, T1, Annee1, typeAnnuel: false));
+        Assert.Equal(archivee.Id, Echeancier.IdentifiantLibre([], ecole, Eleve, Type, T1, Annee1, typeAnnuel: false));
+    }
+
+    [Fact]
+    public void Recalcul_prend_la_somme_des_paiements_comme_verite()
+    {
+        var e = new Echeancier(Guid.NewGuid(), Eleve, Type, T1, Annee1, 100_000m, null, 10_000m, "Bourse");
+        e.AppliquerPaiement(20_000m, DateTime.UtcNow); // ce poste ne voit que son encaissement
+
+        e.RecalculerPaiements(40_000m, DateTime.UtcNow); // le serveur voit aussi celui de l'autre poste
+        Assert.Equal(40_000m, e.MontantPaye);
+        Assert.Equal(50_000m, e.Solde);
+        Assert.Equal(StatutEcheancier.Actif, e.Statut);
+
+        e.RecalculerPaiements(95_000m, DateTime.UtcNow); // trop-perçu : solde à 0, le payé reste visible
+        Assert.Equal(0m, e.Solde);
+        Assert.Equal(95_000m, e.MontantPaye);
+        Assert.Equal(StatutEcheancier.Solde, e.Statut);
+        Assert.Throws<DomainException>(() => e.RecalculerPaiements(-1m, DateTime.UtcNow));
     }
 }

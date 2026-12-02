@@ -11,6 +11,10 @@ public sealed class PeriodeEdt : EntiteEtablissement
 {
     public const string LibelleAnneeEntiere = "Année entière";
 
+    /// <summary>Période courte (moins de 31 jours : une semaine, une quinzaine). Une période courte PERSONNALISE ces jours-là : elle
+    /// remplace, pour sa classe, l'emploi du temps d'une période longue (l'année, un trimestre) qui la contient (RAPPORT.md §163).</summary>
+    public static bool EstCourte(DateTime debut, DateTime fin) => (fin.Date - debut.Date).TotalDays < 31;
+
     public Guid ClasseId { get; private set; }
     public Guid AnneeScolaireId { get; private set; }
     public DateTime DateDebut { get; private set; }
@@ -82,13 +86,16 @@ public sealed class PeriodeEdt : EntiteEtablissement
             throw new DomainException($"La période doit être comprise dans l'année scolaire {annee.Libelle}.");
     }
 
-    /// <summary>Deux périodes non archivées d'une même classe ne se chevauchent pas (bornes incluses). Rejoué par le serveur au push.</summary>
+    /// <summary>Deux périodes non archivées d'une même classe ne se chevauchent pas (bornes incluses), sauf une période courte dans une
+    /// longue : c'est une semaine personnalisée, qui remplace la longue ces jours-là (RAPPORT.md §163). Rejoué par le serveur au push.</summary>
     public static void VerifierSansChevauchement(PeriodeEdt periode, IEnumerable<PeriodeEdt> autres)
     {
         if (periode.EstSupprime) return;
         var debut = DatesCalendaires.Normaliser(periode.DateDebut);
         var fin = DatesCalendaires.Normaliser(periode.DateFin);
+        var courte = EstCourte(periode.DateDebut, periode.DateFin);
         var conflit = autres.FirstOrDefault(p => p.Id != periode.Id && !p.EstSupprime && p.ClasseId == periode.ClasseId
+            && EstCourte(p.DateDebut, p.DateFin) == courte
             && DatesCalendaires.Normaliser(p.DateDebut) <= fin && debut <= DatesCalendaires.Normaliser(p.DateFin));
         if (conflit is not null)
             throw new DomainException(

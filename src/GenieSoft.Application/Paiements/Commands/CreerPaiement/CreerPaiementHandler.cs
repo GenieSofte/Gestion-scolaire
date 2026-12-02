@@ -65,7 +65,11 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
         var maintenant = DateTime.UtcNow;
 
         // Lève DomainException AVANT toute mutation si le montant dépasse le solde — surpaiement refusé (Global Constraint #6).
-        echeancier.AppliquerPaiement(request.Montant, maintenant);
+        if (request.Montant <= 0m || request.Montant > echeancier.Solde)
+            echeancier.AppliquerPaiement(request.Montant, maintenant);
+        // Finances, Travail 1a : le payé se recalcule depuis les paiements valides en base, comme à la synchronisation.
+        echeancier.RecalculerPaiements(
+            await _paiements.SommeValideParEcheancierAsync(echeancier.Id, request.EtablissementId, ct) + request.Montant, maintenant);
 
         var paiement = new Paiement(request.EtablissementId, request.EleveId, request.EcheancierId, request.Montant, request.DatePaiement, request.ModePaiementId, request.ReferenceTransaction, request.EnregistrePar);
         _paiements.Ajouter(paiement);

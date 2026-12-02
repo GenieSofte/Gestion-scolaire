@@ -261,7 +261,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             ConteneurApplication.Fournisseur.GetRequiredService<IGabaritBulletinRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IModelesBulletinRepository>(),
             ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
-            ConteneurApplication.Fournisseur.GetService<IServiceMatricules>())
+            ConteneurApplication.Fournisseur.GetService<IServiceMatricules>(),
+            ConteneurApplication.Fournisseur.GetService<IServiceOrganisationEdt>())
     {
     }
 
@@ -277,7 +278,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null,
         IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null,
         IGabaritBulletinRepository? gabaritsBulletin = null, IModelesBulletinRepository? modelesBulletin = null,
-        IServiceVisuelsOfficiels? visuelsOfficiels = null, IServiceMatricules? matricules = null)
+        IServiceVisuelsOfficiels? visuelsOfficiels = null, IServiceMatricules? matricules = null,
+        IServiceOrganisationEdt? organisationEdt = null)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement);
         General.PropertyChanged += SurChangementGeneral;
@@ -286,7 +288,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs, reverification ?? new ServiceReverificationMotDePasse());
         Academique = new ParametresAcademiqueViewModel(
             new AnneesScolairesViewModel(serviceAnneesScolaires, servicePeriodesNotation, dependants, modal),
-            new ReglesAcademiquesViewModel(serviceEtablissement, matricules),
+            new ReglesAcademiquesViewModel(serviceEtablissement, matricules, organisationEdt),
             new NiveauxFilieresViewModel(serviceNiveauxClasses, serviceCyclesActifs, serviceTypesFilieres, serviceFilieres, Structure, dependants, modal),
             new TypesEvaluationViewModel(serviceTypesEvaluation, dependants, modal),
             new StatutsElevesViewModel(serviceStatutsEleves),

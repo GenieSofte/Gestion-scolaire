@@ -109,6 +109,9 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     public DbSet<CarteScolaire> CartesScolaires => Set<CarteScolaire>();
     public DbSet<VisuelOfficiel> VisuelsOfficiels => Set<VisuelOfficiel>();
     public DbSet<PhotoEleve> PhotosEleves => Set<PhotoEleve>();
+    public DbSet<Remboursement> Remboursements => Set<Remboursement>();
+    public DbSet<EcheanceFrais> EcheancesFrais => Set<EcheanceFrais>();
+    public DbSet<ClasseExclueFrais> ClassesExcluesFrais => Set<ClasseExclueFrais>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
     public DbSet<PeriodeEdt> PeriodesEdt => Set<PeriodeEdt>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
@@ -705,6 +708,9 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         modelBuilder.ApplyConfiguration(new CarteScolaireConfiguration());
         modelBuilder.ApplyConfiguration(new VisuelOfficielConfiguration());
         modelBuilder.ApplyConfiguration(new PhotoEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new RemboursementConfiguration());
+        modelBuilder.ApplyConfiguration(new EcheanceFraisConfiguration());
+        modelBuilder.ApplyConfiguration(new ClasseExclueFraisConfiguration());
         modelBuilder.ApplyConfiguration(new JournalAuditConfiguration());
         modelBuilder.ApplyConfiguration(new JournalSynchronisationConfiguration());
         modelBuilder.ApplyConfiguration(new JournalConflitConfiguration());

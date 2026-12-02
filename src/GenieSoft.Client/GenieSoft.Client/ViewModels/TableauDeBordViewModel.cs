@@ -61,6 +61,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IClasseRepository? _serviceClasses;
     private int? _effectifInscrits;
+    private HashSet<Guid>? _elevesComptes;
 
     /// <summary>Délai (jours) au-delà duquel une absence/un retard non
     /// justifié doit apparaître en "attention requise" — chargé depuis
@@ -265,7 +266,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
             await Task.WhenAll(tacheEtablissement, tacheAnnees);
 
-            var aujourdHui = DateTime.UtcNow.Date;
+            var aujourdHui = DateTime.Today;
             var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
 
             EtablissementEtAnneeAffiche = anneeActive is null
@@ -291,7 +292,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
         await Task.WhenAll(tacheEcheanciers, tacheAnnees);
 
-        var aujourdHui = DateTime.UtcNow.Date;
+        var aujourdHui = DateTime.Today;
         var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
         var echeanciers = anneeActive is null
             ? tacheEcheanciers.Result
@@ -358,12 +359,13 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     private async Task<int> CompterInscritsAsync(IReadOnlyList<EleveApiDto> eleves)
     {
         var annee = ReglesEffectif.AnneeEnCours(await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None), DateTime.Today);
-        if (annee is null) return 0;
+        if (annee is null) { _elevesComptes = []; return 0; }
         var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
         var classes = _serviceClasses is null
             ? inscriptions.Select(i => i.ClasseId).Distinct().Select(id => new ClasseApiDto(id, "", Guid.Empty, null, annee.Id, null, default, default, null)).ToList()
             : await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
-        return ReglesEffectif.Inscrits(eleves, classes, inscriptions, annee.Id).Count;
+        _elevesComptes = ReglesEffectif.Inscrits(eleves, classes, inscriptions, annee.Id).Select(l => l.Eleve.Id).ToHashSet();
+        return _elevesComptes.Count;
     }
 
     private async Task ChargerInscriptionsAsync()
@@ -464,8 +466,15 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             LibellePeriodeBulletins = periodeActive.Nom;
 
             var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(null, periodeActive.Id, null, CancellationToken.None);
-            var elevesActifs = _effectifInscrits ?? 0;
-            var elevesAvecBulletin = bulletins.Select(b => b.EleveId).Distinct().Count();
+            // Numérateur et dénominateur avec la même règle (ReglesEffectif) : jamais « 105 / 100 ».
+            if (_elevesComptes is null)
+            {
+                TexteBulletinsGeneres = "—"; // effectif illisible : pas de fraction fausse
+                return;
+            }
+
+            var elevesActifs = _elevesComptes.Count;
+            var elevesAvecBulletin = bulletins.Select(b => b.EleveId).Distinct().Count(_elevesComptes.Contains);
 
             TexteBulletinsGeneres = elevesActifs == 0
                 ? elevesAvecBulletin.ToString("N0", CultureInfo.InvariantCulture)

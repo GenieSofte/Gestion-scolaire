@@ -40,9 +40,11 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     /// <summary>Vrai pendant qu'on applique un état (chargement, annulation) : ces changements ne sont pas des saisies à valider.</summary>
     private bool _application;
 
-    public ReglesAcademiquesViewModel(IEtablissementRepository etablissement, IServiceMatricules? matricules = null)
+    public ReglesAcademiquesViewModel(IEtablissementRepository etablissement, IServiceMatricules? matricules = null,
+        IServiceOrganisationEdt? organisationEdt = null)
     {
         _etablissement = etablissement;
+        Organisation = organisationEdt is null ? null : new OrganisationEmploiDuTempsViewModel(organisationEdt);
         Numerotation = matricules is null ? null : new NumerotationMatriculeViewModel(matricules);
         _ = ChargerAsync();
     }
@@ -52,6 +54,11 @@ public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewMo
     public NumerotationMatriculeViewModel? Numerotation { get; }
 
     public bool AUneNumerotation => Numerotation is not null;
+
+    /// <summary>Carte « Emploi du temps » (RAPPORT.md §163) : le même toute l'année, ou différent chaque semaine. Null sans service (tests anciens).</summary>
+    public OrganisationEmploiDuTempsViewModel? Organisation { get; }
+
+    public bool AUneOrganisation => Organisation is not null;
 
     // ---------- Champs ----------
 

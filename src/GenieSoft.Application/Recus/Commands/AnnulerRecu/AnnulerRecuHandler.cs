@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Exceptions;
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.SynthesesFinancieres;
@@ -48,10 +49,16 @@ public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Uni
                 var echeancier = await _echeanciers.ObtenirParIdAsync(paiement.EcheancierId, request.EtablissementId, ct);
                 if (echeancier is not null)
                 {
-                    echeancier.RetirerPaiement(paiement.Montant, maintenant);
+                    // Finances, Travail 1a : le reçu annulé n'est pas encore enregistré, son paiement compte encore dans la somme.
+                    echeancier.RecalculerPaiements(Math.Max(0m,
+                        await _paiements.SommeValideParEcheancierAsync(echeancier.Id, request.EtablissementId, ct) - paiement.Montant), maintenant);
 
                     var tousEcheanciers = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
                     var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == recu.EleveId).ToList();
+                    // Travail 1b : un paiement dont l'argent a déjà été rendu ne s'annule pas, sinon le crédit devient négatif.
+                    if (CreditEleve.Disponible(echeanciersEleve,
+                            await _paiements.SommeRembourseeParEleveAsync(recu.EleveId, request.EtablissementId, ct)) < 0)
+                        throw new DomainException("Cet élève a déjà été remboursé de ce paiement : le reçu ne peut plus être annulé.");
                     var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(echeanciersEleve);
 
                     var synthesesExistantes = await _syntheses.ObtenirTousAsync(request.EtablissementId, ct);

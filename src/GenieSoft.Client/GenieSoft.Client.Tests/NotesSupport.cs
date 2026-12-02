@@ -457,10 +457,13 @@ internal sealed class FauxChoixNotes(BancNotes banc) : IChoixNotesRepository
     public List<Guid> NotesRetablies { get; } = [];
     public List<(Guid EvaluationId, string Motif)> Annulations { get; } = [];
     public List<Guid> EvaluationsRetablies { get; } = [];
+    /// <summary>Mot de passe reçu par chaque geste (null = non demandé), dans l'ordre.</summary>
+    public List<string?> MotsDePasse { get; } = [];
     public Exception? Panne { get; set; }
 
-    public Task NeutraliserNoteAsync(Guid noteId, string motif, CancellationToken ct)
+    public Task NeutraliserNoteAsync(Guid noteId, string motif, CancellationToken ct, string? motDePasse = null)
     {
+        MotsDePasse.Add(motDePasse);
         if (Panne is not null) return Task.FromException(Panne);
         Neutralisations.Add((noteId, motif));
         var i = banc.Notes.Liste.FindIndex(n => n.Id == noteId);
@@ -468,8 +471,9 @@ internal sealed class FauxChoixNotes(BancNotes banc) : IChoixNotesRepository
         return Task.CompletedTask;
     }
 
-    public Task RetablirNoteAsync(Guid noteId, CancellationToken ct)
+    public Task RetablirNoteAsync(Guid noteId, CancellationToken ct, string? motDePasse = null)
     {
+        MotsDePasse.Add(motDePasse);
         if (Panne is not null) return Task.FromException(Panne);
         NotesRetablies.Add(noteId);
         var i = banc.Notes.Liste.FindIndex(n => n.Id == noteId);
@@ -477,8 +481,9 @@ internal sealed class FauxChoixNotes(BancNotes banc) : IChoixNotesRepository
         return Task.CompletedTask;
     }
 
-    public Task AnnulerEvaluationAsync(Guid evaluationId, string motif, CancellationToken ct)
+    public Task AnnulerEvaluationAsync(Guid evaluationId, string motif, CancellationToken ct, string? motDePasse = null)
     {
+        MotsDePasse.Add(motDePasse);
         if (Panne is not null) return Task.FromException(Panne);
         Annulations.Add((evaluationId, motif));
         var i = banc.Evaluations.Liste.FindIndex(e => e.Id == evaluationId);
@@ -486,8 +491,9 @@ internal sealed class FauxChoixNotes(BancNotes banc) : IChoixNotesRepository
         return Task.CompletedTask;
     }
 
-    public Task RetablirEvaluationAsync(Guid evaluationId, CancellationToken ct)
+    public Task RetablirEvaluationAsync(Guid evaluationId, CancellationToken ct, string? motDePasse = null)
     {
+        MotsDePasse.Add(motDePasse);
         if (Panne is not null) return Task.FromException(Panne);
         EvaluationsRetablies.Add(evaluationId);
         var i = banc.Evaluations.Liste.FindIndex(e => e.Id == evaluationId);

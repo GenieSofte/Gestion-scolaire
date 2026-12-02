@@ -127,7 +127,8 @@ public sealed record DocumentEmploiDuTemps(
         }
 
         var nbJours = liste.Any(c => c.JourSemaine == 7) ? 7 : 6;
-        var couleurs = PaletteMatieres.PourGrille(liste.Select(c => c.MatiereId));
+        // Toutes les matières de l'école, pas seulement celles de la grille : une matière garde la même couleur partout (RAPPORT.md §163).
+        var couleurs = PaletteMatieres.PourGrille(nomsMatieres.Keys.Concat(liste.Select(c => c.MatiereId)));
 
         var blocs = new List<BlocEdt>();
         foreach (var jour in liste.Where(c => c.JourSemaine is >= 1 and <= 7).GroupBy(c => c.JourSemaine))
@@ -161,7 +162,7 @@ public sealed record DocumentEmploiDuTemps(
     }
 
     /// <summary>Période d'au plus 31 jours (une semaine, une quinzaine) : jours datés, en-tête « Semaine du … ».</summary>
-    public static bool EstCourte(DateTime debut, DateTime fin) => (fin.Date - debut.Date).TotalDays < 31;
+    public static bool EstCourte(DateTime debut, DateTime fin) => GenieSoft.Domain.Entities.PeriodeEdt.EstCourte(debut, fin);
 
     public static DateTime Lundi(DateTime jour) => jour.Date.AddDays(-(((int)jour.DayOfWeek + 6) % 7));
 

@@ -568,7 +568,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         {
             ErreurChargement = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex) // toute panne est dite : jamais « Aucune classe » à la place d'une base illisible
         {
             ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
         }

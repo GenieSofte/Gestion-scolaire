@@ -83,6 +83,9 @@ public static class DroitsPoussee
         ["statutenseignant"] = ["statut_enseignant.creer"],
         ["typefiliere"] = ["type_filiere.creer"],
         ["typefrais"] = ["type_frais.creer"],
+        // Finances, Travail 1d : dates limites et classes exclues font partie du paramétrage des frais.
+        ["echeancefrais"] = ["type_frais.creer"],
+        ["classeexcluefrais"] = ["type_frais.creer"],
         ["periodefrais"] = ["periode_frais.creer"],
         ["grilletarifaire"] = ["grille_tarifaire.creer"],
         ["tuteur"] = ["tuteur.creer"],
@@ -156,6 +159,8 @@ public static class DroitsPoussee
         ["typeevaluation"] = ["type_evaluation.modifier", "type_evaluation.archiver"],
         // Renommer exige la permission de création, archiver et restaurer celle d'archivage.
         ["typefrais"] = ["type_frais.creer", "type_frais.archiver"],
+        ["echeancefrais"] = ["type_frais.creer"],
+        ["classeexcluefrais"] = ["type_frais.creer"],
         ["periodefrais"] = ["periode_frais.creer", "periode_frais.archiver"],
         // Archiver un type de frais ou une période de frais archive aussi ses tarifs (ServiceTypesFraisLocal, ServicePeriodesFraisLocal).
         ["grilletarifaire"] = ["grille_tarifaire.modifier", "grille_tarifaire.archiver", "type_frais.archiver", "periode_frais.archiver"],
@@ -190,7 +195,9 @@ public static class DroitsPoussee
 
     /// <summary>Gérées par le serveur seul (identité, licence, comptes) : PousserChangementsHandler les refuse avant même d'arriver ici,
     /// avec son propre message.</summary>
-    private static readonly HashSet<string> TablesGereesParLeServeur = ["appareil", "utilisateur", "utilisateurrole"];
+    // remboursement (Finances, Travail 1b) : l'argent sort de la caisse ; seul l'appel en ligne POST /api/remboursements, sous verrou
+    // de l'élève, l'enregistre. Hors ligne, deux postes pourraient rendre deux fois le même crédit.
+    private static readonly HashSet<string> TablesGereesParLeServeur = ["appareil", "utilisateur", "utilisateurrole", "remboursement"];
 
     /// <summary>Rôles et droits (tour de sécurité du 2026-10-28). Aucun poste n'écrit ces tables (ServiceRolesLocal est en lecture
     /// seule), et elles n'ont pas d'établissement : un lien rôle → droit poussé faisait d'un enseignant un administrateur, et une ligne
@@ -276,6 +283,8 @@ public static class DroitsPoussee
         {
             case NatureDecisionPoussee.Ouverte:
                 return;
+            case NatureDecisionPoussee.Refusee when nomTable == "remboursement":
+                throw new DomainException("Un remboursement se fait avec une connexion internet : il fait sortir de l'argent de la caisse.");
             case NatureDecisionPoussee.Refusee when TablesDesDroits.Contains(nomTable):
                 throw new DomainException(
                     "Les rôles et les droits sont gérés exclusivement par le serveur — aucune modification n'est acceptée depuis un poste.");

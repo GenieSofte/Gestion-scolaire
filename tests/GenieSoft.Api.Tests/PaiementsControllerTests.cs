@@ -69,6 +69,9 @@ public class PaiementsControllerTests
         reponseModePaiement.EnsureSuccessStatusCode();
         var modePaiementId = await reponseModePaiement.Content.ReadFromJsonAsync<Guid>();
 
+        // Depuis le §153, un frais exige une année scolaire.
+        (await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi(
+            "2026-2027", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc)))).EnsureSuccessStatusCode();
         var reponseEcheancier = await client.PostAsJsonAsync("/api/echeanciers", new CreerEcheancierRequeteApi(eleveId, typeFraisId, periodeFraisId, montantTotal, null));
         reponseEcheancier.EnsureSuccessStatusCode();
         var echeancierId = await reponseEcheancier.Content.ReadFromJsonAsync<Guid>();

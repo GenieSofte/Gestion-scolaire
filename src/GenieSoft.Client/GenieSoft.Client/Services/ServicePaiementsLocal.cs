@@ -92,8 +92,8 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         // inutiles côté client).
         var tousEcheanciers = await echeanciers.ObtenirTousAsync(etablissementId, ct);
         var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == requete.EleveId).ToList();
-        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
-        var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
+        var totalDu = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.NetDu);
+        var totalPaye = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.MontantPaye);
         var soldeRestant = Math.Max(0m, totalDu - totalPaye);
         var statut = totalDu == 0m || totalPaye == 0m
             ? StatutPaiementEleve.AJour
@@ -178,8 +178,8 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
 
         var tousEcheanciers = await echeanciers.ObtenirTousAsync(etablissementId, ct);
         var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == requete.EleveId).ToList();
-        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
-        var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
+        var totalDu = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.NetDu);
+        var totalPaye = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.MontantPaye);
         var soldeRestant = Math.Max(0m, totalDu - totalPaye);
         var statut = totalDu == 0m || totalPaye == 0m
             ? StatutPaiementEleve.AJour

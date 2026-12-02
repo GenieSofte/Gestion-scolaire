@@ -91,7 +91,7 @@ public class PresentationSecuriteTests
     [Fact]
     public void La_recherche_traduit_un_terme_lu_en_codes_stockes_sans_tenir_compte_de_la_casse_ni_des_accents()
     {
-        Assert.Equal(["changement_mot_de_passe", "reinitialisation_mot_de_passe", "reinitialisation_par_support"], LibellesAudit.ActionsCorrespondant("MOT DE PASSE").OrderBy(c => c));
+        Assert.Equal(["changement_mot_de_passe", "reinitialisation_mot_de_passe", "reinitialisation_par_support", "reouverture_refusee"], LibellesAudit.ActionsCorrespondant("MOT DE PASSE").OrderBy(c => c));
         Assert.Equal(["frais"], LibellesAudit.ModulesCorrespondant("scolarite"));
         Assert.Contains("GrilleTarifaire", LibellesAudit.EntitesCorrespondant("tarif"));
         Assert.Empty(LibellesAudit.ActionsCorrespondant("   "));
