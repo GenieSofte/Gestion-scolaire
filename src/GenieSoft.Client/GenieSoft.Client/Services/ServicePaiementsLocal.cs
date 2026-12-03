@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -92,9 +93,7 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         // inutiles côté client).
         var tousEcheanciers = await echeanciers.ObtenirTousAsync(etablissementId, ct);
         var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == requete.EleveId).ToList();
-        var totalDu = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.NetDu);
-        var totalPaye = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.MontantPaye);
-        var soldeRestant = Math.Max(0m, totalDu - totalPaye);
+        var (totalDu, totalPaye, soldeRestant) = SituationPaiement.Totaux(echeanciersEleve.Where(e => !e.EstSupprime).Select(e => (e.NetDu, e.MontantPaye)));
         var statut = totalDu == 0m || totalPaye == 0m
             ? StatutPaiementEleve.AJour
             : totalPaye >= totalDu ? StatutPaiementEleve.Solde : StatutPaiementEleve.Partiel;
@@ -178,9 +177,7 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
 
         var tousEcheanciers = await echeanciers.ObtenirTousAsync(etablissementId, ct);
         var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == requete.EleveId).ToList();
-        var totalDu = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.NetDu);
-        var totalPaye = echeanciersEleve.Where(e => !e.EstSupprime).Sum(e => e.MontantPaye);
-        var soldeRestant = Math.Max(0m, totalDu - totalPaye);
+        var (totalDu, totalPaye, soldeRestant) = SituationPaiement.Totaux(echeanciersEleve.Where(e => !e.EstSupprime).Select(e => (e.NetDu, e.MontantPaye)));
         var statut = totalDu == 0m || totalPaye == 0m
             ? StatutPaiementEleve.AJour
             : totalPaye >= totalDu ? StatutPaiementEleve.Solde : StatutPaiementEleve.Partiel;

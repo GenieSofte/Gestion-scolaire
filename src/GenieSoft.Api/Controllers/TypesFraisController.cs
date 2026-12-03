@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Regles;
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.TypesFrais.Commands.ArchiverTypeFrais;
@@ -40,6 +41,7 @@ public sealed class TypesFraisController : ControllerBase
     /// <returns>L'identifiant du type de frais créé.</returns>
     [HttpPost]
     [RequierPermission("type_frais.creer")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<ActionResult<Guid>> Creer(CreerTypeFraisRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerTypeFraisCommand(
@@ -54,6 +56,7 @@ public sealed class TypesFraisController : ControllerBase
     /// <param name="ct">Jeton d'annulation.</param>
     [HttpDelete("{id:guid}")]
     [RequierPermission("type_frais.archiver")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
     {
         var commande = new ArchiverTypeFraisCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);

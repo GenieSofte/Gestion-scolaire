@@ -225,7 +225,7 @@ public class ParametresStructureViewModelTests : IDisposable
         var assistant = Assert.IsType<ActivationDefinitiveViewModel>(c.Modal.DerniereModale);
         Assert.Null(assistant.OptionAgrement);
         Assert.Equal(new[] { "Jardin d'enfants", "Collège", "Lycée" }, assistant.OptionsCycles.Select(x => x.Libelle));
-        Assert.Equal(new[] { "Professionnel" }, assistant.OptionsTypes.Select(x => x.Libelle));
+        Assert.Empty(assistant.OptionsTypes); // Travail 8 : école déjà générale, plus de second type proposé
         Assert.Equal(0, assistant.NombreSelectionnees);
     }
 

@@ -34,6 +34,9 @@
 
   <SolidColorBrush x:Key="InfoBrush">#2B5F8A</SolidColorBrush>          <!-- 6.48:1 sur Paper — AA ; 5.83:1 sur InfoTint — AA -->
   <SolidColorBrush x:Key="InfoTintBrush">#E8EFF5</SolidColorBrush>
+  <!-- Finances, Travail 2c : frais facultatif. -->
+  <SolidColorBrush x:Key="VioletBrush">#6B3FA0</SolidColorBrush>
+  <SolidColorBrush x:Key="VioletTintBrush">#F1EBF8</SolidColorBrush>
 
   <SolidColorBrush x:Key="SuccessBrush">#2D6A4F</SolidColorBrush>       <!-- = Sage600 ; 5.61:1 sur SuccessTint — AA -->
   <SolidColorBrush x:Key="SuccessTintBrush">#EAF2ED</SolidColorBrush>

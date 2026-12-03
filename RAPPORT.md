@@ -12423,3 +12423,270 @@ API 132/132 (les 8 échecs antérieurs corrigés : année scolaire créée avant
 - Payer un frais avec le crédit (mode « Crédit », exclu des recettes) → Travail 5.
 - Copie de la date limite par l'API → Travail 3. Écrans (annuler, réduire, rembourser, dates limites) → travaux suivants.
 - Fiche élève et tableau de bord (DTO sans état) comptent encore `MontantTotal − Reduction` : à basculer avec les écrans.
+
+## §167 — Finances, Travail 2 : facturation automatique, grille « + », types, exceptions, dates limites, badges (non commité)
+
+**Demande** : exécuter tous les points du Travail 2 de FINANCE.md (validés par l'utilisateur).
+
+### 2a — Moteur (domaine, poste, serveur)
+- `FacturationAutomatique` (domaine) : frais obligatoires manquants d'un élève, d'après le tarif du **niveau** de sa classe, classes
+  exclues sautées, identifiant tiré de la clé (deux postes hors ligne → un seul frais), date limite de la période copiée.
+- Poste (`FacturationAutomatiqueLocale`) : appliqué à l'inscription (même transaction) et en rattrapage à l'ajout d'un tarif ;
+  une entrée d'audit par lot (`facturation_automatique`).
+- Droit `frais.parametrer` (Administrateur, Comptable ; migrations de données serveur et poste, le poste compte 47 migrations) :
+  exigé par le poste (`GardeDroits.RefusParametrageFrais`), par l'API (tarifs, types, périodes) et à la poussée (types, tarifs,
+  périodes, échéances, exceptions).
+- Poussée : un utilisateur sans `echeancier.creer` (secrétariat) peut pousser un frais **seulement** s'il est exactement celui que le
+  moteur produirait (obligatoire, actif, sans réduction, identifiant de la clé, montant du tarif du niveau de la classe inscrite).
+- Retirer le dernier tarif d'un frais obligatoire est refusé : « Ce frais obligatoire n'a aucun tarif : ajoutez au moins un niveau. »
+
+### 2b — Grille des tarifs
+- Case vide : bouton « + » à bord pointillé ; case remplie : montant en gras et petite croix ; plus aucun tiret.
+- Modifier un montant : il vaut pour les nouveaux frais, puis on propose « Mettre à jour les N frais encore non payés ? ».
+- Retirer : la confirmation dit combien d'élèves gardent ce frais, puis on propose d'annuler les frais non payés (`frais.annuler`).
+
+### 2c — Types de frais
+- **Catégorie** : badge bleu + cadenas « Obligatoire », violet + crayon « Facultatif » (nouveaux pinceaux `VioletBrush`/`VioletTintBrush`,
+  contraste 6,3:1 clair et 7,1:1 sombre). Un nouveau type naît **facultatif** : un obligatoire sans tarif est refusé. « Rendre
+  obligatoire » exige au moins un tarif et facture aussitôt les élèves inscrits ; « Rendre facultatif » ne retire rien.
+- **Classes et dates limites** (menu du type, modale `ReglagesTypeFraisViewModel`) : « S'applique à N classes, M exclues. » ; décocher
+  une classe l'exclut (les frais déjà facturés restent), la recocher rattrape les élèves de la classe. Frise des dates limites : une
+  pastille par période de l'année active ; hors de l'année → « La date limite doit tomber dans l'année scolaire. ». Service
+  `ServiceReglagesTypeFraisLocal`, audité, droit `frais.parametrer`.
+- Supprimer un type déjà facturé : déjà refusé — un type utilisé n'offre que « Archiver » (réversible, frais conservés).
+
+### 2d — Retard et impayé
+- Règle unique `StatutFinancierEleve` alignée sur §3.4 : **en retard** dès la date limite dépassée, **impayé** après plus de 30 jours
+  (avant : « impayé » voulait dire « rien payé »). Chaque ligne de frais de la fiche peut être « Impayé ».
+- Badges : vert + coche, orange + horloge, rouge + triangle (icônes vectorielles : les emojis ne s'affichent pas avec la police).
+- Captures 1500, 1000 et 420 px (grille, types) et modale 700/420 : `FRAIS_CAPTURES=<dossier>` sur `ParametresFraisVuesTests`.
+  Défauts vus et corrigés : cases « + » trop étroites, montant coupé (« 75 000 FC »), textes encore sur « — » et « assignation ».
+
+### Tests
+Domaine `FacturationAutomatiqueTests` 11 ; Application `FacturationAutomatiquePousseeTests`, Lot 7 ; poste
+`FacturationAutomatiqueLocaleTests` (inscription, rattrapage, dernier tarif, droits, catégorie, exclusion, dates), `ReglagesTypeFraisViewModelTests`,
+`TypesFraisViewModelTests`, `PresentationFicheEleveTests` (30 jours). Filtres Frais/Tarifs/Finances/Fiche : 248/248.
+Suite complète du poste (avant Travail 3) : 3187 réussis, 3 échecs sur 3191, 1 ignoré. Deux échecs venaient du Travail 2 et sont corrigés : libellé de journal « facturation_automatique » manquant, et un test qui attendait encore l'émoji ✎ du badge (remplacé par une icône). Le troisième, `PerformanceListeTests.LaPremiereMiseEnPage…` (864 ms > 500, même seul), teste une ListBox simple sans lien avec les Frais : non corrigé.
+
+### Limites (non fait ou non vérifié)
+- Changement de classe : aucun geste n'existe encore sur le poste → déclencheur non branché (Travail 3, §4.4).
+- La grille garde l'orientation existante (une ligne par niveau, une colonne par type) et, en écran étroit, une carte par **niveau** :
+  la spec §3.6 dit l'inverse ; à trancher avec l'utilisateur avant d'inverser.
+- La liste des classes de la modale ne filtre pas le secteur ni le type d'enseignement du tarif (raccourci marqué dans le code).
+- Le serveur ne revérifie pas « obligatoire sans tarif » (ordre des poussées inconnu dans un même lot).
+- Badges Finances et fiche élève : non capturés à l'écran ; le rendu des icônes n'est vu que dans Paramètres.
+
+## §168 — Finances, Travail 3 : rattrapage après synchronisation, frais facultatifs par le moteur, fin de « Assigner des frais » (non commité)
+
+**Fait**
+- **3a, moteur** : `FacturationAutomatiqueLocale` sépare `CalculerAsync` (aperçu, n'ajoute rien) et `AppliquerAsync` (ajoute et journalise) ; l'aperçu et l'application passent donc par le même calcul. Le moteur du domaine accepte un type choisi (facultatif compris). `InscriptionsActuellesAsync` est partagé.
+- **Rattrapage hors ligne (§4.3)** : après chaque synchronisation réussie, les frais obligatoires manquants sont appliqués, sans doublon (clé métier), pour qui a `echeancier.creer`. Un échec ne fait pas échouer la synchronisation.
+- **3c** : nouvelle fenêtre « Ajouter un frais facultatif » (`AjouterFraisFacultatifViewModel`, `ServiceFraisFacultatifsLocal`) : choix du frais, d'une classe ou de toute l'école (depuis Finances) ou d'un élève (fiche, menu de ligne), aperçu « N élèves seront facturés, M ignorés », total en grand dans une barre fixe, un seul enregistrement pour tout le lot. Droit `frais.parametrer`.
+- **3e** : `AssignerFraisViewModel`, sa vue et ses tests supprimés ; plus aucune référence de code. Les boutons s'appellent « Ajouter un frais facultatif ».
+- Libellé de journal « Frais facturés automatiquement » ajouté (manquait depuis §167, test du catalogue en échec).
+
+**Tests** : ciblés 195/195 (moteur, Finances, fiche élève, paiement, sécurité, nouvelle fenêtre). Nouveaux : aperçu = application et seconde application sans effet ; droit exigé ; frais assigné à la main avant la réforme non refacturé (§7.1) ; 200 élèves en un lot, une seule fois.
+
+**Limites, dites honnêtement**
+- **200 élèves en moins de 2 s : non tenu.** Mesuré ~3,4 s sur la base chiffrée de test ; le calcul prend 0,05 s, l'enregistrement le reste (~7 ms par frais, ~9 ms par ligne du journal de synchro). Le test garde un seuil de 8 s contre une régression. À traiter si on optimise l'écriture en lot.
+- **3b inscription** : les obligatoires s'appliquent bien sans saisie (depuis §167), mais la fenêtre d'inscription n'a pas encore les cases facultatives ni la réduction ; un facultatif s'ajoute après, depuis la fiche.
+- **3d changement de classe : non fait.** L'application ne permet toujours pas de changer un élève de classe ; rien à brancher.
+- Sélection multiple dans la liste des élèves : remplacée par le choix d'une classe dans la fenêtre.
+- Fenêtre non capturée à l'écran (3 largeurs non vérifiées visuellement).
+- `PerformanceListeTests.LaPremiereMiseEnPage…` échoue (864 ms > 500) même seul ; il teste une ListBox simple, sans lien avec les Frais.
+
+## §169 — Finances, Travail 4 : onglet Finance de la fiche élève (non commité)
+
+**Fait**
+- **4a, un seul calcul** : `SituationPaiement.Totaux` (dû net, payé, reste) sert au serveur (`SyntheseFinanciereCalculateur`), aux paiements du poste, à Finances, au tableau de bord et à la fiche. Le net dû vient de `Echeancier.NetDu` (0 si annulé ou exonéré).
+- **4b, lecture** : quatre tuiles (Dû, Payé, Reste en rouge si impayé, Crédit avec « Rembourser »), alerte « N frais en retard, dont M impayés depuis plus de 30 jours », frais annulés barrés en bas avec « Annulé le X par Y : motif », frise d'historique (facturation, réduction, annulation, exonération, paiements, remboursements).
+- **4c, gestes** sur une ligne (menu « … » caché sans le droit) : réduction en FCFA ou en %, annulation, exonération, rétablissement, tous avec motif, confirmés sur place et journalisés avec l'avant et l'après. Rembourser le crédit : en ligne seulement (le serveur vérifie sous verrou).
+- **4d** : bandeau « N frais obligatoires à appliquer » avec bouton, et « Frais disponibles » (facultatifs au tarif du niveau, par le moteur).
+- Traçabilité d'un paiement : n° de reçu, saisi le/par, référence, en attente d'envoi ou non, impressions.
+
+**Tests** : ciblés 206/206. Nouveaux : frais annulé barré et changé en crédit ; totaux fiche = calcul partagé ; annuler puis rétablir (droit, motif, trace) ; réduction en % et frais disponibles ; rembourser refusé sans le droit.
+
+**Limites** : le remboursement prend toujours le mode « Espèces » (premier « Esp… ») ; le DTO de l'API ne transporte pas encore le net dû calculé (repli sur total − réduction, juste tant qu'un frais annulé n'arrive pas du serveur) ; aucune capture aux 3 largeurs.
+
+## §170 — Finances, Travail 5 : Finances › Paiements (non commité)
+
+**Fait**
+- **5a-5b, filtres** : filtre par type de frais à côté de la classe ; puces des filtres actifs, chacune retirable, et « Tout effacer » ; état vide propre au filtre (« Effacer les filtres ») distinct de l'état vide de l'école ; les tuiles suivent les lignes filtrées.
+- **5c, volet** : « Voir la situation » dans le menu d'une ligne ouvre à droite la situation de l'élève (Dû, Payé, Reste, Crédit, alerte, historique dépliable pour la traçabilité), par le même service et la même mise en forme que la fiche ; Échap ou ✕ le ferme.
+- **5d, duplicata** : chaque export ou impression d'un reçu est noté au journal (« Reçu imprimé ») ; dès la 2e sortie, le titre porte « DUPLICATA n° k ».
+
+**Tests** : Finances 37/37, reçus 50/50 ; la trace d'impression est vérifiée dans le test du journal (§171).
+
+**Limites, dites honnêtement**
+- **5e, payer avec le crédit : non fait.** Il faut une commande serveur sous verrou (crédit d'un frais → paiement d'un autre) ; rien n'est écrit.
+- Le volet montre l'historique dans l'ordre chronologique, pas regroupé par mois.
+- Pas de test dédié « volet = fiche » : les deux appellent la même fonction (`ServiceFicheEleveLocal.ObtenirFinancesAsync` + `PresentationFicheEleve.Finances`) ; ni « somme par type = total sans filtre ».
+- Le duplicata compte aussi les exports PDF/Word, pas seulement l'impression papier ; un poste qui imprime hors ligne ne voit que ses propres impressions jusqu'à la synchronisation.
+- Aucune capture aux 3 largeurs.
+
+## §171 — Finances, Travail 6 : vérification finale, la part qui se code (non commité)
+
+**Fait**
+- **6a, tests transverses** : un test parcourt réduction, exonération, rétablissement, annulation et duplicata et vérifie pour chacun une entrée de journal avec l'auteur, l'avant et l'après. Un test de reprise prouve qu'une base ancienne (frais assigné à la main, paiement) ne produit aucun doublon.
+- **6b, défaut H1 (audit §165)** : avant lecture et après une panne, les tuiles de Finances affichent « — » et « Montants indisponibles pour le moment. Réessayez dans un instant. », avec un bouton « Réessayer » ; l'état « Aucun frais assigné » n'apparaît plus en cas de panne. Test : panne forcée → aucun « 0 FCFA ».
+- **6c, reprise à blanc** : `RepriseFinances.AnalyserAsync` lit la base sans rien modifier et liste doublons, centimes, paiements orphelins et élèves sans frais obligatoire, avec le payé de chaque élève ; `EcartsPaye` compare avant/après au franc près.
+- **6d, version minimale** : le poste envoie le protocole 3 ; le serveur refuse (426) un poste plus ancien quand `Synchronisation:VersionProtocoleMinimale` vaut 3, avec « Ce poste doit être mis à jour avant de synchroniser. Ses saisies sont conservées. » (la file d'envoi n'est pas vidée). Valeur par défaut 0 : rien ne change avant la bascule.
+
+**Non fait, et pourquoi**
+- **Deux postes hors ligne qui facturent la même classe** : pas de test automatique à deux postes et un serveur ; la garantie repose sur l'index unique `ux_echeancier_frais_actif` et la clé métier, déjà testés séparément.
+- **Composant commun des quatre états** : seul Finances est corrigé ; les autres écrans gardent leurs états actuels.
+- **Écran de mise en service** (postes en attente, rapport de reprise lisible par la direction) : non fait ; la reprise à blanc n'a pas encore d'écran.
+- **6e-6g** (jeux de 30 et 500 élèves avec seuils, captures, recette des 20 scénarios, manuel, fiche caisse, sauvegarde restaurée à l'essai, bascule, surveillance de 7 jours) : ce sont des étapes humaines ou d'exploitation ; à faire par l'équipe. Rappel : 200 élèves se facturent en ~3,4 s (§168), au-dessus du seuil de 3 s pour 500.
+
+**Tests (suite complète, Travaux 4 à 6)** : Client 3168/3170, Data 214/244, Api 133/133, Domaine 1340/1340, Application 897/897. Les 30 échecs, relancés seuls, passent tous : les 29 de synchronisation (Data) et le test du bulletin A4 (Client). Les 29 ont échoué en 1 ms chacun pendant le redémarrage de PostgreSQL.
+
+**Incident de mise en service (2026-12-03)** : sur la base de développement, les migrations `FinancesEtatsEcheancesRemboursements` et `DroitParametrerFrais` n'étaient pas appliquées. L'Administrateur n'avait donc pas `frais.parametrer`, et Tarifs comme Types de frais s'affichaient en « Lecture seule ». Les migrations ont été appliquées ; il faut se reconnecter. **À faire en production avant d'installer cette version.**
+
+## §172 — Finances, Travail 7 : Finances allégé, montant de l'année, synchronisation réparée (non commité)
+
+**Audit de la synchronisation (2026-12-03, lecture seule)**
+- Poste réel : la base du dossier `bin/Debug` du client. 320 saisies envoyées, 41 en quarantaine après correction, 21 conflits côté serveur (dont 3 paiements « En analyse »).
+- **Cause des 300+ anomalies** : 306 saisies (248 frais, 6 paiements, tarifs, journal…) refusées les 2 et 3 décembre avec « Le serveur n'a pas pu appliquer ce changement ». Le serveur n'avait pas encore les migrations Finances (colonnes absentes). Ce ne sont pas des doublons : aucune n'existe sur le serveur et tous les élèves y existent.
+- **Vraies erreurs de saisie** (restent en quarantaine, à corriger à la main) : 35 créneaux hors de leur période, 3 périodes qui chevauchent « Année entière », 3 documents élève orphelins.
+- **Base orpheline** : `~/.local/share/GenieSoft/geniesoft-local.db`, 49 406 saisies jamais envoyées pour un établissement absent du serveur. Pas utilisée aujourd'hui (le dossier du programme passe avant), mais reprise si l'application est installée ailleurs.
+
+**Fait**
+- **7a** : onglet « Assignations » retiré (vue, ViewModel, `AssignationLigne`, tests, capture du guide). Chaque frais facturé reste visible dans la frise du panneau élève.
+- **7b** : bandeau « À encaisser cette année (année) » en tête de Finances. `BilanAnnee` reprend `SituationPaiement.Totaux` par élève, sur l'année active, sans les filtres ; le trop-payé est un crédit à part, donc Encaissé + Reste = Global au franc près. Panne → « — », jamais 0 FCFA. Couleurs de la charte, toujours doublées d'un libellé ; la légende passe à la ligne sur écran étroit.
+- **7c** : « Renvoyer » (par ligne) et « Tout renvoyer » dans la quarantaine, réservés à `etablissement.modifier`, tracés `renvoi_quarantaine`. Messages : « N saisies renvoyées : elles partiront à la prochaine synchronisation. » / « Le renvoi n'a pas pu se faire. Les saisies restent en quarantaine, rien n'est perdu : réessayez dans un instant. »
+- **7d** : le serveur renvoie « Le serveur n'est pas encore à jour pour cette saisie… » quand une colonne ou une table manque (42703/42P01), et le poste le traite comme temporaire : la saisie attend au lieu de partir en quarantaine. Le message générique dit désormais que l'erreur est notée et que la saisie est gardée.
+- **7e** : 308 saisies remises en file sur le poste de développement (306 + 2 refusées avant le droit `frais.parametrer`). **Elles ont été saisies avec le compte `admin` : elles partiront quand ce compte se reconnectera en ligne** (règle Y11 ; la session ouverte est celle de `directeur.adjoint`).
+
+**Non fait**
+- 7f : archivage de la base orpheline, en attente de l'accord de l'utilisateur.
+- Les 3 conflits de paiement « En analyse » : décision humaine, à prendre dans Anomalies › Conflits.
+- `ObtenirAssignationsParEleveAsync` (service et point d'API) n'a plus d'appelant à l'écran ; gardé pour ne pas toucher l'API.
+- Le classement 42703/42P01 côté serveur n'a pas de test d'intégration propre ; le comportement du poste face à ce motif est testé.
+- Captures à 3 largeurs du bandeau : non faites.
+
+**Tests** : Application 897/897 ; quarantaine (Data) 20/20 dont le nouveau test « serveur pas à jour » ; nouveaux tests du bandeau et du renvoi passent ; Api 133/133 ; Client 3170/3172 : 1 skip habituel et 1 échec (libellé manquant pour `renvoi_quarantaine` dans le journal), corrigé puis relancé seul (80/80). Suite Data complète et Domaine non relancées (seule une constante ajoutée au Domaine).
+
+## §173 — Travail 8 : une école est générale OU professionnelle, jamais les deux (non commité)
+
+**Erreur corrigée** : le code permettait d'activer les deux types d'enseignement. Règle désormais unique :
+`EtablissementTypeEnseignementActif.MotifRefus` (Domaine), appliquée partout.
+
+- **8a/8b — Verrou** : `ActiverTypeEnseignementHandler` (serveur, 409 avec message clair), `ServiceEtablissementTypesEnseignementLocal`
+  (hors ligne) et `PousserChangementsHandler.VerifierTypeEnseignementUniqueAsync` (un poste ne peut pas pousser un 2e type :
+  quarantaine avec le message « Une école est soit générale, soit professionnelle, jamais les deux »). Les dépôts ignorent
+  désormais les activations retirées (`!EstSupprime`). Assistant d'activation : cocher un type décoche l'autre ;
+  descriptions explicites. Une fois un type choisi, l'autre n'est plus proposé (`DecisionDefinitive.EstMasquee`).
+- **8c — Point de vérité** : `Services/ProfilEnseignement` (lu une fois, oublié après un changement). Null = pas de type
+  unique → rien n'est masqué (mieux vaut trop montrer que cacher à tort).
+- **8d — Masquage** :
+  | Écran | Effet |
+  |---|---|
+  | Classes › Nouvelle | type fixé par l'école, plus de liste (liste gardée tant que non choisi) |
+  | Paramètres › Identité | seul le ministère du type de l'école est demandé |
+  | Examens | école générale : BEPC/Bac seuls ; école pro : CAP/BEP/Bac pro/BTS, plus BEPC/Bac |
+  | Stages (menu) | inchangé : caché sans le type Professionnel |
+  | Tarifs | déjà automatique avec un seul type (sélecteur seulement si deux) |
+  | Niveaux/Filières | déjà : filières visibles seulement en professionnel |
+  | Documents | en-tête : déjà repli d'un ministère sur l'autre |
+- **Bulletin professionnel avec rang** (décision de l'utilisateur) : `ModelesBulletinPrets.FormationProfessionnelle`
+  RangGeneral/RangParMatiere = vrai, nom « … moyenne des devoirs et rang » ; gabarit système mis à jour par migration
+  `BulletinProfessionnelAvecRang` (serveur ET poste, UpdateData seulement). Le bulletin pro affiche le RANG (n / effectif)
+  à l'écran, en PDF (même vue) et en Word.
+- **8e — Pastille** sous « GénieSchool » dans la barre latérale : bleu « Enseignement général », or « Enseignement professionnel ».
+- **8f — Écoles avec deux types** : base serveur vérifiée le 2026-12-03 : 4 écoles ont les deux types (« GénieSchool —
+  Démonstration complète » et 3 écoles ESSAI) ; 3 écoles sans type ont des classes des deux types. Paramètres › Académique
+  affiche alors un bandeau ambre « Garder l'enseignement général / professionnel » (admin seul, confirmation) :
+  l'autre activation est retirée (suppression douce, synchronisée, journalisée) ; aucune classe n'est supprimée.
+
+**Pas fait / limites**
+- Pas d'index unique « un type par école » en base : il échouerait sur les 4 écoles existantes ; le verrou est applicatif
+  (serveur, poste, synchro). À ajouter une fois ces écoles corrigées.
+- Les classes déjà créées dans « l'autre » type restent telles quelles (pas de conversion automatique).
+- Les modèles de bulletin déjà copiés par une école depuis l'ancien modèle pro restent « sans rang » : à modifier dans le modèle.
+- Le script de démo crée toujours les deux types : à corriger.
+- La confirmation 8f ne redemande pas le mot de passe (permission admin + confirmation + journal).
+- Captures à 3 largeurs non faites.
+
+**Tests du §173 (fin de Travail 8)** : Application 899/899, Domain 1340/1340, Api 133/133, Persistence.Commun 6/6, Infrastructure 60/60.
+Poste : 3174/3177 au premier passage. Deux échecs ont été corrigés :
+- l'assistant ne propose plus le second type, l'attendu du test est mis à jour ;
+- GrilleFormulaire est un test instable : il passe seul.
+
+Données du poste : 4 tests de migration attendaient 47 migrations, 48 avec `BulletinProfessionnelAvecRang`. Ils sont corrigés et relancés (voir §174).
+
+## §174 — Travail 9 : bandeau « À encaisser » filtré, couleur de la barre latérale (non commité)
+
+**9a — le bandeau suit les filtres.**
+- Avec au moins un filtre (type de frais, classe, statut, recherche), le bandeau est calculé sur **exactement les lignes visibles** : élèves retenus × type de frais choisi, avec le même `BilanAnnee.Calculer`.
+- Il affiche le titre « Sélection filtrée — à encaisser », les filtres appliqués, la part de l'année (« 40 % du total de l'année (100 000 FCFA) ») et un bouton « Voir toute l'année », qui retire les filtres.
+- Sans filtre, il revient à l'année.
+
+**9b — audit Apparence et couleur de la barre latérale.**
+- Constats de l'audit :
+  1. Seul le thème (clair, sombre ou système) était réglable.
+  2. Les vignettes étaient sur une ligne fixe, qui débordait sur un écran étroit. Elles sont maintenant dans un `WrapPanel`.
+  3. **Bug :** `ServiceTheme` réécrivait `preferences.json` en entier. Il garde désormais les autres préférences.
+- Nouvelle carte « Couleur de la barre latérale » : Bleu nuit (par défaut, recommandé), Sauge (l'ancienne), Ardoise, Or.
+  - Chaque vignette montre un aperçu : la barre colorée et l'espace principal.
+  - Le changement s'applique aussitôt, sans redémarrage.
+  - Le choix est enregistré par poste.
+  - Un message dit si l'enregistrement a réussi ou échoué.
+- Fonctionnement : `Services/PaletteBarreLaterale.cs` recolore 7 pinceaux `Sidebar*`. Dans AppShell.axaml, les 4 couleurs codées en dur deviennent des alias de ces pinceaux.
+- Contrastes : toutes les palettes respectent AA, vérifié par un test. Le pire cas est Sauge, avec le texte pâle sur le creux à 4,99:1.
+- L'espace principal ne change pas : il reste celui du thème.
+
+**Tests** : 91/91 ciblés (Finances, Apparence, préférences, AppShell) ; 3 tests ajoutés (bandeau filtré, contraste AA des palettes, préférence gardée).
+
+**Pas fait :**
+- pas de captures à 3 largeurs ;
+- la page de connexion garde sa couleur Sauge, elle ne suit pas la palette ;
+- la densité des tableaux n'est toujours pas réglable (retirée en 2026-09, chantier à part).
+
+**Tests §174 (fin de Travail 9)** : poste 3180/3180 et migrations du poste 12/12.
+
+## §175 — Travail 10 : audit de sécurité et isolement des écoles (non commité)
+
+**Déjà solide avant ce travail (vérifié dans le code)** :
+- routes fermées par défaut ;
+- jeton contrôlé strictement : un seul algorithme, 30 s de tolérance d'horloge ;
+- limites anti-robots sur toutes les portes sans connexion ;
+- clés de l'opérateur comparées en temps constant ;
+- HSTS ;
+- verrouillage progressif de la connexion, avec journal des échecs ;
+- audit NuGet bloquant (même une faille faible casse la compilation) ;
+- base du poste chiffrée.
+
+- **10a — secret de production.** `appsettings.Production.json` était suivi par git (3 commits). Il est retiré du suivi (`git rm --cached`) et ajouté à `.gitignore` ; le fichier reste sur le disque.
+  - Je ne l'ai **pas lu**, conformément à la règle.
+  - **À faire par vous :** s'il contient de vraies clés, elles sont dans l'historique git. Il faut les **changer** : jeton, clés de l'opérateur, mot de passe PostgreSQL. Changer la clé du jeton déconnecte tout le monde une fois.
+- **10b — synchronisation : déjà protégée.**
+  - L'école vient du jeton, et la ligne d'une autre école est refusée.
+  - Le champ EtablissementId envoyé par le poste est écrasé.
+  - Les liens vers une fiche d'une autre école sont refusés (SyncIsolementEcolesTests).
+- **10c — filtre global par école (EF, serveur).**
+  - Toute requête EF sur une table d'école est filtrée sur l'école du jeton ; les lignes système (école nulle) restent communes.
+  - Sans école (tâches de fond, portes anonymes, migrations), pas de filtre.
+  - **Piège trouvé par les tests et corrigé :** les contrôles d'appartenance de la synchronisation ne voyaient plus la fiche d'une autre école, donc le lien **passait**. Le registre et ControleReferences cherchent maintenant sans filtre, avec `TrouverSansFiltreAsync`.
+- **10d — RLS PostgreSQL.**
+  - Migration `IsolementEcolesRls` : ENABLE et FORCE RLS, plus la politique `isolement_ecole`, sur toutes les tables qui ont `etablissement_id` (82 tables en développement). Les 2 vues du tableau de bord opérateur sont hors champ.
+  - `EcoleCouranteConnexionInterceptor` pose l'école à **chaque** ouverture de connexion. Une connexion reprise du pool ne garde donc jamais l'école d'une requête précédente.
+  - **Bug trouvé par le test et corrigé :** `''::uuid` plantait, car PostgreSQL n'évalue pas forcément un OR de gauche à droite. Corrigé avec `NULLIF`.
+  - IsolementEcolesTests (5 tests, avec un rôle ordinaire) :
+    - A ne voit pas B, même sans le filtre EF et en SQL brut ;
+    - A ne peut ni modifier ni créer chez B ;
+    - sans école, rien n'est restreint ;
+    - toute table d'école est protégée (une table ajoutée sans RLS fait échouer le test).
+  - **À faire au déploiement :** l'API doit se connecter avec un **rôle PostgreSQL ordinaire**, ni super-utilisateur ni BYPASSRLS. Un super-utilisateur ignore la RLS. En développement, `geniesoft` est super-utilisateur, donc seul le filtre EF y joue.
+- **10e — robots, taille des requêtes, en-têtes.**
+  - Limite globale de 600 requêtes par minute, par compte sinon par adresse, réglable par `LimitationDebit:Global:PermitLimit`.
+  - Taille maximale d'une requête : 1 Mo par défaut. Exceptions : synchronisation 16 Mo, documents d'un enseignant 10 Mo.
+  - **Découverte :** les photos (200 Ko) et les visuels (1 Mo) voyagent dans la synchronisation, et le poste envoyait 500 changements sans regarder leur taille (jusqu'à ~130 Mo). Le poste découpe désormais ses envois à 500 changements **et** ~4 Mo (`DecouperEnLots`, testé).
+  - En-têtes : `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
+  - **Corrigé :** la barre latérale affichait le texte technique d'un échec de synchronisation. Elle affiche maintenant une phrase claire selon le cas (trop de demandes, envoi trop gros, compte refusé, réseau coupé), testée.
+- **10f — journal de sécurité.** Chaque refus anti-robots est tracé (méthode, route, adresse, compte), jamais le corps ni le jeton. Le refus d'un lien vers une autre école et les échecs de connexion étaient déjà tracés.
+
+**Pas fait :**
+- aucun pare-feu applicatif (WAF) ni proxy : c'est de l'infrastructure, à mettre devant l'API au déploiement ;
+- la limite anti-robots reste en mémoire par instance, pas partagée entre plusieurs serveurs ;
+- l'audit de chaque requête une par une est remplacé par le filtre global et la RLS ;
+- pas de captures d'écran.

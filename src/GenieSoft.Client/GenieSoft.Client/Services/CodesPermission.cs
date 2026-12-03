@@ -130,6 +130,7 @@ public static class CodesPermission
     public const string FraisReduire = "frais.reduire";
     public const string FraisAnnuler = "frais.annuler";
     public const string FraisRembourser = "frais.rembourser";
+    public const string FraisParametrer = GenieSoft.Domain.Regles.DroitsFrais.Parametrer;
 
     // Dépenses : mêmes codes que les [RequierPermission] de DepensesController.
     public const string DepenseCreer = "depense.creer";

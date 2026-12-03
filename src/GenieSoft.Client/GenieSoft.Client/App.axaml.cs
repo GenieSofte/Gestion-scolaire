@@ -74,5 +74,6 @@ public partial class App : Application
             "dark" => ThemeVariant.Dark,
             _ => ThemeVariant.Default,
         };
+        Services.PaletteBarreLaterale.AppliquerEnregistree(); // Travail 9b
     }
 }

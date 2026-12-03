@@ -52,6 +52,17 @@ public class AnomaliesSynchronisationViewModelTests
 
         public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) => Task.FromResult(0);
 
+        public List<Guid> Renvoyes { get; } = [];
+        public Exception? EchecRenvoi { get; set; }
+
+        public Task<int> RenvoyerAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        {
+            if (EchecRenvoi is not null) throw EchecRenvoi;
+            Renvoyes.AddRange(ids);
+            Elements = Elements.Where(e => !ids.Contains(e.Id)).ToList();
+            return Task.FromResult(ids.Count);
+        }
+
         public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) => Task.FromResult(0);
     }
 
@@ -437,6 +448,66 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.Single(vm.Lignes);
             Assert.NotNull(vm.ErreurQuarantaine);
             Assert.Empty(vm.LignesQuarantaine);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Travail 7c : l'administrateur renvoie la quarantaine ; un message dit combien sont reparties, un autre si le renvoi échoue.</summary>
+    [Fact]
+    public async Task Tout_renvoyer_remet_en_file_et_annonce_le_nombre_ou_lechec()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Admin", [CodesPermission.EtablissementModifier]);
+            ElementQuarantaineDto Element() => new(Guid.NewGuid(), "echeancier", Guid.NewGuid(), "Creation", DateTime.UtcNow, 5, "Refus", DateTime.UtcNow);
+            var service = new FakeChangementsSortantsRepository { Elements = [Element(), Element()] };
+            var vm = CreerVm(new FakeJournalConflitRepository(), service);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            Assert.True(vm.PeutRenvoyer);
+            await vm.ToutRenvoyerCommand.ExecuteAsync(null);
+
+            Assert.Equal(2, service.Renvoyes.Count);
+            Assert.Equal("2 saisies renvoyées : elles partiront à la prochaine synchronisation.", vm.MessageQuarantaine);
+            Assert.Empty(vm.LignesQuarantaine);
+
+            service.Elements = [Element()];
+            service.EchecRenvoi = new InvalidOperationException("SQLite Error 5: database is locked");
+            var vm2 = CreerVm(new FakeJournalConflitRepository(), service);
+            await AttendreChargementQuarantaineAsync(vm2);
+            await vm2.RenvoyerCommand.ExecuteAsync(vm2.LignesQuarantaine[0]);
+
+            Assert.Equal(AnomaliesSynchronisationViewModel.MessageEchecRenvoi, vm2.ErreurRenvoi);
+            Assert.Null(vm2.MessageQuarantaine);
+            Assert.Single(vm2.LignesQuarantaine);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Sans_droit_administrateur_rien_nest_renvoye()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Caisse", []);
+            var service = new FakeChangementsSortantsRepository
+            {
+                Elements = [new(Guid.NewGuid(), "paiement", Guid.NewGuid(), "Creation", DateTime.UtcNow, 5, "Refus", DateTime.UtcNow)],
+            };
+            var vm = CreerVm(new FakeJournalConflitRepository(), service);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            Assert.False(vm.PeutRenvoyer);
+            await vm.ToutRenvoyerCommand.ExecuteAsync(null);
+            Assert.Empty(service.Renvoyes);
         }
         finally
         {

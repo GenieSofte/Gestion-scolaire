@@ -21,10 +21,22 @@
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="MinWidth" Value="36" />
     </Style>
-    <!-- Case sans tarif : le « — » s'efface devant un vrai montant. -->
-    <Style Selector="Button.vide TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
-      <Setter Property="FontWeight" Value="{DynamicResource WeightRegular}" />
+    <!-- Finances, Travail 2b : case vide = bouton « + » discret à bord pointillé ; aucun tiret. -->
+    <Style Selector="Button.ajout">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.ajout Rectangle.cadre">
+      <Setter Property="Stroke" Value="{DynamicResource InkFaintBrush}" />
+    </Style>
+    <Style Selector="Button.ajout:pointerover Rectangle.cadre">
+      <Setter Property="Stroke" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style Selector="Button.ajout:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -32,11 +44,40 @@
     <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding TypeNom}"
                IsVisible="{Binding $parent[views:CelluleTarifView].Compact}" />
 
-    <Button Classes="secondary montant" Classes.vide="{Binding !ADesTarif}" Command="{Binding CommencerCommand}"
-            IsVisible="{Binding !EstEnEdition}"
-            AutomationProperties.Name="{Binding NomAccessible}">
-      <TextBlock Text="{Binding MontantTexte}" FontWeight="{DynamicResource WeightSemibold}" />
+    <!-- Case vide : « + ». -->
+    <Button Classes="montant ajout" Command="{Binding CommencerCommand}"
+            Cursor="Hand"
+            AutomationProperties.Name="{Binding NomAccessible}" ToolTip.Tip="Ajouter un tarif pour ce niveau">
+      <Button.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!ADesTarif" />
+          <Binding Path="!EstEnEdition" />
+        </MultiBinding>
+      </Button.IsVisible>
+      <Panel MinHeight="{DynamicResource TapTarget}">
+        <Rectangle Classes="cadre" StrokeThickness="1" StrokeDashArray="4,3" RadiusX="6" RadiusY="6" />
+        <TextBlock Text="+" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{DynamicResource InkFaintBrush}" />
+      </Panel>
     </Button>
+
+    <!-- Case remplie : montant en gras, petite croix pour retirer (la case revient à « + »). -->
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space1}">
+      <Grid.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="ADesTarif" />
+          <Binding Path="!EstEnEdition" />
+        </MultiBinding>
+      </Grid.IsVisible>
+      <Button Grid.Column="0" Classes="secondary montant" Padding="4,0" Command="{Binding CommencerCommand}"
+              AutomationProperties.Name="{Binding NomAccessible}">
+        <TextBlock Text="{Binding MontantTexte}" FontWeight="{DynamicResource WeightBold}" />
+      </Button>
+      <Button Grid.Column="1" Classes="ghost mini icon" Command="{Binding RetirerCommand}" IsVisible="{Binding PeutRetirer}"
+              VerticalAlignment="Center" AutomationProperties.Name="{Binding NomAccessibleRetrait}" ToolTip.Tip="Retirer ce tarif">
+        <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+      </Button>
+    </Grid>
 
     <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding EstEnEdition}">
       <TextBox x:Name="ChampMontant" Text="{Binding Brouillon}" MaxLength="18" PlaceholderText="ex. 45 000"
@@ -54,10 +95,6 @@
         <Button Classes="secondary mini icon" Command="{Binding AnnulerCommand}"
                 AutomationProperties.Name="Annuler la modification">
           <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-        </Button>
-        <Button Classes="ghost mini icon danger" Command="{Binding RetirerCommand}" IsVisible="{Binding PeutRetirer}"
-                AutomationProperties.Name="Retirer ce tarif">
-          <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
         </Button>
       </StackPanel>
       <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Text="{Binding Erreur}"

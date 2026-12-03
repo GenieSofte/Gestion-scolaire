@@ -71,4 +71,17 @@ public sealed class TypeFrais : EntiteBase, IEntiteHybrideEtablissement
         Recurrent = recurrent;
         MarquerModifie(maintenant);
     }
+
+    /// <summary>Catégorie (Finances, Travail 2c) : un frais obligatoire est facturé d'office à chaque élève de ses niveaux ; un facultatif
+    /// s'ajoute élève par élève. Ce qui est déjà facturé ne change pas.</summary>
+    public void DefinirObligatoire(bool obligatoire, DateTime maintenant)
+    {
+        if (Systeme)
+            throw new DomainException($"« {Nom} » est un type de frais fourni par GénieSchool et ne peut pas être modifié.");
+        if (Obligatoire == obligatoire)
+            return;
+
+        Obligatoire = obligatoire;
+        MarquerModifie(maintenant);
+    }
 }

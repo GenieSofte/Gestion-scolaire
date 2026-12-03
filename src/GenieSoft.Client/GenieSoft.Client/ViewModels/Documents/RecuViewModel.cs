@@ -8,6 +8,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
+using Microsoft.EntityFrameworkCore;
 using GenieSoft.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -139,6 +142,7 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     {
         MessageErreurExport = null;
         MessageConfirmation = message;
+        if (_recuId is { } id) _ = ImpressionsRecu.NoterAsync(id);
     }
 
     public void SignalerEchecExport(string message)
@@ -243,6 +247,9 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
 
             var document = ConstructeurDocumentRecu.Construire(
                 new EntreeDocumentRecu(recu, eleve, classe, modePaiement, soldeRestant, annee, tacheEtablissement.Result));
+            // Finances 5d : dès la 2e sortie, la page dit qu'elle est un duplicata (le parent ne peut pas présenter deux originaux).
+            var dejaSortis = await ImpressionsRecu.CompterAsync(recu.Id);
+            if (dejaSortis > 0) document = document with { Titre = $"{document.Titre} — DUPLICATA n° {dejaSortis}" };
 
             NomEleveAffiche = document.Identite.NomEleve;
             MatriculeAffiche = document.Identite.Matricule;
@@ -280,5 +287,37 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     {
         _origine?.PreparerRetour?.Invoke();
         NavigationDemandee?.Invoke(this, _origine?.Route ?? "eleves");
+    }
+}
+
+/// <summary>Finances 5d : chaque export ou impression d'un reçu est noté au journal ; le compte donne le numéro de duplicata.
+/// Sans base locale (tests), le compte vaut 0 et rien n'est noté : imprimer ne doit jamais échouer pour ça.</summary>
+public static class ImpressionsRecu
+{
+    public static async Task<int> CompterAsync(Guid recuId)
+    {
+        try
+        {
+            await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            return await contexte.JournauxAudit.AsNoTracking().CountAsync(j => j.Action == ActionsAudit.ImpressionRecu && j.EntiteId == recuId);
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    public static async Task NoterAsync(Guid recuId)
+    {
+        try
+        {
+            await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ImpressionRecu, "Recu", recuId, null, null, ModulesAudit.Frais);
+            await contexte.SaveChangesAsync();
+        }
+        catch (Exception)
+        {
+            // Le reçu est déjà sorti : une trace manquante ne doit pas l'empêcher.
+        }
     }
 }

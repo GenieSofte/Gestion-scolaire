@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:svc="using:GenieSoft.Client.Services"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.AjouterFraisFacultatifView"
+             x:DataType="vm:AjouterFraisFacultatifViewModel">
+  <!-- Finances, Travail 3c : un frais facultatif, son aperçu, et le total en grand dans une barre fixe en bas. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="560" Margin="16"
+          HorizontalAlignment="Center" VerticalAlignment="Center">
+    <DockPanel>
+      <Border DockPanel.Dock="Bottom" Padding="24,16" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="xs" Text="Total facturé" />
+            <TextBlock Text="{Binding TotalTexte}" FontSize="22" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+          </StackPanel>
+          <WrapPanel Grid.Column="1" VerticalAlignment="Center" ItemSpacing="8" LineSpacing="8">
+            <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+            <Button Content="Appliquer" Classes="primary" Command="{Binding AppliquerCommand}" IsDefault="True" />
+          </WrapPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{DynamicResource Space4}" Margin="24,24,24,16">
+          <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Les frais obligatoires s'appliquent seuls à l'inscription. Ici, on ajoute un frais facultatif : son montant vient du tarif du niveau." />
+
+          <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                           IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <controls:Banner Classes="warn" Icon="{DynamicResource IconLock}" IsVisible="{Binding !PeutAjouter}"
+                           Text="Ajouter un frais est réservé à la direction et à la comptabilité." />
+          <TextBlock Classes="small muted" IsVisible="{Binding SansType}" TextWrapping="Wrap"
+                     Text="Aucun frais facultatif : créez-en un dans Paramètres › Frais." />
+
+          <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding !SansType}">
+            <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Frais" />
+            <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding TypeChoisi}" HorizontalAlignment="Stretch"
+                      PlaceholderText="Choisir un frais facultatif" AutomationProperties.Name="Frais facultatif">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="svc:ChoixFrais"><TextBlock Text="{Binding Nom}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChoixClasseVisible}">
+            <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Élèves" />
+            <ComboBox ItemsSource="{Binding Classes}" SelectedItem="{Binding ClasseChoisie}" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Classe">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="svc:ChoixFrais"><TextBlock Text="{Binding Nom}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <Border Padding="12" IsVisible="{Binding ApercuTexte, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Background="{DynamicResource VioletTintBrush}" CornerRadius="{DynamicResource RadiusMd}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <controls:Icon Data="{DynamicResource IconEdit}" Foreground="{DynamicResource VioletBrush}" VerticalAlignment="Top" />
+              <TextBlock Grid.Column="1" Text="{Binding ApercuTexte}" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

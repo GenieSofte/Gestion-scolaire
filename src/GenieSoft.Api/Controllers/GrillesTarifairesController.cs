@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Regles;
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.GrillesTarifaires.Commands.ArchiverGrilleTarifaire;
@@ -43,6 +44,7 @@ public sealed class GrillesTarifairesController : ControllerBase
     /// <returns>L'identifiant de la grille tarifaire créée.</returns>
     [HttpPost]
     [RequierPermission("grille_tarifaire.creer")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<ActionResult<Guid>> Creer(CreerGrilleTarifaireRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerGrilleTarifaireCommand(
@@ -78,6 +80,7 @@ public sealed class GrillesTarifairesController : ControllerBase
     /// <param name="ct">Jeton d'annulation.</param>
     [HttpPut("{id:guid}")]
     [RequierPermission("grille_tarifaire.modifier")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<IActionResult> Modifier(Guid id, ModifierGrilleTarifaireRequeteApi requete, CancellationToken ct)
     {
         var commande = new ModifierGrilleTarifaireCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Montant);
@@ -90,6 +93,7 @@ public sealed class GrillesTarifairesController : ControllerBase
     /// <param name="ct">Jeton d'annulation.</param>
     [HttpDelete("{id:guid}")]
     [RequierPermission("grille_tarifaire.archiver")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
     {
         var commande = new ArchiverGrilleTarifaireCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);

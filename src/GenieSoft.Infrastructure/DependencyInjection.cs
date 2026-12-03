@@ -20,7 +20,7 @@ public static class DependencyInjection
 
         services.AddDbContext<GenieSoftDbContext>(options => options
             .UseNpgsql(chaineConnexion)
-            .AddInterceptors(new HorodatageChampsInterceptor(), new JournalisationServeurInterceptor()));
+            .AddInterceptors(new HorodatageChampsInterceptor(), new JournalisationServeurInterceptor(), new EcoleCouranteConnexionInterceptor()));
 
         services.AddScoped<IPaysRepository, EfPaysRepository>();
         services.AddScoped<EfEtablissementRepository>();

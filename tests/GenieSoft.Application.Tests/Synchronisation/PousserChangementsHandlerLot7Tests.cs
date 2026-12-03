@@ -54,9 +54,9 @@ public class PousserChangementsHandlerLot7Tests
         { "statuteleve", "statut_eleve.creer" },
         { "statutenseignant", "statut_enseignant.creer" },
         { "typefiliere", "type_filiere.creer" },
-        { "typefrais", "type_frais.creer" },
-        { "periodefrais", "periode_frais.creer" },
-        { "grilletarifaire", "grille_tarifaire.creer" },
+        { "typefrais", "frais.parametrer" },
+        { "periodefrais", "frais.parametrer" },
+        { "grilletarifaire", "frais.parametrer" },
         { "tuteur", "tuteur.creer" },
         { "elevetuteur", "eleve_tuteur.creer" },
         { "etablissementcycleactif", "etablissement_cycle.creer" },
@@ -206,36 +206,26 @@ public class PousserChangementsHandlerLot7Tests
     }
 
     // =====================================================================================================
-    // Archiver un type ou une période de frais archive aussi ses tarifs
+    // Finances, Travail 2 : tout le paramétrage des frais relève du seul droit frais.parametrer
     // =====================================================================================================
 
-    [Fact]
-    public async Task Les_tarifs_se_poussent_avec_leur_permission_ou_celle_du_type_ou_de_la_periode_archives()
+    [Theory]
+    [InlineData("typefrais")]
+    [InlineData("periodefrais")]
+    [InlineData("grilletarifaire")]
+    [InlineData("echeancefrais")]
+    [InlineData("classeexcluefrais")]
+    public async Task Le_parametrage_des_frais_exige_frais_parametrer(string table)
     {
-        foreach (var permission in new[] { "grille_tarifaire.modifier", "grille_tarifaire.archiver", "type_frais.archiver", "periode_frais.archiver" })
+        foreach (var operation in new[] { "Creation", "Modification" })
         {
-            // Aucune ligne n'existe côté serveur : le handler rejette la modification d'une ligne absente, mais pas pour une raison de permission.
-            var erreur = await Record.ExceptionAsync(() => PousserAsync("grilletarifaire", "Modification", [permission]));
+            // Aucune ligne n'existe côté serveur : une modification peut échouer, mais pas pour une raison de permission.
+            var erreur = await Record.ExceptionAsync(() => PousserAsync(table, operation, ["frais.parametrer"]));
             Assert.DoesNotContain("permission nécessaire", erreur?.Message ?? string.Empty);
-        }
 
-        var refus = await Assert.ThrowsAsync<DomainException>(() => PousserAsync("grilletarifaire", "Modification", ["grille_tarifaire.creer"]));
-        Assert.Contains("permission nécessaire", refus.Message);
-    }
-
-    [Fact]
-    public async Task Renommer_un_type_ou_une_periode_de_frais_exige_la_permission_de_creation_archiver_celle_d_archivage()
-    {
-        foreach (var table in new[] { "typefrais", "periodefrais" })
-        {
-            var prefixe = table == "typefrais" ? "type_frais" : "periode_frais";
-            foreach (var permission in new[] { $"{prefixe}.creer", $"{prefixe}.archiver" })
-            {
-                var erreur = await Record.ExceptionAsync(() => PousserAsync(table, "Modification", [permission]));
-                Assert.DoesNotContain("permission nécessaire", erreur?.Message ?? string.Empty);
-            }
-
-            await Assert.ThrowsAsync<DomainException>(() => PousserAsync(table, "Modification", [$"{prefixe}.consulter"]));
+            var refus = await Assert.ThrowsAsync<DomainException>(
+                () => PousserAsync(table, operation, ["type_frais.creer", "type_frais.archiver", "grille_tarifaire.modifier", "periode_frais.creer"]));
+            Assert.Contains("permission nécessaire", refus.Message);
         }
     }
 

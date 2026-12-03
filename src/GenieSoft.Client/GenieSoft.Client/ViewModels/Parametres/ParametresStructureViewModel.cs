@@ -68,8 +68,10 @@ public sealed partial class ParametresStructureViewModel : ViewModelBase
 
     private static DecisionDefinitive CreerType(TypeEnseignementApi type, string libelle) => new(
         CategorieDecision.TypeEnseignement, libelle,
-        "Détermine les filières et les grilles tarifaires disponibles.",
-        "Ce type d'enseignement déterminera les filières et les grilles tarifaires disponibles (onglets Académique et Frais de scolarité). Il ne pourra plus être désactivé, ni par vous ni par un autre utilisateur.",
+        type == TypeEnseignementApi.Professionnel
+            ? "Filières, stages et bulletin de formation professionnelle. L'école ne pourra pas être aussi générale."
+            : "Collège et lycée, bulletins avec rang. L'école ne pourra pas être aussi professionnelle.",
+        "Une école est soit générale, soit professionnelle, jamais les deux. Ce choix est définitif : l'application n'affichera plus que ce qui concerne ce type d'enseignement.",
         typeEnseignement: type);
 
     public DecisionDefinitive Agrement { get; }
@@ -78,7 +80,12 @@ public sealed partial class ParametresStructureViewModel : ViewModelBase
 
     public ObservableCollection<DecisionDefinitive> Types { get; }
 
-    private IEnumerable<DecisionDefinitive> Toutes => new[] { Agrement }.Concat(Cycles).Concat(Types);
+    // Travail 8 : une fois un type choisi, l'autre n'est plus une décision à prendre.
+    private IEnumerable<DecisionDefinitive> Toutes => new[] { Agrement }.Concat(Cycles).Concat(Types.Any(t => t.EstDefinie) ? [] : Types);
+
+    /// <summary>Travail 8f : école configurée avec les deux types (erreur d'avant la règle). La carte demande d'en garder un.</summary>
+    [ObservableProperty]
+    public partial bool DeuxTypesActifs { get; set; }
 
     // ---------- Chargement ----------
 
@@ -130,6 +137,10 @@ public sealed partial class ParametresStructureViewModel : ViewModelBase
             }
 
             TypeProfessionnelActif = Types.Any(t => t.TypeEnseignement == TypeEnseignementApi.Professionnel && t.EstDefinie);
+            var nombreDefinis = Types.Count(t => t.EstDefinie);
+            DeuxTypesActifs = nombreDefinis > 1;
+            foreach (var type in Types) type.EstMasquee = nombreDefinis == 1 && !type.EstDefinie;
+            ProfilEnseignement.Oublier();
         }
         catch (Exception ex)
         {
@@ -248,5 +259,50 @@ public sealed partial class ParametresStructureViewModel : ViewModelBase
                 ? "Aucune décision n'a pu être enregistrée. Rien n'a été modifié. Vous pouvez réessayer."
                 : $"{bilan.NombreReussies} décision(s) enregistrée(s), {bilan.NombreEchecs} en échec. Les décisions en échec n'ont rien modifié : vous pouvez les reprendre.";
         }
+    }
+
+    // ---------- Travail 8f : garder un seul type ----------
+
+    [RelayCommand]
+    private Task GarderGeneralAsync() => GarderSeulAsync(TypeEnseignementApi.General);
+
+    [RelayCommand]
+    private Task GarderProfessionnelAsync() => GarderSeulAsync(TypeEnseignementApi.Professionnel);
+
+    private async Task GarderSeulAsync(TypeEnseignementApi garde)
+    {
+        MessageSucces = null;
+        MessageErreur = null;
+        if (!EstAutorise)
+        {
+            MessageErreur = "Seul un administrateur peut choisir le type d'enseignement de l'école. Demandez-lui de le faire.";
+            return;
+        }
+
+        var nom = garde == TypeEnseignementApi.Professionnel ? "professionnel" : "général";
+        var autre = garde == TypeEnseignementApi.Professionnel ? "général" : "professionnel";
+        var confirmation = new ConfirmationViewModel(
+            $"Garder l'enseignement {nom} ?",
+            $"L'école sera configurée en enseignement {nom}, définitivement. Ce qui ne concerne que l'enseignement {autre} sera masqué. "
+            + "Aucune donnée n'est supprimée : les classes existantes restent visibles.",
+            ct => _types.ConserverSeulAsync(garde, ct), $"Garder l'enseignement {nom}", "Annuler", destructif: true);
+        bool? confirme;
+        try
+        {
+            confirme = await _modal.OuvrirAsync(confirmation);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            MessageErreur = "Le type d'enseignement n'a pas pu être enregistré. Rien n'a changé : " + TraducteurErreurs.VersMessageHumain(ex);
+            return;
+        }
+
+        if (confirme != true) return;
+        await ChargerAsync();
+        MessageSucces = $"Votre école est maintenant configurée en enseignement {nom}.";
     }
 }

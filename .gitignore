@@ -32,3 +32,6 @@ PLAN/carte-scolaire/
 *.db-shm
 .env
 *.pfx
+
+# Travail 10a : configuration de production (secrets) jamais versionnée ; valeurs par variables d environnement.
+src/GenieSoft.Api/appsettings.Production.json

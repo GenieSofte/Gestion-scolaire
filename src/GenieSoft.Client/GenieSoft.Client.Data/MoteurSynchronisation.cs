@@ -21,6 +21,11 @@ public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, i
 /// </summary>
 public sealed class MoteurSynchronisation
 {
+    /// <summary>3 = poste issu de la réforme Finances (plus d'« Assigner des frais ») ; le serveur peut exiger ce minimum à la bascule.</summary>
+    public const int VersionProtocolePoste = 3;
+
+    public const string MessagePosteTropAncien = "Ce poste doit être mis à jour avant de synchroniser. Ses saisies sont conservées.";
+
     /// <summary>Nombre de rejets serveur après lequel un changement est mis en quarantaine.</summary>
     public const int MaxTentatives = 3;
 
@@ -213,14 +218,17 @@ public sealed class MoteurSynchronisation
         }
 
         // AUDIT Y9 : le serveur plafonne la taille d'un envoi ; une longue période hors ligne part en plusieurs lots, dans l'ordre.
-        foreach (var lot in enAttente.Chunk(TailleLotPush))
+        // Travail 10e : aussi plafonné en taille (photos, visuels), sous la limite de corps du serveur (SyncController, 16 Mo).
+        foreach (var lot in DecouperEnLots(enAttente, TailleLotPush, TailleMaxLotOctets, c => c.ChampsJson.Length + c.HorodatagesChampsJson.Length))
         {
             var changementsDto = lot.Select(c => new ChangementEntrantDto(
                 c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
                 JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.ChampsJson)!,
                 JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!)).ToList();
 
-            var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto, VersionProtocole: 2), ct);
+            var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto, VersionProtocole: VersionProtocolePoste), ct);
+            // Finances 6d : un poste trop ancien est refusé ; ses saisies restent dans la file d'envoi.
+            if (reponsePush.StatusCode == System.Net.HttpStatusCode.UpgradeRequired) throw new InvalidOperationException(MessagePosteTropAncien);
             reponsePush.EnsureSuccessStatusCode();
             var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
                 ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
@@ -302,6 +310,30 @@ public sealed class MoteurSynchronisation
 
     /// <summary>Changements par envoi : sous le plafond du serveur (SyncController.MaxChangementsParEnvoi).</summary>
     private const int TailleLotPush = 500;
+
+    /// <summary>Taille visée d'un envoi (caractères JSON ≈ octets) : 4 Mo, le quart de la limite serveur (16 Mo) par prudence.</summary>
+    public const int TailleMaxLotOctets = 4 * 1024 * 1024;
+
+    /// <summary>Lots dans l'ordre, d'au plus <paramref name="maxNombre"/> éléments et <paramref name="maxTaille"/> ; un élément seul plus gros
+    /// que la limite part dans son propre lot (jamais bloqué ici : le serveur juge).</summary>
+    public static IEnumerable<T[]> DecouperEnLots<T>(IReadOnlyList<T> elements, int maxNombre, long maxTaille, Func<T, long> taille)
+    {
+        var lot = new List<T>();
+        long total = 0;
+        foreach (var e in elements)
+        {
+            var t = taille(e);
+            if (lot.Count > 0 && (lot.Count >= maxNombre || total + t > maxTaille))
+            {
+                yield return lot.ToArray();
+                lot.Clear();
+                total = 0;
+            }
+            lot.Add(e);
+            total += t;
+        }
+        if (lot.Count > 0) yield return lot.ToArray();
+    }
 
     private const string TableAcceptationConditions = "acceptationconditions";
 

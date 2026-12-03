@@ -23,7 +23,7 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
 
         return echeanciers.Select(e => new EcheancierApiDto(
             e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde, (StatutEcheancierApi)e.Statut,
-            e.MontantReduction, e.MotifReduction, e.AnneeScolaireId)).ToList();
+            e.MontantReduction, e.MotifReduction, e.AnneeScolaireId, e.NetDu)).ToList();
     }
 
     /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même

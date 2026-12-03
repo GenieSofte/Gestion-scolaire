@@ -162,6 +162,26 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         Assert.Equal(3, serveur.Pushes.Count);
     }
 
+    /// <summary>Travail 7d : un serveur dont la mise à jour n'est pas appliquée n'envoie jamais une saisie en quarantaine ; elle attend.</summary>
+    [Fact]
+    public async Task Un_serveur_pas_a_jour_ne_met_jamais_en_quarantaine()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((ligne.Id, "Rejete", MotifsRejetSynchronisation.ServeurPasAJour)) };
+        var moteur = new MoteurSynchronisation(contexte);
+
+        for (var i = 0; i < 4; i++)
+            await moteur.SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.False(relue.EnQuarantaine);
+        Assert.Equal(0, relue.NbTentatives);
+        Assert.Equal(4, serveur.Pushes.Count);
+    }
+
     [Fact]
     public async Task Le_reste_passe_quand_une_ligne_est_rejetee()
     {
@@ -308,7 +328,7 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
 
         await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, serveur.Pushes.Single().VersionProtocole);
+        Assert.Equal(MoteurSynchronisation.VersionProtocolePoste, serveur.Pushes.Single().VersionProtocole);
     }
 
     private ChangementEntrantDto DtoDepuis(Action<GenieSoftLocalDbContext> ajouter)

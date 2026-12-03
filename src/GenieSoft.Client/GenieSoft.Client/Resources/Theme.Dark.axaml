@@ -34,6 +34,8 @@
 
   <SolidColorBrush x:Key="InfoBrush">#8FB4D8</SolidColorBrush>          <!-- 7.69:1 sur Paper — AAA ; 6.59:1 sur InfoTint — AA -->
   <SolidColorBrush x:Key="InfoTintBrush">#1C2C3A</SolidColorBrush>
+  <SolidColorBrush x:Key="VioletBrush">#C3A6E8</SolidColorBrush>
+  <SolidColorBrush x:Key="VioletTintBrush">#2C2238</SolidColorBrush>
 
   <SolidColorBrush x:Key="SuccessBrush">#8FBFA8</SolidColorBrush>       <!-- = Sage600 ; 6.52:1 sur SuccessTint — AA -->
   <SolidColorBrush x:Key="SuccessTintBrush">#1E332A</SolidColorBrush>

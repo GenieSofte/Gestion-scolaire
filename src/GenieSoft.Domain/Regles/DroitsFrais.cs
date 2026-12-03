@@ -18,6 +18,9 @@ public static class DroitsFrais
     public const string Reduire = "frais.reduire";
     public const string Annuler = "frais.annuler";
 
+    /// <summary>Finances, Travail 2 : modifier les tarifs, les types de frais, les périodes et les dates limites.</summary>
+    public const string Parametrer = "frais.parametrer";
+
     public static void Exiger(Func<string, bool> aLeDroit, Echeancier apres, TermesFrais? avant)
     {
         if (ReductionChangee(apres, avant) && !aLeDroit(Reduire))

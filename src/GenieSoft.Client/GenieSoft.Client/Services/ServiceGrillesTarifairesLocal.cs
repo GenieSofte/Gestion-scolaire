@@ -49,6 +49,7 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
     public async Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.GrilleTarifaireCreer, GardeDroits.MessageRefus("ajouter un tarif"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var typeEnseignement = (TypeEnseignement)requete.TypeEnseignement;
@@ -101,7 +102,13 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
                 ["Montant"] = requete.Montant,
             },
             module: ModulesAudit.Frais);
+
+        // Finances, Travail 2a : le nouveau tarif s'applique tout de suite aux élèves déjà inscrits, dans la même transaction.
+        await using var transaction = await contexte.Database.BeginTransactionAsync(ct);
         await contexte.SaveChangesAsync(ct);
+        await FacturationAutomatiqueLocale.RattraperAsync(contexte, etablissementId, "ajout d'un tarif", ct);
+        await contexte.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return grille.Id;
     }
@@ -138,6 +145,7 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
     public async Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.GrilleTarifaireModifier, GardeDroits.MessageRefus("modifier un tarif"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
         ReglesTarif.ValiderMontant(requete.Montant).LeverSiInvalide();
 
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
@@ -163,6 +171,7 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
     public async Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.GrilleTarifaireArchiver, GardeDroits.MessageRefus("retirer un tarif"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
@@ -171,9 +180,82 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         var grille = await repository.ObtenirParIdAsync(grilleTarifaireId, etablissementId, ct)
             ?? throw new DomainException("Ce tarif n'existe plus. Actualisez la liste.");
 
+        // Finances, Travail 2 : un frais obligatoire garde au moins un tarif. Les frais déjà facturés ne changent pas.
+        var type = await contexte.TypesFrais.AsNoTracking().FirstOrDefaultAsync(t => t.Id == grille.TypeFraisId, ct);
+        var autres = await contexte.GrillesTarifaires.AsNoTracking()
+            .Where(g => g.EtablissementId == etablissementId && g.TypeFraisId == grille.TypeFraisId && g.Id != grille.Id && !g.EstSupprime).ToListAsync(ct);
+        if (type is not null && FacturationAutomatique.MotifObligatoireSansTarif(type, autres) is { } motif)
+            throw new DomainException(motif);
+
         var noms = await AuditFrais.ChargerNomsAsync(contexte, etablissementId, ct);
         grille.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(GrilleTarifaire), grille.Id, null, AuditFrais.Tarif(grille, noms), ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    // ---------- Finances, Travail 2 (§3.3) : changer ou retirer un tarif ne réécrit jamais le passé ----------
+
+    public async Task<(int Factures, int NonPayes)> CompterFraisDuTarifAsync(Guid grilleTarifaireId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var frais = await FraisDuTarifAsync(contexte, grilleTarifaireId, suivis: false, ct);
+        return (frais.Count, frais.Count(f => f.MontantPaye == 0m));
+    }
+
+    public async Task<int> MettreAJourFraisNonPayesAsync(Guid grilleTarifaireId, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var grille = await contexte.GrillesTarifaires.AsNoTracking().FirstOrDefaultAsync(g => g.Id == grilleTarifaireId, ct)
+            ?? throw new DomainException("Ce tarif n'existe plus. Actualisez la liste.");
+        var maintenant = DateTime.UtcNow;
+        var aJour = (await FraisDuTarifAsync(contexte, grilleTarifaireId, suivis: true, ct))
+            .Where(f => f.MontantPaye == 0m && f.MontantTotal != grille.Montant && f.MontantReduction <= grille.Montant).ToList();
+        foreach (var f in aJour)
+        {
+            var avant = f.MontantTotal;
+            f.Modifier(grille.Montant, f.Echeance, f.MontantReduction, f.MotifReduction, maintenant);
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Echeancier), f.Id,
+                new Dictionary<string, object?> { ["MontantTotal"] = f.MontantTotal, ["Origine"] = "mise à jour du tarif" },
+                new Dictionary<string, object?> { ["MontantTotal"] = avant }, ModulesAudit.Frais);
+        }
+        await contexte.SaveChangesAsync(ct);
+        return aJour.Count;
+    }
+
+    public async Task<int> AnnulerFraisNonPayesAsync(Guid grilleTarifaireId, string motif, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.FraisAnnuler, "Annuler des frais est réservé à la direction et à la comptabilité.");
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var maintenant = DateTime.UtcNow;
+        var aAnnuler = (await FraisDuTarifAsync(contexte, grilleTarifaireId, suivis: true, ct)).Where(f => f.MontantPaye == 0m).ToList();
+        foreach (var f in aAnnuler)
+        {
+            f.Annuler(motif, SessionUtilisateur.UtilisateurId, maintenant);
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Echeancier), f.Id,
+                new Dictionary<string, object?> { ["Etat"] = f.Etat.ToString(), ["Motif"] = f.MotifEtat },
+                new Dictionary<string, object?> { ["Etat"] = nameof(EtatEcheancier.Actif) }, ModulesAudit.Frais);
+        }
+        await contexte.SaveChangesAsync(ct);
+        return aAnnuler.Count;
+    }
+
+    /// <summary>Frais actifs de l'année active, de même type et période que le tarif, pour les élèves inscrits dans une classe de son niveau.</summary>
+    private static async Task<List<Echeancier>> FraisDuTarifAsync(GenieSoftLocalDbContext contexte, Guid grilleTarifaireId, bool suivis, CancellationToken ct)
+    {
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var grille = await contexte.GrillesTarifaires.AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == grilleTarifaireId && g.EtablissementId == etablissementId, ct);
+        var annees = await new LocalAnneeScolaireRepository(contexte).ObtenirToutesAsync(etablissementId, ct);
+        if (grille?.NiveauClasseId is not { } niveauId || AnneeScolaire.Active(annees, DateTime.UtcNow) is not { } annee) return [];
+
+        var classes = contexte.Classes.Where(c => c.EtablissementId == etablissementId && c.NiveauClasseId == niveauId).Select(c => c.Id);
+        var eleves = contexte.Inscriptions
+            .Where(i => i.EtablissementId == etablissementId && i.AnneeScolaireId == annee.Id && !i.EstSupprime && classes.Contains(i.ClasseId))
+            .Select(i => i.EleveId);
+        var requete = contexte.Echeanciers.Where(e => e.EtablissementId == etablissementId && !e.EstSupprime && e.Etat == EtatEcheancier.Actif
+            && e.AnneeScolaireId == annee.Id && e.TypeFraisId == grille.TypeFraisId && e.PeriodeFraisId == grille.PeriodeFraisId
+            && eleves.Contains(e.EleveId));
+        return suivis ? await requete.ToListAsync(ct) : await requete.AsNoTracking().ToListAsync(ct);
     }
 }

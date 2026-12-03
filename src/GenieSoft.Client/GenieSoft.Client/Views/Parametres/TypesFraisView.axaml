@@ -18,19 +18,35 @@
                            ToolTip.Tip="Fourni par GénieSchool : ce type ne peut pas être modifié." />
           </Panel>
           <StackPanel Grid.Column="1" Spacing="2">
-            <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="8" LineSpacing="4">
+              <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <!-- Travail 2c : catégorie en couleur + icône + mot (daltonisme). -->
+              <controls:Badge Classes.info="{Binding EstObligatoire}" Classes.violet="{Binding EstFacultatif}" VerticalAlignment="Center"
+                              ToolTip.Tip="Obligatoire : facturé d'office à chaque élève de ses niveaux. Facultatif : ajouté élève par élève.">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:Icon Data="{DynamicResource IconLock}" Size="12" IsVisible="{Binding EstObligatoire}" />
+                  <controls:Icon Data="{DynamicResource IconEdit}" Size="12" IsVisible="{Binding EstFacultatif}" />
+                  <TextBlock Text="{Binding CategorieTexte}" />
+                </StackPanel>
+              </controls:Badge>
+            </WrapPanel>
             <TextBlock Classes="xs" TextWrapping="Wrap">
               <Run Text="{Binding OrigineTexte}" /><Run Text=" · " /><Run Text="{Binding RecurrenceTexte}" /><Run Text=" · " /><Run Text="{Binding UsageTexte}" />
             </TextBlock>
           </StackPanel>
-          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding PeutEtreModifie}"
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding !EstArchive}"
                   AutomationProperties.Name="{Binding Nom, StringFormat='Actions sur le type de frais {0}'}">
             <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
             <Button.Flyout>
               <Flyout>
                 <StackPanel>
                   <Button Classes="dropdown-item"
-                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutCreer, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesFraisViewModel)DataContext).OuvrirReglagesCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <TextBlock Text="Classes et dates limites" />
+                  </Button>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding PeutEtreModifie}"
                           Command="{Binding ((vm:TypesFraisViewModel)DataContext).RenommerCommand, ElementName=RacineTypes}"
                           CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -39,14 +55,20 @@
                     </StackPanel>
                   </Button>
                   <Button Classes="dropdown-item"
-                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutCreer, ElementName=RacineTypes}"
+                          IsVisible="{Binding PeutEtreModifie}"
                           Command="{Binding ((vm:TypesFraisViewModel)DataContext).ChangerRecurrenceCommand, ElementName=RacineTypes}"
                           CommandParameter="{Binding}">
                     <TextBlock Text="{Binding ChangerRecurrenceTexte}" />
                   </Button>
-                  <Border Classes="dropdown-sep" />
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding PeutEtreModifie}"
+                          Command="{Binding ((vm:TypesFraisViewModel)DataContext).ChangerCategorieCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding ChangerCategorieTexte}" />
+                  </Button>
+                  <Border Classes="dropdown-sep" IsVisible="{Binding PeutEtreModifie}" />
                   <Button Classes="dropdown-item danger"
-                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutArchiver, ElementName=RacineTypes}"
+                          IsVisible="{Binding PeutEtreModifie}"
                           Command="{Binding ((vm:TypesFraisViewModel)DataContext).RetirerCommand, ElementName=RacineTypes}"
                           CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

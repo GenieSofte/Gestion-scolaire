@@ -129,6 +129,9 @@
     <Style Selector="TextBlock.theme-label">
       <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
     </Style>
+    <Style Selector="TextBlock.erreur">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
     <Style Selector="Button.theme-option.selected TextBlock.theme-label">
       <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
     </Style>
@@ -336,7 +339,7 @@
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Thème" />
                   <TextBlock Classes="xs" Text="S'applique uniquement à cet appareil." Margin="0,-8,0,8" />
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+                  <WrapPanel ItemSpacing="16" LineSpacing="12">
 
                     <!-- Clair (:400-402). -->
                     <Button Classes="theme-option" Classes.selected="{Binding ThemeEstClair}"
@@ -404,7 +407,51 @@
                                    FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" />
                       </StackPanel>
                     </Button>
-                  </StackPanel>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Travail 9b : couleur de la barre latérale, par appareil. Aperçu = barre colorée + espace principal du thème.
+                   Toutes les palettes sont AA (PaletteBarreLateraleTests). WrapPanel : les vignettes passent à la ligne sur écran étroit. -->
+              <Border Classes="card card-pad" DataContext="{Binding Apparence}">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Couleur de la barre latérale" />
+                  <TextBlock Classes="xs" Text="L'espace principal reste clair (ou sombre en thème sombre). S'applique uniquement à cet appareil."
+                             TextWrapping="Wrap" Margin="0,-8,0,8" />
+                  <ItemsControl ItemsSource="{Binding OptionsBarre}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="12" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:OptionBarreLaterale">
+                        <Button Classes="theme-option" Classes.selected="{Binding EstSelectionnee}"
+                                Command="{Binding $parent[ItemsControl].((vm:ParametresApparenceViewModel)DataContext).ChoisirBarreCommand}"
+                                CommandParameter="{Binding}" Background="Transparent" BorderThickness="0" Height="NaN" Padding="8"
+                                CornerRadius="{DynamicResource RadiusCard}" AutomationProperties.Name="{Binding Palette.Nom, StringFormat='Barre latérale {0}'}">
+                          <StackPanel Spacing="6" HorizontalAlignment="Center">
+                            <Border Classes="theme-preview" Width="{DynamicResource ThemePreviewW}" Height="{DynamicResource ThemePreviewH}"
+                                    BorderThickness="2" CornerRadius="{DynamicResource RadiusControl}" ClipToBounds="True"
+                                    Background="{DynamicResource SwatchLightPaperBrush}">
+                              <Border HorizontalAlignment="Left" Width="30" Background="{Binding Fond}">
+                                <StackPanel Spacing="4" Margin="5,8">
+                                  <Border Height="4" CornerRadius="2" Background="{Binding Encre}" />
+                                  <Border Height="6" CornerRadius="2" Background="{Binding Actif}" />
+                                  <Border Height="4" CornerRadius="2" Background="{Binding Encre}" Opacity="0.7" />
+                                </StackPanel>
+                              </Border>
+                            </Border>
+                            <TextBlock Classes="theme-label" Text="{Binding Palette.Nom}" HorizontalAlignment="Center"
+                                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="xs" Text="{Binding Recommande}" IsVisible="{Binding EstRecommandee}" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource InkMutedBrush}" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding MessageBarre}" IsVisible="{Binding MessageBarre, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                             Classes="small" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SuccessBrush}"
+                             Classes.erreur="{Binding MessageBarreEstErreur}" />
                 </StackPanel>
               </Border>
             </StackPanel>

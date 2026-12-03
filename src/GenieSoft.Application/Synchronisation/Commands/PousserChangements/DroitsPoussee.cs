@@ -1,4 +1,5 @@
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 
@@ -46,7 +47,9 @@ public static class DroitsPoussee
         ["classe"] = ["classe.creer"],
         ["matiere"] = ["matiere.creer"],
         ["stage"] = ["stage.creer"],
-        ["echeancier"] = ["echeancier.creer"],
+        // Finances, Travail 2a : l'inscription applique d'office les frais obligatoires ; sans echeancier.creer, PousserChangementsHandler
+        // n'accepte que le frais exact du moteur (VerifierFraisAutomatiqueAsync).
+        ["echeancier"] = ["echeancier.creer", "inscription.creer"],
         ["depense"] = ["depense.creer"],
         // Salaire prévu (spec 2026-11-03) : ServiceSalairesLocal.DefinirRemunerationAsync, sous le droit de créer une dépense.
         ["remunerationenseignant"] = ["depense.creer"],
@@ -82,12 +85,13 @@ public static class DroitsPoussee
         ["statuteleve"] = ["statut_eleve.creer"],
         ["statutenseignant"] = ["statut_enseignant.creer"],
         ["typefiliere"] = ["type_filiere.creer"],
-        ["typefrais"] = ["type_frais.creer"],
-        // Finances, Travail 1d : dates limites et classes exclues font partie du paramétrage des frais.
-        ["echeancefrais"] = ["type_frais.creer"],
-        ["classeexcluefrais"] = ["type_frais.creer"],
-        ["periodefrais"] = ["periode_frais.creer"],
-        ["grilletarifaire"] = ["grille_tarifaire.creer"],
+        // Finances, Travail 2 : tout le paramétrage des frais (types, périodes, tarifs, dates limites, classes exclues) relève d'un seul
+        // droit, frais.parametrer (direction et comptabilité), le même que le poste exige avant d'enregistrer.
+        ["typefrais"] = [DroitsFrais.Parametrer],
+        ["echeancefrais"] = [DroitsFrais.Parametrer],
+        ["classeexcluefrais"] = [DroitsFrais.Parametrer],
+        ["periodefrais"] = [DroitsFrais.Parametrer],
+        ["grilletarifaire"] = [DroitsFrais.Parametrer],
         ["tuteur"] = ["tuteur.creer"],
         ["elevetuteur"] = ["eleve_tuteur.creer"],
         ["etablissementcycleactif"] = ["etablissement_cycle.creer"],
@@ -158,12 +162,12 @@ public static class DroitsPoussee
         ["niveauclasse"] = ["niveau_classe.modifier", "niveau_classe.archiver", "gabarit_bulletin.creer"],
         ["typeevaluation"] = ["type_evaluation.modifier", "type_evaluation.archiver"],
         // Renommer exige la permission de création, archiver et restaurer celle d'archivage.
-        ["typefrais"] = ["type_frais.creer", "type_frais.archiver"],
-        ["echeancefrais"] = ["type_frais.creer"],
-        ["classeexcluefrais"] = ["type_frais.creer"],
-        ["periodefrais"] = ["periode_frais.creer", "periode_frais.archiver"],
-        // Archiver un type de frais ou une période de frais archive aussi ses tarifs (ServiceTypesFraisLocal, ServicePeriodesFraisLocal).
-        ["grilletarifaire"] = ["grille_tarifaire.modifier", "grille_tarifaire.archiver", "type_frais.archiver", "periode_frais.archiver"],
+        // Finances, Travail 2 : un seul droit pour tout le paramétrage des frais, y compris l'archivage en cascade des tarifs.
+        ["typefrais"] = [DroitsFrais.Parametrer],
+        ["echeancefrais"] = [DroitsFrais.Parametrer],
+        ["classeexcluefrais"] = [DroitsFrais.Parametrer],
+        ["periodefrais"] = [DroitsFrais.Parametrer],
+        ["grilletarifaire"] = [DroitsFrais.Parametrer],
         // Modifier ou changer le statut d'un élève ; modifier ou désactiver un enseignant (leur création n'a aucun garde côté client).
         ["eleve"] = ["eleve.modifier", "eleve.changer_statut"],
         ["enseignant"] = ["enseignant.modifier", "enseignant.desactiver"],

@@ -107,6 +107,18 @@ public sealed class ConfigurationPosteTests : IDisposable
     }
 
     [Fact]
+    public void Travail9b_la_couleur_de_barre_est_gardee_et_un_ancien_fichier_prend_le_bleu_nuit()
+    {
+        File.WriteAllText(Path.Combine(_donnees, "preferences.json"), """{ "Theme": "dark" }""");
+        Assert.Equal("bleu-nuit", PreferencesLocales.Charger(_programme, _donnees).BarreLaterale);
+
+        (PreferencesLocales.Charger(_programme, _donnees) with { BarreLaterale = "or" }).Enregistrer(_donnees);
+
+        var relu = PreferencesLocales.Charger(_programme, _donnees);
+        Assert.Equal(("dark", "or"), (relu.Theme, relu.BarreLaterale));
+    }
+
+    [Fact]
     public void Les_preferences_d_avant_l_installateur_sont_encore_lues()
     {
         File.WriteAllText(Path.Combine(_programme, "preferences.json"), """{ "Theme": "light" }""");

@@ -172,7 +172,7 @@ public class MoteurBulletinTests
         Assert.True(eps.CompteDansTotal);
         Assert.Equal(0m, eps.Points);
         Assert.False(resultat.Lignes.Single(l => l.Nom == "Anglais").NonClasse); // un vrai 0, distinct de « NC »
-        Assert.Null(resultat.Rang);
+        Assert.Equal(1, resultat.Rang!.Value.Valeur); // Travail 8 : le bulletin professionnel est classé (un seul élève : 1er)
     }
 
     [Fact]

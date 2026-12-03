@@ -37,13 +37,49 @@ public sealed record DocumentFiche(Guid TypeDocumentId, string Nom, bool Obligat
 /// <summary>Un frais assigné à l'élève : un échéancier, avec le NOM du frais et sa période.</summary>
 public sealed record EcheancierFiche(
     Guid Id, string Frais, string Periode, decimal MontantTotal, decimal Reduction, decimal Paye, decimal Solde, DateTime? Echeance,
-    DateTime? DatePaiementRecent, Guid? RecuId);
+    DateTime? DatePaiementRecent, Guid? RecuId)
+{
+    /// <summary>Travail 4 : un frais annulé ou exonéré reste visible, barré, et ne compte plus dans le dû.</summary>
+    public EtatEcheancier Etat { get; init; }
+    public string? MotifEtat { get; init; }
+    public DateTime? EtatChangeLe { get; init; }
+    public string? EtatChangePar { get; init; }
+    public Guid TypeFraisId { get; init; }
+    public decimal NetDu => Etat == EtatEcheancier.Actif ? MontantTotal - Reduction : 0m;
+    public decimal Credit => Math.Max(0m, Paye - NetDu);
+}
 
 /// <summary>Un paiement de l'élève, rattaché à son frais et à son reçu.</summary>
-public sealed record PaiementFiche(Guid Id, DateTime Date, decimal Montant, string Frais, string Mode, Guid? RecuId, bool RecuAnnule);
+public sealed record PaiementFiche(Guid Id, DateTime Date, decimal Montant, string Frais, string Mode, Guid? RecuId, bool RecuAnnule)
+{
+    // Travail 5c : la traçabilité du paiement, tirée des données déjà enregistrées.
+    public string? NumeroRecu { get; init; }
+    public DateTime DateSaisie { get; init; }
+    public string? SaisiPar { get; init; }
+    public string? Reference { get; init; }
+    public string? FraisDetail { get; init; }
+    /// <summary>Saisi sur ce poste et pas encore envoyé au serveur.</summary>
+    public bool EnAttenteSynchronisation { get; init; }
+    /// <summary>Saisi sur ce poste (le journal d'envoi le connaît) ; sinon reçu d'un autre poste.</summary>
+    public bool SaisiSurCePoste { get; init; }
+    public string? MotifAnnulation { get; init; }
+    public DateTime? AnnuleLe { get; init; }
+    /// <summary>Impressions du reçu, la plus ancienne d'abord.</summary>
+    public IReadOnlyList<(DateTime Date, string? Par)> Impressions { get; init; } = [];
+}
 
 /// <summary>Situation financière complète de l'élève.</summary>
-public sealed record FinancesEleve(IReadOnlyList<EcheancierFiche> Echeanciers, IReadOnlyList<PaiementFiche> Paiements);
+public sealed record FinancesEleve(IReadOnlyList<EcheancierFiche> Echeanciers, IReadOnlyList<PaiementFiche> Paiements)
+{
+    /// <summary>Déjà rendu à l'élève : retiré du crédit (Travail 1b).</summary>
+    public decimal DejaRembourse { get; init; }
+
+    /// <summary>La frise de l'onglet (Travail 4e) : facturations, paiements, annulations, remboursements.</summary>
+    public IReadOnlyList<EvenementFinance> Historique { get; init; } = [];
+}
+
+/// <summary>Un événement de la frise financière de l'élève, tiré des données enregistrées.</summary>
+public sealed record EvenementFinance(DateTime Date, string Texte, string? Auteur, decimal? Montant, string? Motif = null);
 
 /// <summary>Une période de notation proposée dans les onglets Notes et Présences.</summary>
 public sealed record PeriodeFiche(Guid Id, string Nom, DateTime Debut, DateTime Fin, bool EnCours);

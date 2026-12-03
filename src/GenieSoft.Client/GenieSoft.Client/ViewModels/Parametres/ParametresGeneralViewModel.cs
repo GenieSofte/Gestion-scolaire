@@ -193,6 +193,13 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     [ObservableProperty]
     public partial string MinistereProfessionnel { get; set; } = string.Empty;
 
+    /// <summary>Travail 8 : seul le ministère du type d'enseignement de l'école est demandé (les deux tant qu'il n'est pas choisi).</summary>
+    [ObservableProperty]
+    public partial bool MinistereGeneralVisible { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool MinistereProfessionnelVisible { get; set; } = true;
+
     [ObservableProperty]
     public partial string? MinistereProfessionnelErreur { get; set; }
 
@@ -322,6 +329,9 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 DeviseNationale = etablissement.DeviseNationale ?? string.Empty;
                 MinistereGeneral = etablissement.MinistereGeneral ?? string.Empty;
                 MinistereProfessionnel = etablissement.MinistereProfessionnel ?? string.Empty;
+                var profil = await ProfilEnseignement.LireAsync();
+                MinistereGeneralVisible = ProfilEnseignement.Concerne(profil, TypeEnseignementApi.General);
+                MinistereProfessionnelVisible = ProfilEnseignement.Concerne(profil, TypeEnseignementApi.Professionnel);
                 DirectionRegionale = etablissement.DirectionRegionale ?? string.Empty;
                 CouleurCarte = TeintesCarteScolaire.Depuis(etablissement.CouleurCarte).Code;
                 EffacerErreursChamps();

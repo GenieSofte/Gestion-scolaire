@@ -13,7 +13,8 @@ namespace GenieSoft.Client.Configuration;
 /// Depuis la préparation de l'installateur (2026-10-28), le fichier vit dans le dossier de données (celui de la base), le dossier du
 /// programme n'étant plus inscriptible une fois installé ; un ancien fichier laissé à côté du programme est encore lu.
 /// </summary>
-public sealed record PreferencesLocales(string Theme = "system")
+/// <param name="BarreLaterale">Travail 9b : couleur de la barre latérale (<see cref="GenieSoft.Client.Services.PaletteBarreLaterale"/>), par poste.</param>
+public sealed record PreferencesLocales(string Theme = "system", string BarreLaterale = GenieSoft.Client.Services.PaletteBarreLaterale.ParDefaut)
 {
     private const string NomFichier = "preferences.json";
 

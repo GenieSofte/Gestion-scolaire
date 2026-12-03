@@ -100,3 +100,5 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-11-19 : export des statistiques en rapport PDF en couleurs et classeur Excel à formules (RAPPORT §155).
 - 2026-11-19 : tableau de bord, élèves en retard comptés comme dans Finances (RAPPORT §156).
 - 2026-11-19 : tableaux de Finances alignés colonne par colonne, montants à droite, colonne Payé avec barre (RAPPORT §157).
+- 2026-12-02 : Finances, Travail 2 — facturation automatique des frais obligatoires, droit `frais.parametrer`, grille « + », types obligatoire/facultatif, classes exclues, dates limites, retard/impayé à 30 jours (RAPPORT §167, non commité).
+- 2026-12-03 : Finances, Travail 3 — rattrapage après synchronisation, ajout d'un frais facultatif par le moteur avec aperçu, « Assigner des frais » supprimé (RAPPORT §168, non commité).

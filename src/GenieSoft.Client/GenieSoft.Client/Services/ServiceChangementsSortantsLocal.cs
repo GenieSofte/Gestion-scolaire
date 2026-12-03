@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -20,6 +22,22 @@ public sealed class ServiceChangementsSortantsLocal : IChangementsSortantsReposi
         return elements.Select(e => new ElementQuarantaineDto(
             e.Id, e.NomTable, e.EnregistrementId, e.TypeOperation, e.DateEnregistrement,
             e.NbTentatives, e.DerniereErreur, e.DateQuarantaine)).ToList();
+    }
+
+    public async Task<int> RenvoyerAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return 0;
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var lignes = await contexte.ChangementsSortants.Where(c => ids.Contains(c.Id) && c.EnQuarantaine && !c.EstEnvoye).ToListAsync(ct);
+        if (lignes.Count == 0) return 0;
+        foreach (var ligne in lignes) ligne.RemettreEnFile();
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.RenvoiQuarantaine, "ChangementSortant", null, new Dictionary<string, object?>
+        {
+            ["Nombre"] = lignes.Count,
+            ["ParTable"] = lignes.GroupBy(l => l.NomTable).ToDictionary(g => g.Key, g => g.Count()),
+        });
+        await contexte.SaveChangesAsync(ct);
+        return lignes.Count;
     }
 
     public async Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct)

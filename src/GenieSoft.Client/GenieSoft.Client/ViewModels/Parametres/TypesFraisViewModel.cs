@@ -35,12 +35,14 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
     private readonly ITypeFraisRepository _types;
     private readonly IServiceDependants _dependants;
     private readonly IServiceModal _modal;
+    private readonly IServiceReglagesTypeFrais _reglages;
 
     private bool _nomTouche;
     private bool _application;
 
-    public TypesFraisViewModel(ITypeFraisRepository types, IServiceDependants? dependants = null, IServiceModal? modal = null)
+    public TypesFraisViewModel(ITypeFraisRepository types, IServiceDependants? dependants = null, IServiceModal? modal = null, IServiceReglagesTypeFrais? reglages = null)
     {
+        _reglages = reglages ?? new ServiceReglagesTypeFraisLocal();
         _types = types;
         _dependants = dependants ?? new ServiceDependantsLocal();
         _modal = modal ?? ServiceModal.Instance;
@@ -188,7 +190,7 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
         try
         {
             var nom = TexteNormalise.Nettoyer(NouveauNom);
-            await _types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: NouveauRecurrent, MontantDefaut: null), CancellationToken.None);
+            await _types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: false, Recurrent: NouveauRecurrent, MontantDefaut: null), CancellationToken.None);
 
             _application = true;
             try
@@ -204,7 +206,8 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
 
             _nomTouche = false;
             await ChargerAsync();
-            Reussir($"Le type de frais « {nom} » est ajouté. Vous pouvez maintenant lui fixer un tarif pour chaque niveau.");
+            // Travail 2c : un obligatoire sans tarif est refusé, donc un nouveau type naît facultatif.
+            Reussir($"Le type de frais « {nom} » est ajouté, facultatif. Fixez son tarif pour chaque niveau, puis rendez-le obligatoire pour le facturer à tous les élèves.");
         }
         catch (Exception ex)
         {
@@ -277,6 +280,54 @@ public sealed partial class TypesFraisViewModel : SectionParametresViewModelBase
         catch (Exception ex)
         {
             Echouer(Traduire(ex, EchecRecurrence));
+        }
+    }
+
+    // ---------- Classes et dates limites (Travail 2c) ----------
+
+    [RelayCommand]
+    private async Task OuvrirReglagesAsync(LigneTypeFrais? ligne)
+    {
+        if (ligne is null || ligne.EstArchive) return;
+        EffacerMessages();
+        var modal = new ReglagesTypeFraisViewModel(_reglages, ligne.Id, ligne.Nom, GardeDroits.Autorise(CodesPermission.FraisParametrer));
+        await modal.ChargerAsync();
+        await _modal.OuvrirAsync(modal);
+    }
+
+    // ---------- Obligatoire / facultatif (Travail 2c) ----------
+
+    private const string EchecCategorie = "La catégorie du type de frais n'a pas pu être modifiée. Rien n'a été modifié.";
+
+    [RelayCommand]
+    private async Task ChangerCategorieAsync(LigneTypeFrais? ligne)
+    {
+        if (ligne is null || !ligne.PeutEtreModifie)
+        {
+            return;
+        }
+
+        if (!PeutCreer)
+        {
+            Echouer(GardeDroits.MessageRefus("modifier un type de frais"));
+            return;
+        }
+
+        EffacerMessages();
+        try
+        {
+            var obligatoire = !ligne.EstObligatoire;
+            var factures = await _types.DefinirObligatoireTypeFraisAsync(ligne.Id, obligatoire, CancellationToken.None);
+            await ChargerAsync();
+            Reussir(!obligatoire
+                ? $"« {ligne.Nom} » est maintenant facultatif : il s'ajoute élève par élève. Les frais déjà facturés restent."
+                : factures == 0
+                    ? $"« {ligne.Nom} » est maintenant obligatoire : chaque nouvel élève de ses niveaux le reçoit d'office."
+                    : $"« {ligne.Nom} » est maintenant obligatoire : {factures} frais {(factures > 1 ? "ont été facturés" : "a été facturé")} aux élèves déjà inscrits.");
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, EchecCategorie));
         }
     }
 

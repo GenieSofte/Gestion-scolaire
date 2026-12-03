@@ -61,6 +61,9 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
                 module: ModulesAudit.Eleve);
         }
 
+        // Finances, Travail 2a : les frais obligatoires de la classe, dans la même transaction que l'inscription.
+        await FacturationAutomatiqueLocale.AppliquerAsync(contexte, ConfigurationClient.Actuelle.EtablissementId, [inscription], "inscription", ct);
+
         await contexte.SaveChangesAsync(ct);
 
         return inscription.Id;

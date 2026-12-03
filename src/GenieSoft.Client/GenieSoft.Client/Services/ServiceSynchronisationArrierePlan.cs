@@ -171,17 +171,35 @@ public sealed class ServiceSynchronisationArrierePlan
             {
             }
 
+            // Finances, Travail 3 (§4.3) : un frais obligatoire ajouté sur un autre poste pendant qu'on inscrivait hors ligne est appliqué ici,
+            // sans doublon (clé métier). Réservé à qui peut créer des frais : le serveur refuserait l'envoi des autres. Un échec ne fait pas
+            // échouer la synchronisation : le cycle suivant réessaiera.
+            if (GardeDroits.Autorise(CodesPermission.EcheancierCreer))
+            {
+                try
+                {
+                    await FacturationAutomatiqueLocale.RattraperAsync(contexte, ConfigurationClient.Actuelle.EtablissementId, "rattrapage après synchronisation", ct);
+                    await contexte.SaveChangesAsync(ct);
+                }
+                catch (Exception) when (ct.IsCancellationRequested is false)
+                {
+                }
+            }
+
             DerniereErreur = null;
             EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow);
         }
         catch (HttpRequestException e) when (ct.IsCancellationRequested is false)
         {
-            DerniereErreur = $"Réseau ou serveur indisponible : {e.Message}";
+            DerniereErreur = MessageEchecReseau(e.StatusCode);
             EtatSynchronisation.EnregistrerEchec();
         }
         catch (Exception e) when (ct.IsCancellationRequested is false)
         {
-            DerniereErreur = e.Message;
+            // Travail 10e : jamais un message technique à l'écran ; nos propres messages (poste trop ancien…) passent tels quels.
+            DerniereErreur = e is InvalidOperationException && e.Message == MoteurSynchronisation.MessagePosteTropAncien
+                ? e.Message
+                : TraducteurErreurs.VersMessageHumain(e);
             // Un cycle qui échoue (réseau, serveur indisponible, jeton
             // expiré entre l'instant de la lecture et l'appel) ne doit
             // jamais faire planter l'application — le prochain cycle
@@ -200,4 +218,14 @@ public sealed class ServiceSynchronisationArrierePlan
             _verrouCycle.Release();
         }
     }
+
+    /// <summary>Travail 10e : le message affiché quand le serveur refuse ou ne répond pas. Jamais le texte technique de l'exception.</summary>
+    public static string MessageEchecReseau(System.Net.HttpStatusCode? statut) => statut switch
+    {
+        System.Net.HttpStatusCode.TooManyRequests => "Le serveur reçoit beaucoup de demandes : la synchronisation reprendra seule dans une minute. Vos saisies sont conservées.",
+        System.Net.HttpStatusCode.RequestEntityTooLarge => "Un envoi était trop volumineux pour le serveur. Vos saisies sont conservées ; contactez l'assistance si cela se répète.",
+        System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden => "Le serveur a refusé la synchronisation pour ce compte. Reconnectez-vous ; vos saisies sont conservées.",
+        null => "Réseau ou serveur indisponible : la synchronisation reprendra dès que la connexion revient. Vos saisies sont conservées.",
+        _ => "Le serveur n'a pas pu traiter la synchronisation pour le moment. Elle reprendra seule ; vos saisies sont conservées.",
+    };
 }

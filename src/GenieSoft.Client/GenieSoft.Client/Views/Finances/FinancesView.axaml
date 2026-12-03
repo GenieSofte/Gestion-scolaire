@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:eleves="using:GenieSoft.Client.ViewModels.Eleves"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Finances"
@@ -54,7 +55,6 @@
     <!-- Colonnes des 4 tableaux (controls:ColonnesTableau) : en-tête et lignes lisent la même chaîne. « *200 » = la seule colonne élastique. -->
     <x:String x:Key="ColonnesPaiements">44,*200,180,140,128,132,116,44</x:String>
     <x:String x:Key="ColonnesDepenses">44,124,170,*200,160,140,120,44</x:String>
-    <x:String x:Key="ColonnesAssignations">*220,170,190,200</x:String>
     <x:String x:Key="ColonnesSalaires">*220,150,140,140,190,120</x:String>
   </UserControl.Resources>
 
@@ -86,6 +86,11 @@
 
   <!-- RAPPORT.md §157 : jamais de défilement horizontal ici. Un ScrollViewer qui défile de côté mesure le contenu en largeur infinie :
        les colonnes proportionnelles prenaient alors la largeur de leur texte, ligne par ligne (colonnes décalées, page qui déborde). -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding FermerPanneauCommand}" />
+  </UserControl.KeyBindings>
+
+  <Panel>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <Border>
       <Border.Padding>
@@ -119,7 +124,7 @@
                 </Button.IsVisible>
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Assigner des frais" />
+                  <TextBlock Text="Ajouter un frais facultatif" />
                 </StackPanel>
               </Button>
               <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}">
@@ -149,6 +154,49 @@
             </StackPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
+
+        <!-- Travail 7b : le montant global de l'année, en tête. « — » tant que rien n'est lu (jamais un faux 0 FCFA). Couleur toujours
+             doublée d'un libellé ; la légende passe à la ligne sur un écran étroit. -->
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}" Padding="20,16" Margin="0,24,0,0">
+          <StackPanel Spacing="10">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="24" LineSpacing="4">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="xs" Text="{Binding TexteBilanAnnee}" Foreground="{DynamicResource InkMutedBrush}" FontWeight="{DynamicResource WeightSemibold}" />
+                <TextBlock Text="{Binding Bilan.TexteGlobal, FallbackValue=—}" FontSize="{DynamicResource Text3Xl}" FontWeight="{DynamicResource WeightBold}"
+                           AutomationProperties.Name="Montant global à encaisser cette année" />
+              </StackPanel>
+              <TextBlock Classes="small" Text="{Binding Bilan.TexteEffectif, FallbackValue=''}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Bottom" />
+            </WrapPanel>
+            <!-- Travail 9a : avec des filtres, le montant est celui des lignes visibles ; on dit lesquels et sa part de l'année. -->
+            <Border IsVisible="{Binding BilanEstFiltre}" Background="{DynamicResource InfoTintBrush}" CornerRadius="{DynamicResource RadiusControl}" Padding="12,8">
+              <WrapPanel Orientation="Horizontal" ItemSpacing="16" LineSpacing="6">
+                <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding TotauxPour}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Classes="small" Text="{Binding TextePartAnnee}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                <Button Classes="ghost sm" Content="Voir toute l'année" Command="{Binding EffacerFiltresCommand}"
+                        AutomationProperties.Name="Retirer les filtres et voir le total de toute l'année" />
+              </WrapPanel>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto">
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding Bilan.Pourcentage, FallbackValue=0}" Height="10" MinHeight="10" MinWidth="0"
+                           Foreground="{DynamicResource SuccessBrush}" Background="{DynamicResource InfoTintBrush}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Margin="12,0,0,0" Classes="small" FontWeight="{DynamicResource WeightSemibold}"
+                         Text="{Binding Bilan.TextePourcentage, FallbackValue=''}" VerticalAlignment="Center" />
+            </Grid>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="20" LineSpacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource SuccessBrush}" />
+                <TextBlock Classes="small" Text="Encaissé" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteEncaisse, FallbackValue=—}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource InfoBrush}" />
+                <TextBlock Classes="small" Text="Reste à encaisser" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteReste, FallbackValue=—}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource HoneyBrush}" />
+                <TextBlock Classes="small" Text="Dont en retard" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource HoneyInkBrush}" Text="{Binding Bilan.TexteRetard, FallbackValue=—}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource InkFaintBrush}" />
+                <TextBlock Classes="small" Text="Réductions accordées" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteReductions, FallbackValue=—}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Bilan.ACredit, FallbackValue=False}"><Ellipse Width="10" Height="10" Fill="{DynamicResource VioletBrush}" />
+                <TextBlock Classes="small" Text="Payé en trop (crédit)" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteCredit, FallbackValue=—}" /></StackPanel>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
 
         <!-- .stat-grid : 5 cartes réelles (FinancesViewModel.RecalculerStats), 2 nouvelles
              depuis le 2026-10-07 (audit dédié) : "Dépenses" et "Solde net". WrapPanel plutôt
@@ -203,8 +251,6 @@
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Paiements}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Dépenses"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Depenses}}" />
-          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Assignations"
-                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Assignations}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Salaires" IsVisible="{Binding VoitSalaires}"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Salaires}}" />
         </StackPanel>
@@ -247,13 +293,48 @@
             </StackPanel>
 
             <!-- Filtre de classe dédié (2026-10-07, audit dédié). -->
-            <ComboBox Grid.Column="2" ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseFiltre}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseFiltre}" AutomationProperties.Name="Classe" />
+              <!-- Travail 5b : même forme que « Toutes les classes ». -->
+              <ComboBox ItemsSource="{Binding TypesDisponibles}" SelectedItem="{Binding TypeFiltre}" AutomationProperties.Name="Type de frais" />
+            </StackPanel>
 
             <!-- RAPPORT.md §153 : l'année active par défaut, les années précédentes sur demande. -->
             <CheckBox Grid.Column="3" Content="{Binding TexteAnneesPrecedentes}" IsChecked="{Binding AfficherAnneesPrecedentes}" />
 
             <TextBlock Grid.Column="4" Classes="small" Text="{Binding NombreLignes}" VerticalAlignment="Center" />
           </Grid>
+
+          <!-- Travail 5b : les filtres actifs en pastilles, et ce à quoi les totaux s'appliquent. -->
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding EstOngletPaiements}">
+            <TextBlock Classes="small" Text="{Binding TotauxPour}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ItemsControl ItemsSource="{Binding FiltresActifs}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FiltreActif">
+                  <Border Background="{DynamicResource InfoTintBrush}" CornerRadius="{DynamicResource RadiusPill}" Padding="10,2,4,2">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Classes="small" Text="{Binding Libelle}" VerticalAlignment="Center" />
+                      <Button Classes="ghost sm" Padding="4,0" AutomationProperties.Name="{Binding Libelle, StringFormat='Retirer le filtre {0}'}"
+                              Command="{Binding $parent[UserControl].((vm:FinancesViewModel)DataContext).RetirerFiltreCommand}" CommandParameter="{Binding Cle}">
+                        <controls:Icon Data="{DynamicResource IconX}" Size="12" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="ghost sm" Content="Tout effacer" Command="{Binding EffacerFiltresCommand}" IsVisible="{Binding AFiltresActifs}" />
+          </WrapPanel>
+
+          <controls:EmptyState IsVisible="{Binding AucunResultatFiltre}" Icon="{DynamicResource IconSearch}"
+                               Title="{Binding MessageAucunResultat}" Text="Retirez un filtre pour voir plus d'élèves.">
+            <controls:EmptyState.Actions>
+              <Button Classes="primary sm" Content="Effacer les filtres" Command="{Binding EffacerFiltresCommand}" />
+            </controls:EmptyState.Actions>
+          </controls:EmptyState>
 
           <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                       Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
@@ -267,13 +348,17 @@
           <controls:EmptyState IsVisible="{Binding AErreur}"
                                 Icon="{DynamicResource IconAlertCircle}"
                                 Title="Impossible de charger les finances"
-                                Text="{Binding ErreurChargement}" />
+                                Text="{Binding ErreurChargement}">
+            <controls:EmptyState.Actions>
+              <Button Classes="primary sm" Content="Réessayer" Command="{Binding ReessayerCommand}" />
+            </controls:EmptyState.Actions>
+          </controls:EmptyState>
 
-          <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconWallet}"
+          <controls:EmptyState IsVisible="{Binding EstVideSansFiltre}" Icon="{DynamicResource IconWallet}"
                                 Title="Aucun frais assigné pour le moment"
                                 Text="Assignez des frais à un élève pour lui donner son premier échéancier.">
             <controls:EmptyState.Actions>
-              <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" IsVisible="{Binding PeutAssignerFrais}" />
+              <Button Classes="primary sm" Content="Ajouter un frais facultatif" Command="{Binding AssignerFraisCommand}" IsVisible="{Binding PeutAssignerFrais}" />
             </controls:EmptyState.Actions>
           </controls:EmptyState>
 
@@ -433,8 +518,14 @@
                           </Border.Padding>
                           <controls:Badge Classes.success="{Binding EstAJour}"
                                           Classes.warn="{Binding EstEnRetard}"
-                                          Classes.danger="{Binding EstImpaye}"
-                                          Content="{Binding StatutLibelle}" />
+                                          Classes.danger="{Binding EstImpaye}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:Icon Data="{DynamicResource IconCheck}" Size="12" IsVisible="{Binding EstAJour}" />
+                  <controls:Icon Data="{DynamicResource IconClock}" Size="12" IsVisible="{Binding EstEnRetard}" />
+                  <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="12" IsVisible="{Binding EstImpaye}" />
+                  <TextBlock Text="{Binding StatutLibelle}" />
+                </StackPanel>
+              </controls:Badge>
                         </Border>
 
                         <!-- .row-actions : "Voir le reçu" (EstPaye), "Assigner
@@ -446,6 +537,14 @@
                             <Button.Flyout>
                               <Flyout>
                                 <StackPanel>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:FinancesViewModel)DataContext).VoirSituationCommand, ElementName=ListePaiements}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconWallet}" />
+                                      <TextBlock Text="Voir la situation" />
+                                    </StackPanel>
+                                  </Button>
                                   <Button Classes="dropdown-item" IsVisible="{Binding EstPaye}"
                                           Command="{Binding ((vm:FinancesViewModel)DataContext).VoirRecuCommand, ElementName=ListePaiements}"
                                           CommandParameter="{Binding}">
@@ -460,7 +559,7 @@
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconPlus}" />
-                                      <TextBlock Text="Assigner des frais" />
+                                      <TextBlock Text="Ajouter un frais facultatif" />
                                     </StackPanel>
                                   </Button>
                                   <Button Classes="dropdown-item"
@@ -799,171 +898,6 @@
           </Border>
         </StackPanel>
 
-        <!-- ================= Onglet Assignations (Point 13.2 de l'audit, traçabilité) =================
-             Un élève jamais assigné à aucun frais n'apparaît dans AUCUNE ligne du tableau
-             "Paiements" (qui ne groupe que sur les échéanciers existants) — cet onglet liste tous
-             les élèves ACTIFS avec leur nombre d'assignations, 0 compris, et permet d'isoler ceux
-             qui n'en ont encore aucune. Pas de bouton "Envoyer un rappel" (voir le commentaire de
-             tête de FinancesViewModel : aucun canal d'envoi n'existe dans ce projet). -->
-        <StackPanel IsVisible="{Binding EstOngletAssignations}">
-
-          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-            <Grid.Margin>
-              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
-            </Grid.Margin>
-
-            <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-              <TextBox Text="{Binding TermeRechercheAssignations}" PlaceholderText="Rechercher un élève, une classe…">
-                <TextBox.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
-                </TextBox.Padding>
-              </TextBox>
-              <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
-                             Foreground="{DynamicResource InkFaintBrush}"
-                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <controls:Icon.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
-                </controls:Icon.Margin>
-              </controls:Icon>
-            </Grid>
-
-            <CheckBox Grid.Column="1" Content="Jamais assigné uniquement" IsChecked="{Binding FiltreJamaisAssigneSeulement}" />
-
-            <TextBlock Grid.Column="3" Classes="small" Text="{Binding NombreLignesAssignations}" VerticalAlignment="Center" />
-          </Grid>
-
-          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
-                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
-            <StackPanel.Margin>
-              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
-            </StackPanel.Margin>
-            <controls:Spinner />
-            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
-          </StackPanel>
-
-          <controls:EmptyState IsVisible="{Binding EstVideAssignations}" Icon="{DynamicResource IconWallet}"
-                                Title="Aucun élève ne correspond à ces critères"
-                                Text="Changez vos filtres ou votre recherche." />
-
-          <Border IsVisible="{Binding TableauAssignationsVisible}"
-                  MinWidth="{DynamicResource TableMinW}"
-                  Background="{DynamicResource SurfaceBrush}"
-                  BorderBrush="{DynamicResource LineBrush}"
-                  BorderThickness="1"
-                  CornerRadius="{DynamicResource RadiusCard}"
-                  ClipToBounds="True">
-            <StackPanel>
-
-              <Border Background="{DynamicResource SurfaceSunkenBrush}"
-                      BorderBrush="{DynamicResource LineBrush}"
-                      BorderThickness="0,0,0,1"
-                      Height="{DynamicResource RowHeightHeader}">
-                <Grid controls:ColonnesTableau.Definition="{StaticResource ColonnesAssignations}">
-                  <Border Grid.Column="0" VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                  </Border>
-
-                  <Border Grid.Column="1" VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                  </Border>
-
-                  <Border Grid.Column="2" VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <TextBlock Text="Assignations" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                  </Border>
-
-                  <Border Grid.Column="3" VerticalAlignment="Center" />
-                </Grid>
-              </Border>
-
-              <ListBox x:Name="ListeAssignations"
-                       ItemsSource="{Binding LignesAssignationsAffichees}"
-                       ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
-                       Background="Transparent"
-                       BorderThickness="0">
-                <ListBox.ItemTemplate>
-                  <DataTemplate DataType="vm:AssignationLigne">
-                    <Border Classes="data-row"
-                            Height="{DynamicResource RowHeightComfortable}"
-                            BorderBrush="{DynamicResource LineBrush}"
-                            BorderThickness="0,0,0,1">
-                      <Grid controls:ColonnesTableau.Definition="{StaticResource ColonnesAssignations}">
-                        <Border Grid.Column="0" VerticalAlignment="Center">
-                          <Border.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                          </Border.Padding>
-                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
-                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
-                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
-                          </StackPanel>
-                        </Border>
-
-                        <Border Grid.Column="1" VerticalAlignment="Center">
-                          <Border.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                          </Border.Padding>
-                          <TextBlock Classes="truncate" Text="{Binding Classe}" />
-                        </Border>
-
-                        <Border Grid.Column="2" VerticalAlignment="Center">
-                          <Border.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                          </Border.Padding>
-                          <controls:Badge HorizontalAlignment="Left" Classes.danger="{Binding JamaisAssigne}"
-                                          Content="{Binding NombreAssignationsLibelle}" />
-                        </Border>
-
-                        <Border Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                          <Border.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                          </Border.Padding>
-                          <Button Classes="ghost sm"
-                                  Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourEleveIdCommand, ElementName=ListeAssignations}"
-                                          IsVisible="{Binding ((vm:FinancesViewModel)DataContext).PeutAssignerFrais, ElementName=ListeAssignations}"
-                                  CommandParameter="{Binding EleveId}">
-                            <TextBlock Text="Assigner des frais" />
-                          </Button>
-                        </Border>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-            </StackPanel>
-          </Border>
-
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding TableauAssignationsVisible}">
-            <Grid.Margin>
-              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-            </Grid.Margin>
-            <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichageAssignations}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteAssignationsCommand}" ToolTip.Tip="Page précédente">
-                <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
-              </Button>
-              <TextBlock Classes="small" VerticalAlignment="Center">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="Page {0} sur {1}">
-                    <Binding Path="PageActuelleAssignations" />
-                    <Binding Path="NombreDePagesAssignations" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-              <Button Classes="ghost icon sm" Command="{Binding PageSuivanteAssignationsCommand}" ToolTip.Tip="Page suivante">
-                <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-              </Button>
-            </StackPanel>
-          </Grid>
-        </StackPanel>
-
         <!-- ================= Onglet Salaires (spec 2026-11-03) =================
              Un mois à la fois : une ligne par enseignant actif (plus les archivés payés ce mois-là), avec le salaire prévu, ce qui a
              été payé et ce qui reste. « Payer » enregistre une dépense de la catégorie « Salaires des enseignants ». Réservé à qui
@@ -1118,4 +1052,53 @@
       </StackPanel>
     </Border>
   </ScrollViewer>
+
+  <!-- Finances 5c : la situation d'un élève, à droite, par-dessus la liste ; Échap ou « Fermer » la referme. -->
+  <Border IsVisible="{Binding PanneauOuvert}" HorizontalAlignment="Right" Width="380" MaxWidth="{Binding $parent[Panel].Bounds.Width}"
+          Background="{DynamicResource SurfaceRaisedBrush}" BoxShadow="{DynamicResource ShadowModal}"
+          BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="20,16">
+        <TextBlock Text="{Binding PanneauNom}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+        <Button Grid.Column="1" Classes="ghost icon sm" Command="{Binding FermerPanneauCommand}" AutomationProperties.Name="Fermer">
+          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+        </Button>
+      </Grid>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{DynamicResource Space3}" Margin="20,0,20,20">
+          <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding PanneauErreur}"
+                           IsVisible="{Binding PanneauErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Panneau, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+              <StackPanel><TextBlock Classes="xs" Text="Dû" /><TextBlock Text="{Binding Panneau.MontantDu}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Classes="xs" Text="Payé" /><TextBlock Text="{Binding Panneau.MontantPaye}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+              <StackPanel Grid.Row="1" Margin="0,8,0,0"><TextBlock Classes="xs" Text="Reste" /><TextBlock Text="{Binding Panneau.MontantSolde}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" IsVisible="{Binding Panneau.ACredit}"><TextBlock Classes="xs" Text="Crédit" /><TextBlock Text="{Binding Panneau.MontantCredit}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+            </Grid>
+            <TextBlock Classes="small" Text="{Binding Panneau.TexteResume}" TextWrapping="Wrap" />
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}" Text="{Binding Panneau.Alerte}" IsVisible="{Binding Panneau.AAlerte}" />
+            <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Historique" />
+            <TextBlock Classes="small muted" Text="Aucun mouvement." IsVisible="{Binding !Panneau.AHistorique}" />
+            <ItemsControl ItemsSource="{Binding Panneau.Historique}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="eleves:LigneHistoriqueFinance">
+                  <Expander Margin="0,0,0,4" HorizontalAlignment="Stretch" IsEnabled="{Binding ADetail}">
+                    <Expander.Header>
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <TextBlock Classes="xs" Text="{Binding Date}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="small" Text="{Binding Texte}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Column="2" Classes="small" Text="{Binding Montant}" />
+                      </Grid>
+                    </Expander.Header>
+                    <TextBlock Classes="small muted" Text="{Binding Detail}" TextWrapping="Wrap" />
+                  </Expander>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+  </Panel>
 </UserControl>

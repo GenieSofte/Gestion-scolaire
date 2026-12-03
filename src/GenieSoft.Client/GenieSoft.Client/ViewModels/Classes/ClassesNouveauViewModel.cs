@@ -121,6 +121,21 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial int TypeEnseignementIndex { get; set; }
 
+    /// <summary>Travail 8 : le type de l'école s'impose à chaque classe ; la liste n'apparaît que s'il n'est pas encore choisi.</summary>
+    [ObservableProperty]
+    public partial TypeEnseignementApi? TypeEnseignementEcole { get; set; }
+
+    public bool ChoixTypeEnseignementVisible => TypeEnseignementEcole is null;
+
+    public string TexteTypeEnseignementEcole => TypeEnseignementEcole == TypeEnseignementApi.Professionnel ? "Professionnel" : "Général";
+
+    partial void OnTypeEnseignementEcoleChanged(TypeEnseignementApi? value)
+    {
+        if (value is { } type) TypeEnseignementIndex = (int)type;
+        OnPropertyChanged(nameof(ChoixTypeEnseignementVisible));
+        OnPropertyChanged(nameof(TexteTypeEnseignementEcole));
+    }
+
     /// <summary>Salle habituelle (classes-nouveau.html:146-148). Facultative,
     /// envoyée pour de vrai depuis le 2026-09-20 — voir le commentaire de tête.</summary>
     [ObservableProperty]
@@ -237,6 +252,7 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             var ct = CancellationToken.None;
+            TypeEnseignementEcole = await ProfilEnseignement.LireAsync();
             var tacheNiveaux = _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(ct);
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
@@ -317,7 +333,7 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             CycleIndex = -1;
             NiveauSelectionne = null;
             AnneeSelectionnee = null;
-            TypeEnseignementIndex = 0;
+            TypeEnseignementIndex = TypeEnseignementEcole is { } typeEcole ? (int)typeEcole : 0;
             Matieres.Reinitialiser();
             SalleHabituelle = string.Empty;
             EffectifMaximum = null;

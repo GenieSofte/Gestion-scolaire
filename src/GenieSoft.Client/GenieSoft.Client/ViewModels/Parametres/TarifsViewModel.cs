@@ -69,11 +69,11 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
 
     // ---------- Droits ----------
 
-    public bool PeutCreer => GardeDroits.Autorise(CodesPermission.GrilleTarifaireCreer);
+    public bool PeutCreer => GardeDroits.Autorise(CodesPermission.GrilleTarifaireCreer) && GardeDroits.Autorise(CodesPermission.FraisParametrer);
 
-    public bool PeutModifier => GardeDroits.Autorise(CodesPermission.GrilleTarifaireModifier);
+    public bool PeutModifier => GardeDroits.Autorise(CodesPermission.GrilleTarifaireModifier) && GardeDroits.Autorise(CodesPermission.FraisParametrer);
 
-    public bool PeutArchiver => GardeDroits.Autorise(CodesPermission.GrilleTarifaireArchiver);
+    public bool PeutArchiver => GardeDroits.Autorise(CodesPermission.GrilleTarifaireArchiver) && GardeDroits.Autorise(CodesPermission.FraisParametrer);
 
     public bool EstEnLectureSeule => !PeutCreer && !PeutModifier && !PeutArchiver;
 
@@ -285,7 +285,7 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
             ? string.Empty
             : sansTarif == 0
                 ? $"Tous les niveaux ont un tarif pour « {PeriodeNom} »."
-                : $"{sansTarif} {Pluriel(sansTarif, "case", "cases")} sans tarif sur {total} pour « {PeriodeNom} ». Cliquez sur « — » pour {Pluriel(sansTarif, "la", "les")} définir.";
+                : $"{sansTarif} {Pluriel(sansTarif, "case", "cases")} sans tarif sur {total} pour « {PeriodeNom} ». Cliquez sur « + » pour {Pluriel(sansTarif, "la", "les")} définir.";
 
         ReconstruireAnciensTarifs();
     }
@@ -424,9 +424,11 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
 
             var alerte = verdict.Avertissement(ReglesTarif.ChampMontant);
             var message = ancien is { } a
-                ? $"{cellule.NiveauNom} — « {cellule.TypeNom} » ({periode}) : {MontantsFcfa.Formater(a)} → {MontantsFcfa.Formater(nouveau)}. Les frais déjà assignés aux élèves ne changent pas."
-                : $"Tarif de {cellule.NiveauNom} pour « {cellule.TypeNom} » ({periode}) : {MontantsFcfa.Formater(nouveau)} enregistré.";
+                ? $"Tarif de {cellule.NiveauNom} modifié : {MontantsFcfa.Formater(a)} → {MontantsFcfa.Formater(nouveau)} (« {cellule.TypeNom} », {periode}). Il s'applique aux nouveaux frais ; les frais déjà payés ne changent jamais."
+                : $"Tarif de {cellule.NiveauNom} enregistré : {MontantsFcfa.Formater(nouveau)} (« {cellule.TypeNom} », {periode}). Les élèves déjà inscrits dans ce niveau sont facturés si le frais est obligatoire.";
             Reussir(alerte is null ? message : $"{message} {alerte}");
+            if (ancien is not null && cellule.GrilleId is { } modifie)
+                await ProposerMiseAJourAsync(modifie, cellule.NiveauNom, nouveau);
         }
         catch (Exception ex)
         {
@@ -458,21 +460,69 @@ public sealed partial class TarifsViewModel : SectionParametresViewModelBase
         var description = $"{cellule.NiveauNom} pour « {cellule.TypeNom} » ({PeriodeNom})";
         try
         {
+            var (factures, nonPayes) = await _grilles.CompterFraisDuTarifAsync(id, CancellationToken.None);
+            var effet = factures == 0
+                ? "Aucun élève n'a encore ce frais."
+                : $"{Eleves(factures)} {(factures > 1 ? "gardent" : "garde")} ce frais : les frais déjà facturés ne sont jamais supprimés.";
             var confirme = await _modal.ConfirmerAsync(
                 "Retirer ce tarif ?",
-                $"Tarif de {description} : {cellule.MontantTexte}. Les frais déjà assignés aux élèves ne changent pas ; les prochaines assignations pour ce niveau n'auront plus de montant suggéré.",
+                $"Tarif de {description} : {cellule.MontantTexte}. {effet} Les prochains élèves de ce niveau ne seront plus facturés.",
                 ct => _grilles.ArchiverGrilleTarifaireAsync(id, ct),
                 texteConfirmer: "Retirer", destructif: true);
 
             if (confirme)
             {
                 await ChargerAsync();
-                Reussir($"Le tarif de {description} est retiré.");
+                Reussir($"Le tarif de {description} est retiré. {effet}");
+                if (nonPayes > 0 && GardeDroits.Autorise(CodesPermission.FraisAnnuler))
+                    await ProposerAnnulationAsync(id, cellule.NiveauNom, nonPayes);
             }
         }
         catch (Exception ex)
         {
             Echouer(Traduire(ex, EchecRetrait));
+        }
+    }
+
+    private static string Eleves(int n) => n > 1 ? $"{n} élèves" : "1 élève";
+
+    /// <summary>Finances, Travail 2 (§3.3) : un nouveau montant vaut pour les nouveaux frais ; on propose d'aligner ceux encore sans paiement.</summary>
+    private async Task ProposerMiseAJourAsync(Guid grilleId, string niveau, decimal montant)
+    {
+        try
+        {
+            var (_, nonPayes) = await _grilles.CompterFraisDuTarifAsync(grilleId, CancellationToken.None);
+            if (nonPayes == 0) return;
+            var misAJour = 0;
+            var confirme = await _modal.ConfirmerAsync(
+                $"Mettre à jour les {nonPayes} frais encore non payés ?",
+                $"{Eleves(nonPayes)} de {niveau} {(nonPayes > 1 ? "ont" : "a")} ce frais sans aucun paiement. Ils passeront à {MontantsFcfa.Formater(montant)}. Les frais déjà payés, même en partie, ne changent pas.",
+                async ct => misAJour = await _grilles.MettreAJourFraisNonPayesAsync(grilleId, ct),
+                texteConfirmer: "Mettre à jour", texteAnnuler: "Garder les montants");
+            if (confirme) Reussir($"{misAJour} frais mis à jour à {MontantsFcfa.Formater(montant)}. Les frais déjà payés n'ont pas changé.");
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, "Les frais non payés n'ont pas pu être mis à jour. Le nouveau tarif est bien enregistré ; réessayez dans un instant."));
+        }
+    }
+
+    /// <summary>Finances, Travail 2 (§3.3) : retirer un tarif garde les frais ; on propose d'annuler ceux encore sans paiement (droit frais.annuler).</summary>
+    private async Task ProposerAnnulationAsync(Guid grilleId, string niveau, int nonPayes)
+    {
+        try
+        {
+            var annules = 0;
+            var confirme = await _modal.ConfirmerAsync(
+                $"Annuler les {nonPayes} frais non payés ?",
+                $"{Eleves(nonPayes)} de {niveau} {(nonPayes > 1 ? "ont" : "a")} ce frais sans aucun paiement. Ils seront annulés, avec le motif « Tarif retiré du niveau {niveau} », et resteront visibles dans l'historique. Les frais payés sont gardés.",
+                async ct => annules = await _grilles.AnnulerFraisNonPayesAsync(grilleId, $"Tarif retiré du niveau {niveau}", ct),
+                texteConfirmer: "Annuler ces frais", texteAnnuler: "Garder les frais", destructif: true);
+            if (confirme) Reussir($"{annules} frais non payés annulés. Ils restent visibles, barrés, dans la fiche de chaque élève.");
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, "Les frais non payés n'ont pas pu être annulés. Le tarif est bien retiré ; réessayez dans un instant."));
         }
     }
 

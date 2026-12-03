@@ -43,7 +43,8 @@ public static class ServiceTheme
             };
         }
 
-        new PreferencesLocales(valeur).Enregistrer();
+        // Travail 9b : on garde les autres préférences du poste (couleur de la barre latérale).
+        (PreferencesLocales.Charger() with { Theme = valeur }).Enregistrer();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 

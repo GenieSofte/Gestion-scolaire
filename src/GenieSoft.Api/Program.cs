@@ -25,6 +25,8 @@ builder.Services.Configure<GenieSoft.Api.Controllers.DashboardEtablissementsOpti
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardEtablissementsOptions.Section));
 
 var limitationSynchronisationPermitLimit = builder.Configuration.GetValue("LimitationDebit:Synchronisation:PermitLimit", 600);
+// Travail 10e : plafond général par minute (toutes routes).
+var limitationGlobalePermitLimit = builder.Configuration.GetValue("LimitationDebit:Global:PermitLimit", 600);
 var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
 var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
 
@@ -62,12 +64,31 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
+// Travail 10e : 1 Mo par requête par défaut (Kestrel acceptait 30 Mo). Les routes qui reçoivent plus le disent elles-mêmes :
+// synchronisation 16 Mo (photos et visuels, le poste découpe ses envois à ~4 Mo), documents d'un enseignant 10 Mo.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
+
 builder.Services.AddRateLimiter(options =>
 {
     // Par défaut, le middleware de limitation de débit ASP.NET Core rejette
     // avec 503 Service Unavailable ; on veut explicitement 429 Too Many
     // Requests (contrat documenté sur AmorcageController.AmorcerEtablissement).
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Travail 10f : chaque refus est tracé (adresse, route, compte) pour repérer un robot ; jamais le corps ni le jeton.
+    options.OnRejected = (contexte, _) =>
+    {
+        contexte.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Securite.LimitationDebit").LogWarning(
+            "Requête refusée (trop de demandes) : {Methode} {Route} depuis {Adresse}, compte {Compte}",
+            contexte.HttpContext.Request.Method, contexte.HttpContext.Request.Path.Value,
+            contexte.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnue", contexte.HttpContext.User.FindFirst("sub")?.Value ?? "anonyme");
+        return ValueTask.CompletedTask;
+    };
+
+    // Travail 10e : plafond général sur TOUTES les routes (en plus des politiques ci-dessous), par compte connecté sinon par adresse.
+    // Large (une saisie normale n'en approche jamais) : il arrête un robot qui martèle, pas un utilisateur.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = limitationGlobalePermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 
     // Partitionné par IP cliente plutôt qu'un AddFixedWindowLimiter global : sinon 5
     // requêtes depuis N'IMPORTE QUELLE IP (y compris une clé invalide/absente)
@@ -242,6 +263,15 @@ if (app.Environment.IsDevelopment())
 if (nombreRelais > 0)
     app.UseForwardedHeaders();
 
+// Travail 10e : en-têtes de sécurité sur toutes les réponses. nosniff : jamais de « devinette » de type (un fichier n'est jamais
+// exécuté comme script) ; no-referrer : aucune adresse interne ne fuit ; DENY : l'API ne s'affiche jamais dans un cadre.
+app.Use(async (contexte, suivant) =>
+{
+    contexte.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    contexte.Response.Headers["Referrer-Policy"] = "no-referrer";
+    contexte.Response.Headers["X-Frame-Options"] = "DENY";
+    await suivant();
+});
 app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
 // AUDIT Z16 : HSTS hors développement (le navigateur n'essaie plus jamais l'API en HTTP).
 if (!app.Environment.IsDevelopment())

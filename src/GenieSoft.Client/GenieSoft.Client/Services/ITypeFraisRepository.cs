@@ -27,4 +27,8 @@ public interface ITypeFraisRepository
     /// <summary>Passe un type propre à l'établissement en « payé à chaque période » (vrai) ou « payé une seule fois par an » (faux). Opération du poste,
     /// comme le renommage.</summary>
     Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct);
+
+    /// <summary>Finances, Travail 2c : passe un type en obligatoire (facturé d'office, exige au moins un tarif) ou facultatif. Rend le nombre de frais
+    /// facturés d'office par ce passage.</summary>
+    Task<int> DefinirObligatoireTypeFraisAsync(Guid id, bool obligatoire, CancellationToken ct) => Task.FromResult(0);
 }

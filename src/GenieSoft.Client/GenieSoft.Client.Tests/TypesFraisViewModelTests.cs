@@ -130,7 +130,8 @@ public class TypesFraisViewModelTests : IDisposable
         Assert.Equal(string.Empty, vm.NouveauNom);
         Assert.Null(vm.NouveauNomErreur);
         Assert.Null(vm.MessageErreur);
-        Assert.Equal("Le type de frais « Cantine » est ajouté. Vous pouvez maintenant lui fixer un tarif pour chaque niveau.", vm.MessageSucces);
+        Assert.False(Assert.Single(cadre.Types.Creations).Obligatoire); // un obligatoire sans tarif est refusé : il naît facultatif
+        Assert.Equal("Le type de frais « Cantine » est ajouté, facultatif. Fixez son tarif pour chaque niveau, puis rendez-le obligatoire pour le facturer à tous les élèves.", vm.MessageSucces);
         Assert.Equal(["Cantine"], vm.Types.Select(t => t.Nom));
     }
 
@@ -521,5 +522,36 @@ public class TypesFraisViewModelTests : IDisposable
         await vm.ChangerRecurrenceCommand.ExecuteAsync(vm.Types.Single());
 
         Assert.Empty(cadre.Types.Recurrences);
+    }
+
+    // ---------- Catégorie (Finances, Travail 2c) ----------
+
+    [Fact]
+    public async Task Rendre_obligatoire_annonce_les_frais_factures_et_change_le_badge()
+    {
+        var (cadre, vm) = await CreerAsync();
+        cadre.Types.Ajouter("Cantine", obligatoire: false);
+        await vm.ChargerAsync();
+        cadre.Types.FacturesParCategorie = 12;
+        var ligne = Assert.Single(vm.Types, t => t.Nom == "Cantine");
+        Assert.Equal("Facultatif", ligne.CategorieTexte);
+
+        await vm.ChangerCategorieCommand.ExecuteAsync(ligne);
+
+        Assert.Equal("« Cantine » est maintenant obligatoire : 12 frais ont été facturés aux élèves déjà inscrits.", vm.MessageSucces);
+        Assert.Equal("Obligatoire", Assert.Single(vm.Types, t => t.Nom == "Cantine").CategorieTexte);
+    }
+
+    [Fact]
+    public async Task Le_refus_d_un_obligatoire_sans_tarif_s_affiche_tel_quel()
+    {
+        var (cadre, vm) = await CreerAsync();
+        cadre.Types.Ajouter("Cantine", obligatoire: false);
+        await vm.ChargerAsync();
+        cadre.Types.EchecEcriture = new GenieSoft.Domain.Exceptions.DomainException("Ce frais obligatoire n'a aucun tarif : ajoutez au moins un niveau.");
+
+        await vm.ChangerCategorieCommand.ExecuteAsync(Assert.Single(vm.Types, t => t.Nom == "Cantine"));
+
+        Assert.Equal("Ce frais obligatoire n'a aucun tarif : ajoutez au moins un niveau.", vm.MessageErreur);
     }
 }

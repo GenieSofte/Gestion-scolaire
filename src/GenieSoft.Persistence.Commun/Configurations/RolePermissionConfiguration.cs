@@ -212,7 +212,9 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             // Finances, Travail 1b, toujours en dernier.
             PermissionConfiguration.IdFraisReduire,
             PermissionConfiguration.IdFraisAnnuler,
-            PermissionConfiguration.IdFraisRembourser
+            PermissionConfiguration.IdFraisRembourser,
+            // Finances, Travail 2 : paramétrage des frais, toujours en dernier.
+            PermissionConfiguration.IdFraisParametrer
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -263,7 +265,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         // Finances, Travail 1b : la comptabilité réduit, annule et rembourse un frais. Tranche à part (30600), même raison.
         builder.HasData(ConstruireAttributions(
             RoleConfiguration.IdRoleComptable,
-            [PermissionConfiguration.IdFraisReduire, PermissionConfiguration.IdFraisAnnuler, PermissionConfiguration.IdFraisRembourser], 30600));
+            [PermissionConfiguration.IdFraisReduire, PermissionConfiguration.IdFraisAnnuler, PermissionConfiguration.IdFraisRembourser,
+             PermissionConfiguration.IdFraisParametrer], 30600));
     }
 
     /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>

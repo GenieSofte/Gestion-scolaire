@@ -135,4 +135,19 @@ public class ServiceSynchronisationArrierePlanTests
     {
         Assert.False(ServiceSynchronisationArrierePlan.JetonAppartientAuConnecte(Guid.NewGuid(), null));
     }
+
+    /// <summary>Travail 10e : un refus du serveur (trop de demandes, envoi trop gros, réseau coupé) donne une phrase claire, jamais le texte technique.</summary>
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.TooManyRequests, "beaucoup de demandes")]
+    [InlineData(System.Net.HttpStatusCode.RequestEntityTooLarge, "trop volumineux")]
+    [InlineData(null, "Réseau ou serveur indisponible")]
+    [InlineData(System.Net.HttpStatusCode.InternalServerError, "reprendra seule")]
+    public void Travail10_un_echec_reseau_donne_un_message_clair(System.Net.HttpStatusCode? statut, string attendu)
+    {
+        var message = ServiceSynchronisationArrierePlan.MessageEchecReseau(statut);
+
+        Assert.Contains(attendu, message);
+        Assert.Contains("saisies sont conservées", message);
+        Assert.DoesNotContain("status code", message, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -230,6 +230,7 @@
           </controls:Field>
 
           <controls:Field Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Label="Ministère de l'enseignement général"
+                          IsVisible="{Binding MinistereGeneralVisible}"
                           Error="{Binding MinistereGeneralErreur}"
                           Help="Tutelle des classes de l'enseignement général.">
             <TextBox Text="{Binding MinistereGeneral}" MaxLength="250"
@@ -237,6 +238,7 @@
                      AutomationProperties.Name="Ministère de l'enseignement général" />
           </controls:Field>
           <controls:Field Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Label="Ministère de l'enseignement professionnel"
+                          IsVisible="{Binding MinistereProfessionnelVisible}"
                           Error="{Binding MinistereProfessionnelErreur}"
                           Help="Tutelle des sections professionnelles. Laissez vide si le même ministère couvre les deux.">
             <TextBox Text="{Binding MinistereProfessionnel}" MaxLength="250"

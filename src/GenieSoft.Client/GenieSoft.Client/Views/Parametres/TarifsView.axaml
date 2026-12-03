@@ -146,7 +146,7 @@
     <StackPanel Spacing="{DynamicResource Space2}">
       <TextBlock Classes="card-title" Text="Tarifs par niveau" />
       <TextBlock Classes="small" TextWrapping="Wrap"
-                 Text="Le montant de chaque type de frais, niveau par niveau. Il est proposé automatiquement quand vous assignez des frais à un élève, et vous pouvez toujours le modifier à ce moment-là." />
+                 Text="Le montant de chaque type de frais, niveau par niveau. Un frais obligatoire est facturé d'office à chaque élève inscrit dans ce niveau ; un niveau resté sur « + » n'est jamais facturé." />
     </StackPanel>
 
     <views:BandeauResultatView />

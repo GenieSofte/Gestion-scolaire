@@ -47,15 +47,16 @@ public class ServicesFraisTests : IDisposable
         ConfigurationClientDeTest.DefinirEtablissement(etablissement.Id);
         if (permissions is { Length: > 0 })
         {
-            SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Utilisateur Test", permissions);
+            // Finances, Travail 2 : tout paramétrage des frais exige aussi frais.parametrer, que la direction et la comptabilité ont toujours.
+            SessionUtilisateur.Ouvrir(null, utilisateur.Id, "Utilisateur Test", [.. permissions, CodesPermission.FraisParametrer]);
         }
 
         return etablissement.Id;
     }
 
-    /// <summary>Ouvre une session portant EXACTEMENT ces permissions, sur l'établissement déjà préparé.</summary>
+    /// <summary>Ouvre une session portant ces permissions, plus frais.parametrer (Finances, Travail 2), sur l'établissement déjà préparé.</summary>
     private static void OuvrirSession(params string[] permissions) =>
-        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur Test", permissions);
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur Test", [.. permissions, CodesPermission.FraisParametrer]);
 
     private static async Task<List<JournalAudit>> LireAuditAsync(Guid etablissementId)
     {
@@ -69,8 +70,8 @@ public class ServicesFraisTests : IDisposable
     private static string JsonTarif(string type, string periode, string niveau, decimal montant) =>
         Json(new Dictionary<string, object?> { ["Type"] = type, ["Periode"] = periode, ["Niveau"] = niveau, ["Montant"] = montant });
 
-    private static Task<Guid> CreerTypeAsync(string nom = "Scolarité") =>
-        Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), Ct);
+    private static Task<Guid> CreerTypeAsync(string nom = "Scolarité", bool obligatoire = true) =>
+        Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: obligatoire, Recurrent: true, MontantDefaut: null), Ct);
 
     /// <summary>Les types propres à l'établissement du test : la base locale de test est partagée, un type fourni par GénieSchool inséré par un autre test y reste visible.</summary>
     private static async Task<List<TypeFraisApiDto>> TypesAsync() => (await Types.ObtenirTypesFraisAsync(Ct)).Where(t => !t.Systeme).ToList();
@@ -476,7 +477,7 @@ public class ServicesFraisTests : IDisposable
     public async Task Modifier_un_tarif_consigne_l_ancien_et_le_nouveau_montant_et_exige_le_droit()
     {
         var etablissementId = await PreparerAsync();
-        var grilleId = await CreerTarifAsync(await CreerTypeAsync(), await CreerPeriodeAsync(), await CreerNiveauAsync("6ème"), 45000m);
+        var grilleId = await CreerTarifAsync(await CreerTypeAsync(obligatoire: false), await CreerPeriodeAsync(), await CreerNiveauAsync("6ème"), 45000m);
 
         OuvrirSession(DroitAutre);
         var refus = await Assert.ThrowsAsync<DomainException>(() => Grilles.ModifierGrilleTarifaireAsync(grilleId, new ModifierGrilleTarifaireApiRequest(50000m), Ct));
@@ -520,7 +521,7 @@ public class ServicesFraisTests : IDisposable
     public async Task Retirer_un_tarif_le_retire_de_la_liste_et_consigne_son_montant()
     {
         var etablissementId = await PreparerAsync();
-        var grilleId = await CreerTarifAsync(await CreerTypeAsync(), await CreerPeriodeAsync(), await CreerNiveauAsync("6ème"), 45000m);
+        var grilleId = await CreerTarifAsync(await CreerTypeAsync(obligatoire: false), await CreerPeriodeAsync(), await CreerNiveauAsync("6ème"), 45000m);
 
         OuvrirSession(DroitAutre);
         var refus = await Assert.ThrowsAsync<DomainException>(() => Grilles.ArchiverGrilleTarifaireAsync(grilleId, Ct));
@@ -570,7 +571,7 @@ public class ServicesFraisTests : IDisposable
     public async Task Les_usages_ignorent_les_tarifs_archives_et_ceux_d_un_autre_etablissement()
     {
         await PreparerAsync();
-        var typeId = await CreerTypeAsync();
+        var typeId = await CreerTypeAsync(obligatoire: false);
         var periodeId = await CreerPeriodeAsync();
         var grilleId = await CreerTarifAsync(typeId, periodeId, await CreerNiveauAsync());
         await Grilles.ArchiverGrilleTarifaireAsync(grilleId, Ct);

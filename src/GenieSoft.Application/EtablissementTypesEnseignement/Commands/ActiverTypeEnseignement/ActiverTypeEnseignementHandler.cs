@@ -20,9 +20,9 @@ public sealed class ActiverTypeEnseignementHandler : IRequestHandler<ActiverType
 
     public async Task<Guid> Handle(ActiverTypeEnseignementCommand request, CancellationToken ct)
     {
-        var existant = await _typesActifs.ObtenirParTypeAsync(request.EtablissementId, request.TypeEnseignement, ct);
-        if (existant is not null)
-            throw new TypeEnseignementDejaActifException(request.TypeEnseignement.ToString());
+        var existants = await _typesActifs.ObtenirTousAsync(request.EtablissementId, ct);
+        if (EtablissementTypeEnseignementActif.MotifRefus(existants, request.TypeEnseignement) is { } motif)
+            throw new TypeEnseignementDejaActifException(motif);
 
         var activation = new EtablissementTypeEnseignementActif(request.EtablissementId, request.TypeEnseignement, _horloge.Maintenant);
 

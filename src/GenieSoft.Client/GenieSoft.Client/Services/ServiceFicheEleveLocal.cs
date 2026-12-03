@@ -219,8 +219,15 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
         var types = await contexte.TypesFrais.AsNoTracking().Where(t => typeIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Nom, ct);
         var periodes = await contexte.PeriodesFrais.AsNoTracking().Where(p => periodeIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Libelle, ct);
         var modes = await contexte.ModesPaiement.AsNoTracking().Where(m => modeIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Libelle, ct);
-        var recusAnnules = await contexte.Recus.AsNoTracking().Where(r => recuIds.Contains(r.Id) && r.Annule).Select(r => r.Id).ToListAsync(ct);
-        var annules = recusAnnules.ToHashSet();
+        var recus = await contexte.Recus.AsNoTracking().Where(r => recuIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+        var annules = recus.Values.Where(r => r.Annule).Select(r => r.Id).ToHashSet();
+        var paiementIds = paiements.Select(p => p.Id).ToList();
+        var envois = await contexte.ChangementsSortants.AsNoTracking().Where(c => paiementIds.Contains(c.EnregistrementId))
+            .Select(c => new { c.EnregistrementId, c.EstEnvoye }).ToListAsync(ct);
+        var impressions = (await contexte.JournauxAudit.AsNoTracking()
+                .Where(j => j.Action == ActionsAudit.ImpressionRecu && j.EntiteId != null && recuIds.Contains(j.EntiteId.Value))
+                .Select(j => new { RecuId = j.EntiteId!.Value, j.Horodatage, j.UtilisateurId }).ToListAsync(ct))
+            .ToLookup(j => j.RecuId);
         // RAPPORT.md §153 : un frais d'une autre année que l'année active porte le libellé de son année (« Trimestre 1 · 2025-2026 »).
         var anneesEcole = await contexte.AnneesScolaires.AsNoTracking().Where(a => a.EtablissementId == etablissementId).ToListAsync(ct);
         var anneeActiveId = AnneeScolaire.Active(anneesEcole, DateTime.UtcNow)?.Id;
@@ -232,6 +239,38 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
                 : libelle;
         }
 
+        var auteurIds = echeanciers.Where(e => e.EtatChangePar != null).Select(e => e.EtatChangePar!.Value).Distinct().ToList();
+        var auteurs = await contexte.Utilisateurs.AsNoTracking().Where(u => auteurIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.NomComplet, ct);
+        var remboursements = await contexte.Remboursements.AsNoTracking()
+            .Where(r => r.EleveId == eleveId && r.EtablissementId == etablissementId && !r.EstSupprime).ToListAsync(ct);
+        var rembourse = remboursements.Sum(r => r.Montant);
+        var personnes = auteurIds.Concat(paiements.Where(p => p.EnregistrePar != null).Select(p => p.EnregistrePar!.Value))
+            .Concat(remboursements.Where(r => r.EffectuePar != null).Select(r => r.EffectuePar!.Value)).Distinct().ToList();
+        var noms = await contexte.Utilisateurs.AsNoTracking().Where(u => personnes.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.NomComplet, ct);
+        string? Nom(Guid? id) => id is { } i ? noms.GetValueOrDefault(i) : null;
+
+        var echeancierParId = echeanciers.ToDictionary(e => e.Id);
+        var historique = paiements
+            .OrderByDescending(p => p.DatePaiement)
+            .Select(p =>
+            {
+                var recu = p.RecuId is { } rid ? recus.GetValueOrDefault(rid) : null;
+                var frais = echeancierParId.GetValueOrDefault(p.EcheancierId);
+                var envoi = envois.Where(c => c.EnregistrementId == p.Id).ToList();
+                return new PaiementFiche(
+                    p.Id, p.DatePaiement, p.Montant, frais is null ? "Frais" : types.GetValueOrDefault(frais.TypeFraisId, "Frais"),
+                    modes.GetValueOrDefault(p.ModePaiementId, "—"), p.RecuId, recu?.Annule == true)
+                {
+                    NumeroRecu = recu?.NumeroRecu, DateSaisie = p.DateCreation, SaisiPar = Nom(p.EnregistrePar), Reference = p.ReferenceTransaction,
+                    FraisDetail = frais is null ? null : $"{types.GetValueOrDefault(frais.TypeFraisId, "Frais")}, {Periode(frais)}",
+                    SaisiSurCePoste = envoi.Count > 0, EnAttenteSynchronisation = envoi.Any(c => !c.EstEnvoye),
+                    MotifAnnulation = recu?.Annule == true ? recu.MotifAnnulation : null,
+                    AnnuleLe = recu?.Annule == true ? recu.DateModification : null,
+                    Impressions = recu is null ? [] : impressions[recu.Id].OrderBy(i => i.Horodatage).Select(i => (i.Horodatage, Nom(i.UtilisateurId))).ToList(),
+                };
+            })
+            .ToList();
+
         var lignes = echeanciers
             .OrderBy(e => e.Echeance.HasValue ? 0 : 1).ThenBy(e => e.Echeance)
             .Select(e =>
@@ -241,20 +280,34 @@ public sealed class ServiceFicheEleveLocal : IServiceFicheEleve
                     .OrderByDescending(p => p.DatePaiement).FirstOrDefault();
                 return new EcheancierFiche(
                     e.Id, types.GetValueOrDefault(e.TypeFraisId, "Frais"), Periode(e),
-                    e.MontantTotal, e.MontantReduction, e.MontantPaye, e.Solde, e.Echeance, dernier?.DatePaiement, dernier?.RecuId);
+                    e.MontantTotal, e.MontantReduction, e.MontantPaye, e.Solde, e.Echeance, dernier?.DatePaiement, dernier?.RecuId)
+                {
+                    Etat = e.Etat, MotifEtat = e.MotifEtat, EtatChangeLe = e.EtatChangeLe, TypeFraisId = e.TypeFraisId,
+                    EtatChangePar = e.EtatChangePar is { } par ? auteurs.GetValueOrDefault(par) : null,
+                };
             })
             .ToList();
 
-        var echeancierParId = echeanciers.ToDictionary(e => e.Id);
-        var historique = paiements
-            .OrderByDescending(p => p.DatePaiement)
-            .Select(p => new PaiementFiche(
-                p.Id, p.DatePaiement, p.Montant,
-                echeancierParId.TryGetValue(p.EcheancierId, out var e) ? types.GetValueOrDefault(e.TypeFraisId, "Frais") : "Frais",
-                modes.GetValueOrDefault(p.ModePaiementId, "—"), p.RecuId, p.RecuId is { } r && annules.Contains(r)))
-            .ToList();
 
-        return new FinancesEleve(lignes, historique);
+
+        // Travail 4e : la frise, lue dans les données déjà enregistrées ; rien n'est saisi deux fois.
+        var frise = new List<EvenementFinance>();
+        foreach (var e in echeanciers)
+        {
+            var nomFrais = $"{types.GetValueOrDefault(e.TypeFraisId, "Frais")} · {Periode(e)}";
+            frise.Add(new EvenementFinance(e.DateCreation, $"Frais facturé : {nomFrais}", null, e.MontantTotal));
+            if (e.MontantReduction > 0)
+                frise.Add(new EvenementFinance(e.DateModification ?? e.DateCreation, $"Réduction sur {nomFrais}", null, -e.MontantReduction, e.MotifReduction));
+            if (e.Etat != EtatEcheancier.Actif && e.EtatChangeLe is { } le)
+                frise.Add(new EvenementFinance(le, $"{(e.Etat == EtatEcheancier.Exonere ? "Exonération" : "Annulation")} : {nomFrais}", Nom(e.EtatChangePar), null, e.MotifEtat));
+        }
+
+        frise.AddRange(paiements.Select(p => new EvenementFinance(p.DatePaiement,
+            $"Paiement{(p.RecuId is { } r && annules.Contains(r) ? " (reçu annulé)" : "")} : {(echeancierParId.TryGetValue(p.EcheancierId, out var e) ? types.GetValueOrDefault(e.TypeFraisId, "Frais") : "Frais")} · {modes.GetValueOrDefault(p.ModePaiementId, "—")}",
+            Nom(p.EnregistrePar), p.Montant)));
+        frise.AddRange(remboursements.Select(r => new EvenementFinance(r.DateRemboursement, "Remboursement du crédit", Nom(r.EffectuePar), -r.Montant, r.Motif)));
+
+        return new FinancesEleve(lignes, historique) { DejaRembourse = rembourse, Historique = frise.OrderByDescending(f => f.Date).ToList() };
     }
 
     public async Task<IReadOnlyList<PeriodeFiche>> ObtenirPeriodesAsync(Guid eleveId, CancellationToken ct)

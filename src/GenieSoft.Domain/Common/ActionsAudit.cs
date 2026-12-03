@@ -75,4 +75,15 @@ public static class ActionsAudit
 
     /// <summary>Une absence justifiée après le délai de Paramètres › Académique › Règles (RAPPORT.md §138), par un utilisateur autorisé.</summary>
     public const string JustificationHorsDelai = "justification_hors_delai";
+
+    /// <summary>Frais obligatoires appliqués d'office (Finances, Travail 2a) : à l'inscription ou après l'ajout d'un tarif. Une entrée par lot,
+    /// avec le nombre d'élèves, le total et la liste des élèves concernés.</summary>
+    public const string FacturationAutomatique = "facturation_automatique";
+
+    /// <summary>Un reçu imprimé ou exporté (Finances, Travail 5d) : la première fois l'original, ensuite « DUPLICATA n° k ». Le nombre d'entrées
+    /// fait le numéro du duplicata ; un second original ne peut donc pas servir à réclamer deux fois.</summary>
+    public const string ImpressionRecu = "impression_recu";
+
+    /// <summary>Saisies en quarantaine remises dans la file d'envoi par un administrateur (Travail 7c), une entrée par geste.</summary>
+    public const string RenvoiQuarantaine = "renvoi_quarantaine";
 }

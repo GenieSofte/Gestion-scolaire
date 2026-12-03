@@ -174,10 +174,17 @@
                 <!-- Type d'enseignement : absent de la maquette d'origine,
                      AJOUTÉ ici — 2 valeurs fixes (aucun endpoint nécessaire). -->
                 <controls:Field Grid.Column="0" Grid.Row="2" Label="Type d'enseignement" IsRequired="True">
-                  <ComboBox SelectedIndex="{Binding TypeEnseignementIndex}" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="Général" />
-                    <ComboBoxItem Content="Professionnel" />
-                  </ComboBox>
+                  <Panel>
+                    <ComboBox SelectedIndex="{Binding TypeEnseignementIndex}" HorizontalAlignment="Stretch"
+                              IsVisible="{Binding ChoixTypeEnseignementVisible}">
+                      <ComboBoxItem Content="Général" />
+                      <ComboBoxItem Content="Professionnel" />
+                    </ComboBox>
+                    <!-- Travail 8 : type fixé par l'école, affiché sans choix possible. -->
+                    <TextBlock Text="{Binding TexteTypeEnseignementEcole}" VerticalAlignment="Center"
+                               IsVisible="{Binding !ChoixTypeEnseignementVisible}"
+                               AutomationProperties.Name="Type d'enseignement de l'école" />
+                  </Panel>
                 </controls:Field>
 
                 <!-- Effectif maximum (:136-140) : NumericUpDown, voir le

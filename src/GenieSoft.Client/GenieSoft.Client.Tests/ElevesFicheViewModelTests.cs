@@ -660,7 +660,7 @@ public class ElevesFicheViewModelTests
             Assert.Equal("Vous n'avez pas le droit d'enregistrer un paiement. Demandez à un administrateur de le faire.", vm.MessageEchec);
 
             await vm.AssignerFraisCommand.ExecuteAsync(null);
-            Assert.Equal("Vous n'avez pas le droit d'assigner un frais. Demandez à un administrateur de le faire.", vm.MessageEchec);
+            Assert.Equal(GardeDroits.RefusParametrageFrais, vm.MessageEchec);
 
             await vm.AjouterTuteurCommand.ExecuteAsync(null);
             Assert.Equal("Vous n'avez pas le droit d'ajouter un tuteur. Demandez à un administrateur de le faire.", vm.MessageEchec);

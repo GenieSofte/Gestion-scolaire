@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
@@ -48,4 +51,41 @@ public partial class ParametresApparenceViewModel : ViewModelBase
 
     [RelayCommand]
     private void SelectionnerThemeSysteme() => ThemeSelectionne = "system";
+
+    // ---------- Travail 9b : couleur de la barre latérale ----------
+
+    public IReadOnlyList<OptionBarreLaterale> OptionsBarre { get; } =
+        PaletteBarreLaterale.Toutes.Select(p => new OptionBarreLaterale(p, p.Cle == PaletteBarreLaterale.Selectionnee)).ToList();
+
+    [ObservableProperty]
+    public partial string? MessageBarre { get; set; }
+
+    [ObservableProperty]
+    public partial bool MessageBarreEstErreur { get; set; }
+
+    [RelayCommand]
+    private void ChoisirBarre(OptionBarreLaterale? option)
+    {
+        if (option is null) return;
+        var enregistre = PaletteBarreLaterale.Definir(option.Palette.Cle);
+        foreach (var o in OptionsBarre) o.EstSelectionnee = o == option;
+        MessageBarreEstErreur = !enregistre;
+        MessageBarre = enregistre
+            ? $"Barre latérale en {option.Palette.Nom}, enregistrée pour cet appareil."
+            : $"Barre latérale en {option.Palette.Nom} pour cette session, mais le choix n'a pas pu être enregistré sur cet appareil. Il faudra le refaire au prochain démarrage.";
+    }
+}
+
+/// <summary>Une vignette du choix de couleur de la barre latérale.</summary>
+public sealed partial class OptionBarreLaterale(PaletteBarre palette, bool estSelectionnee) : ObservableObject
+{
+    public PaletteBarre Palette { get; } = palette;
+    public string Recommande => Palette.Cle == PaletteBarreLaterale.ParDefaut ? "Recommandé" : string.Empty;
+    public bool EstRecommandee => Palette.Cle == PaletteBarreLaterale.ParDefaut;
+    public IBrush Fond { get; } = Brush.Parse(palette.Fond);
+    public IBrush Encre { get; } = Brush.Parse(palette.EncreAttenuee);
+    public IBrush Actif { get; } = Brush.Parse(palette.Actif);
+
+    [ObservableProperty]
+    public partial bool EstSelectionnee { get; set; } = estSelectionnee;
 }

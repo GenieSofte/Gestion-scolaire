@@ -54,6 +54,9 @@ public static class LibellesAudit
             ["retrait_visuel_officiel"] = ("Signature ou cachet retiré", VarianteBadgeAudit.Warn),
             ["depassement_capacite"] = ("Classe complète dépassée", VarianteBadgeAudit.Warn),
             ["justification_hors_delai"] = ("Absence justifiée hors délai", VarianteBadgeAudit.Warn),
+            ["facturation_automatique"] = ("Frais facturés automatiquement", VarianteBadgeAudit.Info),
+            ["impression_recu"] = ("Reçu imprimé", VarianteBadgeAudit.Neutral),
+            ["renvoi_quarantaine"] = ("Saisies renvoyées au serveur", VarianteBadgeAudit.Info),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =

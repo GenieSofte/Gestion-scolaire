@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Regles;
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.PeriodesFrais.Commands.ArchiverPeriodeFrais;
@@ -40,6 +41,7 @@ public sealed class PeriodesFraisController : ControllerBase
     /// <returns>L'identifiant de la période de frais créée.</returns>
     [HttpPost]
     [RequierPermission("periode_frais.creer")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<ActionResult<Guid>> Creer(CreerPeriodeFraisRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerPeriodeFraisCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId!.Value);
@@ -53,6 +55,7 @@ public sealed class PeriodesFraisController : ControllerBase
     /// <param name="ct">Jeton d'annulation.</param>
     [HttpDelete("{id:guid}")]
     [RequierPermission("periode_frais.archiver")]
+    [RequierPermission(DroitsFrais.Parametrer)] // Finances, Travail 2 : en plus du droit de la route
     public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
     {
         var commande = new ArchiverPeriodeFraisCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);

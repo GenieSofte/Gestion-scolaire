@@ -169,6 +169,34 @@ public class ActivationDefinitiveViewModelTests
     // ---------- Étape « Récapitulatif » ----------
 
     [Fact]
+    public void Travail8_cocher_un_type_d_enseignement_decoche_l_autre()
+    {
+        var banc = new Banc();
+
+        banc.General.EstSelectionnee = true;
+        banc.Professionnel.EstSelectionnee = true;
+
+        Assert.True(banc.Professionnel.EstSelectionnee);
+        Assert.False(banc.General.EstSelectionnee);
+        Assert.Equal(1, banc.Vm.NombreSelectionnees);
+    }
+
+    [Theory]
+    [InlineData(new[] { TypeEnseignementApi.General }, TypeEnseignementApi.General)]
+    [InlineData(new[] { TypeEnseignementApi.Professionnel, TypeEnseignementApi.Professionnel }, TypeEnseignementApi.Professionnel)]
+    [InlineData(new[] { TypeEnseignementApi.General, TypeEnseignementApi.Professionnel }, null)]
+    [InlineData(new TypeEnseignementApi[0], null)]
+    public void Travail8_le_profil_n_existe_que_pour_un_type_unique(TypeEnseignementApi[] actifs, TypeEnseignementApi? attendu)
+    {
+        var profil = ProfilEnseignement.Deduire(actifs);
+
+        Assert.Equal(attendu, profil);
+        Assert.True(ProfilEnseignement.Concerne(profil, profil ?? TypeEnseignementApi.General));
+        if (profil is { } p)
+            Assert.False(ProfilEnseignement.Concerne(p, p == TypeEnseignementApi.General ? TypeEnseignementApi.Professionnel : TypeEnseignementApi.General));
+    }
+
+    [Fact]
     public void Le_recapitulatif_liste_exactement_ce_qui_sera_fait_avec_ses_consequences()
     {
         var banc = new Banc();

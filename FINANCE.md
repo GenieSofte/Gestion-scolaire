@@ -62,8 +62,9 @@ Poste hors ligne en SQLite, serveur PostgreSQL, synchronisation en arrière-plan
 - Travail 1 (payé recalculé, états Actif/Annulé/Exonéré, crédit, remboursement en ligne sous verrou,
   réduction en FCFA entiers, date limite, règle commune DroitsFrais poste/serveur) : FAIT et testé, non commité.
   Derniers résultats : Domaine 1329/1329, Application 889/889, API 132/132, Finances du poste 87/87.
-- Travaux 2 à 6 : recommandations écrites dans FINANCE.md, EN ATTENTE de validation de l'utilisateur.
-  Ordre imposé : 2 → 3 → 4 → 5 → 6. Le Travail 2 commence par l'étape 2a (moteur avant écran).
+- Travail 2 (2a moteur + droit frais.parametrer, 2b grille « + », 2c types/exceptions/dates limites, 2d retard/impayé
+  et badges, captures 3 largeurs) : FAIT et testé, non commité (RAPPORT §167). Limites listées au §167.
+- Travaux 3 à 6 : recommandations écrites dans FINANCE.md, EN ATTENTE de validation. Ordre imposé : 3 → 4 → 5 → 6.
 - Points à vérifier avant de coder (non vérifiés) :
   - colonnes de l'index ux_echeancier_frais_actif ;
   - AssignerFraisViewModel et ses appels ;
@@ -197,9 +198,10 @@ Le montant payé d'un frais est toujours recalculé à partir des reçus valides
 
 ---
 
-## 3. Travail 2 : Paramètres › Frais (recommandé)
+## 3. Travail 2 : Paramètres › Frais (fait)
 
-> Statut : **recommandation de l'équipe, en attente de validation.**
+> Statut : **fait et testé, non commité (RAPPORT §167).** Écarts : changement de classe non branché (→ Travail 3) ; grille et cartes
+> gardent l'orientation niveau × type.
 
 ### 3.1 Décision principale : le niveau est la seule source de vérité
 
@@ -270,14 +272,14 @@ Rien n'est enregistré, donc aucune tâche de fond et aucun conflit de synchroni
 | Date hors année | *« La date limite doit tomber dans l'année scolaire. »* |
 
 ### 3.7 Critères d'acceptation
-- [ ] Un niveau sans montant affiche seulement « + » et n'est jamais facturé.
-- [ ] « + » puis la saisie s'enregistrent ; retirer le montant ramène le niveau à « + ».
-- [ ] Un frais obligatoire sans aucun tarif est refusé.
-- [ ] Exclure une classe ou retirer un niveau ne supprime aucun frais déjà facturé.
-- [ ] Deux postes hors ligne qui facturent le même élève ne créent qu'un seul frais.
-- [ ] Une échéance dépassée et non soldée apparaît seule en retard, puis en impayé après 30 jours.
-- [ ] Sans le droit `frais.parametrer`, le poste et le serveur refusent la modification.
-- [ ] L'écran est lisible sur trois largeurs (captures jointes).
+- [x] Un niveau sans montant affiche seulement « + » et n'est jamais facturé.
+- [x] « + » puis la saisie s'enregistrent ; retirer le montant ramène le niveau à « + ».
+- [x] Un frais obligatoire sans aucun tarif est refusé.
+- [x] Exclure une classe ou retirer un niveau ne supprime aucun frais déjà facturé.
+- [x] Deux postes hors ligne qui facturent le même élève ne créent qu'un seul frais.
+- [x] Une échéance dépassée et non soldée apparaît seule en retard, puis en impayé après 30 jours.
+- [x] Sans le droit `frais.parametrer`, le poste et le serveur refusent la modification.
+- [x] L'écran est lisible sur trois largeurs (captures jointes).
 
 ### 3.8 Ordre de travail
 
@@ -296,7 +298,7 @@ Rien n'est enregistré, donc aucune tâche de fond et aucun conflit de synchroni
 
 ## 4. Travail 3 : application automatique (recommandé)
 
-> Statut : **recommandation de l'équipe, en attente de validation.** Dépend des tarifs par niveau du Travail 2, qui passe d'abord.
+> Statut : **fait en partie, non commité (RAPPORT §168).** Faits : 3a (moteur, aperçu = application, rattrapage après synchronisation), 3c (frais facultatif par lot), 3e (Assigner des frais supprimé). Restent : 3b (cases facultatives et réduction dans l'inscription), 3d (changement de classe, qui n'existe pas encore), et la cible de 2 s pour 200 élèves (mesuré ~3,4 s).
 
 ### 4.1 Un seul moteur pour l'aperçu et l'application
 - L'aperçu (*« N élèves, total X FCFA »*) et l'application passent par **la même fonction**. Ce qui est annoncé est donc toujours ce qui est appliqué.
@@ -352,14 +354,14 @@ On supprime `AssignerFraisViewModel` et ses appels **en dernier**, seulement qua
 | Droit manquant | *« Retirer un frais obligatoire est réservé à la direction et à la comptabilité. »* |
 
 ### 4.8 Critères d'acceptation
-- [ ] À l'inscription, tous les frais obligatoires de la classe sont appliqués sans aucune saisie.
-- [ ] Valider deux fois l'application d'un nouveau frais ne facture personne deux fois.
+- [x] À l'inscription, tous les frais obligatoires de la classe sont appliqués sans aucune saisie.
+- [x] Valider deux fois l'application d'un nouveau frais ne facture personne deux fois.
 - [ ] Les paiements déjà enregistrés ne changent jamais.
 - [ ] 200 élèves facturés sans saisie individuelle, en une transaction, en moins de 2 secondes.
-- [ ] L'aperçu et l'application donnent exactement le même total.
-- [ ] Le rattrapage après synchronisation applique les obligatoires manquants, sans doublon.
+- [x] L'aperçu et l'application donnent exactement le même total.
+- [x] Le rattrapage après synchronisation applique les obligatoires manquants, sans doublon.
 - [ ] Lors d'un changement de classe, ce qui est payé reste, et chaque choix est journalisé.
-- [ ] L'assignation manuelle n'existe plus nulle part dans l'interface.
+- [x] L'assignation manuelle n'existe plus nulle part dans l'interface.
 
 ### 4.9 Ordre de travail
 
@@ -375,7 +377,7 @@ On supprime `AssignerFraisViewModel` et ses appels **en dernier**, seulement qua
 
 ## 5. Travail 4 : fiche élève › onglet Finance (recommandé)
 
-> Statut : **recommandation de l'équipe, en attente de validation.** S'appuie sur les Travaux 1 à 3.
+> Statut : **fait et testé, non commité (RAPPORT §169).** Limites : remboursement toujours en espèces ; net dû pas encore transporté par l'API ; pas de captures.
 
 ### 5.1 Un seul calcul pour toutes les vues (décision principale)
 - Les totaux de la fiche, de la liste des paiements et du tableau de bord viennent **du même calculateur** (`SyntheseFinanciereCalculateur`, basé sur le net dû). Ils ne peuvent donc pas diverger.
@@ -459,7 +461,7 @@ Une frise chronologique, lue dans le journal d'audit : facturation, réduction, 
 
 ## 6. Travail 5 : Finances › Paiements (recommandé)
 
-> Statut : **recommandation de l'équipe, en attente de validation.** S'appuie sur le calcul unifié du Travail 4 (étape 4a).
+> Statut : **fait en partie, non commité (RAPPORT §170).** Faits : filtres et puces, volet de situation, duplicata. Reste : 5e (payer avec le crédit, commande serveur à écrire).
 
 ### 6.1 Un seul calcul, filtres compris (décision principale)
 - Les totaux du haut de l'écran et ceux du panneau viennent **du même calculateur** que la fiche élève. Les filtres (classe, statut, type de frais) sont des **paramètres de ce calcul**, pas un second calcul.
@@ -557,7 +559,7 @@ Tout vient des données déjà enregistrées et du journal d'audit. Rien n'est s
 
 ## 7. Travail 6 : vérification finale et mise en service (recommandé)
 
-> Statut : **recommandation de l'équipe, en attente de validation.** Dernier travail : rien n'est mis en service tant qu'un seul critère reste rouge.
+> Statut : **code fait en partie, non commité (RAPPORT §171).** Faits : 6a (journal, reprise sans doublon), 6b (H1 sur Finances), 6c (reprise à blanc et contrôle des totaux, sans écran), 6d (version minimale côté serveur). Restent : test à deux postes, composant commun des 4 états, écran de mise en service, et 6e-6g (étapes humaines et d'exploitation).
 
 ### 7.1 Le vrai risque : la reprise de l'existant (décision principale)
 Les frais créés **avant** la réforme ont été assignés à la main, avec des identifiants aléatoires. Si le rattrapage du Travail 3 ne compare que les identifiants calculés, il **refacturera tous les élèves**.
@@ -638,13 +640,13 @@ Un seul écart non expliqué **bloque la bascule**.
 | Mise en service réussie | *« Le nouveau module Finances est en service. Une sauvegarde a été faite à 18 h 02. »* |
 
 ### 7.9 Critères d'acceptation
-- [ ] Une base ancienne avec des frais assignés à la main ne produit aucun doublon après la reprise.
+- [x] Une base ancienne avec des frais assignés à la main ne produit aucun doublon après la reprise.
 - [ ] Le payé de chaque élève est identique au franc près avant et après la reprise.
 - [ ] La sauvegarde a été restaurée à l'essai avec succès.
-- [ ] Un ancien poste est refusé à la synchronisation, sans perdre ses saisies.
-- [ ] Chaque action sensible de la liste crée une entrée de journal (test automatique).
+- [x] Un ancien poste est refusé à la synchronisation, sans perdre ses saisies (dès que `Synchronisation:VersionProtocoleMinimale` = 3).
+- [ ] Chaque action sensible de la liste crée une entrée de journal (test automatique). *Partiel : réduction, exonération, rétablissement, annulation et duplicata testés ; remboursement, lot, tarif et annulation de reçu non couverts par ce test.*
 - [ ] Deux postes hors ligne qui facturent la même classe ne créent aucun doublon (test automatique).
-- [ ] Une panne n'affiche jamais « 0 FCFA » (test automatique).
+- [x] Une panne n'affiche jamais « 0 FCFA » (test automatique).
 - [ ] Captures aux 3 largeurs et seuils de rapidité respectés pour 30 et 500 élèves.
 - [ ] Recette des 20 scénarios signée par la direction.
 
@@ -670,3 +672,14 @@ Un seul écart non expliqué **bloque la bascule**.
 | Date limite côté API | Travail 3 |
 | Écrans d'annulation, d'exonération et de remboursement | Écrans Finances |
 | Fiche élève et tableau de bord, encore calculés sur `MontantTotal − Reduction` | Travail 4 (étape 4a) |
+
+## 9. Travail 7 : Finances allégé, montant de l'année, synchronisation réparée (2026-12-03, non commité)
+
+| Étape | État |
+|---|---|
+| 7a — Retirer l'onglet « Assignations » | **Fait.** Les frais obligatoires s'appliquent seuls ; chaque frais facturé reste visible dans la frise du panneau élève. |
+| 7b — Bandeau « À encaisser cette année » | **Fait.** Global, encaissé, reste, retard, réductions, crédit ; Encaissé + Reste = Global testé ; « — » en cas de panne. |
+| 7c — « Renvoyer » / « Tout renvoyer » en quarantaine | **Fait.** Réservé à `etablissement.modifier`, tracé (`renvoi_quarantaine`), message de réussite et d'échec. |
+| 7d — Motif clair « serveur pas à jour », traité comme temporaire | **Fait.** Colonne/table absente (42703/42P01) → la saisie attend au lieu de partir en quarantaine. |
+| 7e — Renvoi des saisies bloquées | **Fait** (308 remises en file sur le poste de développement). 3 conflits de paiement « En analyse » : à trancher par l'administrateur. |
+| 7f — Ancienne base orpheline `~/.local/share/GenieSoft` | **Non fait** : attend l'accord de l'utilisateur pour l'archiver. |

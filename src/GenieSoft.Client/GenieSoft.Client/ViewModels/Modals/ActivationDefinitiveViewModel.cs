@@ -231,6 +231,15 @@ public sealed partial class ActivationDefinitiveViewModel : ModalViewModelBase<R
             return;
         }
 
+        // Travail 8 : un seul type d'enseignement. Cocher l'un décoche l'autre, comme un bouton radio.
+        if (expediteur is DecisionDefinitive { Categorie: CategorieDecision.TypeEnseignement, EstSelectionnee: true } choisi)
+        {
+            foreach (var autre in OptionsTypes.Where(o => o != choisi && o.EstSelectionnee))
+            {
+                autre.EstSelectionnee = false;
+            }
+        }
+
         OnPropertyChanged(nameof(NombreSelectionnees));
         OnPropertyChanged(nameof(AucuneSelection));
         OnPropertyChanged(nameof(TexteContinuer));

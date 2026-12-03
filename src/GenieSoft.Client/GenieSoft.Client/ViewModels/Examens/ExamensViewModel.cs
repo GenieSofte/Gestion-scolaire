@@ -122,9 +122,12 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
             var classesAnnee = tacheClasses.Result.Where(c => c.AnneeScolaireId == anneeActive.Id).ToList();
             var sessions = tacheSessions.Result;
 
-            var typesVisibles = TypesGeneralToujoursVisibles
-                .Concat(TypesProfessionnelsConditionnels.Where(type =>
-                    niveauxParId.Values.Any(n => n.TypeExamenAssocie == type) || sessions.Any(s => s.Type == type)))
+            // Travail 8 : une école générale ne voit pas les examens professionnels, et inversement.
+            var profil = await ProfilEnseignement.LireAsync();
+            var typesVisibles = TypesGeneralToujoursVisibles.Where(_ => ProfilEnseignement.Concerne(profil, TypeEnseignementApi.General))
+                .Concat(TypesProfessionnelsConditionnels.Where(type => ProfilEnseignement.Concerne(profil, TypeEnseignementApi.Professionnel)
+                    && (profil == TypeEnseignementApi.Professionnel
+                        || niveauxParId.Values.Any(n => n.TypeExamenAssocie == type) || sessions.Any(s => s.Type == type))))
                 .ToList();
 
             SynchroniserPanneaux(typesVisibles);

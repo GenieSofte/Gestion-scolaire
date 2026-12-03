@@ -33,6 +33,10 @@
   <SolidColorBrush x:Key="SidebarInkBrush">#FBFAF7</SolidColorBrush>
   <SolidColorBrush x:Key="SidebarInkMutedBrush">#D8DDD8</SolidColorBrush>
   <SolidColorBrush x:Key="SidebarInkFaintBrush">#B9C4BD</SolidColorBrush>
+  <!-- Travail 9b : surfaces de la barre ; ces 7 pinceaux sont recolorés à chaud par PaletteBarreLaterale (Sauge ci-dessus = valeurs d'origine). -->
+  <SolidColorBrush x:Key="SidebarSunkenBrush">#24523B</SolidColorBrush>
+  <SolidColorBrush x:Key="SidebarLineBrush">#4C7560</SolidColorBrush>
+  <SolidColorBrush x:Key="SidebarActifBrush">#2A5943</SolidColorBrush>
 
   <!-- §3, design-system.css:72-186 (tâche « coquille + primitives », P2a).
        Grid deux colonnes (SidebarW puis *) : sidebar en colonne 0, Content
@@ -110,10 +114,10 @@
                 <StaticResource x:Key="InkBrush" ResourceKey="SidebarInkBrush" />
                 <StaticResource x:Key="InkMutedBrush" ResourceKey="SidebarInkMutedBrush" />
                 <StaticResource x:Key="InkFaintBrush" ResourceKey="SidebarInkFaintBrush" />
-                <SolidColorBrush x:Key="SurfaceSunkenBrush">#24523B</SolidColorBrush>
-                <SolidColorBrush x:Key="LineStrongBrush">#4C7560</SolidColorBrush>
-                <SolidColorBrush x:Key="SageTintBrush">#2A5943</SolidColorBrush>
-                <SolidColorBrush x:Key="Sage700Brush">#FBFAF7</SolidColorBrush>
+                <StaticResource x:Key="SurfaceSunkenBrush" ResourceKey="SidebarSunkenBrush" />
+                <StaticResource x:Key="LineStrongBrush" ResourceKey="SidebarLineBrush" />
+                <StaticResource x:Key="SageTintBrush" ResourceKey="SidebarActifBrush" />
+                <StaticResource x:Key="Sage700Brush" ResourceKey="SidebarInkBrush" />
               </ResourceDictionary>
             </Border.Resources>
             <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -139,10 +143,24 @@
                     <controls:MarqueGenieSchool Variante="Inversee" Taille="36" VerticalAlignment="Center" />
                     <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
                          (design-system.css §15, @media max-width:1024px). -->
-                    <TextBlock Text="GénieSchool"
-                               FontWeight="{DynamicResource WeightSemibold}"
-                               FontSize="{DynamicResource TextLg}"
-                               VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="GénieSchool"
+                                 FontWeight="{DynamicResource WeightSemibold}"
+                                 FontSize="{DynamicResource TextLg}" />
+                      <!-- Travail 8e : le type d'enseignement de l'école, toujours sous les yeux (bleu = général, or = professionnel). -->
+                      <Panel IsVisible="{TemplateBinding ProfilEnseignementTexte, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             HorizontalAlignment="Left"
+                             ToolTip.Tip="Type d'enseignement de l'école (Paramètres › Académique)">
+                        <Border CornerRadius="8" Padding="6,1" Background="#2F6BC4"
+                                IsVisible="{TemplateBinding ProfilEstProfessionnel, Converter={x:Static convBase:BoolConverters.Not}}">
+                          <TextBlock Text="{TemplateBinding ProfilEnseignementTexte}" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Border>
+                        <Border CornerRadius="8" Padding="6,1" Background="#E9B949"
+                                IsVisible="{TemplateBinding ProfilEstProfessionnel}">
+                          <TextBlock Text="{TemplateBinding ProfilEnseignementTexte}" FontSize="10.5" FontWeight="SemiBold" Foreground="#1E2A22" />
+                        </Border>
+                      </Panel>
+                    </StackPanel>
                   </StackPanel>
                   <!-- Variante repliée : même pastille, seule et centrée. -->
                   <controls:MarqueGenieSchool Variante="Inversee" Taille="36"

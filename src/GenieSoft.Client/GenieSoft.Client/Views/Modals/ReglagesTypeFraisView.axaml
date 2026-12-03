@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.ReglagesTypeFraisView"
+             x:DataType="vm:ReglagesTypeFraisViewModel"
+             x:Name="RacineReglages">
+  <!-- Finances, Travail 2c : les classes qui reçoivent le frais (décocher = exception) et la frise des dates limites de l'année active. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="640" Margin="16"
+          HorizontalAlignment="Center" VerticalAlignment="Center"
+          Padding="24">
+    <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+
+        <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageSucces}"
+                         IsVisible="{Binding MessageSucces, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}"
+                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Classes" />
+          <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ResumeClasses}" />
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Toutes les classes d'un niveau qui a un tarif reçoivent ce frais. Décochez une classe pour l'exclure : les frais déjà facturés restent." />
+          <ItemsControl ItemsSource="{Binding Classes}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="16" LineSpacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ClasseCocheFrais">
+                <CheckBox IsChecked="{Binding Recoit}" MinWidth="160"
+                          Command="{Binding ((vm:ReglagesTypeFraisViewModel)DataContext).BasculerClasseCommand, ElementName=RacineReglages}"
+                          CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding Nom, StringFormat='La classe {0} reçoit ce frais'}">
+                  <TextBlock TextWrapping="Wrap"><Run Text="{Binding Nom}" /><Run Text=" · " Foreground="{DynamicResource InkFaintBrush}" /><Run Text="{Binding Niveau}" Foreground="{DynamicResource InkMutedBrush}" /></TextBlock>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}">
+            <Run Text="Dates limites " /><Run Text="{Binding Annee}" />
+          </TextBlock>
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Une pastille par période. La date est copiée sur les prochains frais ; passé ce jour, un frais non soldé est en retard." />
+          <TextBlock Classes="small muted" IsVisible="{Binding SansEcheance}" TextWrapping="Wrap"
+                     Text="Aucune période : fixez d'abord un tarif dans la section Tarifs." />
+          <!-- La frise : un trait, et une pastille par période, rangées par date. -->
+          <Panel IsVisible="{Binding !SansEcheance}">
+            <Border Height="2" Background="{DynamicResource LineBrush}" VerticalAlignment="Top" Margin="0,7,0,0" />
+            <ItemsControl ItemsSource="{Binding Echeances}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="16" LineSpacing="12" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PastilleEcheance">
+                  <StackPanel Spacing="4" Width="170">
+                    <Ellipse Width="16" Height="16" HorizontalAlignment="Left" StrokeThickness="2"
+                             Stroke="{DynamicResource InfoBrush}"
+                             Classes.pleine="{Binding ADate}" />
+                    <TextBlock Text="{Binding Periode}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+                    <TextBlock Classes="xs" Text="{Binding DateTexte}" />
+                    <CalendarDatePicker SelectedDate="{Binding DateChoisie}" HorizontalAlignment="Stretch"
+                                        IsEnabled="{Binding ((vm:ReglagesTypeFraisViewModel)DataContext).Modifiable, ElementName=RacineReglages}"
+                                        AutomationProperties.Name="{Binding Periode, StringFormat='Date limite de {0}'}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Panel>
+        </StackPanel>
+
+        <Button Content="Fermer" Classes="primary" HorizontalAlignment="Right" Command="{Binding FermerCommand}" IsCancel="True" IsDefault="True" />
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+  <UserControl.Styles>
+    <Style Selector="Ellipse.pleine">
+      <Setter Property="Fill" Value="{DynamicResource InfoBrush}" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

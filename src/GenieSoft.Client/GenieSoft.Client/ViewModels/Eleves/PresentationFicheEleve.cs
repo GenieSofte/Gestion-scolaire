@@ -5,6 +5,7 @@ using System.Linq;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Finances;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
@@ -67,6 +68,17 @@ public sealed record LigneFraisFiche(
     bool EstRegle, bool EstPartiel, bool EstEnRetard, bool EstAVenir, Guid? RecuId)
 {
     public bool AvecRecu => RecuId is not null;
+
+    /// <summary>Plus de 30 jours de retard (Finances, Travail 2, §3.4) ; <see cref="EstEnRetard"/> est alors faux.</summary>
+    public bool EstImpaye { get; init; }
+
+    /// <summary>Travail 4b : annulé ou exonéré, affiché barré en bas avec <see cref="DetailEtat"/> (date, auteur, motif).</summary>
+    public bool EstAnnule { get; init; }
+    public string? DetailEtat { get; init; }
+    public Guid EcheancierId { get; init; }
+    public string Reduction { get; init; } = "";
+    public bool AReduction => Reduction.Length > 0;
+    public bool EstActif => !EstAnnule;
 }
 
 /// <summary>Un paiement de l'historique.</summary>
@@ -83,6 +95,31 @@ public sealed record FinancesAffichage(
 {
     public bool AProchaineEcheance => !string.IsNullOrEmpty(ProchaineMontant);
     public bool ADesPaiements => Paiements.Count > 0;
+
+    /// <summary>Tuile Crédit (Travail 4b) : payé en trop, moins le déjà remboursé ; affichée seulement si &gt; 0.</summary>
+    public string MontantCredit { get; init; } = "0";
+    public bool ACredit { get; init; }
+    public decimal Credit { get; init; }
+    /// <summary>« 2 frais en retard, dont 1 impayé depuis plus de 30 jours. » ; vide sans retard.</summary>
+    public string Alerte { get; init; } = "";
+    public bool AAlerte => Alerte.Length > 0;
+
+    /// <summary>Travail 4d : bandeau des obligatoires manquants (rare grâce au rattrapage) et facultatifs que l'élève peut prendre.</summary>
+    public string AAppliquer { get; init; } = "";
+    public bool AObligatoiresManquants => AAppliquer.Length > 0;
+    public IReadOnlyList<FraisDisponibleLigne> Disponibles { get; init; } = [];
+    public bool ADisponibles => Disponibles.Count > 0;
+
+    public IReadOnlyList<LigneHistoriqueFinance> Historique { get; init; } = [];
+    public bool AHistorique => Historique.Count > 0;
+}
+
+public sealed record FraisDisponibleLigne(Guid TypeFraisId, string Nom, string Montant);
+
+/// <summary>Une entrée de la frise financière (Travail 4e).</summary>
+public sealed record LigneHistoriqueFinance(string Date, string Texte, string Detail, string Montant)
+{
+    public bool ADetail => Detail.Length > 0;
 }
 
 /// <summary>Une matière du bulletin.</summary>
@@ -261,10 +298,11 @@ public static class PresentationFicheEleve
 
     public static FinancesAffichage Finances(FinancesEleve finances, DateTime aujourdHui)
     {
-        var echeanciers = finances.Echeanciers;
-        var totalDu = echeanciers.Sum(e => e.MontantTotal - e.Reduction);
-        var totalPaye = echeanciers.Sum(e => e.Paye);
-        var solde = Math.Max(0m, totalDu - totalPaye);
+        var tous = finances.Echeanciers;
+        var echeanciers = tous.Where(e => e.Etat == EtatEcheancier.Actif).ToList();
+        // Travail 4a : le même calcul que la liste des paiements, le tableau de bord et le serveur.
+        var (totalDu, totalPaye, solde) = SituationPaiement.Totaux(tous.Select(e => (e.NetDu, e.Paye)));
+        var credit = Math.Max(0m, tous.Sum(e => e.Credit) - finances.DejaRembourse);
         var reglees = echeanciers.Count(e => e.Solde <= 0);
 
         var prochaine = echeanciers.Where(e => e.Solde > 0 && e.Echeance.HasValue).OrderBy(e => e.Echeance).FirstOrDefault();
@@ -281,18 +319,33 @@ public static class PresentationFicheEleve
             .Select(e =>
             {
                 var regle = e.Solde <= 0;
-                var retard = EstEnRetard(e, aujourdHui);
-                var partiel = !regle && !retard && e.Paye > 0;
-                var avenir = !regle && !retard && !partiel;
-                var statutLigne = regle ? "Réglé" : retard ? "En retard" : partiel ? "Partiel" : "À venir";
-                var net = e.MontantTotal - e.Reduction;
+                var impaye = SituationPaiement.EstImpaye(e.Solde, e.Echeance, aujourdHui);
+                var retard = EstEnRetard(e, aujourdHui) && !impaye;
+                var partiel = !regle && !retard && !impaye && e.Paye > 0;
+                var avenir = !regle && !retard && !impaye && !partiel;
+                var statutLigne = regle ? "Réglé" : impaye ? "Impayé" : retard ? "En retard" : partiel ? "Partiel" : "À venir";
                 var echeance = regle
                     ? (e.DatePaiementRecent is { } p ? $"Réglé le {DateLongue(p)}" : "Réglé")
                     : e.Echeance is { } d ? DateLongue(d) : "Non définie";
                 return new LigneFraisFiche(
-                    e.Frais, e.Periode, $"{FormaterFcfa(net)} FCFA", $"{FormaterFcfa(e.Paye)} FCFA", $"{FormaterFcfa(Math.Max(0m, e.Solde))} FCFA",
-                    echeance, statutLigne, regle, partiel, retard, avenir, regle || e.Paye > 0 ? e.RecuId : null);
+                    e.Frais, e.Periode, $"{FormaterFcfa(e.NetDu)} FCFA", $"{FormaterFcfa(e.Paye)} FCFA", $"{FormaterFcfa(Math.Max(0m, e.Solde))} FCFA",
+                    echeance, statutLigne, regle, partiel, retard, avenir, regle || e.Paye > 0 ? e.RecuId : null)
+                {
+                    EstImpaye = impaye, EcheancierId = e.Id, Reduction = e.Reduction > 0 ? $"− {FormaterFcfa(e.Reduction)} FCFA" : "",
+                };
             })
+            .Concat(tous.Where(e => e.Etat != EtatEcheancier.Actif).OrderBy(e => e.EtatChangeLe).Select(e =>
+            {
+                var etat = e.Etat == EtatEcheancier.Exonere ? "Exonéré" : "Annulé";
+                var quand = e.EtatChangeLe is { } le ? $" le {DateLongue(le)}" : "";
+                var qui = string.IsNullOrWhiteSpace(e.EtatChangePar) ? "" : $" par {e.EtatChangePar}";
+                return new LigneFraisFiche(
+                    e.Frais, e.Periode, $"{FormaterFcfa(e.MontantTotal - e.Reduction)} FCFA", $"{FormaterFcfa(e.Paye)} FCFA", "0 FCFA",
+                    "—", etat, false, false, false, false, e.Paye > 0 ? e.RecuId : null)
+                {
+                    EstAnnule = true, EcheancierId = e.Id, DetailEtat = $"{etat}{quand}{qui} : {e.MotifEtat}",
+                };
+            }))
             .ToList();
 
         var paiements = finances.Paiements
@@ -303,13 +356,26 @@ public static class PresentationFicheEleve
             ? string.Empty
             : $"{FormaterFcfa(totalPaye)} FCFA réglés sur {FormaterFcfa(totalDu)} FCFA · {reglees} {Pluriel(reglees, "frais réglé", "frais réglés")} sur {echeanciers.Count}";
 
+        var enRetard = echeanciers.Count(e => SituationPaiement.EstEnRetard(e.Solde, e.Echeance, aujourdHui));
+        var impayes = echeanciers.Count(e => SituationPaiement.EstImpaye(e.Solde, e.Echeance, aujourdHui));
+        var alerte = enRetard == 0
+            ? ""
+            : $"{enRetard} frais en retard" + (impayes > 0 ? $", dont {impayes} {Pluriel(impayes, "impayé", "impayés")} depuis plus de 30 jours." : ".");
+
         return new FinancesAffichage(
             FormaterFcfa(totalDu), FormaterFcfa(totalPaye), FormaterFcfa(solde),
             totalDu > 0 ? (double)Math.Clamp(totalPaye / totalDu * 100m, 0m, 100m) : 0d,
             texteResume, libelle, statut == StatutPaiementCalcule.AJour, statut == StatutPaiementCalcule.EnRetard, statut == StatutPaiementCalcule.Impaye,
             prochaine is null ? string.Empty : $"{FormaterFcfa(prochaine.Solde)} FCFA",
             prochaine?.Echeance is { } date ? $" — {DateLongue(date)}" : string.Empty,
-            lignes, paiements);
+            lignes, paiements)
+        {
+            MontantCredit = FormaterFcfa(credit), ACredit = credit > 0, Credit = credit, Alerte = alerte,
+            Historique = finances.Historique.Select(h => new LigneHistoriqueFinance(
+                DateLongue(h.Date), h.Texte,
+                string.Join(" · ", new[] { h.Auteur is null ? null : $"par {h.Auteur}", h.Motif is null ? null : $"motif : {h.Motif}" }.Where(x => x is not null)),
+                h.Montant is { } m ? $"{(m < 0 ? "− " : "")}{FormaterFcfa(Math.Abs(m))} FCFA" : "")).ToList(),
+        };
     }
 
     // ---------- Notes ----------

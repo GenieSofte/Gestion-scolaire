@@ -236,7 +236,7 @@
           </Grid>
         </Border>
         <Border Grid.Column="2" BorderBrush="{StaticResource Encre}" BorderThickness="1.33,0,0,0" Background="{StaticResource SaugeTeinte}">
-          <Grid RowDefinitions="*,*">
+          <Grid RowDefinitions="*,*,Auto">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="11.3,6">
               <TextBlock Classes="res-lbl" Text="{Binding Tableau.LibelleMoyennePeriodeCourt}" />
               <TextBlock Grid.Column="1">
@@ -248,6 +248,15 @@
                 <TextBlock Classes="res-lbl" Text="MOYENNE ANNUELLE" />
                 <TextBlock Grid.Column="1">
                   <Run Text="{Binding Tableau.MoyenneAnnuelle, Mode=OneWay}" FontSize="22" FontWeight="Bold" /><Run Text=" / 20" FontSize="11.33" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
+                </TextBlock>
+              </Grid>
+            </Border>
+            <!-- Travail 8 : le bulletin professionnel est aussi classé (rang / effectif), quand le modèle calcule le rang. -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource Trait}" BorderThickness="0,0.67,0,0" IsVisible="{Binding !Identite.Rang.EstAucun}">
+              <Grid ColumnDefinitions="*,Auto" Margin="11.3,6">
+                <TextBlock Classes="res-lbl" Text="RANG" />
+                <TextBlock Grid.Column="1">
+                  <Run Text="{Binding Identite.Rang.Nombre, Mode=OneWay}" FontSize="22" FontWeight="Bold" /><Run Text="{Binding Identite.Rang.Suffixe, Mode=OneWay}" FontSize="14" FontWeight="Bold" BaselineAlignment="Superscript" /><Run Text=" / " FontSize="11.33" FontWeight="Medium" Foreground="{StaticResource EncrePale}" /><Run Text="{Binding Identite.Effectif, Mode=OneWay}" FontSize="11.33" FontWeight="Medium" Foreground="{StaticResource EncrePale}" />
                 </TextBlock>
               </Grid>
             </Border>

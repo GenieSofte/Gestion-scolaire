@@ -29,9 +29,9 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
 
     public List<(Guid Id, bool Recurrent)> Recurrences { get; } = [];
 
-    public TypeFraisApiDto Ajouter(string nom, bool systeme = false, bool archive = false, bool recurrent = true)
+    public TypeFraisApiDto Ajouter(string nom, bool systeme = false, bool archive = false, bool recurrent = true, bool obligatoire = true)
     {
-        var dto = new TypeFraisApiDto(Guid.NewGuid(), nom, null, true, recurrent, null, systeme, systeme ? null : Guid.NewGuid(), archive);
+        var dto = new TypeFraisApiDto(Guid.NewGuid(), nom, null, obligatoire, recurrent, null, systeme, systeme ? null : Guid.NewGuid(), archive);
         Types.Add(dto);
         return dto;
     }
@@ -46,7 +46,7 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
     {
         if (EchecEcriture is { } e) return Task.FromException<Guid>(e);
         Creations.Add(requete);
-        return Task.FromResult(Ajouter(requete.Nom, recurrent: requete.Recurrent).Id);
+        return Task.FromResult(Ajouter(requete.Nom, recurrent: requete.Recurrent, obligatoire: requete.Obligatoire).Id);
     }
 
     public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
@@ -71,6 +71,19 @@ internal sealed class FauxTypesFrais : ITypeFraisRepository
         Restaurations.Add(id);
         Types[Types.FindIndex(t => t.Id == id)] = Types.Single(t => t.Id == id) with { EstArchive = false };
         return Task.CompletedTask;
+    }
+
+    public List<(Guid Id, bool Obligatoire)> Categories { get; } = [];
+
+    public int FacturesParCategorie { get; set; }
+
+    public Task<int> DefinirObligatoireTypeFraisAsync(Guid id, bool obligatoire, CancellationToken ct)
+    {
+        if (EchecEcriture is { } e) return Task.FromException<int>(e);
+        Categories.Add((id, obligatoire));
+        var i = Types.FindIndex(t => t.Id == id);
+        Types[i] = Types[i] with { Obligatoire = obligatoire };
+        return Task.FromResult(obligatoire ? FacturesParCategorie : 0);
     }
 
     public Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct)

@@ -13,9 +13,8 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
     /// général" : moyenne de classe et rang affichés pour chaque matière, rang global affiché.</summary>
     public static readonly Guid IdGabaritSystemeGeneralAvecRang = Guid.Parse("00000000-0000-0000-0005-000000000002");
 
-    /// <summary>"Professionnel (sans rang)" — Point 2 de l'audit (§6.A), calqué sur l'exemple
-    /// "formation professionnelle" : pas de moyenne de classe ni de rang par matière, pas de rang
-    /// global (cet établissement juge un élève sur ses propres notes, pas par comparaison).</summary>
+    /// <summary>Modèle « Formation professionnelle ». Né « sans rang » (audit §6.A) ; avec rang depuis le Travail 8, à la demande
+    /// de l'école (le nom de la constante est gardé : c'est un identifiant stable déjà en base).</summary>
     public static readonly Guid IdGabaritSystemeProfessionnelSansRang = Guid.Parse("00000000-0000-0000-0005-000000000003");
 
     /// <summary>JSON commun aux 2 gabarits ci-dessous — schéma interprété par
@@ -23,9 +22,6 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
     /// ce projet ne connaît que la colonne brute, jamais son contenu).</summary>
     private const string ConfigurationAvecRang =
         """{"AfficherMoyenneClasseParMatiere":true,"AfficherRangParMatiere":true,"AfficherRangGlobal":true}""";
-
-    private const string ConfigurationSansRang =
-        """{"AfficherMoyenneClasseParMatiere":false,"AfficherRangParMatiere":false,"AfficherRangGlobal":false}""";
 
     /// <summary>Définitions typées des modèles fournis (lot 2 du §114) : les anciens gabarits système deviennent la version 1
     /// des deux modèles prêts à l'emploi ; « Gabarit standard », modèle par défaut, prend celle du collège / lycée.</summary>
@@ -112,7 +108,7 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             Nom = ModelesBulletinPrets.NomFormationProfessionnelle,
             EnteteHtml = (string?)null,
             PiedPageHtml = (string?)null,
-            ConfigurationMisePage = (string?)ConfigurationSansRang,
+            ConfigurationMisePage = (string?)ConfigurationAvecRang, // Travail 8 : la formation professionnelle classe aussi ses élèves
             ParDefaut = false,
             Systeme = true,
             EtablissementId = (Guid?)null,

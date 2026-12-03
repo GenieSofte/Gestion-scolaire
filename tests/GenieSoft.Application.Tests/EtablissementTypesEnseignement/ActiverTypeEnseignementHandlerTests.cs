@@ -16,8 +16,8 @@ public class ActiverTypeEnseignementHandlerTests
         EtablissementTypeEnseignementActif? existant)
     {
         var repo = new Mock<IEtablissementTypeEnseignementActifRepository>();
-        repo.Setup(r => r.ObtenirParTypeAsync(It.IsAny<Guid>(), It.IsAny<TypeEnseignement>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(existant);
+        repo.Setup(r => r.ObtenirTousAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existant is null ? [] : [existant]);
 
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(Maintenant);
@@ -50,5 +50,27 @@ public class ActiverTypeEnseignementHandlerTests
             handler.Handle(new ActiverTypeEnseignementCommand(Guid.NewGuid(), TypeEnseignement.General), CancellationToken.None));
 
         repo.Verify(r => r.Ajouter(It.IsAny<EtablissementTypeEnseignementActif>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Travail8_une_ecole_generale_ne_peut_pas_devenir_aussi_professionnelle()
+    {
+        var existant = new EtablissementTypeEnseignementActif(Guid.NewGuid(), TypeEnseignement.General);
+        var (handler, repo, _) = CreerHandler(existant);
+
+        var ex = await Assert.ThrowsAsync<TypeEnseignementDejaActifException>(() =>
+            handler.Handle(new ActiverTypeEnseignementCommand(Guid.NewGuid(), TypeEnseignement.Professionnel), CancellationToken.None));
+
+        Assert.Contains("jamais les deux", ex.Message);
+        repo.Verify(r => r.Ajouter(It.IsAny<EtablissementTypeEnseignementActif>()), Times.Never);
+    }
+
+    [Fact]
+    public void Travail8_un_type_retire_ne_bloque_plus_le_choix()
+    {
+        var retire = new EtablissementTypeEnseignementActif(Guid.NewGuid(), TypeEnseignement.General);
+        retire.MarquerSupprime(null, Maintenant);
+
+        Assert.Null(EtablissementTypeEnseignementActif.MotifRefus([retire], TypeEnseignement.Professionnel));
     }
 }

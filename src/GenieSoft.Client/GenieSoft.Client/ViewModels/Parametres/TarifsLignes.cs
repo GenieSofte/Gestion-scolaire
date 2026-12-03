@@ -65,11 +65,14 @@ public sealed partial class CelluleTarif : ObservableObject
 
     public bool PeutRetirer { get; }
 
-    public string MontantTexte => Montant is { } m ? MontantsFcfa.Formater(m) : "—";
+    /// <summary>Finances, Travail 2b : une case vide affiche « + », jamais un tiret ni un 0 (un niveau sans montant n'est jamais facturé).</summary>
+    public string MontantTexte => Montant is { } m ? MontantsFcfa.Formater(m) : "+";
 
-    public string ActionTexte => ADesTarif ? "Modifier" : "Définir";
+    public string ActionTexte => ADesTarif ? "Modifier" : "Ajouter";
 
     public string NomAccessible => $"{NiveauNom}, {TypeNom} : {(ADesTarif ? MontantTexte : "aucun tarif")}. {ActionTexte} le tarif.";
+
+    public string NomAccessibleRetrait => $"Retirer le tarif de {NiveauNom} pour {TypeNom}";
 
     [ObservableProperty]
     public partial bool EstEnEdition { get; set; }

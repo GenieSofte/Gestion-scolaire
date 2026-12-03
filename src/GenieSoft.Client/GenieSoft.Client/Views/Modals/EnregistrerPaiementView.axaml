@@ -61,7 +61,7 @@
       <controls:Banner Classes="warn"
                         IsVisible="{Binding AucunEcheancier}"
                         Icon="{DynamicResource IconAlertCircle}"
-                        Text="Cet élève n'a aucun frais assigné. Utilisez « Assigner des frais » depuis le menu de sa ligne, puis revenez enregistrer le paiement.">
+                        Text="Cet élève n'a aucun frais assigné. Ses frais obligatoires arrivent dès que sa classe a un tarif ; un frais facultatif s'ajoute depuis le menu de sa ligne.">
         <controls:Banner.Margin>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
         </controls:Banner.Margin>

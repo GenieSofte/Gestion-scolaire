@@ -3,9 +3,9 @@ using Avalonia.Markup.Xaml;
 
 namespace GenieSoft.Client.Views.Modals;
 
-public partial class AssignerFraisView : UserControl
+public partial class ReglagesTypeFraisView : UserControl
 {
-    public AssignerFraisView() => InitializeComponent();
+    public ReglagesTypeFraisView() => InitializeComponent();
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 }

@@ -1,4 +1,5 @@
 using System;
+using GenieSoft.Domain.Common;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -300,9 +301,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
 
         return echeanciers.GroupBy(e => e.EleveId).Select(g =>
         {
-            var totalDu = g.Sum(e => e.MontantTotal) - g.Sum(e => e.MontantReduction);
-            var totalPaye = g.Sum(e => e.MontantPaye);
-            var solde = Math.Max(0m, totalDu - totalPaye);
+            var (totalDu, totalPaye, solde) = SituationPaiement.Totaux(g.Select(e => (e.NetDu, e.MontantPaye)));
             var prochaine = g.Where(e => e.Solde > 0 && e.Echeance.HasValue).OrderBy(e => e.Echeance).FirstOrDefault()?.Echeance;
             var statut = Finances.StatutFinancierEleve.Calculer(solde, totalPaye, prochaine, DateTime.Today) switch
             {

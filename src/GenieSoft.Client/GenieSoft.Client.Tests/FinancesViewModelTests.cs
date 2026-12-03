@@ -162,6 +162,41 @@ public class FinancesViewModelTests
         public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private sealed class RepositoryEnPanneEleve : IEleveRepository
+    {
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) =>
+            throw new System.Net.Http.HttpRequestException("réseau coupé");
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>Travail 6b, défaut H1 : une panne de lecture n'affiche jamais « 0 FCFA » (qui ferait croire qu'un élève ne doit rien).</summary>
+    [AvaloniaFact]
+    public async Task Une_panne_de_lecture_n_affiche_jamais_zero_fcfa()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
+        try
+        {
+            var vm = new FinancesViewModel(
+                new RepositoryEnPanneEleve(), new FakeClasseRepository(), new FakeInscriptionRepository(),
+                new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(),
+                new FakeModePaiementRepository(), new FakeEcheancierRepository(), new FakePaiementRepository(),
+                new FakeRecuRepository(), new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.NotNull(vm.ErreurChargement);
+            var tuiles = new[] { vm.TexteEnRetardStat, vm.TexteEncaisseStat, vm.TexteRecusStat, vm.TexteDepensesStat, vm.TexteSoldeNetStat };
+            Assert.All(tuiles, t => Assert.Equal(FinancesViewModel.Indisponible, t));
+            Assert.DoesNotContain(tuiles, t => t.Contains('0'));
+            Assert.False(vm.EstVideSansFiltre); // pas de « Aucun frais assigné… » qui inciterait à refacturer
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [AvaloniaFact]
     public void Sans_permission_finances_le_chargement_est_refuse_sans_appeler_le_service()
     {
@@ -213,7 +248,7 @@ public class FinancesViewModelTests
                     // En retard : échéance dépassée, partiellement payé.
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
                     // Impayé : échéance dépassée, rien payé.
-                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)),
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-40)),
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
@@ -289,7 +324,7 @@ public class FinancesViewModelTests
                 [
                     Echeancier(IdEleveAJour, 60000, 60000, DateTime.Today.AddDays(-30)),
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
-                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)),
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-40)),
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
@@ -363,7 +398,7 @@ public class FinancesViewModelTests
                 Echeanciers =
                 [
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
-                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)),
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-40)),
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
@@ -389,7 +424,7 @@ public class FinancesViewModelTests
                 Echeanciers =
                 [
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)), // solde 40000
-                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)), // solde 60000
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-40)), // solde 60000
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
@@ -443,7 +478,7 @@ public class FinancesViewModelTests
                 Echeanciers =
                 [
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
-                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)),
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-40)),
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
@@ -550,58 +585,6 @@ public class FinancesViewModelTests
         }
     }
 
-    /// <summary>Nouvel onglet "Assignations" (Point 13.2 de l'audit, traçabilité) : contrairement
-    /// au tableau "Paiements" (qui ne groupe que sur les échéanciers existants), un élève actif
-    /// jamais assigné à aucun frais doit tout de même apparaître, avec 0 assignation.</summary>
-    [Fact]
-    public async Task OngletAssignations_inclut_un_eleve_jamais_assigne_avec_zero_assignation()
-    {
-        try
-        {
-            // Seul IdEleveAJour a un échéancier — IdEleveEnRetard et IdEleveImpaye (connus du
-            // FakeEleveRepository) n'en ont aucun et doivent tout de même apparaître à 0.
-            var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
-            var vm = await CreerViewModelPretAsync(echeanciers);
-
-            vm.AfficherOngletAssignationsCommand.Execute(null);
-            Assert.True(vm.EstOngletAssignations);
-
-            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
-            Assert.Equal(1, vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveAJour).NombreAssignations);
-            Assert.Equal(0, vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveEnRetard).NombreAssignations);
-            Assert.True(vm.LignesAssignationsAffichees.Single(l => l.EleveId == IdEleveEnRetard).JamaisAssigne);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-        }
-    }
-
-    [Fact]
-    public async Task FiltreJamaisAssigneSeulement_nisole_que_les_eleves_a_zero_assignation()
-    {
-        try
-        {
-            var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
-            var vm = await CreerViewModelPretAsync(echeanciers);
-            vm.AfficherOngletAssignationsCommand.Execute(null);
-
-            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
-
-            vm.FiltreJamaisAssigneSeulement = true;
-            Assert.Equal(2, vm.LignesAssignationsAffichees.Count);
-            Assert.All(vm.LignesAssignationsAffichees, l => Assert.Equal(0, l.NombreAssignations));
-
-            vm.FiltreJamaisAssigneSeulement = false;
-            Assert.Equal(3, vm.LignesAssignationsAffichees.Count);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-        }
-    }
-
-
     [AvaloniaFact]
     public void Les_actions_de_finances_ne_sont_proposees_qu_avec_leur_droit()
     {
@@ -620,7 +603,7 @@ public class FinancesViewModelTests
             Assert.False(sans.PeutAnnulerDepense);
 
             SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test",
-                [CodesPermission.PaiementCreer, CodesPermission.EcheancierCreer, CodesPermission.DepenseCreer, CodesPermission.DepenseAnnuler]);
+                [CodesPermission.PaiementCreer, CodesPermission.FraisParametrer, CodesPermission.DepenseCreer, CodesPermission.DepenseAnnuler]);
             var avec = Creer();
             Assert.True(avec.PeutEnregistrerPaiement);
             Assert.True(avec.PeutAssignerFrais);
@@ -726,6 +709,98 @@ public class FinancesViewModelTests
 
             Assert.Equal("Non payé", vm.LignesSalaires[0].EtatAffiche);
             Assert.Equal("0 FCFA", vm.TotalPayeSalaires);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Travail 7b : le bandeau de l'année tombe juste au franc près, Encaissé + Reste = Global, même avec un trop-payé,
+    /// un frais annulé (dû 0) et une réduction.</summary>
+    [Fact]
+    public void Bilan_annee_encaisse_plus_reste_egale_global_au_franc_pres()
+    {
+        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+        var hier = new DateTime(2026, 12, 2);
+        EcheancierApiDto[] frais =
+        [
+            Echeancier(a, 50000, 20000, hier),                                     // 30 000 en retard
+            Echeancier(b, 40000, 45000, null),                                     // 5 000 de crédit
+            Echeancier(c, 30000, 0, null) with { MontantReduction = 5000 },        // réduction active : dû 25 000
+            Echeancier(c, 10000, 0, hier) with { MontantReduction = 0, NetDuCalcule = 0 }, // annulé : ne doit plus rien
+        ];
+
+        var bilan = BilanAnnee.Calculer(frais, new DateTime(2026, 12, 3));
+
+        Assert.Equal(115000m, bilan.Global);
+        Assert.Equal(bilan.Global, bilan.Encaisse + bilan.Reste);
+        Assert.Equal(60000m, bilan.Encaisse);
+        Assert.Equal(55000m, bilan.Reste);
+        Assert.Equal(30000m, bilan.EnRetard);
+        Assert.Equal(5000m, bilan.Reductions);
+        Assert.Equal(5000m, bilan.Credit);
+        Assert.Equal(3, bilan.NombreEleves);
+        Assert.Equal("115 000 FCFA", bilan.TexteGlobal);
+    }
+
+    [Fact]
+    public async Task Le_bandeau_de_lannee_est_vide_en_cas_de_panne_et_rempli_apres_lecture()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
+        try
+        {
+            var enPanne = new FinancesViewModel(
+                new RepositoryEnPanneEleve(), new FakeClasseRepository(), new FakeInscriptionRepository(),
+                new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(),
+                new FakeModePaiementRepository(), new FakeEcheancierRepository(), new FakePaiementRepository(),
+                new FakeRecuRepository(), new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+            for (var i = 0; i < 100 && enPanne.EstChargement; i++) await Task.Delay(10);
+            Assert.Null(enPanne.Bilan);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+
+        try
+        {
+            var vm = await CreerViewModelPretAsync(new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 20000, null)] });
+            Assert.NotNull(vm.Bilan);
+            Assert.Equal(60000m, vm.Bilan!.Global);
+            Assert.Equal(40000m, vm.Bilan.Reste);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Travail 9a : filtré, le bandeau montre le montant des seules lignes visibles et sa part de l'année ; sans filtre, l'année.</summary>
+    [Fact]
+    public async Task Travail9a_le_bandeau_suit_les_filtres_et_revient_a_l_annee()
+    {
+        try
+        {
+            var vm = await CreerViewModelPretAsync(new FakeEcheancierRepository
+            {
+                Echeanciers = [Echeancier(IdEleveAJour, 60000, 20000, null), Echeancier(IdEleveEnRetard, 40000, 0, null)],
+            });
+            Assert.False(vm.BilanEstFiltre);
+            Assert.Equal(100000m, vm.Bilan!.Global);
+
+            vm.TermeRecherche = "NE-0002";
+
+            Assert.True(vm.BilanEstFiltre);
+            Assert.Equal(40000m, vm.Bilan!.Global);
+            Assert.Equal("40 % du total de l'année (100 000 FCFA)", vm.TextePartAnnee);
+            Assert.StartsWith("Sélection filtrée", vm.TexteBilanAnnee);
+
+            vm.EffacerFiltresCommand.Execute(null);
+
+            Assert.False(vm.BilanEstFiltre);
+            Assert.Equal(100000m, vm.Bilan!.Global);
+            Assert.StartsWith("À encaisser cette année", vm.TexteBilanAnnee);
         }
         finally
         {

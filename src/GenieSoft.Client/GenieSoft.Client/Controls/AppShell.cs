@@ -252,6 +252,28 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string?> RoleUtilisateurAfficheProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(RoleUtilisateurAffiche), o => o.RoleUtilisateurAffiche);
 
+    /// <summary>Travail 8e : « Enseignement général » ou « Enseignement professionnel » sous la marque ; null tant que le type n'est pas unique.</summary>
+    public static readonly DirectProperty<AppShell, string?> ProfilEnseignementTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ProfilEnseignementTexte), o => o.ProfilEnseignementTexte);
+
+    public static readonly DirectProperty<AppShell, bool> ProfilEstProfessionnelProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(ProfilEstProfessionnel), o => o.ProfilEstProfessionnel);
+
+    private string? _profilEnseignementTexte;
+    private bool _profilEstProfessionnel;
+
+    public string? ProfilEnseignementTexte
+    {
+        get => _profilEnseignementTexte;
+        private set => SetAndRaise(ProfilEnseignementTexteProperty, ref _profilEnseignementTexte, value);
+    }
+
+    public bool ProfilEstProfessionnel
+    {
+        get => _profilEstProfessionnel;
+        private set => SetAndRaise(ProfilEstProfessionnelProperty, ref _profilEstProfessionnel, value);
+    }
+
     public static readonly DirectProperty<AppShell, string> InitialesUtilisateurProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(InitialesUtilisateur), o => o.InitialesUtilisateur);
 
@@ -637,6 +659,15 @@ public class AppShell : TemplatedControl
             {
                 RetirerElementNav("stages");
             }
+
+            var profil = await ProfilEnseignement.LireAsync();
+            ProfilEstProfessionnel = profil == TypeEnseignementApi.Professionnel;
+            ProfilEnseignementTexte = profil switch
+            {
+                TypeEnseignementApi.Professionnel => "Enseignement professionnel",
+                TypeEnseignementApi.General => "Enseignement général",
+                _ => null,
+            };
         }
         catch
         {

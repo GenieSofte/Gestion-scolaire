@@ -107,6 +107,8 @@ public static partial class GenerateurWordBulletins
                     Texte(valeurMoyenne, new Typo(22, Gras: true)), Texte(" / 20", new Typo(11.33, Couleur: EncrePale))));
 
         var tableau = page.Tableau;
+        var avecRang = !identite.Rang.EstAucun;
+        var petit = new Typo(11.33, Couleur: EncrePale);
         return Table(grille, Cadre.Tout(CadreEpais),
         [
             Rangee(48,
@@ -122,7 +124,18 @@ public static partial class GenerateurWordBulletins
             Rangee(48,
                 Cellule(new CaseTableau(grille[0], Marges.Aucune, Droite: TraitFin, FusionVerticale: Fusion.Suite)),
                 Cellule(new CaseTableau(grille[1], Marges.Aucune, Droite: CadreEpais, FusionVerticale: Fusion.Suite)),
-                Moyenne("MOYENNE ANNUELLE", tableau.MoyenneAnnuelle, true)),
+                Moyenne("MOYENNE ANNUELLE", tableau.MoyenneAnnuelle, !avecRang)),
+            .. (avecRang
+                ? [Rangee(40,
+                    Cellule(new CaseTableau(grille[0], Marges.Aucune, Droite: TraitFin, FusionVerticale: Fusion.Suite)),
+                    Cellule(new CaseTableau(grille[1], Marges.Aucune, Droite: CadreEpais, FusionVerticale: Fusion.Suite)),
+                    Cellule(new CaseTableau(grille[2], resultat, Fond: SaugeTeinte),
+                        Paragraphe(new Para(), Texte("RANG", etiquetteResultat)),
+                        Paragraphe(new Para("right"),
+                            Texte(identite.Rang.Nombre, new Typo(22, Gras: true)),
+                            Texte(identite.Rang.Suffixe, new Typo(22, Gras: true, Exposant: true)),
+                            Texte(" / ", petit), Texte(identite.Effectif, petit))))]
+                : Array.Empty<XElement>()),
         ]);
     }
 

@@ -13,10 +13,10 @@ public sealed class LocalEtablissementTypeEnseignementActifRepository : IEtablis
     public LocalEtablissementTypeEnseignementActifRepository(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
     public Task<EtablissementTypeEnseignementActif?> ObtenirParTypeAsync(Guid etablissementId, TypeEnseignement typeEnseignement, CancellationToken ct) =>
-        _contexte.EtablissementsTypesEnseignementActifs.SingleOrDefaultAsync(e => e.EtablissementId == etablissementId && e.TypeEnseignement == typeEnseignement, ct);
+        _contexte.EtablissementsTypesEnseignementActifs.SingleOrDefaultAsync(e => e.EtablissementId == etablissementId && e.TypeEnseignement == typeEnseignement && !e.EstSupprime, ct);
 
     public async Task<IReadOnlyList<EtablissementTypeEnseignementActif>> ObtenirTousAsync(Guid etablissementId, CancellationToken ct) =>
-        await _contexte.EtablissementsTypesEnseignementActifs.Where(e => e.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.EtablissementsTypesEnseignementActifs.Where(e => e.EtablissementId == etablissementId && !e.EstSupprime).ToListAsync(ct);
 
     public void Ajouter(EtablissementTypeEnseignementActif etablissementTypeEnseignementActif) =>
         _contexte.EtablissementsTypesEnseignementActifs.Add(etablissementTypeEnseignementActif);

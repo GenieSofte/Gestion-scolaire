@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -238,6 +239,47 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     [RelayCommand]
     private Task Ignorer(AnomalieConflitLigne ligne) =>
         ChangerStatutAsync(ligne, StatutConflitApi.Ignore, "Conflit ignoré.");
+
+    // ---------- Travail 7c : renvoyer une saisie en quarantaine ----------
+
+    /// <summary>Réservé à l'administrateur : renvoyer sans corriger la cause ne ferait que la remettre en quarantaine.</summary>
+    public bool PeutRenvoyer { get; } = GardeDroits.Autorise(CodesPermission.EtablissementModifier);
+
+    public const string MessageEchecRenvoi = "Le renvoi n'a pas pu se faire. Les saisies restent en quarantaine, rien n'est perdu : réessayez dans un instant.";
+
+    [ObservableProperty]
+    public partial string? MessageQuarantaine { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurRenvoi { get; set; }
+
+    [RelayCommand]
+    private Task Renvoyer(AnomalieQuarantaineLigne ligne) => RenvoyerAsync([ligne.Id]);
+
+    [RelayCommand]
+    private Task ToutRenvoyer() => RenvoyerAsync(LignesQuarantaine.Select(l => l.Id).ToList());
+
+    private async Task RenvoyerAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!PeutRenvoyer || ids.Count == 0) return;
+        MessageQuarantaine = null;
+        ErreurRenvoi = null;
+        try
+        {
+            var nombre = await _serviceChangementsSortants.RenvoyerAsync(ids, CancellationToken.None);
+            MessageQuarantaine = nombre switch
+            {
+                0 => "Ces saisies étaient déjà reparties : rien à renvoyer.",
+                1 => "1 saisie renvoyée : elle partira à la prochaine synchronisation.",
+                _ => $"{nombre} saisies renvoyées : elles partiront à la prochaine synchronisation.",
+            };
+            await ChargerQuarantaineAsync();
+        }
+        catch (Exception)
+        {
+            ErreurRenvoi = MessageEchecRenvoi;
+        }
+    }
 
     private async Task ChangerStatutAsync(AnomalieConflitLigne ligne, StatutConflitApi nouveauStatut, string messageSucces)
     {

@@ -45,7 +45,7 @@ public class ElevesListeViewModelApercuVoletTests
             {
                 Scolarite = new ScolariteEleve(Guid.NewGuid(), "3ème A", "2026-2027", null, []),
                 Tuteurs = [FicheEleveFabrique.Tuteur()],
-                Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 0m, DateTime.Today.AddDays(-10))], []),
+                Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 0m, DateTime.Today.AddDays(-40))], []),
             };
             var vm = Creer(service);
             await Task.Delay(50);

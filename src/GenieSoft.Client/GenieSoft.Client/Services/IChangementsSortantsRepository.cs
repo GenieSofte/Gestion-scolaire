@@ -12,6 +12,10 @@ public interface IChangementsSortantsRepository
 {
     Task<IReadOnlyList<ElementQuarantaineDto>> ObtenirEnQuarantaineAsync(CancellationToken ct);
 
+    /// <summary>Travail 7c : remet ces saisies en quarantaine dans la file d'envoi ; le serveur les revérifie au prochain cycle.
+    /// Renvoie le nombre réellement remis (une ligne déjà sortie de quarantaine est ignorée).</summary>
+    Task<int> RenvoyerAsync(IReadOnlyCollection<System.Guid> ids, CancellationToken ct);
+
     /// <summary>Nombre de changements en attente du prochain cycle de
     /// synchronisation (RAPPORT.md §78) — voir le commentaire jumeau sur
     /// <see cref="GenieSoft.Client.Data.IChangementSortantRepository"/>.</summary>

@@ -24,6 +24,9 @@ public static class GardeDroits
         !SessionUtilisateur.EstConnecte || codes.Any(SessionUtilisateur.APermission);
 
     /// <summary>Phrase de refus uniforme : « Vous n'avez pas le droit de créer une année scolaire. Demandez à un administrateur de le faire. »</summary>
+    /// <summary>Finances, Travail 2 : refus du droit frais.parametrer, même texte partout.</summary>
+    public const string RefusParametrageFrais = "Modifier les tarifs et les frais est réservé à la direction et à la comptabilité.";
+
     public static string MessageRefus(string action)
     {
         // Élision : « de créer », mais « d'archiver ».

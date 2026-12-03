@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
+using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
@@ -10,9 +12,17 @@ namespace GenieSoft.Infrastructure.Persistence;
 
 public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
 {
-    public GenieSoftDbContext(DbContextOptions<GenieSoftDbContext> options) : base(options)
+    private readonly ICurrentUserService? _utilisateurCourant;
+
+    public GenieSoftDbContext(DbContextOptions<GenieSoftDbContext> options, ICurrentUserService? utilisateurCourant = null) : base(options)
     {
+        _utilisateurCourant = utilisateurCourant;
     }
+
+    /// <summary>Travail 10c : l'école du jeton de la requête. Toute requête EF sur une table d'école est filtrée dessus (filtre global
+    /// posé dans OnModelCreating). Null hors requête authentifiée (tâches de fond, portes anonymes, migrations) : pas de filtre, comme avant.
+    /// La base (RLS, Travail 10d) applique la même règle derrière, pour le SQL brut.</summary>
+    public Guid? EcoleCourante => _utilisateurCourant?.EtablissementId;
 
     /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — alimentée par
     /// EfUnitOfWork juste après que PousserChangementsHandler fait passer une
@@ -180,6 +190,26 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
             }
         }
 
+        AppliquerFiltreEcole(modelBuilder);
+
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <summary>Travail 10c : e => EcoleCourante == null || e.EtablissementId == EcoleCourante (+ « || e.EtablissementId == null » pour les
+    /// lignes système partagées d'une entité hybride). Une donnée d'une autre école est ainsi invisible, même si une requête oublie son filtre.</summary>
+    private void AppliquerFiltreEcole(ModelBuilder modelBuilder)
+    {
+        foreach (var type in modelBuilder.Model.GetEntityTypes().Where(t => t.BaseType is null && !t.IsOwned()).Select(t => t.ClrType).ToList())
+        {
+            var hybride = typeof(IEntiteHybrideEtablissement).IsAssignableFrom(type);
+            if (!hybride && !typeof(EntiteEtablissement).IsAssignableFrom(type)) continue;
+
+            var e = Expression.Parameter(type, "e");
+            var ecole = Expression.Property(Expression.Constant(this), nameof(EcoleCourante));
+            var colonne = Expression.Convert(Expression.Property(e, type.GetProperty("EtablissementId")!), typeof(Guid?));
+            Expression corps = Expression.OrElse(Expression.Equal(ecole, Expression.Constant(null, typeof(Guid?))), Expression.Equal(colonne, ecole));
+            if (hybride) corps = Expression.OrElse(corps, Expression.Equal(colonne, Expression.Constant(null, typeof(Guid?))));
+            modelBuilder.Entity(type).HasQueryFilter(Expression.Lambda(corps, e));
+        }
     }
 }

@@ -44,6 +44,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
     public async Task<Guid> CreerPeriodeFraisAsync(CreerPeriodeFraisApiRequest requete, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.PeriodeFraisCreer, GardeDroits.MessageRefus("créer une période de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeFraisRepository(contexte);
@@ -69,6 +70,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
     public async Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.PeriodeFraisArchiver, GardeDroits.MessageRefus("archiver une période de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeFraisRepository(contexte);
@@ -106,6 +108,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
     public async Task RenommerPeriodeFraisAsync(Guid id, string libelle, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.PeriodeFraisCreer, GardeDroits.MessageRefus("renommer une période de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeFraisRepository(contexte);
@@ -135,6 +138,7 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
     public async Task RestaurerPeriodeFraisAsync(Guid id, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.PeriodeFraisArchiver, GardeDroits.MessageRefus("restaurer une période de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeFraisRepository(contexte);

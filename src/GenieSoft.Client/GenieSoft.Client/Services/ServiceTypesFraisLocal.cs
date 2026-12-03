@@ -45,6 +45,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
     public async Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("créer un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
@@ -69,6 +70,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
     public async Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeFraisArchiver, GardeDroits.MessageRefus("archiver un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
@@ -106,6 +108,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
     public async Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("renommer un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
@@ -135,6 +138,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
     public async Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeFraisArchiver, GardeDroits.MessageRefus("restaurer un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
@@ -159,6 +163,7 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
     public async Task DefinirRecurrenceTypeFraisAsync(Guid id, bool recurrent, CancellationToken ct)
     {
         GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("modifier un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
@@ -173,5 +178,36 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id,
             new Dictionary<string, object?> { ["Recurrent"] = recurrent }, new Dictionary<string, object?> { ["Recurrent"] = !recurrent }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Finances, Travail 2c : catégorie du type. Obligatoire exige au moins un tarif par niveau (§3.1) ; les élèves déjà inscrits
+    /// sont alors facturés dans la même transaction. Repasser en facultatif ne retire aucun frais déjà facturé.</summary>
+    public async Task<int> DefinirObligatoireTypeFraisAsync(Guid id, bool obligatoire, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("modifier un type de frais"));
+        GardeDroits.Exiger(CodesPermission.FraisParametrer, GardeDroits.RefusParametrageFrais);
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var type = await ObtenirDeLEtablissementAsync(new LocalTypeFraisRepository(contexte), id, etablissementId, ct);
+        if (type.EstSupprime)
+            throw new DomainException($"« {type.Nom} » est archivé : restaurez-le avant de le modifier.");
+        if (type.Obligatoire == obligatoire)
+            return 0;
+
+        type.DefinirObligatoire(obligatoire, DateTime.UtcNow);
+        var tarifs = await contexte.GrillesTarifaires.AsNoTracking()
+            .Where(g => g.EtablissementId == etablissementId && g.TypeFraisId == id && !g.EstSupprime).ToListAsync(ct);
+        if (FacturationAutomatique.MotifObligatoireSansTarif(type, tarifs) is { } motif)
+            throw new DomainException(motif);
+
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["Obligatoire"] = obligatoire }, new Dictionary<string, object?> { ["Obligatoire"] = !obligatoire }, ModulesAudit.Frais);
+        await using var transaction = await contexte.Database.BeginTransactionAsync(ct);
+        await contexte.SaveChangesAsync(ct);
+        var factures = obligatoire ? (await FacturationAutomatiqueLocale.RattraperAsync(contexte, etablissementId, "frais rendu obligatoire", ct)).Count : 0;
+        await contexte.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return factures;
     }
 }

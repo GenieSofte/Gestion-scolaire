@@ -85,7 +85,6 @@ public static class Scenarios
             (4, "texte:Tous+texte:Impayé"), (5, "libelle:Abdoulaye Abdou#1"), (6, "texte:Assigner des frais"),
         ]),
         new("finances-depenses", "Finances", [(1, "texte:Dépenses#1")], [c => OngletFinances(c, GenieSoft.Client.ViewModels.Finances.OngletFinances.Depenses)]),
-        new("finances-assignations", "Finances", [(1, "texte:Assignations#1")], [c => OngletFinances(c, GenieSoft.Client.ViewModels.Finances.OngletFinances.Assignations)]),
         new("finances-salaires", "Finances", [(1, "texte:Salaires#1")], [c => OngletFinances(c, GenieSoft.Client.ViewModels.Finances.OngletFinances.Salaires)]),
         new("documents-liste", "Documents",
         [

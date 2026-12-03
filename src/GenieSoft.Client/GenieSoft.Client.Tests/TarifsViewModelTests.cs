@@ -47,7 +47,9 @@ public class TarifsViewModelTests : IDisposable
         return cellule;
     }
 
-    private static void OuvrirSession(params string[] permissions) => SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur", permissions);
+    // Finances, Travail 2 : frais.parametrer s'ajoute toujours ; seul le droit de la route varie d'un test à l'autre.
+    private static void OuvrirSession(params string[] permissions) =>
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur", [.. permissions, CodesPermission.FraisParametrer]);
 
     // ---------- La matrice ----------
 
@@ -85,9 +87,9 @@ public class TarifsViewModelTests : IDisposable
         Assert.Equal(F(45000m), rempli.MontantTexte);
         Assert.Equal("Modifier", rempli.ActionTexte);
         Assert.False(vide.ADesTarif);
-        Assert.Equal("—", vide.MontantTexte);
-        Assert.Equal("Définir", vide.ActionTexte);
-        Assert.Equal("6 cases sans tarif sur 8 pour « Annuel ». Cliquez sur « — » pour les définir.", vm.CouvertureTexte);
+        Assert.Equal("+", vide.MontantTexte);
+        Assert.Equal("Ajouter", vide.ActionTexte);
+        Assert.Equal("6 cases sans tarif sur 8 pour « Annuel ». Cliquez sur « + » pour les définir.", vm.CouvertureTexte);
         Assert.True(vm.CouvertureIncomplete);
         Assert.False(vm.CouvertureComplete);
         var ligne = vm.Lignes.Single(l => l.NiveauNom == "6ème");
@@ -117,7 +119,7 @@ public class TarifsViewModelTests : IDisposable
         cadre.Grilles.Grilles.RemoveAll(g => g.NiveauClasseNom == "CP" && g.TypeFraisNom == "Inscription");
         await vm.ChargerAsync();
 
-        Assert.Equal("1 case sans tarif sur 8 pour « Annuel ». Cliquez sur « — » pour la définir.", vm.CouvertureTexte);
+        Assert.Equal("1 case sans tarif sur 8 pour « Annuel ». Cliquez sur « + » pour la définir.", vm.CouvertureTexte);
     }
 
     [Fact]
@@ -429,7 +431,7 @@ public class TarifsViewModelTests : IDisposable
         Assert.Equal(SecteurApi.Public, creation.Secteur);
         Assert.Equal(TypeEnseignementApi.General, creation.TypeEnseignement);
         Assert.Equal(45000m, creation.Montant);
-        Assert.Equal($"Tarif de CP pour « Scolarité » (Annuel) : {F(45000m)} enregistré.", vm.MessageSucces);
+        Assert.Equal($"Tarif de CP enregistré : {F(45000m)} (« Scolarité », Annuel). Les élèves déjà inscrits dans ce niveau sont facturés si le frais est obligatoire.", vm.MessageSucces);
         Assert.Null(vm.MessageErreur);
         Assert.Equal(F(45000m), Cellule(vm, "CP", "Scolarité").MontantTexte);
         Assert.False(cellule.EstEnCours);
@@ -445,7 +447,7 @@ public class TarifsViewModelTests : IDisposable
 
         Assert.Equal((grille.Id, 50000m), Assert.Single(cadre.Grilles.Modifications));
         Assert.Empty(cadre.Grilles.Creations);
-        Assert.Equal($"6ème — « Scolarité » (Annuel) : {F(45000m)} → {F(50000m)}. Les frais déjà assignés aux élèves ne changent pas.", vm.MessageSucces);
+        Assert.Equal($"Tarif de 6ème modifié : {F(45000m)} → {F(50000m)} (« Scolarité », Annuel). Il s'applique aux nouveaux frais ; les frais déjà payés ne changent jamais.", vm.MessageSucces);
         Assert.Equal(F(50000m), Cellule(vm, "6ème", "Scolarité").MontantTexte);
     }
 
@@ -585,12 +587,12 @@ public class TarifsViewModelTests : IDisposable
         var confirmation = Assert.Single(cadre.Modale.Confirmations);
         Assert.Equal("Retirer ce tarif ?", confirmation.Titre);
         Assert.Equal(
-            $"Tarif de 6ème pour « Scolarité » (Annuel) : {F(45000m)}. Les frais déjà assignés aux élèves ne changent pas ; les prochaines assignations pour ce niveau n'auront plus de montant suggéré.",
+            $"Tarif de 6ème pour « Scolarité » (Annuel) : {F(45000m)}. Aucun élève n'a encore ce frais. Les prochains élèves de ce niveau ne seront plus facturés.",
             confirmation.Message);
         Assert.Equal("Retirer", confirmation.TexteConfirmer);
         Assert.True(confirmation.Destructif);
         Assert.Equal([id], cadre.Grilles.Archivees);
-        Assert.Equal("Le tarif de 6ème pour « Scolarité » (Annuel) est retiré.", vm.MessageSucces);
+        Assert.Equal("Le tarif de 6ème pour « Scolarité » (Annuel) est retiré. Aucun élève n'a encore ce frais.", vm.MessageSucces);
         Assert.False(Cellule(vm, "6ème", "Scolarité").ADesTarif);
     }
 

@@ -3105,13 +3105,13 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0005-000000000003"),
                             Archive = false,
-                            ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":false,\"AfficherRangParMatiere\":false,\"AfficherRangGlobal\":false}",
+                            ConfigurationMisePage = "{\"AfficherMoyenneClasseParMatiere\":true,\"AfficherRangParMatiere\":true,\"AfficherRangGlobal\":true}",
                             DateCreation = new DateTime(2026, 10, 19, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Definition = "{\"VersionSchema\":1,\"Calcul\":{\"Composantes\":[{\"Code\":\"DEVOIRS\",\"Libelle\":\"Moyenne des devoirs\",\"Categories\":[\"Devoir\",\"Interrogation\",\"Composition\",\"Examen\",\"Pratique\"],\"Poids\":1}],\"MoyenneComposante\":\"Ponderee\",\"ComposanteAbsente\":\"Ignoree\",\"MatiereSansNote\":\"CompteZero\",\"RangGeneral\":false,\"RangParMatiere\":false,\"MoyenneAnnuelle\":\"MoyennePeriodes\",\"PoidsPeriodes\":[],\"Distinctions\":[],\"SeuilDecision\":null,\"LibelleDecisionFavorable\":\"Admis(e)\",\"LibelleDecisionDefavorable\":\"Refus\\u00E9(e)\",\"AutresDecisions\":[]},\"Presentation\":{\"Titre\":\"Bulletin de notes\",\"LignesEntete\":[],\"NotesMultipliees\":false,\"ColonnePoints\":true,\"AppreciationParMatiere\":false,\"EchelleAppreciation\":[],\"ColonneVisa\":false,\"ChoixConduite\":[\"Mauvaise\",\"Assez bonne\",\"Passable\",\"Bonne\"],\"ChoixTravail\":[\"Mauvais\",\"Assez bon\",\"Passable\",\"Bon\"],\"AppreciationGenerale\":true,\"Disposition\":\"Professionnelle\"}}",
+                            Definition = "{\"VersionSchema\":1,\"Calcul\":{\"Composantes\":[{\"Code\":\"DEVOIRS\",\"Libelle\":\"Moyenne des devoirs\",\"Categories\":[\"Devoir\",\"Interrogation\",\"Composition\",\"Examen\",\"Pratique\"],\"Poids\":1}],\"MoyenneComposante\":\"Ponderee\",\"ComposanteAbsente\":\"Ignoree\",\"MatiereSansNote\":\"CompteZero\",\"RangGeneral\":true,\"RangParMatiere\":true,\"MoyenneAnnuelle\":\"MoyennePeriodes\",\"PoidsPeriodes\":[],\"Distinctions\":[],\"SeuilDecision\":null,\"LibelleDecisionFavorable\":\"Admis(e)\",\"LibelleDecisionDefavorable\":\"Refus\\u00E9(e)\",\"AutresDecisions\":[]},\"Presentation\":{\"Titre\":\"Bulletin de notes\",\"LignesEntete\":[],\"NotesMultipliees\":false,\"ColonnePoints\":true,\"AppreciationParMatiere\":false,\"EchelleAppreciation\":[],\"ColonneVisa\":false,\"ChoixConduite\":[\"Mauvaise\",\"Assez bonne\",\"Passable\",\"Bonne\"],\"ChoixTravail\":[\"Mauvais\",\"Assez bon\",\"Passable\",\"Bon\"],\"AppreciationGenerale\":true,\"Disposition\":\"Professionnelle\"}}",
                             EstSupprime = false,
                             FamilleId = new Guid("00000000-0000-0000-0005-000000000003"),
                             HorodatagesChamps = "{}",
-                            Nom = "Formation professionnelle — moyenne des devoirs, sans rang",
+                            Nom = "Formation professionnelle — moyenne des devoirs et rang",
                             ParDefaut = false,
                             Systeme = true,
                             ValidationAvantPublication = false,
@@ -6422,6 +6422,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "frais"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000173"),
+                            Action = "parametrer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "frais"
                         });
                 });
 
@@ -8622,6 +8631,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0004-000000000173"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000173"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0004-000000010001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             EstSupprime = false,
@@ -9995,6 +10013,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000172"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030604"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000173"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000004")
                         });
                 });

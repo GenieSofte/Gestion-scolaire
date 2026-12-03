@@ -41,8 +41,10 @@ public sealed class ControleReferencesEtablissementEf : IControleReferencesEtabl
         {
             if (colonne.GetValue(entite) is not Guid idLie || idLie == Guid.Empty) continue;
 
-            // FindAsync lit d'abord les entités suivies : une fiche créée plus tôt dans le même envoi est reconnue.
-            if (await _contexte.FindAsync(typeLie, [idLie], ct) is not EntiteBase lie) continue;
+            // Entités suivies d'abord (fiche créée plus tôt dans le même envoi), puis la base SANS filtre d'école (Travail 10c) :
+            // filtrée, la fiche d'une autre école serait « introuvable » et le lien passerait.
+            if (typeof(EntiteBase).IsAssignableFrom(typeLie) is false
+                || await RegistreEntitesSynchronisablesEf.TrouverSansFiltreAsync(_contexte, typeLie, idLie, ct) is not { } lie) continue;
 
             // Établissement lié : son propre Id ; ligne système : null, commune à toutes les écoles.
             var ecoleDuLien = EntiteEtablissementHelper.ObtenirEtablissementId(lie);

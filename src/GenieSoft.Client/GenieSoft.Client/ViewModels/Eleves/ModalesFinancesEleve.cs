@@ -31,19 +31,4 @@ internal static class ModalesFinancesEleve
             eleve, [eleve], echeanciers, types.ToDictionary(t => t.Id, t => t.Nom), periodes.ToDictionary(p => p.Id, p => p.Libelle), modes,
             modesRepository, services.GetRequiredService<IPaiementRepository>(), echeanciersRepository);
     }
-
-    public static async Task<AssignerFraisViewModel> CreerAssignationAsync(Guid eleveId, IServiceFicheEleve fiche)
-    {
-        var services = ConteneurApplication.Fournisseur;
-        var ct = CancellationToken.None;
-
-        var eleve = await fiche.ObtenirEleveAsync(eleveId, ct) ?? throw new DomainException("Élève introuvable.");
-        var inscriptions = await services.GetRequiredService<IInscriptionRepository>().ObtenirInscriptionsAsync(ct);
-        var typesRepository = services.GetRequiredService<ITypeFraisRepository>();
-        var periodesRepository = services.GetRequiredService<IPeriodeFraisRepository>();
-
-        return new AssignerFraisViewModel(
-            eleve, [eleve], inscriptions, await typesRepository.ObtenirTypesFraisAsync(ct), await periodesRepository.ObtenirPeriodesFraisAsync(ct),
-            typesRepository, periodesRepository, services.GetRequiredService<IEcheancierRepository>(), services.GetRequiredService<IGrilleTarifaireRepository>());
-    }
 }

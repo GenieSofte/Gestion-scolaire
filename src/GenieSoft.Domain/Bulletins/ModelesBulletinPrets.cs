@@ -7,7 +7,7 @@ namespace GenieSoft.Domain.Bulletins;
 public static class ModelesBulletinPrets
 {
     public const string NomCollegeLycee = "Collège / lycée — composition et rang";
-    public const string NomFormationProfessionnelle = "Formation professionnelle — moyenne des devoirs, sans rang";
+    public const string NomFormationProfessionnelle = "Formation professionnelle — moyenne des devoirs et rang";
 
     /// <summary>Bulletin 1 (CES Ibil) : notes de classe et composition à poids égaux, composante absente ignorée (EPS),
     /// matière sans note « NC », rangs général et par matière, notes affichées multipliées par le coefficient.</summary>
@@ -57,7 +57,7 @@ public static class ModelesBulletinPrets
             AppreciationGenerale: true));
 
     /// <summary>Bulletin 2 (EPP Aigle) : une seule composante « Moyenne des devoirs », matière sans note comptée 0
-    /// (coefficient gardé), aucun rang, moyenne annuelle (MS1 + MS2) / 2, colonne des points.</summary>
+    /// (coefficient gardé), rang général et par matière (Travail 8), moyenne annuelle (MS1 + MS2) / 2, colonne des points.</summary>
     public static DefinitionModeleBulletin FormationProfessionnelle { get; } = new(
         DefinitionModeleBulletin.VersionSchemaCourante,
         new ReglesCalculBulletin(
@@ -71,8 +71,8 @@ public static class ModelesBulletinPrets
             MoyenneComposante: ModeMoyenneComposante.Ponderee,
             ComposanteAbsente: RegleComposanteAbsente.Ignoree,
             MatiereSansNote: RegleMatiereSansNote.CompteZero,
-            RangGeneral: false,
-            RangParMatiere: false,
+            RangGeneral: true,
+            RangParMatiere: true,
             MoyenneAnnuelle: ModeMoyenneAnnuelle.MoyennePeriodes,
             PoidsPeriodes: [],
             Distinctions: [],

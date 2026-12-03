@@ -21,22 +21,31 @@ public sealed class SyncController : ControllerBase
     public const int MaxChangementsParEnvoi = 5000;
 
     private readonly ISender _mediateur;
+
+    /// <summary>Finances, Travail 6d : posé à 3 au moment de la bascule pour qu'aucun ancien poste ne continue à écrire ; 0 = pas de contrôle.</summary>
+    private readonly int _versionMinimale;
     private readonly ICurrentUserService _utilisateurCourant;
 
     /// <summary>Initialise une nouvelle instance de <see cref="SyncController"/>.</summary>
-    public SyncController(ISender mediateur, ICurrentUserService utilisateurCourant)
+    public SyncController(ISender mediateur, ICurrentUserService utilisateurCourant, IConfiguration configuration)
     {
+        _versionMinimale = configuration.GetValue("Synchronisation:VersionProtocoleMinimale", 0);
         _mediateur = mediateur;
         _utilisateurCourant = utilisateurCourant;
     }
 
     /// <summary>Reçoit les changements en attente d'un appareil et les applique. Requiert la permission "synchronisation.pousser".</summary>
     [HttpPost("push")]
+    [RequestSizeLimit(16 * 1024 * 1024)] // Travail 10e : photos et visuels voyagent ici ; le poste découpe ses envois à ~4 Mo.
     [RequierPermission("synchronisation.pousser")]
     public async Task<ActionResult<PousserChangementsReponseDto>> Pousser(PousserChangementsRequeteDto requete, CancellationToken ct)
     {
         if (requete.Changements is null || requete.Changements.Count > MaxChangementsParEnvoi)
             return BadRequest(new { erreur = $"Un envoi compte au plus {MaxChangementsParEnvoi} changements." });
+
+        if (requete.VersionProtocole < _versionMinimale)
+            return StatusCode(StatusCodes.Status426UpgradeRequired,
+                new { erreur = "Ce poste doit être mis à jour avant de synchroniser. Ses saisies sont conservées." });
 
         var commande = new PousserChangementsCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Changements, requete.VersionProtocole,

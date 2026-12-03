@@ -122,6 +122,8 @@ public sealed class PousserChangementsHandler
     private readonly IAnneeScolaireRepository? _anneesScolaires;
     private readonly IEcheancierRepository? _echeanciers;
     private readonly IPaiementRepository? _paiements;
+    private readonly IGrilleTarifaireRepository? _grilles;
+    private readonly IEtablissementTypeEnseignementActifRepository? _typesEnseignement;
     private readonly HashSet<Guid> _echeanciersARecalculer = new();
     private IReadOnlyList<Inscription>? _inscriptionsEtablissement;
     private bool _perimetreCalcule;
@@ -149,8 +151,12 @@ public sealed class PousserChangementsHandler
         IPeriodeEdtRepository? periodesEdt = null,
         IAnneeScolaireRepository? anneesScolaires = null,
         IEcheancierRepository? echeanciers = null,
-        IPaiementRepository? paiements = null)
+        IPaiementRepository? paiements = null,
+        IGrilleTarifaireRepository? grilles = null,
+        IEtablissementTypeEnseignementActifRepository? typesEnseignement = null)
     {
+        _typesEnseignement = typesEnseignement;
+        _grilles = grilles;
         _paiements = paiements;
         _anneesScolaires = anneesScolaires;
         _echeanciers = echeanciers;
@@ -320,6 +326,43 @@ public sealed class PousserChangementsHandler
 
     /// <summary>Doublons d'échéancier rejoués à la création poussée (§89 et §152, par année depuis le §153) : deux postes hors ligne qui
     /// assignent le même frais au même élève pour la même année ne créent plus deux dettes.</summary>
+    private const string CodeEcheancierCreer = "echeancier.creer";
+
+    private static bool APermission(PousserChangementsCommand request, string code) => request.Permissions?.Contains(code) ?? false;
+
+    /// <summary>Finances, Travail 2a : un compte qui inscrit sans pouvoir créer de frais (secrétariat) ne pousse que les frais que le moteur
+    /// de facturation automatique aurait produits : obligatoire, identifiant tiré de la clé, sans réduction ni changement d'état, au montant
+    /// exact du tarif du niveau de la classe où l'élève est inscrit cette année. Sinon, refus.</summary>
+    private async Task VerifierFraisAutomatiqueAsync(PousserChangementsCommand request, Echeancier frais, CancellationToken ct)
+    {
+        const string refus = "Vous n'avez pas la permission nécessaire pour appliquer ce frais. Seuls les frais obligatoires au tarif de la classe sont appliqués à l'inscription.";
+        if (_grilles is null || _inscriptions is null || _etablissements is null || frais.AnneeScolaireId is not { } anneeId)
+            throw new DomainException(refus);
+        var type = await _registre.ObtenirParIdAsync("typefrais", frais.TypeFraisId, ct) as TypeFrais;
+        if (type is not { Obligatoire: true, EstSupprime: false } || frais.Etat != EtatEcheancier.Actif || frais.MontantReduction != 0m
+            || frais.Id != Echeancier.IdentifiantPour(request.EtablissementId, frais.EleveId, type.Id, frais.PeriodeFraisId, anneeId, !type.Recurrent))
+            throw new DomainException(refus);
+
+        _inscriptionsEtablissement ??= await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct);
+        var inscription = _inscriptionsEtablissement.Where(i => i.EleveId == frais.EleveId && i.AnneeScolaireId == anneeId && !i.EstSupprime)
+            .OrderByDescending(i => i.DateCreation).FirstOrDefault();
+        var classe = inscription is null ? null : await _registre.ObtenirParIdAsync("classe", inscription.ClasseId, ct) as Classe;
+        var etablissement = await _etablissements.ObtenirParIdAsync(request.EtablissementId, ct);
+        if (classe is null || etablissement is null) throw new DomainException(refus);
+        var tarif = await _grilles.ObtenirParCombinaisonAsync(request.EtablissementId, type.Id, frais.PeriodeFraisId, etablissement.Secteur,
+            classe.TypeEnseignement, classe.NiveauClasseId, ct);
+        if (tarif is null || tarif.EstSupprime || tarif.Montant != frais.MontantTotal) throw new DomainException(refus);
+    }
+
+    /// <summary>Travail 8 : un poste hors ligne ne peut pas faire naître un 2e type d'enseignement.</summary>
+    private async Task VerifierTypeEnseignementUniqueAsync(EtablissementTypeEnseignementActif type, CancellationToken ct)
+    {
+        if (_typesEnseignement is null) return;
+        var existants = await _typesEnseignement.ObtenirTousAsync(type.EtablissementId, ct);
+        if (EtablissementTypeEnseignementActif.MotifRefus(existants, type.TypeEnseignement, ignorerId: type.Id) is { } motif)
+            throw new DomainException(motif);
+    }
+
     private async Task VerifierDoublonEcheancierAsync(Echeancier echeancier, CancellationToken ct)
     {
         if (_echeanciers is null) return;
@@ -474,13 +517,18 @@ public sealed class PousserChangementsHandler
         while (interne.InnerException is not null) interne = interne.InnerException;
         var prevue = interne is DomainException or NotSupportedException
             || interne.GetType().Namespace == typeof(RessourceReferenceeIntrouvableException).Namespace;
-        if (!prevue) return MotifErreurInterne;
+        if (!prevue) return SchemaServeurEnRetard(interne) ? MotifsRejetSynchronisation.ServeurPasAJour : MotifErreurInterne;
 
         var message = interne.Message;
         return message.Length <= 300 ? message : message[..300];
     }
 
-    public const string MotifErreurInterne = "Le serveur n'a pas pu appliquer ce changement.";
+    public const string MotifErreurInterne = "Le serveur n'a pas pu appliquer ce changement. L'erreur est notée côté serveur : signalez-la à l'assistance, la saisie est gardée sur le poste.";
+
+    /// <summary>Travail 7d : colonne (42703) ou table (42P01) absente, la migration du serveur n'est pas appliquée. Lu par nom de propriété :
+    /// la couche Application ne dépend pas de Npgsql.</summary>
+    private static bool SchemaServeurEnRetard(Exception ex) =>
+        ex.GetType().GetProperty("SqlState")?.GetValue(ex) is "42703" or "42P01";
 
     /// <summary>Tolérance d'horloge d'un poste : au-delà, l'horodatage poussé est ramené à l'heure du serveur.</summary>
     public static readonly TimeSpan ToleranceHorlogePoste = TimeSpan.FromMinutes(5);
@@ -573,6 +621,10 @@ public sealed class PousserChangementsHandler
         // droit de modification est exigé en plus.
         var creationFusionnee = entiteExistante is EntiteEtablissement { } dejaLa && dejaLa.EtablissementId == request.EtablissementId
             && entiteExistante is Echeancier or EcheanceFrais or ClasseExclueFrais;
+        // Finances, Travail 2a : le même frais automatique appliqué par deux postes. Sans droit de modifier les frais (secrétariat), la
+        // seconde création est reconnue et ignorée : la ligne du serveur reste, rien n'est écrasé.
+        if (creationFusionnee && entiteExistante is Echeancier && !APermission(request, CodeEcheancierCreer))
+            return new ResultatChangementDto(changement.IdChangementClient, "Applique", null);
         if (creationFusionnee) DroitsPoussee.Exiger(request.Permissions, changement.NomTable, "Modification");
 
         if (changement.TypeOperation == "Creation" && !creationFusionnee)
@@ -597,9 +649,11 @@ public sealed class PousserChangementsHandler
                 await VerifierNoteConduiteAsync(request, nouvelleEntite, ct);
                 if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
                 if (nouvelleEntite is EcheanceFrais echeanceFraisCreee) await VerifierEcheanceFraisAsync(echeanceFraisCreee, ct);
+                if (nouvelleEntite is EtablissementTypeEnseignementActif typeCree) await VerifierTypeEnseignementUniqueAsync(typeCree, ct);
                 if (nouvelleEntite is Echeancier echeancierCree)
                 {
                     Garde.FcfaEntier(echeancierCree.MontantTotal);
+                    if (!APermission(request, CodeEcheancierCreer)) await VerifierFraisAutomatiqueAsync(request, echeancierCree, ct);
                     VerifierDroitsEcheancier(request, echeancierCree, avant: null);
                     TracerEtatEcheancier(request, echeancierCree, avant: null, maintenant);
                     await VerifierDoublonEcheancierAsync(echeancierCree, ct);

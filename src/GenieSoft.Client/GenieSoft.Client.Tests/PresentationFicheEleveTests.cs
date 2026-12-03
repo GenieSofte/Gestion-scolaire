@@ -62,11 +62,21 @@ public class PresentationFicheEleveTests
     [InlineData(0, 100000, "2026-01-01", StatutPaiementCalcule.AJour)] // rien n'est dû : une vieille échéance n'y change rien
     [InlineData(50000, 0, "2026-11-01", StatutPaiementCalcule.AJour)] // échéance à venir
     [InlineData(50000, 0, null, StatutPaiementCalcule.AJour)] // pas d'échéance définie
-    [InlineData(50000, 100000, "2026-10-01", StatutPaiementCalcule.EnRetard)] // paiement partiel, échéance dépassée
-    [InlineData(50000, 0, "2026-10-01", StatutPaiementCalcule.Impaye)] // rien payé, échéance dépassée
+    [InlineData(50000, 100000, "2026-10-01", StatutPaiementCalcule.EnRetard)] // échéance dépassée de 14 jours
+    [InlineData(50000, 0, "2026-10-01", StatutPaiementCalcule.EnRetard)] // rien payé : en retard tant que 30 jours ne sont pas passés
+    [InlineData(50000, 100000, "2026-09-14", StatutPaiementCalcule.Impaye)] // 31 jours : impayé, même avec un paiement partiel
+    [InlineData(50000, 0, "2026-09-15", StatutPaiementCalcule.EnRetard)] // 30 jours tout juste : encore en retard
     [InlineData(50000, 0, "2026-10-15", StatutPaiementCalcule.AJour)] // l'échéance du jour n'est pas encore dépassée
     public void Le_statut_financier_suit_la_regle_unique_du_tableau_Finances(int solde, int paye, string? echeance, StatutPaiementCalcule attendu) =>
         Assert.Equal(attendu, StatutFinancierEleve.Calculer(solde, paye, echeance is null ? null : DateTime.Parse(echeance), Aujourdhui));
+
+    [Fact]
+    public void Une_ligne_non_soldee_depuis_plus_de_30_jours_est_impayee_en_rouge()
+    {
+        var finances = new FinancesEleve([Echeancier("Scolarité", 150000m, 50000m, new DateTime(2026, 9, 1))], []);
+        var ligne = Assert.Single(PresentationFicheEleve.Finances(finances, Aujourdhui).Lignes);
+        Assert.Equal(("Impayé", true, false), (ligne.StatutLibelle, ligne.EstImpaye, ligne.EstEnRetard));
+    }
 
     // ----- Finances -----
 
@@ -426,5 +436,46 @@ public class PresentationFicheEleveTests
 
         Assert.Equal("Aucun changement de statut enregistré", affichage.Depuis);
         Assert.False(affichage.AUnHistorique);
+    }
+
+    // ----- Finances, Travail 4 -----
+
+    [Fact]
+    public void Un_frais_annule_reste_visible_en_bas_barre_et_ne_compte_plus_dans_le_du_et_son_paye_devient_credit()
+    {
+        var annule = Echeancier("Cantine", 20000m, 15000m, new DateTime(2026, 9, 1));
+        var finances = new FinancesEleve(
+        [
+            annule with { Etat = GenieSoft.Domain.Enums.EtatEcheancier.Annule, MotifEtat = "Ne mange pas à la cantine", EtatChangePar = "Awa Diallo",
+                          EtatChangeLe = new DateTime(2026, 10, 2) },
+            Echeancier("Scolarité", 150000m, 0m, new DateTime(2026, 11, 15)),
+        ], []) { DejaRembourse = 5000m };
+
+        var affichage = PresentationFicheEleve.Finances(finances, Aujourdhui);
+
+        Assert.Equal("150 000", affichage.MontantDu);
+        Assert.Equal("15 000", affichage.MontantPaye);
+        Assert.Equal(("10 000", true), (affichage.MontantCredit, affichage.ACredit)); // 15 000 payés en trop − 5 000 déjà rendus
+        Assert.False(affichage.AAlerte); // l'annulé, même échu, n'est ni en retard ni impayé
+        var derniere = affichage.Lignes[^1];
+        Assert.True(derniere.EstAnnule);
+        Assert.Equal("Annulé le 2 octobre 2026 par Awa Diallo : Ne mange pas à la cantine", derniere.DetailEtat);
+    }
+
+    [Fact]
+    public void Les_totaux_de_la_fiche_sont_ceux_du_calcul_unique()
+    {
+        var lignes = new[]
+        {
+            Echeancier("Scolarité", 150000m, 160000m, null, reduction: 10000m),
+            Echeancier("Tenue", 30000m, 0m, new DateTime(2026, 9, 1)),
+        };
+        var attendu = GenieSoft.Domain.Common.SituationPaiement.Totaux(lignes.Select(l => (l.NetDu, l.Paye)));
+
+        var affichage = PresentationFicheEleve.Finances(new FinancesEleve(lignes, []), Aujourdhui);
+
+        Assert.Equal((PresentationFicheEleve.FormaterFcfa(attendu.TotalDu), PresentationFicheEleve.FormaterFcfa(attendu.TotalPaye),
+            PresentationFicheEleve.FormaterFcfa(attendu.Reste)), (affichage.MontantDu, affichage.MontantPaye, affichage.MontantSolde));
+        Assert.Equal("1 frais en retard, dont 1 impayé depuis plus de 30 jours.", affichage.Alerte);
     }
 }

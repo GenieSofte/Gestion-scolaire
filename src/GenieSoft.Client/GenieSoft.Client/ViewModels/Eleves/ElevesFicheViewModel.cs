@@ -10,6 +10,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -146,7 +147,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     public bool PeutAjouterTuteur { get; } = GardeDroits.Autorise(CodesPermission.TuteurCreer) && GardeDroits.Autorise(CodesPermission.EleveTuteurCreer);
     public bool PeutLierTuteur { get; } = GardeDroits.Autorise(CodesPermission.EleveTuteurCreer);
     public bool PeutEnregistrerPaiement { get; } = GardeDroits.Autorise(CodesPermission.PaiementCreer);
-    public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.EcheancierCreer);
+    public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.FraisParametrer);
     public bool PeutJustifier { get; } = GardeDroits.Autorise(CodesPermission.PresenceJustifier);
     public bool PeutMarquerPieces { get; } = GardeDroits.Autorise(CodesPermission.DocumentEleveCreer);
 
@@ -255,7 +256,24 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
                 _financesBrutes = null;
                 var brutes = await _fiche.ObtenirFinancesAsync(IdEleve, ct);
                 _financesBrutes = brutes;
-                return PresentationFicheEleve.Finances(brutes, _aujourdHui());
+                var affichage = PresentationFicheEleve.Finances(brutes, _aujourdHui());
+                try
+                {
+                    // Travail 4d : le bandeau « à appliquer » et les frais facultatifs disponibles, par le moteur de la facturation.
+                    var (manquants, total) = await ServiceFrais.ObligatoiresManquantsAsync(IdEleve, ct);
+                    var disponibles = await ServiceFrais.DisponiblesAsync(IdEleve, ct);
+                    affichage = affichage with
+                    {
+                        AAppliquer = manquants == 0 ? "" : $"{manquants} frais {(manquants > 1 ? "obligatoires ne sont" : "obligatoire n'est")} pas encore {(manquants > 1 ? "appliqués" : "appliqué")} : {PresentationFicheEleve.FormaterFcfa(total)} FCFA.",
+                        Disponibles = disponibles.Select(d => new FraisDisponibleLigne(d.TypeFraisId, d.Nom, $"{PresentationFicheEleve.FormaterFcfa(d.Montant)} FCFA")).ToList(),
+                    };
+                }
+                catch (Exception)
+                {
+                    // Le bandeau et la liste sont une aide : la situation financière s'affiche quand même.
+                }
+
+                return affichage;
             },
             () => "Aucun frais n'est assigné à cet élève.",
             () => $"La situation financière de {NomAffiche} n'a pas pu être chargée.",
@@ -777,23 +795,24 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         if (_eleve is null) return;
         if (!PeutAssignerFrais)
         {
-            Echouer(GardeDroits.MessageRefus("assigner un frais"));
+            Echouer(GardeDroits.RefusParametrageFrais);
             return;
         }
 
         try
         {
-            var modale = await ModalesFinancesEleve.CreerAssignationAsync(_eleve.Id, _fiche);
+            var modale = new AjouterFraisFacultatifViewModel(new ServiceFraisFacultatifsLocal(), [_eleve.Id], NomAffiche);
+            await modale.ChargerAsync();
             if (await ServiceModal.Instance.OuvrirAsync(modale) == true)
             {
-                Confirmer($"Le frais a été assigné à {NomAffiche}.");
+                Confirmer(modale.Resultat ?? $"Le frais a été ajouté à {NomAffiche}.");
                 await Finances.ChargerAsync();
                 await Alertes.ChargerAsync();
             }
         }
         catch (Exception)
         {
-            Echouer($"L'assignation d'un frais n'a pas pu être préparée pour {NomAffiche}. Réessayez.");
+            Echouer($"L'ajout d'un frais n'a pas pu être préparé pour {NomAffiche}. Réessayez.");
         }
     }
 
@@ -824,6 +843,179 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         Confirmer($"{(evenement.EstAbsence ? "L'absence" : "Le retard")} du {evenement.Date} a été justifié.");
         await Presences.ChargerAsync();
         await Alertes.ChargerAsync();
+    }
+
+    // ====================================================================================================
+    // Finances, Travail 4c-4d : actions sur une ligne de frais, confirmées sur place avec un motif.
+    // ====================================================================================================
+
+    public IServiceFraisEleve ServiceFrais { get; set; } = new ServiceFraisEleveLocal();
+
+    public bool PeutReduireFrais { get; } = GardeDroits.Autorise(CodesPermission.FraisReduire);
+
+    public bool PeutAnnulerFrais { get; } = GardeDroits.Autorise(CodesPermission.FraisAnnuler);
+
+    public bool PeutRembourser { get; } = GardeDroits.Autorise(CodesPermission.FraisRembourser);
+
+    /// <summary>Le menu « … » d'une ligne n'apparaît que si l'on peut y faire quelque chose (§5.5 : caché, pas grisé).</summary>
+    public bool PeutAgirSurFrais => PeutReduireFrais || PeutAnnulerFrais;
+
+    /// <summary>Le geste en cours de confirmation : « reduire », « annuler », « exonerer », « retablir » ou « rembourser » ; null sinon.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActionFraisOuverte), nameof(ActionFraisTitre), nameof(ActionFraisAvecMontant), nameof(ActionFraisEffet))]
+    public partial string? ActionFrais { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActionFraisTitre), nameof(ActionFraisEffet))]
+    public partial LigneFraisFiche? LigneAction { get; set; }
+
+    [ObservableProperty]
+    public partial string MotifAction { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string MontantAction { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ReductionEnPourcentage { get; set; }
+
+    public bool ActionFraisOuverte => ActionFrais is not null;
+
+    public bool ActionFraisAvecMontant => ActionFrais is "reduire" or "rembourser";
+
+    public string ActionFraisTitre => ActionFrais switch
+    {
+        "reduire" => $"Accorder une réduction sur {LigneAction?.Frais}",
+        "annuler" => $"Annuler {LigneAction?.Frais} · {LigneAction?.Periode}",
+        "exonerer" => $"Exonérer l'élève de {LigneAction?.Frais} · {LigneAction?.Periode}",
+        "retablir" => $"Rétablir {LigneAction?.Frais} · {LigneAction?.Periode}",
+        "rembourser" => "Rembourser le crédit",
+        _ => "",
+    };
+
+    /// <summary>L'effet annoncé avant de confirmer (§5.5).</summary>
+    public string ActionFraisEffet => ActionFrais switch
+    {
+        "annuler" or "exonerer" when LigneAction is { } l && l.Paye != "0 FCFA" => $"{l.Paye} déjà payés deviendront du crédit.",
+        "annuler" or "exonerer" => "Le frais ne sera plus dû. Il reste visible, barré, dans la liste.",
+        "retablir" => "Le frais redevient dû ; ce qui avait été payé dessus compte de nouveau.",
+        "rembourser" => $"Crédit disponible : {Finances.Donnees?.MontantCredit} FCFA. Une connexion internet est nécessaire.",
+        _ => "",
+    };
+
+    [RelayCommand]
+    private void OuvrirActionFrais(object? parametre)
+    {
+        // Le paramètre vient du menu de la ligne : « geste|identifiant ».
+        if (parametre is not string texte || texte.Split('|') is not [var geste, var id]) return;
+        LigneAction = Finances.Donnees?.Lignes.FirstOrDefault(l => l.EcheancierId.ToString() == id);
+        if (geste != "rembourser" && LigneAction is null) return;
+        MotifAction = "";
+        MontantAction = geste == "rembourser" ? Finances.Donnees?.MontantCredit.Replace("\u202f", "").Replace(" ", "") ?? "" : "";
+        ReductionEnPourcentage = false;
+        ActionFrais = geste;
+    }
+
+    [RelayCommand]
+    private void OuvrirRemboursement() => OuvrirActionFrais("rembourser|");
+
+    [RelayCommand]
+    private void FermerActionFrais() => ActionFrais = null;
+
+    [RelayCommand]
+    private async Task ConfirmerActionFraisAsync()
+    {
+        if (ActionFrais is not { } geste) return;
+        if (string.IsNullOrWhiteSpace(MotifAction))
+        {
+            Echouer("Indiquez le motif : il sera conservé dans l'historique.");
+            return;
+        }
+
+        decimal? montant = null;
+        if (ActionFraisAvecMontant)
+        {
+            if (!decimal.TryParse(MontantAction.Replace(" ", "").Replace("\u202f", ""), System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), out var m) || m <= 0)
+            {
+                Echouer(ReductionEnPourcentage ? "Indiquez un pourcentage entre 1 et 100." : "Indiquez un montant en FCFA, sans centimes.");
+                return;
+            }
+
+            montant = m;
+        }
+
+        var ligne = LigneAction;
+        try
+        {
+            var ct = CancellationToken.None;
+            string message;
+            switch (geste)
+            {
+                case "reduire":
+                    await ServiceFrais.ReduireAsync(ligne!.EcheancierId, ReductionEnPourcentage ? null : montant, ReductionEnPourcentage ? montant : null, MotifAction, ct);
+                    message = ReductionEnPourcentage
+                        ? $"Réduction de {montant} % accordée sur {ligne.Frais}."
+                        : $"Réduction de {PresentationFicheEleve.FormaterFcfa(montant!.Value)} FCFA accordée sur {ligne.Frais}.";
+                    break;
+                case "annuler" or "exonerer":
+                    await ServiceFrais.ChangerEtatAsync(ligne!.EcheancierId, geste == "annuler" ? EtatEcheancier.Annule : EtatEcheancier.Exonere, MotifAction, ct);
+                    message = (geste == "annuler" ? "Frais annulé." : "Élève exonéré de ce frais.")
+                              + (ligne.Paye != "0 FCFA" ? $" {ligne.Paye} sont disponibles en crédit." : "");
+                    break;
+                case "retablir":
+                    await ServiceFrais.ChangerEtatAsync(ligne!.EcheancierId, EtatEcheancier.Actif, MotifAction, ct);
+                    message = $"{ligne.Frais} est rétabli : il est de nouveau dû.";
+                    break;
+                default:
+                    await ServiceFrais.RembourserAsync(IdEleve, montant!.Value, MotifAction, ct);
+                    message = $"{PresentationFicheEleve.FormaterFcfa(montant.Value)} FCFA remboursés. Le crédit sera à jour après la synchronisation.";
+                    break;
+            }
+
+            ActionFrais = null;
+            Confirmer(message);
+            await Finances.ChargerAsync();
+        }
+        catch (Exception ex) when (ex is DomainException or AppelApiEchoueException)
+        {
+            Echouer(ex.Message);
+        }
+        catch (Exception)
+        {
+            Echouer("L'action n'a pas pu être enregistrée. Rien n'a été modifié.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AppliquerObligatoiresAsync()
+    {
+        try
+        {
+            var n = await ServiceFrais.AppliquerObligatoiresAsync(IdEleve, CancellationToken.None);
+            Confirmer(n == 0 ? "Ces frais étaient déjà appliqués." : $"{n} frais {(n > 1 ? "obligatoires appliqués" : "obligatoire appliqué")} à {NomAffiche}.");
+            await Finances.ChargerAsync();
+        }
+        catch (Exception ex)
+        {
+            Echouer(ex is DomainException ? ex.Message : "Les frais n'ont pas pu être appliqués. Rien n'a été modifié.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterFraisDisponibleAsync(FraisDisponibleLigne? frais)
+    {
+        if (frais is null) return;
+        try
+        {
+            var fait = await new ServiceFraisFacultatifsLocal().AppliquerAsync(frais.TypeFraisId, [IdEleve], null, CancellationToken.None);
+            if (fait.Factures == 0) Echouer("Ce frais est déjà appliqué à l'élève.");
+            else Confirmer($"{frais.Nom} ajouté à {NomAffiche} : {PresentationFicheEleve.FormaterFcfa(fait.Total)} FCFA.");
+            await Finances.ChargerAsync();
+        }
+        catch (Exception ex)
+        {
+            Echouer(ex is DomainException ? ex.Message : "Le frais n'a pas pu être ajouté. Rien n'a été facturé.");
+        }
     }
 
     // ====================================================================================================

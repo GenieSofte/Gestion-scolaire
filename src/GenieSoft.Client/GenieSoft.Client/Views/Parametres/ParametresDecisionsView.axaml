@@ -22,7 +22,7 @@
     <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
 
     <DataTemplate x:Key="LigneDecision" x:DataType="vm:DecisionDefinitive">
-      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding !EstMasquee}">
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
@@ -116,10 +116,29 @@
       </StackPanel>
 
       <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AAfficherAide}">
-        <TextBlock Text="Types d'enseignement actifs" FontSize="{DynamicResource TextSm}"
+        <TextBlock Text="Type d'enseignement" FontSize="{DynamicResource TextSm}"
                    FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
         <TextBlock Classes="xs" TextWrapping="Wrap"
-                   Text="Déterminent les filières et les grilles tarifaires disponibles." />
+                   Text="Une école est soit générale, soit professionnelle, jamais les deux. L'application n'affiche que ce qui concerne ce type." />
+        <!-- Travail 8f : école configurée avec les deux types avant la règle. Rien n'est supprimé : l'administrateur en garde un. -->
+        <Border IsVisible="{Binding DeuxTypesActifs}" Background="{DynamicResource WarnTintBrush}"
+                BorderBrush="{DynamicResource WarnBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}"
+                Padding="12" Margin="0,4">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <TextBlock TextWrapping="Wrap" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}"
+                       Text="Votre école est configurée avec les deux types d'enseignement : ce n'est pas possible." />
+            <TextBlock Classes="xs" TextWrapping="Wrap"
+                       Text="Choisissez celui que votre école pratique. Ce choix est définitif ; aucune donnée n'est supprimée, les classes existantes restent visibles." />
+            <WrapPanel IsVisible="{Binding EstAutorise}">
+              <Button Classes="primary" Margin="0,0,8,8" Content="Garder l'enseignement général"
+                      AutomationProperties.Name="Garder l'enseignement général" Command="{Binding GarderGeneralCommand}" />
+              <Button Classes="primary" Margin="0,0,8,8" Content="Garder l'enseignement professionnel"
+                      AutomationProperties.Name="Garder l'enseignement professionnel" Command="{Binding GarderProfessionnelCommand}" />
+            </WrapPanel>
+            <TextBlock Classes="xs" IsVisible="{Binding EstEnLectureSeule}" TextWrapping="Wrap"
+                       Text="Seul un administrateur peut faire ce choix." />
+          </StackPanel>
+        </Border>
         <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource LigneDecision}" />
       </StackPanel>
 

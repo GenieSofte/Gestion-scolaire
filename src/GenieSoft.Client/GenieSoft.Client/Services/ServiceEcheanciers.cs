@@ -25,7 +25,11 @@ public enum StatutEcheancierApi
 public sealed record EcheancierApiDto(
     Guid Id, Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
     decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut,
-    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null);
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null, decimal? NetDuCalcule = null)
+{
+    /// <summary>Le dû de ce frais (Travail 4a) : 0 s'il est annulé ou exonéré. Sans valeur (réponse d'un ancien serveur), le net de la réduction.</summary>
+    public decimal NetDu => NetDuCalcule ?? MontantTotal - MontantReduction;
+}
 
 /// <summary>Corps de la requête POST /api/echeanciers. MontantReduction/MotifReduction
 /// (2026-10-07, audit dédié) : trace une remise (bourse, réduction familiale…) au moment

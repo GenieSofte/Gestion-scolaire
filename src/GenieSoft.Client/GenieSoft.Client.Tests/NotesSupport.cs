@@ -380,6 +380,8 @@ internal sealed class FauxChangementsNotes : IChangementsSortantsRepository
 
     public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) => Task.FromResult(0);
 
+    public Task<int> RenvoyerAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Task.FromResult(0);
+
     public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) => Task.FromResult(EnAttente);
 }
 

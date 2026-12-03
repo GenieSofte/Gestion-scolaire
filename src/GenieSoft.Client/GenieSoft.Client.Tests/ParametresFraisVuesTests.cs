@@ -66,7 +66,9 @@ public class ParametresFraisVuesTests : IDisposable
     }
 
     private static Button BoutonDeCommande(Visual vue, object commande) =>
-        vue.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, commande));
+        // Une case porte deux boutons « commencer » (« + » si vide, le montant si remplie) : seul le visible compte.
+        vue.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, commande) && b.IsVisible
+            && b.GetVisualAncestors().OfType<Control>().All(a => a.IsVisible));
 
     private static CelluleTarif Cellule(TarifsViewModel vm, string niveau, string type) =>
         vm.Lignes.Single(l => l.NiveauNom == niveau).Cellules.Single(c => c.TypeNom == type);
@@ -82,7 +84,7 @@ public class ParametresFraisVuesTests : IDisposable
             var textes = Textes(vue);
 
             Assert.Contains("Tarifs par niveau", textes);
-            foreach (var attendu in new[] { "CP", "5ème", "6ème", "Seconde", "Inscription", "Scolarité", "Annuel", "Trimestre 1", F(45000m), "—" })
+            foreach (var attendu in new[] { "CP", "5ème", "6ème", "Seconde", "Inscription", "Scolarité", "Annuel", "Trimestre 1", F(45000m), "+" })
             {
                 Assert.Contains(attendu, textes);
             }
@@ -159,15 +161,15 @@ public class ParametresFraisVuesTests : IDisposable
         try
         {
             var cellule = Cellule(vm.Tarifs, "6ème", "Scolarité");
+            // Finances, Travail 2b : la petite croix de retrait est sur la case remplie, hors saisie.
+            Assert.True(BoutonDeCommande(vue, cellule.RetirerCommand).IsEffectivelyVisible);
             cellule.CommencerCommand.Execute(null);
             Remesurer(fenetre);
 
             var valider = BoutonDeCommande(vue, cellule.ValiderCommand);
             var annuler = BoutonDeCommande(vue, cellule.AnnulerCommand);
-            var retirer = BoutonDeCommande(vue, cellule.RetirerCommand);
             Assert.True(valider.IsEffectivelyVisible);
             Assert.True(annuler.IsEffectivelyVisible);
-            Assert.True(retirer.IsEffectivelyVisible);
             Assert.Equal("Enregistrer ce montant", Avalonia.Automation.AutomationProperties.GetName(valider));
 
             cellule.Brouillon = "60 000";
@@ -351,7 +353,7 @@ public class ParametresFraisVuesTests : IDisposable
         var (_, _, vue, fenetre) = await CreerAsync();
         try
         {
-            Assert.Contains("8 cases sans tarif sur 8 pour « Annuel ». Cliquez sur « — » pour les définir.", Textes(vue));
+            Assert.Contains("8 cases sans tarif sur 8 pour « Annuel ». Cliquez sur « + » pour les définir.", Textes(vue));
         }
         finally
         {
@@ -369,7 +371,7 @@ public class ParametresFraisVuesTests : IDisposable
             Remesurer(fenetre);
 
             var textes = Textes(vue);
-            Assert.Contains($"Tarif de CP pour « Scolarité » (Annuel) : {F(45000m)} enregistré.", textes);
+            Assert.Contains($"Tarif de CP enregistré : {F(45000m)} (« Scolarité », Annuel). Les élèves déjà inscrits dans ce niveau sont facturés si le frais est obligatoire.", textes);
         }
         finally
         {
@@ -525,4 +527,54 @@ public class ParametresFraisVuesTests : IDisposable
 
     private static bool EstDansDefilementHorizontal(Visual visuel) =>
         visuel.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.HorizontalScrollBarVisibility == ScrollBarVisibility.Auto);
+
+    // ---------- Captures (Finances, Travail 2d) : FRAIS_CAPTURES=<dossier> pour les produire ----------
+
+    [AvaloniaFact]
+    public async Task Captures_sur_trois_largeurs()
+    {
+        var dossier = Environment.GetEnvironmentVariable("FRAIS_CAPTURES");
+        if (dossier is null) return;
+        System.IO.Directory.CreateDirectory(dossier);
+        void Enregistrer(Window fenetre, string nom)
+        {
+            Remesurer(fenetre);
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(fenetre)!.Save(System.IO.Path.Combine(dossier, nom), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            fenetre.Close();
+        }
+
+        foreach (var (largeur, compact) in new[] { (1500d, false), (1000d, false), (420d, true) })
+        {
+            foreach (var section in new[] { "tarifs", "types" })
+            {
+                var (_, vm, _, fenetre) = await CreerAsync(largeur, compact, c =>
+                {
+                    c.Grilles.Ajouter(c.Scolarite, c.Annuel, c.Sixieme, 75000m);
+                    c.Types.Ajouter("Cantine", obligatoire: false);
+                });
+                vm.SectionCle = section;
+                Enregistrer(fenetre, $"frais-{section}-{largeur}.png");
+            }
+        }
+
+        var faux = new FauxReglagesCapture();
+        foreach (var largeur in new[] { 700d, 420d })
+        {
+            var modale = new GenieSoft.Client.ViewModels.Modals.ReglagesTypeFraisViewModel(faux, Guid.NewGuid(), "Scolarité", modifiable: true);
+            await modale.ChargerAsync();
+            Enregistrer(Realiser(new GenieSoft.Client.Views.Modals.ReglagesTypeFraisView { DataContext = modale }, largeur, 900), $"frais-reglages-{largeur}.png");
+        }
+    }
+
+    private sealed class FauxReglagesCapture : IServiceReglagesTypeFrais
+    {
+        public Task<ReglagesTypeFrais?> ChargerAsync(Guid typeFraisId, System.Threading.CancellationToken ct) =>
+            Task.FromResult<ReglagesTypeFrais?>(new ReglagesTypeFrais("2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 31),
+                [new(Guid.NewGuid(), "6e A", "6e", false), new(Guid.NewGuid(), "6e B", "6e", true), new(Guid.NewGuid(), "5e A", "5e", false), new(Guid.NewGuid(), "5e B", "5e", false)],
+                [new(Guid.NewGuid(), "1er trimestre", new DateTime(2026, 10, 15)), new(Guid.NewGuid(), "2e trimestre", new DateTime(2027, 1, 15)), new(Guid.NewGuid(), "3e trimestre", null)]));
+
+        public Task<int> DefinirExclusionAsync(Guid typeFraisId, Guid classeId, bool exclue, System.Threading.CancellationToken ct) => Task.FromResult(0);
+
+        public Task DefinirEcheanceAsync(Guid typeFraisId, Guid periodeId, DateTime dateLimite, System.Threading.CancellationToken ct) => Task.CompletedTask;
+    }
 }

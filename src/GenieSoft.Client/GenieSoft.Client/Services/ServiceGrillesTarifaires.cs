@@ -37,6 +37,16 @@ public interface IGrilleTarifaireRepository
     /// d'un élève (RAPPORT.md §74) — <see langword="null"/> si aucune grille ne s'applique,
     /// jamais une erreur : l'assignation de frais reste possible en saisie manuelle.</summary>
     Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct);
+
+    /// <summary>Finances, Travail 2 (§3.3) : frais de l'année déjà facturés sous ce tarif (élèves des classes du niveau), et combien sont
+    /// encore sans aucun paiement. Pour annoncer l'effet d'une modification ou d'un retrait avant de le faire.</summary>
+    Task<(int Factures, int NonPayes)> CompterFraisDuTarifAsync(Guid grilleTarifaireId, CancellationToken ct) => Task.FromResult((0, 0));
+
+    /// <summary>Aligne sur le tarif actuel les frais de ce tarif encore sans paiement. Un frais payé, même en partie, ne change jamais.</summary>
+    Task<int> MettreAJourFraisNonPayesAsync(Guid grilleTarifaireId, CancellationToken ct) => Task.FromResult(0);
+
+    /// <summary>Annule, avec un motif, les frais de ce tarif encore sans paiement (droit frais.annuler). Rien n'est supprimé.</summary>
+    Task<int> AnnulerFraisNonPayesAsync(Guid grilleTarifaireId, string motif, CancellationToken ct) => Task.FromResult(0);
 }
 
 /// <summary>Appelle les endpoints de gestion de la grille tarifaire de l'Api GénieSchool.</summary>

@@ -73,6 +73,10 @@ public sealed partial class DecisionDefinitive : ObservableObject
     [ObservableProperty]
     public partial bool EstSelectionnee { get; set; }
 
+    /// <summary>Travail 8 : le type d'enseignement non choisi n'est plus proposé (une école est générale OU professionnelle).</summary>
+    [ObservableProperty]
+    public partial bool EstMasquee { get; set; }
+
     /// <summary>Numéro d'agrément saisi (seulement si <see cref="ANecessiteSaisie"/>).</summary>
     [ObservableProperty]
     public partial string Valeur { get; set; } = string.Empty;
