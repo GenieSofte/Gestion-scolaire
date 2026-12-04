@@ -131,8 +131,10 @@
                      marges 12 + 12 + 12 = icône à 39 px, 20 px de large, centre à 49 px : marge gauche 31 px) et nom
                      aligné sur le début des libellés (71 px : d'où l'écart de 4 px, littéral non tokenisé) ;
                    - replié (72 px) : marque seule, centrée sur la colonne des icônes (voir Button.nav-item.replie). -->
+              <!-- Travail 17a : MinHeight (et non Height) : école + badge + année ne débordent plus sous le filet. -->
               <Border Grid.Row="0"
-                      Height="64"
+                      MinHeight="64"
+                      Padding="0,10"
                       BorderBrush="#1FFBFAF7"
                       BorderThickness="0,0,0,1">
                 <Grid>
@@ -161,35 +163,49 @@
                           <TextBlock Text="{TemplateBinding ProfilEnseignementTexte}" FontSize="10.5" FontWeight="SemiBold" Foreground="#1E2A22" />
                         </Border>
                       </Panel>
-                      <!-- Travail 12b : l'année affichée par TOUT le logiciel, choisie ici (couleur = statut). -->
-                      <Button Classes="sidebar-annee" Padding="6,2" Margin="0,2,0,0" Background="Transparent" BorderThickness="0"
-                              HorizontalAlignment="Left" Cursor="Hand"
+                      <!-- Travail 17a : l'année affichée par TOUT le logiciel, sur deux lignes (année en gras, statut en clair),
+                           pastille de couleur = statut ; message de confirmation dessous (17c). -->
+                      <Button Classes="sidebar-annee" Padding="8,5" Margin="0,6,0,0" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" CornerRadius="8"
+                              Background="#14FBFAF7" BorderBrush="#26FBFAF7" BorderThickness="1" Cursor="Hand"
                               IsVisible="{TemplateBinding AnneeAffichee, Converter={x:Static ObjectConverters.IsNotNull}}"
                               ToolTip.Tip="Changer l'année affichée"
                               AutomationProperties.Name="Année scolaire affichée">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}"
-                                   IsVisible="{TemplateBinding AnneeEstEnCours}" />
-                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource WarnBrush}"
-                                   IsVisible="{TemplateBinding AnneeLectureSeule}" />
-                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#5B8DEF"
-                                   IsVisible="{TemplateBinding AnneeEnPreparation}" />
-                          <TextBlock Text="{TemplateBinding AnneeAffichee}" FontSize="12" FontWeight="SemiBold" />
-                          <controls:Icon Data="{DynamicResource IconChevronDown}" Size="12" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <Panel VerticalAlignment="Center">
+                            <Ellipse Width="9" Height="9" Fill="{DynamicResource SuccessBrush}" IsVisible="{TemplateBinding AnneeEstEnCours}" />
+                            <Ellipse Width="9" Height="9" Fill="{DynamicResource WarnBrush}" IsVisible="{TemplateBinding AnneeLectureSeule}" />
+                            <Ellipse Width="9" Height="9" Fill="#5B8DEF" IsVisible="{TemplateBinding AnneeEnPreparation}" />
+                          </Panel>
+                          <StackPanel Grid.Column="1" Spacing="0">
+                            <TextBlock Text="{TemplateBinding AnneeAffichee}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{TemplateBinding AnneeStatutTexte}" FontSize="11" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <controls:Icon Grid.Column="2" Data="{DynamicResource IconChevronDown}" Size="12" VerticalAlignment="Center" />
+                        </Grid>
                         <Button.Flyout>
                           <Flyout Placement="BottomEdgeAlignedLeft">
-                            <StackPanel Spacing="2" MinWidth="220">
-                              <TextBlock Text="Année affichée" Classes="xs" Margin="8,4" />
+                            <StackPanel Spacing="2" MinWidth="260" MaxWidth="320">
+                              <TextBlock Text="Année affichée" FontWeight="SemiBold" Margin="10,6,10,0" />
+                              <TextBlock Text="Choisissez l'année à consulter. Seule l'année en cours se modifie."
+                                         Classes="xs" TextWrapping="Wrap" Opacity="0.75" Margin="10,0,10,6" />
                               <ItemsControl ItemsSource="{Binding AnneesChoix, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="svc:AnneeScolaireApiDto">
-                                    <Button Classes="dropdown-item" HorizontalAlignment="Stretch"
+                                  <DataTemplate x:DataType="controls:ChoixAnnee">
+                                    <Button Classes="dropdown-item" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             Command="{Binding ChoisirAnneeCommand, RelativeSource={RelativeSource AncestorType=controls:AppShell}}"
-                                            CommandParameter="{Binding Id}">
-                                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                        <TextBlock Text="{Binding Libelle}" />
-                                        <TextBlock Grid.Column="1" Classes="xs" Text="{Binding Statut, Converter={x:Static controls:AppShell.ConvertisseurStatutAnnee}}" />
+                                            CommandParameter="{Binding Id}"
+                                            AutomationProperties.Name="{Binding Libelle}">
+                                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                        <Panel VerticalAlignment="Center">
+                                          <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding EstEnCours}" />
+                                          <Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}" IsVisible="{Binding EstCloturee}" />
+                                          <Ellipse Width="8" Height="8" Fill="#5B8DEF" IsVisible="{Binding EstEnPreparation}" />
+                                        </Panel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Libelle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Classes="xs" Text="{Binding StatutTexte}" Opacity="0.8" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="✓" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"
+                                                   VerticalAlignment="Center" IsVisible="{Binding EstSelectionnee}" />
                                       </Grid>
                                     </Button>
                                   </DataTemplate>
@@ -199,13 +215,19 @@
                           </Flyout>
                         </Button.Flyout>
                       </Button>
+                      <TextBlock Text="{TemplateBinding AnneeMessage}" FontSize="11" TextWrapping="Wrap" MaxWidth="180" HorizontalAlignment="Left"
+                                 IsVisible="{TemplateBinding AnneeMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                   </StackPanel>
                   <!-- Variante repliée : même pastille, seule et centrée. -->
-                  <controls:MarqueGenieSchool Variante="{DynamicResource SidebarMarqueVariante}" Taille="36"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Margin="3,0,0,0"
-                                      IsVisible="{TemplateBinding EstReplie}" />
+                  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4" Margin="3,0,0,0"
+                              IsVisible="{TemplateBinding EstReplie}">
+                    <controls:MarqueGenieSchool Variante="{DynamicResource SidebarMarqueVariante}" Taille="36" HorizontalAlignment="Center" />
+                    <!-- Travail 17a : barre repliée : « 26-27 », l'année complète et son statut en infobulle. -->
+                    <TextBlock Text="{TemplateBinding AnneeCourte}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               IsVisible="{TemplateBinding AnneeCourte, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               ToolTip.Tip="{TemplateBinding AnneeAffichee}" />
+                  </StackPanel>
                 </Grid>
               </Border>
 
@@ -405,7 +427,7 @@
                         <TextBlock Text="{TemplateBinding SynchroBloqueeTexte}"
                                    IsVisible="{TemplateBinding SynchroBloqueeTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    FontSize="{DynamicResource TextSm}" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource DangerBrush}"
+                                   Foreground="{TemplateBinding VoyantSynchro, Converter={x:Static controls:AppShell.ConvertisseurVoyant}}"
                                    TextWrapping="Wrap" />
 
                         <TextBlock Text="{TemplateBinding ChangementsEnAttenteTexte}"
@@ -429,6 +451,11 @@
                             </StackPanel>
                           </Button>
                         </StackPanel>
+
+                        <controls:Banner Classes="success"
+                                          IsVisible="{TemplateBinding SuccesSynchroManuelle, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                          Icon="{DynamicResource IconCheck}"
+                                          Text="{TemplateBinding SuccesSynchroManuelle}" />
 
                         <controls:Banner Classes="danger"
                                           IsVisible="{TemplateBinding ErreurSynchroManuelle, Converter={x:Static ObjectConverters.IsNotNull}}"

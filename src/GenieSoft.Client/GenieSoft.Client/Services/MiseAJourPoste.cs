@@ -14,10 +14,10 @@ using GenieSoft.Client.Data;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Annonce reçue du serveur (GET api/version-poste).</summary>
-public sealed record AnnonceVersionPoste(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes);
+public sealed record AnnonceVersionPoste(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes, string Signature = "");
 
 /// <summary>Une nouvelle version téléchargée et vérifiée, prête à installer.</summary>
-public sealed record MiseAJourPrete(string Version, string Chemin, string Nouveautes);
+public sealed record MiseAJourPrete(string Version, string Chemin, string Nouveautes, string Empreinte = "", string Signature = "");
 
 /// <summary>Travail 14b : le poste cherche seul une nouvelle version (au démarrage puis toutes les 6 h, seulement avec du réseau),
 /// la télécharge en arrière-plan, vérifie son empreinte SHA-256 (un fichier qui ne correspond pas est supprimé, jamais lancé),
@@ -34,6 +34,12 @@ public static class MiseAJourPoste
     /// <summary>Message vert affiché une fois après une mise à jour (« GénieSchool est à jour (1.4.0). Nouveautés : … »).</summary>
     public static string? MessageAJour { get; private set; }
     public static event Action? Changee;
+
+    public const string MessageSignatureRefusee =
+        "Une mise à jour proposée ne provient pas de GenieSoft : elle n'a pas été installée. Contactez l'administrateur.";
+
+    /// <summary>Audit S2 : posé quand une annonce de version n'a pas une signature GenieSoft valide.</summary>
+    public static string? AnomalieSignature { get; private set; }
 
     public static string VersionActuelle { get; } = Normaliser(
         (Assembly.GetEntryAssembly() ?? typeof(MiseAJourPoste).Assembly).GetName().Version?.ToString() ?? "0.0.0");
@@ -100,6 +106,13 @@ public static class MiseAJourPoste
         if (!reponse.IsSuccessStatusCode || reponse.StatusCode == System.Net.HttpStatusCode.NoContent) return;
         var annonce = await reponse.Content.ReadFromJsonAsync<AnnonceVersionPoste>(ct);
         if (annonce is null || !EstPlusRecente(annonce.Derniere, VersionActuelle) || !AdresseAcceptable(annonce.Adresse)) return;
+        // Audit S2/S5 : signée par GenieSoft, sinon rien n'est téléchargé (un serveur piraté ne peut pas produire cette signature).
+        if (!GenieSoft.MiseAJour.SignatureMiseAJour.Verifier(annonce.Derniere, annonce.Empreinte, annonce.Signature))
+        {
+            AnomalieSignature = MessageSignatureRefusee;
+            Changee?.Invoke();
+            return;
+        }
 
         var dossier = Path.Combine(DossierDonneesLocal.Resoudre(), "mises-a-jour");
         Directory.CreateDirectory(dossier);
@@ -118,7 +131,7 @@ public static class MiseAJourPoste
             File.Move(partiel, chemin, overwrite: true);
         }
 
-        Prete = new MiseAJourPrete(annonce.Derniere, chemin, annonce.Nouveautes);
+        Prete = new MiseAJourPrete(annonce.Derniere, chemin, annonce.Nouveautes, annonce.Empreinte, annonce.Signature);
         Changee?.Invoke();
     }
 
@@ -148,6 +161,9 @@ public static class MiseAJourPoste
     private static bool Lancer(MiseAJourPrete maj, bool relancer)
     {
         if (!OperatingSystem.IsWindows() || !File.Exists(maj.Chemin)) return false;
+        // Audit S5 : le fichier du dossier utilisateur a pu être remplacé depuis le téléchargement : on revérifie tout avant de le lancer.
+        if (!EmpreinteCorrespond(maj.Chemin, maj.Empreinte) || !GenieSoft.MiseAJour.SignatureMiseAJour.Verifier(maj.Version, maj.Empreinte, maj.Signature))
+            return false;
         // Travail 14c : le service (s'il est installé) revérifie lui-même l'empreinte et la signature, puis installe sans mot de passe.
         if (DemanderAuService(maj.Chemin, relancer)) return true;
         try

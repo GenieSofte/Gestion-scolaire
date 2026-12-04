@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 <#
 Construit l'installateur Windows de GénieSchool : installeur\sortie\GenieSchool-Installation-<version>.exe
 
@@ -19,10 +20,16 @@ param(
     [string]$MotDePasseCertificat = "",
     [switch]$Production,
     [string]$VersionMinimale = "",
-    [string]$AdresseTelechargement = ""
+    [string]$AdresseTelechargement = "",
+    # Audit S2 : clé privée qui signe la version (créée par scripts/production/creer-cle-mise-a-jour.sh) ; phrase dans GENIESOFT_CLE_MAJ_MDP.
+    [string]$CleMiseAJour = ""
 )
 if (-not $MotDePasseCertificat) { $MotDePasseCertificat = $env:GENIESOFT_CERTIFICAT_MDP }
-if ($Production -and -not $CertificatPfx) { throw "Production : l'installateur doit être signé (-CertificatPfx), sinon Windows avertit chaque école." }
+# Audit S2 : en production, la signature GenieSoft est obligatoire ; le certificat Authenticode (payant) devient facultatif
+# (sans lui, Windows affiche « Windows a protégé votre ordinateur » à la PREMIÈRE installation seulement).
+if ($Production -and -not $CleMiseAJour) { throw "Production : indiquez la clé de signature des mises à jour (-CleMiseAJour chemin\cle-mise-a-jour.pem)." }
+if ($Production -and -not $env:GENIESOFT_CLE_MAJ_MDP) { throw "Production : la phrase de la clé de signature manque (variable GENIESOFT_CLE_MAJ_MDP)." }
+if ($Production -and -not $CertificatPfx) { Write-Warning "Installateur sans certificat Authenticode : Windows avertira à la première installation (les mises à jour restent protégées par la signature GenieSoft)." }
 
 $ErrorActionPreference = "Stop"
 $racine = Split-Path -Parent $PSScriptRoot
@@ -91,7 +98,16 @@ if ($Production) {
     # Travail 14b : ce que GET /api/version-poste annonce. À recopier dans la configuration du serveur (section VersionPoste).
     $sha = (Get-FileHash $installateur -Algorithm SHA256).Hash.ToLowerInvariant()
     if (-not $VersionMinimale) { $VersionMinimale = $version }
-    @{ VersionPoste = @{ Derniere = $version; Minimale = $VersionMinimale; Empreinte = $sha; Adresse = $AdresseTelechargement } } |
+    # Audit S2 : signature ECDSA P-256 de « GenieSoft-MAJ|version|EMPREINTE », même message que SignatureMiseAJour.Message.
+    $cle = [System.Security.Cryptography.ECDsa]::Create()
+    try {
+        $cle.ImportFromEncryptedPem((Get-Content -Raw $CleMiseAJour), $env:GENIESOFT_CLE_MAJ_MDP)
+        $message = [System.Text.Encoding]::UTF8.GetBytes("GenieSoft-MAJ|$version|$($sha.ToUpperInvariant())")
+        $signature = [Convert]::ToBase64String($cle.SignData($message, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+    } finally { $cle.Dispose() }
+    $publiqueCompilee = Select-String -Path (Join-Path $racine "src\GenieSoft.MiseAJour.Service\SignatureMiseAJour.cs") -Pattern 'ClePublique = "([^"]+)"'
+    if (-not $publiqueCompilee) { throw "La clé publique n'est pas dans SignatureMiseAJour.cs : lancez creer-cle-mise-a-jour.sh, puis reconstruisez." }
+    @{ VersionPoste = @{ Derniere = $version; Minimale = $VersionMinimale; Empreinte = $sha; Adresse = $AdresseTelechargement; Signature = $signature } } |
         ConvertTo-Json -Depth 3 | Set-Content -Path (Join-Path $sortie "version-poste.json") -Encoding UTF8
     Write-Host "== Empreinte SHA-256 : $sha (écrite dans version-poste.json)"
 }

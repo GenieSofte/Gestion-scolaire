@@ -58,13 +58,18 @@ public static class EtatSynchronisation
     public static void EnregistrerReussite(DateTime maintenant)
     {
         DerniereSynchroReussieLe = maintenant;
+        CauseDernierEchec = null;
         DernierCycleReussi = true;
         EstEnCours = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    public static void EnregistrerEchec()
+    /// <summary>Travail 17d : pourquoi le dernier cycle a échoué (null après une réussite ou avant tout cycle).</summary>
+    public static CauseEchecSynchro? CauseDernierEchec { get; private set; }
+
+    public static void EnregistrerEchec(CauseEchecSynchro cause = CauseEchecSynchro.Autre)
     {
+        CauseDernierEchec = cause;
         DernierCycleReussi = false;
         EstEnCours = false;
         Changed?.Invoke(null, EventArgs.Empty);
@@ -77,6 +82,22 @@ public static class EtatSynchronisation
     {
         DernierCycleReussi = null;
         DerniereSynchroReussieLe = null;
+        CauseDernierEchec = null;
         EstEnCours = false;
     }
+}
+
+/// <summary>Travail 17d : la cause d'un échec, pour ne jamais confondre « hors ligne » (normal) et « refusé » (à traiter).</summary>
+public enum CauseEchecSynchro
+{
+    /// <summary>Réseau coupé, serveur injoignable ou momentanément indisponible : les saisies partiront seules.</summary>
+    HorsLigne,
+    /// <summary>Session expirée ou jeton d'un autre compte : il faut se reconnecter en ligne.</summary>
+    Session,
+    /// <summary>Le serveur exige une version plus récente du logiciel.</summary>
+    PosteTropAncien,
+    /// <summary>Le serveur a répondu mais refuse l'envoi.</summary>
+    Refus,
+    /// <summary>Toute autre cause.</summary>
+    Autre,
 }

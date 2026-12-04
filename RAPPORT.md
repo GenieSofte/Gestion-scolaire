@@ -12913,3 +12913,40 @@ Validé en entier par l'utilisateur. Le point 6 (reçu séparé par type de frai
 - `test-restauration.sh` ne prend que `geniesoft_*` (sinon il pouvait prendre l'archive des documents).
 - Testé en local avec un faux `pg_dump` : les deux fichiers sont créés, se déchiffrent (dump + liste des documents), la rotation garde 7 de chaque, code de sortie 0.
 - **Pas fait** : rien lancé sur le VPS ; `rclone` non essayé ; `test-restauration.sh` non relancé.
+
+## §189 — Travail 17 : année scolaire lisible et voyant de synchronisation juste (2026-12-04)
+
+- **17b — une seule année en cours** : la migration `StatutAnneeScolaire` avait mis toutes les années « EnCours ». Migration serveur `UneSeuleAnneeEnCours` : par école, on garde en cours l'année qui contient aujourd'hui (sinon la plus récente) ; les plus anciennes passent « Cloturee », les plus récentes « EnPreparation » ; `date_modification` avance pour que les postes reçoivent la correction. Index unique filtré `ux_annee_scolaire_une_en_cours` **côté serveur seulement** (le poste reçoit les changements dans un ordre libre). SQL vérifié sur une table temporaire PostgreSQL (3 écoles, cas avec et sans année contenant aujourd'hui). Un statut inconnu s'affiche « Statut à vérifier » (et non plus « En cours »).
+- **17a — bloc Année** : l'en-tête de la barre passe de `Height=64` à `MinHeight=64` (le bloc débordait sous le filet) ; bloc sur deux lignes (année en gras, statut en clair, pastille verte/orange/bleue, chevron) ; menu trié du plus récent au plus ancien, pastille + statut + ✓ sur l'année affichée, phrase d'aide ; barre repliée : « 26-27 » sous le logo, année complète en infobulle.
+- **17c — retour au changement d'année** : « ✓ Vous consultez 2025-2026 : année clôturée, lecture seule. » (5 s, encre de la barre, lisible sur toutes les palettes) ; échec : « ⚠ Impossible d'afficher cette année pour le moment. Réessayez. » ou « Cette année n'est plus disponible… ».
+- **17d — voyant de synchronisation** : la cause du dernier échec est retenue (`CauseEchecSynchro` : HorsLigne, Session, PosteTropAncien, Refus, Autre). Hors ligne = bleu, jamais rouge (« Hors ligne · 152 saisies gardées sur ce poste… », rappel au-delà de 7 jours sans « contactez l'administrateur ») ; session et version = rouge immédiat avec l'action à faire ; refus du serveur = rouge au-delà de 2 jours. Le « bloquée depuis 33 jours » venait d'un poste de développement dont l'API ne tournait pas.
+- **17e — panneau** : il existait (saisies en attente, anomalies, se reconnecter, synchroniser maintenant) ; ajout du message de réussite « Synchronisation réussie. 152 saisies envoyées. » et du texte de cause coloré selon le voyant.
+- **Tests** : `Travail17AnneeTests`, `Travail17SynchroTests`, `Travail17AnneeRenduTests` (bloc dans l'en-tête à 1440/1100/800 px, captures) ; ciblé poste 113/113 + 3/3 ; test API de l'index `UneSeuleAnneeEnCoursTests`.
+- **Pas fait** : migration non appliquée sur la base de développement ni sur le VPS ; captures sans nom d'école ni badge (rendu de test) ; pas de compteur par type de saisie dans le panneau ; pas d'adresse du serveur affichée.
+
+## §190 — Audit de sécurité : corrections (2026-12-04)
+
+- **A / S1 — `/health`** : confirmé par test, la protection par défaut renvoyait **401** à la sonde (Docker, hébergeur). `MapHealthChecks("/health").AllowAnonymous()` ; réponse limitée à Healthy/Degraded/Unhealthy ; la limite globale par IP s'applique de nouveau (plus de `DisableRateLimiting`). Test `SanteAnonymeTests`.
+- **B / S2 + S5 — mises à jour signées par GenieSoft (gratuit, sans certificat)** :
+  - `SignatureMiseAJour` (ECDSA P-256 / SHA-256, fichier partagé service + poste) : signe « GenieSoft-MAJ|version|EMPREINTE » ; clé publique figée à la compilation ; **vide = aucune mise à jour acceptée** (refus par défaut) ;
+  - `scripts/production/creer-cle-mise-a-jour.sh` : crée la clé (privée chiffrée AES-256, refusée dans le dépôt, jamais écrasée) et écrit la clé publique dans le code ;
+  - `construire-installeur.ps1` (PowerShell 7) : `-Production` exige `-CleMiseAJour` + `GENIESOFT_CLE_MAJ_MDP`, signe la version et écrit `Signature` dans version-poste.json ; le certificat Authenticode devient facultatif (avertissement) ;
+  - API : `VersionPosteDto.Signature` (section `VersionPoste:Signature`) ;
+  - service : signature GenieSoft **obligatoire** ; Authenticode facultatif (un fichier signé doit l'être valablement, `TRUST_E_NOSIGNATURE` accepté) ;
+  - poste : annonce mal signée = rien n'est téléchargé, bandeau « Une mise à jour proposée ne provient pas de GenieSoft : elle n'a pas été installée. Contactez l'administrateur. » ; avant de lancer l'installateur sans service, empreinte et signature revérifiées ;
+  - tests `SignatureMiseAJourTests` (bonne clé, version/empreinte changées, autre clé, signature illisible, sans clé publique, clé openssl chiffrée comme en production).
+- **C / S3 — clés de développement** : `GardeClesDeveloppement` (empreintes SHA-256 seulement) ; hors développement, l'API refuse de démarrer si une clé ou le mot de passe PostgreSQL de appsettings.Development.json est réutilisé (le message donne le nom du réglage, jamais la valeur). Un test vérifie que les empreintes suivent le fichier.
+- **D / S4 — poste Linux/macOS** : le dossier des données est restreint au propriétaire (700) à chaque démarrage (il était en 775, base en 644).
+- **E** :
+  - S6 corrigé : la liste des documents donne la vraie taille (`Taille`) au lieu de 0 o pour un fichier rangé dans le dossier ;
+  - S8 **retiré** : la limite de requêtes est partitionnée par utilisateur connecté, elle doit passer après l'authentification ; l'ordre actuel est voulu ;
+  - S9 **reporté** : la suppression d'un document est logique (restaurable) ; effacer le fichier perdrait un document rétablissable. À faire avec une durée de conservation ;
+  - S7 : à régler sur le VPS (`AllowedHosts` = le nom de domaine), pas dans le dépôt.
+- **Résultats** : Application 907/907, Api 146/146, MiseAJour.Service 20/20, poste ciblé (mise à jour) 10/10, Client.Data ciblé 3/3.
+- **Pas fait** :
+  - la clé de signature n'est pas créée : tant que `ClePublique` est vide, **aucune mise à jour automatique n'est acceptée** (lancer `creer-cle-mise-a-jour.sh`, recompiler, livrer poste + service) ;
+  - construire-installeur.ps1 non exécuté (pas de Windows ici) ;
+  - S4 : pas de trousseau du système (Secret Service / Keychain) sous Linux/macOS ;
+  - même garde des clés de développement non ajoutée au dashboard de contrôle ;
+  - la liste des documents charge encore leur contenu (performance) ;
+  - non audités : chaque handler champ par champ, le dashboard en profondeur, `dotnet list package --vulnerable`, la configuration du VPS.

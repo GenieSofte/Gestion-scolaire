@@ -225,6 +225,20 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string?> AnomaliesTexteProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnomaliesTexte), o => o.AnomaliesTexte);
 
+    /// <summary>Travail 17e : confirmation après « Synchroniser maintenant ».</summary>
+    public static readonly DirectProperty<AppShell, string?> SuccesSynchroManuelleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(SuccesSynchroManuelle), o => o.SuccesSynchroManuelle);
+    private string? _succesSynchroManuelle;
+    public string? SuccesSynchroManuelle { get => _succesSynchroManuelle; private set => SetAndRaise(SuccesSynchroManuelleProperty, ref _succesSynchroManuelle, value); }
+
+    /// <summary>Travail 17e : texte de réussite selon ce qui est parti.</summary>
+    public static string MessageSynchroReussie(int avant, int apres)
+    {
+        var envoyees = Math.Max(0, avant - apres);
+        var partie = envoyees switch { 0 => "Tout est à jour.", 1 => "1 saisie envoyée.", _ => $"{envoyees} saisies envoyées." };
+        return apres > 0 ? $"Synchronisation réussie. {partie} {apres} en cours d'envoi." : $"Synchronisation réussie. {partie}";
+    }
+
     public static readonly DirectProperty<AppShell, string?> ErreurSynchroManuelleProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ErreurSynchroManuelle), o => o.ErreurSynchroManuelle);
 
@@ -280,21 +294,40 @@ public class AppShell : TemplatedControl
 
     public const int JoursAvantBlocage = 2;
 
-    /// <summary>« ok », « attente » ou « bloque », avec le texte rouge du dernier cas (aussi utilisé par les tests).</summary>
-    public static (string Voyant, string? Texte) EtatVoyantSynchro(int enAttente, DateTime? plusAncienUtc, DateTime maintenantUtc)
+    public const int JoursAvantRappelHorsLigne = 7;
+
+    /// <summary>« ok », « attente », « horsligne » ou « bloque », avec le texte du panneau (aussi utilisé par les tests).
+    /// Travail 17d : le rouge est réservé à ce qui demande une action (session, version, refus du serveur) ; un poste
+    /// simplement hors ligne reste bleu-gris, avec un rappel doux au-delà de 7 jours. <paramref name="cause"/> null :
+    /// aucun échec connu (début de session) ; Autre garde l'ancien comportement (rouge au-delà de 2 jours).</summary>
+    public static (string Voyant, string? Texte) EtatVoyantSynchro(int enAttente, DateTime? plusAncienUtc, DateTime maintenantUtc,
+        CauseEchecSynchro? cause = CauseEchecSynchro.Autre)
     {
         if (enAttente <= 0) return ("ok", null);
-        if (plusAncienUtc is { } d && maintenantUtc - d >= TimeSpan.FromDays(JoursAvantBlocage))
+        var jours = plusAncienUtc is { } d ? (int)(maintenantUtc - d).TotalDays : 0;
+        var saisies = enAttente == 1 ? "1 saisie" : $"{enAttente} saisies";
+        switch (cause)
         {
-            var jours = (int)(maintenantUtc - d).TotalDays;
-            return ("bloque", $"Synchronisation bloquée depuis {jours} jours : contactez l'administrateur. Vos saisies restent gardées sur ce poste.");
+            case CauseEchecSynchro.Session:
+                return ("bloque", $"Reconnectez-vous en ligne pour reprendre l'envoi de {saisies}. Elles restent gardées sur ce poste.");
+            case CauseEchecSynchro.PosteTropAncien:
+                return ("bloque", $"Ce poste doit être mis à jour pour envoyer ses {saisies}. Elles restent gardées sur ce poste.");
+            case CauseEchecSynchro.HorsLigne:
+                return ("horsligne", jours >= JoursAvantRappelHorsLigne
+                    ? $"Hors ligne depuis {jours} jours : reconnectez ce poste à Internet pour envoyer {saisies}. Rien n'est perdu."
+                    : $"Hors ligne · {saisies} gardées sur ce poste. Elles partiront dès la reconnexion.");
+            case CauseEchecSynchro.Refus when jours >= JoursAvantBlocage:
+                return ("bloque", $"Le serveur refuse l'envoi depuis {jours} jours : contactez l'administrateur. Vos saisies restent gardées sur ce poste.");
+            case CauseEchecSynchro.Autre when jours >= JoursAvantBlocage:
+                return ("bloque", $"Synchronisation bloquée depuis {jours} jours : contactez l'administrateur. Vos saisies restent gardées sur ce poste.");
+            default:
+                return ("attente", null);
         }
-        return ("attente", null);
     }
 
     public static readonly Avalonia.Data.Converters.IValueConverter ConvertisseurVoyant =
         new Avalonia.Data.Converters.FuncValueConverter<string?, Avalonia.Media.IBrush?>(v =>
-            Avalonia.Application.Current?.FindResource(v switch { "bloque" => "DangerBrush", "attente" => "HoneyBrush", _ => "SuccessBrush" }) as Avalonia.Media.IBrush);
+            Avalonia.Application.Current?.FindResource(v switch { "bloque" => "DangerBrush", "attente" => "HoneyBrush", "horsligne" => "InfoBrush", _ => "SuccessBrush" }) as Avalonia.Media.IBrush);
 
     /// <summary>Travail 14b : bandeau bleu « nouvelle version prête » et bulle verte « à jour ».</summary>
     public static readonly DirectProperty<AppShell, string?> MiseAJourTexteProperty =
@@ -328,7 +361,8 @@ public class AppShell : TemplatedControl
 
     private void AppliquerMiseAJour()
     {
-        MiseAJourTexte = TexteMiseAJour(MiseAJourPoste.Prete, MiseAJourPoste.InstallerALaFermeture, _erreurMiseAJour);
+        // Audit S2 : une annonce mal signée s'affiche aussi (sans mise à jour prête), dans le même bandeau.
+        MiseAJourTexte = TexteMiseAJour(MiseAJourPoste.Prete, MiseAJourPoste.InstallerALaFermeture, _erreurMiseAJour) ?? MiseAJourPoste.AnomalieSignature;
         MiseAJourVisible = MiseAJourTexte is not null;
         MessageAJour = MiseAJourPoste.MessageAJour;
         MessageAJourVisible = MessageAJour is not null;
@@ -355,18 +389,32 @@ public class AppShell : TemplatedControl
         AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeLectureSeule), o => o.AnneeLectureSeule);
     public static readonly DirectProperty<AppShell, bool> AnneeEnPreparationProperty =
         AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeEnPreparation), o => o.AnneeEnPreparation);
-    public static readonly DirectProperty<AppShell, IReadOnlyList<AnneeScolaireApiDto>> AnneesChoixProperty =
-        AvaloniaProperty.RegisterDirect<AppShell, IReadOnlyList<AnneeScolaireApiDto>>(nameof(AnneesChoix), o => o.AnneesChoix);
+    public static readonly DirectProperty<AppShell, IReadOnlyList<ChoixAnnee>> AnneesChoixProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, IReadOnlyList<ChoixAnnee>>(nameof(AnneesChoix), o => o.AnneesChoix);
+    public static readonly DirectProperty<AppShell, string?> AnneeCourteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnneeCourte), o => o.AnneeCourte);
+    public static readonly DirectProperty<AppShell, string?> AnneeMessageProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnneeMessage), o => o.AnneeMessage);
+    public static readonly DirectProperty<AppShell, bool> AnneeMessageEnErreurProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeMessageEnErreur), o => o.AnneeMessageEnErreur);
 
     private string? _anneeAffichee, _anneeStatutTexte;
     private bool _anneeLectureSeule, _anneeEnPreparation;
-    private IReadOnlyList<AnneeScolaireApiDto> _anneesChoix = [];
+    private IReadOnlyList<ChoixAnnee> _anneesChoix = [];
+    private string? _anneeCourte, _anneeMessage;
+    private bool _anneeMessageEnErreur;
+    private Avalonia.Threading.DispatcherTimer? _minuterieMessageAnnee;
 
     public string? AnneeAffichee { get => _anneeAffichee; private set => SetAndRaise(AnneeAfficheeProperty, ref _anneeAffichee, value); }
     public string? AnneeStatutTexte { get => _anneeStatutTexte; private set => SetAndRaise(AnneeStatutTexteProperty, ref _anneeStatutTexte, value); }
     public bool AnneeLectureSeule { get => _anneeLectureSeule; private set => SetAndRaise(AnneeLectureSeuleProperty, ref _anneeLectureSeule, value); }
     public bool AnneeEnPreparation { get => _anneeEnPreparation; private set => SetAndRaise(AnneeEnPreparationProperty, ref _anneeEnPreparation, value); }
-    public IReadOnlyList<AnneeScolaireApiDto> AnneesChoix { get => _anneesChoix; private set => SetAndRaise(AnneesChoixProperty, ref _anneesChoix, value); }
+    public IReadOnlyList<ChoixAnnee> AnneesChoix { get => _anneesChoix; private set => SetAndRaise(AnneesChoixProperty, ref _anneesChoix, value); }
+    /// <summary>Travail 17a : « 26-27 », pour la barre repliée.</summary>
+    public string? AnneeCourte { get => _anneeCourte; private set => SetAndRaise(AnneeCourteProperty, ref _anneeCourte, value); }
+    /// <summary>Travail 17c : confirmation (ou échec) du changement d'année, effacée après quelques secondes.</summary>
+    public string? AnneeMessage { get => _anneeMessage; private set => SetAndRaise(AnneeMessageProperty, ref _anneeMessage, value); }
+    public bool AnneeMessageEnErreur { get => _anneeMessageEnErreur; private set => SetAndRaise(AnneeMessageEnErreurProperty, ref _anneeMessageEnErreur, value); }
 
     public static readonly DirectProperty<AppShell, bool> AnneeEstEnCoursProperty =
         AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeEstEnCours), o => o.AnneeEstEnCours);
@@ -383,16 +431,49 @@ public class AppShell : TemplatedControl
     {
         "Cloturee" => "Clôturée · lecture seule",
         "EnPreparation" => "En préparation",
-        _ => "En cours",
+        "EnCours" => "En cours",
+        _ => "Statut à vérifier", // Travail 17b : un statut inconnu ne se fait plus passer pour « en cours »
     };
+
+    /// <summary>Travail 17a : « 2026-2027 » devient « 26-27 » ; un autre libellé reste tel quel.</summary>
+    public static string LibelleCourt(string libelle)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(libelle, @"^\s*\d{2}(\d{2})\s*[-/]\s*\d{2}(\d{2})\s*$");
+        return m.Success ? $"{m.Groups[1].Value}-{m.Groups[2].Value}" : libelle;
+    }
+
+    /// <summary>Travail 17c : message affiché après un changement d'année.</summary>
+    public static string MessageChangementAnnee(AnneeScolaireApiDto annee) => annee.Statut switch
+    {
+        "Cloturee" => $"Vous consultez {annee.Libelle} : année clôturée, lecture seule.",
+        "EnPreparation" => $"Vous consultez {annee.Libelle} : année en préparation.",
+        _ => $"Vous consultez {annee.Libelle}, l'année en cours.",
+    };
+
+    /// <summary>Travail 17a : les années du menu, de la plus récente à la plus ancienne, celle affichée cochée.</summary>
+    public static IReadOnlyList<ChoixAnnee> ConstruireChoix(IEnumerable<AnneeScolaireApiDto> annees, Guid? selectionnee) =>
+        annees.OrderByDescending(a => a.DateDebut)
+              .Select(a => new ChoixAnnee(a.Id, a.Libelle, a.Statut, TexteStatutAnnee(a.Statut), a.Id == selectionnee))
+              .ToList();
+
+    private void AfficherMessageAnnee(string texte, bool erreur)
+    {
+        AnneeMessage = (erreur ? "⚠ " : "✓ ") + texte; // encre de la barre : lisible sur toutes les palettes
+        AnneeMessageEnErreur = erreur;
+        _minuterieMessageAnnee?.Stop();
+        _minuterieMessageAnnee = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _minuterieMessageAnnee.Tick += (_, _) => { _minuterieMessageAnnee?.Stop(); AnneeMessage = null; };
+        _minuterieMessageAnnee.Start();
+    }
 
     private void SurAnneeActiveChangee() => Dispatcher.UIThread.Post(AppliquerAnneeActive);
 
     private void AppliquerAnneeActive()
     {
         var annee = AnneeActive.Selectionnee;
-        AnneesChoix = AnneeActive.Annees;
+        AnneesChoix = ConstruireChoix(AnneeActive.Annees, annee?.Id);
         AnneeAffichee = annee?.Libelle;
+        AnneeCourte = annee is null ? null : LibelleCourt(annee.Libelle);
         AnneeStatutTexte = annee is null ? null : TexteStatutAnnee(annee.Statut);
         AnneeLectureSeule = annee?.EstCloturee == true;
         AnneeEnPreparation = annee?.Statut == "EnPreparation";
@@ -758,8 +839,23 @@ public class AppShell : TemplatedControl
         ChoisirAnneeCommand = new RelayCommand<Guid>(id =>
         {
             var avant = AnneeActive.Selectionnee?.Id;
-            AnneeActive.Choisir(id);
-            if (AnneeActive.Selectionnee?.Id != avant && !string.IsNullOrEmpty(NavActif)) NavigationDemandee?.Invoke(this, NavActif);
+            try
+            {
+                AnneeActive.Choisir(id);
+            }
+            catch (Exception)
+            {
+                AfficherMessageAnnee("Impossible d'afficher cette année pour le moment. Réessayez.", erreur: true);
+                return;
+            }
+            if (AnneeActive.Selectionnee is not { } choisie || choisie.Id != id)
+            {
+                AfficherMessageAnnee("Cette année n'est plus disponible. Choisissez-en une autre.", erreur: true);
+                return;
+            }
+            if (choisie.Id == avant) return;
+            AfficherMessageAnnee(MessageChangementAnnee(choisie), erreur: false);
+            if (!string.IsNullOrEmpty(NavActif)) NavigationDemandee?.Invoke(this, NavActif);
         });
         AnneeActive.Changee += SurAnneeActiveChangee;
         _ = ChargerAnneeActiveAsync();
@@ -905,8 +1001,9 @@ public class AppShell : TemplatedControl
                 await repository.ObtenirEnQuarantaineAsync(CancellationToken.None)));
             NombreChangementsEnAttente = enAttente;
             ChangementsEnAttenteTexte = TexteChangementsEnAttente(NombreChangementsEnAttente, autresComptes);
-            (VoyantSynchro, SynchroBloqueeTexte) = EtatVoyantSynchro(enAttente, plusAncien, DateTime.UtcNow);
+            (VoyantSynchro, SynchroBloqueeTexte) = EtatVoyantSynchro(enAttente, plusAncien, DateTime.UtcNow, EtatSynchronisation.CauseDernierEchec);
             if (VoyantSynchro == "bloque" && !EstSynchroEnCours) EtatSynchroTexte = "Synchronisation bloquée · voir le détail";
+            else if (VoyantSynchro == "horsligne" && !EstSynchroEnCours) EtatSynchroTexte = "Hors ligne · saisies gardées";
 
             NombreAnomalies = enQuarantaine.Count;
             AnomaliesTexte = NombreAnomalies switch
@@ -965,10 +1062,13 @@ public class AppShell : TemplatedControl
     private async Task SynchroniserMaintenantAsync()
     {
         ErreurSynchroManuelle = null;
+        SuccesSynchroManuelle = null;
         SessionSynchroExpiree = false;
         try
         {
             var service = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
+            var sortants = ConteneurApplication.Fournisseur.GetRequiredService<IChangementsSortantsRepository>();
+            var avant = await Task.Run(() => sortants.ObtenirNombreEnAttenteAsync(CancellationToken.None));
             await service.SynchroniserMaintenantAsync(CancellationToken.None);
 
             if (EtatSynchronisation.DernierCycleReussi == false)
@@ -978,6 +1078,8 @@ public class AppShell : TemplatedControl
             }
             else
             {
+                var apres = await Task.Run(() => sortants.ObtenirNombreEnAttenteAsync(CancellationToken.None));
+                SuccesSynchroManuelle = MessageSynchroReussie(avant, apres);
                 _ = ChargerCompteursAsync();
             }
         }
@@ -1168,4 +1270,12 @@ public class AppShell : TemplatedControl
                 g.Libelle,
                 g.Elements.Select(e => new NavElementAffiche(e.Cle, e.Libelle, e.IconeCle, e.Badge, e.Cle == actif)).ToList()))
             .ToList();
+}
+
+/// <summary>Travail 17a : une ligne du menu des années.</summary>
+public sealed record ChoixAnnee(Guid Id, string Libelle, string Statut, string StatutTexte, bool EstSelectionnee)
+{
+    public bool EstEnCours => Statut == "EnCours";
+    public bool EstCloturee => Statut == "Cloturee";
+    public bool EstEnPreparation => Statut == "EnPreparation";
 }

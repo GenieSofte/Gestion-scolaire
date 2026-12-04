@@ -13,7 +13,7 @@ public sealed class ObtenirDocumentsEnseignantHandler : IRequestHandler<ObtenirD
     {
         var documents = await _documents.ObtenirParEnseignantAsync(request.EnseignantId, request.EtablissementId, ct);
         return documents
-            .Select(d => new DocumentEnseignantDto(d.Id, d.Type, d.NomFichier, d.TypeContenu, d.Contenu.Length, d.DateCreation))
+            .Select(d => new DocumentEnseignantDto(d.Id, d.Type, d.NomFichier, d.TypeContenu, (int)d.Taille, d.DateCreation))
             .ToList();
     }
 }

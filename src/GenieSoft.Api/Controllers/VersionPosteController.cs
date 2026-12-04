@@ -17,7 +17,7 @@ public sealed class VersionPosteController(IConfiguration configuration) : Contr
         var section = configuration.GetSection("VersionPoste");
         var derniere = section["Derniere"];
         if (string.IsNullOrWhiteSpace(derniere)) return NoContent(); // aucune version publiée : rien à proposer
-        return Ok(new VersionPosteDto(derniere, section["Minimale"] ?? "", section["Adresse"] ?? "", section["Empreinte"] ?? "", section["Nouveautes"] ?? ""));
+        return Ok(new VersionPosteDto(derniere, section["Minimale"] ?? "", section["Adresse"] ?? "", section["Empreinte"] ?? "", section["Nouveautes"] ?? "", section["Signature"] ?? ""));
     }
 
     /// <summary>Vrai si <paramref name="versionPoste"/> est sous la minimale configurée. Sans minimale : jamais.
@@ -30,4 +30,5 @@ public sealed class VersionPosteController(IConfiguration configuration) : Contr
 }
 
 /// <summary>Annonce de version pour les postes.</summary>
-public sealed record VersionPosteDto(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes);
+/// <remarks>Signature : ECDSA de « GenieSoft-MAJ|version|empreinte » par la clé privée de GenieSoft (audit S2), vérifiée par le poste.</remarks>
+public sealed record VersionPosteDto(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes, string Signature = "");

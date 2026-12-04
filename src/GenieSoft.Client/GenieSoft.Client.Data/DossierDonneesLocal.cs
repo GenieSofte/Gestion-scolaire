@@ -20,9 +20,28 @@ public static class DossierDonneesLocal
     {
         lock (Verrou)
         {
-            return _memorise ??= Choisir(
+            if (_memorise is not null) return _memorise;
+            _memorise = Choisir(
                 AppContext.BaseDirectory,
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GenieSoft"));
+            RestreindreAuProprietaire(_memorise);
+            return _memorise;
+        }
+    }
+
+    /// <summary>Audit S4 : sous Linux et macOS, le dossier (base, clés, préférences) n'est ouvert qu'à son propriétaire (700) ;
+    /// sans cela la base et son trousseau étaient lisibles par les autres comptes de la machine. Windows : les droits
+    /// du profil utilisateur font déjà ce travail. Un échec (dossier d'un autre compte, système de fichiers sans droits Unix)
+    /// n'empêche pas de démarrer.</summary>
+    public static void RestreindreAuProprietaire(string dossier)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        try
+        {
+            File.SetUnixFileMode(dossier, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
         }
     }
 

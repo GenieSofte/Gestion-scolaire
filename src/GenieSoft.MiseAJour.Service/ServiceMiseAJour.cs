@@ -63,7 +63,11 @@ public sealed class ServiceMiseAJour(ILogger<ServiceMiseAJour> journal) : Backgr
             if (!Convert.ToHexString(await SHA256.HashDataAsync(flux, ct)).Equals(annonce.Empreinte, StringComparison.OrdinalIgnoreCase))
                 return Refuser(copie, "empreinte différente de celle annoncée");
 
-        if (!SignatureValide(copie)) return Refuser(copie, "fichier non signé ou signature invalide");
+        // Audit S2 : la signature GenieSoft (clé publique figée dans ce service) est OBLIGATOIRE ; elle couvre version + empreinte.
+        if (!GenieSoft.MiseAJour.SignatureMiseAJour.Verifier(annonce.Derniere, annonce.Empreinte, annonce.Signature))
+            return Refuser(copie, "annonce non signée par GenieSoft");
+        // Authenticode devient facultatif (pas de certificat payant) : un fichier signé doit l'être valablement, un fichier non signé passe.
+        if (!AuthenticodeAcceptable(copie)) return Refuser(copie, "signature Authenticode invalide");
 
         journal.LogInformation("Installation de la version {Version}.", demande.Version);
         // Lancé par le service (compte système) : le logiciel n'est pas rouvert ici, il le sera à la prochaine ouverture.
@@ -78,7 +82,7 @@ public sealed class ServiceMiseAJour(ILogger<ServiceMiseAJour> journal) : Backgr
         return false;
     }
 
-    private sealed record Annonce(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes);
+    private sealed record Annonce(string Derniere, string Minimale, string Adresse, string Empreinte, string Nouveautes, string Signature = "");
 
     /// <summary>L'adresse du serveur est celle livrée avec le programme (Program Files, non modifiable par l'utilisateur).</summary>
     private static async Task<Annonce?> LireAnnonceAsync(CancellationToken ct)
@@ -100,7 +104,10 @@ public sealed class ServiceMiseAJour(ILogger<ServiceMiseAJour> journal) : Backgr
     // --- Vérification Authenticode (WinVerifyTrust), sans dépendance supplémentaire ---
     private static readonly Guid ActionVerificationGenerique = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
-    private static bool SignatureValide(string fichier)
+    /// <summary>TRUST_E_NOSIGNATURE : le fichier ne porte aucune signature Authenticode.</summary>
+    private const int SansSignatureAuthenticode = unchecked((int)0x800B0100);
+
+    private static bool AuthenticodeAcceptable(string fichier)
     {
         var infoFichier = new WinTrustFileInfo { cbStruct = (uint)Marshal.SizeOf<WinTrustFileInfo>(), pcwszFilePath = fichier };
         var pInfo = Marshal.AllocHGlobal(Marshal.SizeOf<WinTrustFileInfo>());
@@ -113,7 +120,8 @@ public sealed class ServiceMiseAJour(ILogger<ServiceMiseAJour> journal) : Backgr
                 dwUnionChoice = 1 /* fichier */, pFile = pInfo, dwStateAction = 0, dwProvFlags = 0x80 /* révocation de toute la chaîne */,
             };
             var action = ActionVerificationGenerique;
-            return WinVerifyTrust(IntPtr.Zero, ref action, ref donnees) == 0;
+            var resultat = WinVerifyTrust(IntPtr.Zero, ref action, ref donnees);
+            return resultat == 0 || resultat == SansSignatureAuthenticode;
         }
         finally
         {

@@ -132,7 +132,7 @@ public sealed class ServiceSynchronisationArrierePlan
                 // ce même cycle depuis ce poste.
                 DerniereErreur = "Votre session a expiré — reconnectez-vous en ligne pour reprendre la synchronisation.";
                 DerniereErreurEstSessionExpiree = true;
-                EtatSynchronisation.EnregistrerEchec();
+                EtatSynchronisation.EnregistrerEchec(CauseEchecSynchro.Session);
                 return;
             }
 
@@ -143,7 +143,7 @@ public sealed class ServiceSynchronisationArrierePlan
                 // autre — d'où les acceptations des conditions refusées par le serveur. On attend une connexion en ligne.
                 DerniereErreur = MessageConnexionHorsLigne;
                 DerniereErreurEstSessionExpiree = true;
-                EtatSynchronisation.EnregistrerEchec();
+                EtatSynchronisation.EnregistrerEchec(CauseEchecSynchro.Session);
                 return;
             }
 
@@ -193,7 +193,7 @@ public sealed class ServiceSynchronisationArrierePlan
         catch (HttpRequestException e) when (ct.IsCancellationRequested is false)
         {
             DerniereErreur = MessageEchecReseau(e.StatusCode);
-            EtatSynchronisation.EnregistrerEchec();
+            EtatSynchronisation.EnregistrerEchec(CauseReseau(e.StatusCode));
         }
         catch (Exception e) when (ct.IsCancellationRequested is false)
         {
@@ -201,12 +201,13 @@ public sealed class ServiceSynchronisationArrierePlan
             DerniereErreur = e is InvalidOperationException && e.Message == MoteurSynchronisation.MessagePosteTropAncien
                 ? e.Message
                 : TraducteurErreurs.VersMessageHumain(e);
+            var trop = e is InvalidOperationException && e.Message == MoteurSynchronisation.MessagePosteTropAncien;
             // Un cycle qui échoue (réseau, serveur indisponible, jeton
             // expiré entre l'instant de la lecture et l'appel) ne doit
             // jamais faire planter l'application — le prochain cycle
             // réessaiera. Voir la doc de classe. EtatSynchronisation ne
             // stocke jamais le détail de l'exception, seulement le binaire.
-            EtatSynchronisation.EnregistrerEchec();
+            EtatSynchronisation.EnregistrerEchec(trop ? CauseEchecSynchro.PosteTropAncien : CauseEchecSynchro.Autre);
         }
         finally
         {
@@ -221,6 +222,15 @@ public sealed class ServiceSynchronisationArrierePlan
     }
 
     /// <summary>Travail 10e : le message affiché quand le serveur refuse ou ne répond pas. Jamais le texte technique de l'exception.</summary>
+    /// <summary>Travail 17d : injoignable, surchargé ou en redémarrage = hors ligne ; 401/403 = session ; le reste = refus.</summary>
+    public static CauseEchecSynchro CauseReseau(System.Net.HttpStatusCode? statut) => statut switch
+    {
+        null or System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.RequestTimeout => CauseEchecSynchro.HorsLigne,
+        System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden => CauseEchecSynchro.Session,
+        >= System.Net.HttpStatusCode.InternalServerError => CauseEchecSynchro.HorsLigne,
+        _ => CauseEchecSynchro.Refus,
+    };
+
     public static string MessageEchecReseau(System.Net.HttpStatusCode? statut) => statut switch
     {
         System.Net.HttpStatusCode.TooManyRequests => "Le serveur reçoit beaucoup de demandes : la synchronisation reprendra seule dans une minute. Vos saisies sont conservées.",

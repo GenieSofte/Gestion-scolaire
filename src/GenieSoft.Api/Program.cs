@@ -162,6 +162,10 @@ if (string.IsNullOrWhiteSpace(jwtOptions.CleSecrete))
     throw new InvalidOperationException("Jwt:CleSecrete manquant dans la configuration.");
 if (jwtOptions.CleSecrete.Length < 32)
     throw new InvalidOperationException("Jwt:CleSecrete doit faire au moins 32 caractères (HMAC-SHA256).");
+// Audit S3 : les clés de développement sont publiques (dans git) : hors développement, on refuse de démarrer avec l'une d'elles.
+if (!builder.Environment.IsDevelopment() && GenieSoft.Api.Services.GardeClesDeveloppement.Trouver(builder.Configuration) is { Count: > 0 } clesDev)
+    throw new InvalidOperationException(
+        $"Clés de développement utilisées hors développement : {string.Join(", ", clesDev)}. Générez de nouvelles clés (openssl rand -base64 48) pour ce serveur.");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -285,7 +289,9 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 // Travail 13d : sondé par l'hébergeur et docker-compose. 200 = sain ou dégradé (disque ≥ 80 %), 503 = base injoignable.
-app.MapHealthChecks("/health").DisableRateLimiting();
+// Audit S1 : publique (la sonde n'a pas de compte) ; la réponse ne dit que Healthy/Degraded/Unhealthy, jamais le détail ;
+// limite globale par IP gardée, pour qu'un appelant ne fasse pas interroger la base en boucle.
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
 

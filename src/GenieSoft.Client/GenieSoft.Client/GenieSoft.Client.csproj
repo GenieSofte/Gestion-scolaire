@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GenieSoft.Client.Data\GenieSoft.Client.Data.csproj" />
+    <!-- Audit S2/S5 : même vérification de signature que le service de mise à jour. -->
+    <Compile Include="..\..\GenieSoft.MiseAJour.Service\SignatureMiseAJour.cs" Link="Services\SignatureMiseAJour.cs" />
   </ItemGroup>
 
   <ItemGroup>
