@@ -149,6 +149,7 @@ public sealed class ServiceSynchronisationArrierePlan
 
             using var client = new HttpClient { BaseAddress = new Uri(ConfigurationClient.Actuelle.ApiBaseUrl) };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Jeton);
+            client.DefaultRequestHeaders.Add("X-GenieSoft-Version", MiseAJourPoste.VersionActuelle); // Travail 14b : version minimale
 
             // « *complet » : un enseignant ne reçoit que ses classes ; un compte non enseignant doit donc re-tirer ce qu'il a filtré.
             string[] droits = [.. SessionUtilisateur.Permissions, .. SessionUtilisateur.EstEnseignant ? Array.Empty<string>() : ["*complet"]];

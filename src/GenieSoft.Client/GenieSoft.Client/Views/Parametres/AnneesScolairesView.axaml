@@ -57,7 +57,12 @@
               <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
               <TextBlock Classes="xs" Text="{Binding PlageTexte}" />
             </StackPanel>
-            <controls:Badge Grid.Column="1" Classes="success" Content="En cours" VerticalAlignment="Center" IsVisible="{Binding EstEnCours}" />
+            <!-- Travail 12b : badge du statut décidé par le serveur (vert en cours, ambre clôturée, bleu en préparation). -->
+            <Panel Grid.Column="1" VerticalAlignment="Center">
+              <controls:Badge Classes="success" Content="{Binding StatutTexte}" IsVisible="{Binding StatutEnCours}" />
+              <controls:Badge Classes="warn" Content="{Binding StatutTexte}" IsVisible="{Binding EstCloturee}" />
+              <controls:Badge Classes="info" Content="{Binding StatutTexte}" IsVisible="{Binding EstEnPreparation}" />
+            </Panel>
           </Grid>
         </Button>
         <Button Grid.Column="1" Classes="ghost icon sm" VerticalAlignment="Center"
@@ -67,6 +72,7 @@
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutModifierAnnee" ElementName="RacineAnnees" />
               <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee" ElementName="RacineAnnees" />
+              <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutCreerAnnee" ElementName="RacineAnnees" />
             </MultiBinding>
           </Button.IsVisible>
           <Button.Flyout>
@@ -81,6 +87,31 @@
                     <TextBlock Text="Modifier" />
                   </StackPanel>
                 </Button>
+                <!-- Travail 12d : préparer l'année suivante (hors ligne, copie classes et périodes). -->
+                <Button Classes="dropdown-item"
+                        IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutCreerAnnee, ElementName=RacineAnnees}"
+                        Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).PreparerAnneeSuivanteCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
+                  <TextBlock Text="Préparer l'année suivante" />
+                </Button>
+                <!-- Travail 12b : ouvrir / clôturer / rouvrir (réseau requis : le serveur décide du statut). -->
+                <StackPanel IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee, ElementName=RacineAnnees}">
+                  <Button Classes="dropdown-item" IsVisible="{Binding EstEnPreparation}"
+                          Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).OuvrirAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
+                    <TextBlock Text="Ouvrir l'année" />
+                  </Button>
+                  <Button Classes="dropdown-item" IsVisible="{Binding StatutEnCours}"
+                          Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).CloturerAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
+                    <TextBlock Text="Clôturer l'année" />
+                  </Button>
+                  <StackPanel IsVisible="{Binding EstCloturee}" Spacing="6" Margin="8,4" MaxWidth="260">
+                    <TextBox Text="{Binding MotifReouverture}" PlaceholderText="Motif de réouverture (obligatoire)" MaxLength="500"
+                             TextWrapping="Wrap" AutomationProperties.Name="Motif de réouverture" />
+                    <Button Classes="secondary sm" HorizontalAlignment="Left"
+                            Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).RouvrirAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
+                      <TextBlock Text="Rouvrir l'année" />
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
                 <Border Classes="dropdown-sep" />
                 <Button Classes="dropdown-item danger"
                         IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee, ElementName=RacineAnnees}"

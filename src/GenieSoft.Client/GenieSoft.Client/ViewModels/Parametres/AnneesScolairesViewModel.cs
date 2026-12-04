@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Domain.Regles;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -41,6 +42,8 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
     private readonly IPeriodeNotationRepository _periodes;
     private readonly IServiceDependants _dependants;
     private readonly IServiceModal _modal;
+    private readonly Func<Guid, string, string?, CancellationToken, Task> _changerStatut;
+    private readonly Func<Guid, string, DateTime, DateTime, CancellationToken, Task<BilanPassageAnnee>> _preparerSuivante;
 
     private List<PeriodeNotationApiDto> _toutesPeriodes = [];
     private readonly HashSet<string> _touchesAnnee = [];
@@ -49,8 +52,12 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
     private bool _application;
 
     public AnneesScolairesViewModel(
-        IAnneeScolaireRepository annees, IPeriodeNotationRepository periodes, IServiceDependants? dependants = null, IServiceModal? modal = null)
+        IAnneeScolaireRepository annees, IPeriodeNotationRepository periodes, IServiceDependants? dependants = null, IServiceModal? modal = null,
+        Func<Guid, string, string?, CancellationToken, Task>? changerStatut = null,
+        Func<Guid, string, DateTime, DateTime, CancellationToken, Task<BilanPassageAnnee>>? preparerSuivante = null)
     {
+        _preparerSuivante = preparerSuivante ?? new ServicePassageAnneeLocal().PreparerAsync;
+        _changerStatut = changerStatut ?? ChangerStatutEnLigneAsync;
         _annees = annees;
         _periodes = periodes;
         _dependants = dependants ?? new ServiceDependantsLocal();
@@ -412,6 +419,120 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
         catch (Exception ex)
         {
             Echouer(Traduire(ex, EchecArchivageAnnee));
+        }
+    }
+
+    // ---------- Travail 12b : statut de l'année (ouvrir / clôturer / rouvrir) ----------
+
+    private const string EchecStatutAnnee = "Le statut de l'année n'a pas pu être changé. Vérifiez la connexion Internet puis réessayez : rien n'a été modifié.";
+
+    [RelayCommand]
+    private Task OuvrirAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "ouvrir",
+        "Ouvrir cette année ?", "{0} deviendra l'année en cours de l'école.", "Ouvrir", "L'année {0} est ouverte : c'est maintenant l'année en cours.");
+
+    [RelayCommand]
+    private Task CloturerAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "cloturer",
+        "Clôturer cette année ?", "{0} passera en lecture seule sur tous les postes. Seuls les paiements du reste dû resteront possibles. Elle pourra être rouverte avec un motif.",
+        "Clôturer", "L'année {0} est clôturée : elle est maintenant en lecture seule.");
+
+    [RelayCommand]
+    private Task RouvrirAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "rouvrir",
+        "Rouvrir cette année ?", "{0} redeviendra modifiable. Le motif sera inscrit au journal d'audit.", "Rouvrir", "L'année {0} est rouverte. Le motif est enregistré au journal.");
+
+    private async Task ChangerStatutAsync(LigneAnnee? ligne, string action, string titre, string corps, string bouton, string succes)
+    {
+        if (ligne is null) return;
+        if (!PeutArchiverAnnee)
+        {
+            Echouer(GardeDroits.MessageRefus("changer le statut d'une année scolaire"));
+            return;
+        }
+
+        string? motif = null;
+        if (action == "rouvrir")
+        {
+            motif = ligne.MotifReouverture.Trim();
+            if (motif.Length is < 5 or > 500)
+            {
+                Echouer("Indiquez pourquoi vous rouvrez cette année (entre 5 et 500 caractères).");
+                return;
+            }
+        }
+
+        EffacerMessages();
+        try
+        {
+            var confirme = await _modal.ConfirmerAsync(titre, string.Format(corps, ligne.Libelle),
+                ct => _changerStatut(ligne.Id, action, motif, ct), texteConfirmer: bouton, destructif: action == "cloturer");
+            if (!confirme) return;
+
+            await ChargerAsync();
+            Reussir(string.Format(succes, ligne.Libelle));
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, EchecStatutAnnee));
+        }
+    }
+
+    /// <summary>Appel réseau (le serveur décide du statut), puis synchronisation pour ramener le statut sur ce poste.</summary>
+    private static async Task ChangerStatutEnLigneAsync(Guid id, string action, string? motif, CancellationToken ct)
+    {
+        await new ServiceAnneesScolaires().ChangerStatutAsync(id, action, motif, ct);
+        try
+        {
+            await GenieSoft.Client.Composition.ConteneurApplication.Fournisseur
+                .GetRequiredService<ServiceSynchronisationArrierePlan>().SynchroniserMaintenantAsync(ct);
+            await AnneeActive.ChargerAsync(GenieSoft.Client.Composition.ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ct);
+        }
+        catch (Exception)
+        {
+            // Le changement est fait sur le serveur ; le poste le recevra au prochain cycle de synchronisation.
+        }
+    }
+
+    // ---------- Travail 12d : préparer l'année suivante ----------
+
+    private const string EchecPassageAnnee = "L'année suivante n'a pas pu être préparée. Rien n'a été créé : réessayez.";
+
+    /// <summary>Libellé proposé : « 2026-2027 » devient « 2027-2028 » ; sinon le libellé suivi de « (suivante) ».</summary>
+    public static string LibelleSuivant(string libelle)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(libelle.Trim(), @"^(\d{4})\s*[-/]\s*(\d{4})$");
+        return m.Success
+            ? $"{int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) + 1}-{int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) + 1}"
+            : $"{libelle.Trim()} (suivante)";
+    }
+
+    [RelayCommand]
+    private async Task PreparerAnneeSuivanteAsync(LigneAnnee? ligne)
+    {
+        if (ligne is null) return;
+        if (!PeutCreerAnnee)
+        {
+            Echouer(GardeDroits.MessageRefus("préparer l'année suivante"));
+            return;
+        }
+
+        EffacerMessages();
+        var libelle = LibelleSuivant(ligne.Libelle);
+        var debut = ligne.Annee.DateDebut.AddYears(1);
+        var fin = ligne.Annee.DateFin.AddYears(1);
+        BilanPassageAnnee? bilan = null;
+        try
+        {
+            var confirme = await _modal.ConfirmerAsync("Préparer l'année suivante ?",
+                $"L'année {libelle} ({debut:dd/MM/yyyy} – {fin:dd/MM/yyyy}) sera créée « En préparation » avec les mêmes classes (vides) et les mêmes périodes de notation que {ligne.Libelle}. "
+                + $"{ligne.Libelle} n'est pas modifiée. Vous pourrez ajuster les dates, puis ouvrir la nouvelle année quand elle sera prête.",
+                async ct => bilan = await _preparerSuivante(ligne.Id, libelle, debut, fin, ct), texteConfirmer: "Préparer");
+            if (!confirme || bilan is null) return;
+
+            await ChargerAsync();
+            Reussir($"L'année {bilan.Libelle} est prête : {bilan.NombreClasses} classe(s) et {bilan.NombrePeriodes} période(s) créées. Ouvrez-la quand vous voulez la mettre en service.");
+        }
+        catch (Exception ex)
+        {
+            Echouer(Traduire(ex, EchecPassageAnnee));
         }
     }
 

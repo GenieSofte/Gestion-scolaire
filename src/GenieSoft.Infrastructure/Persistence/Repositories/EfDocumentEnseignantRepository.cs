@@ -22,6 +22,9 @@ public sealed class EfDocumentEnseignantRepository : IDocumentEnseignantReposito
             .Where(d => d.EnseignantId == enseignantId && d.EtablissementId == etablissementId)
             .ToListAsync(ct);
 
+    public async Task<long> TailleTotaleAsync(Guid etablissementId, CancellationToken ct) =>
+        await _contexte.DocumentsEnseignant.Where(d => d.EtablissementId == etablissementId).SumAsync(d => (long?)d.Taille, ct) ?? 0;
+
     public void Ajouter(DocumentEnseignant document) => _contexte.DocumentsEnseignant.Add(document);
 
     public void Supprimer(DocumentEnseignant document) => _contexte.DocumentsEnseignant.Remove(document);

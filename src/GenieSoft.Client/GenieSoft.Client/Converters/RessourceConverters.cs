@@ -230,7 +230,7 @@ public sealed class DeltaVarianteEnPinceau : IValueConverter
     {
         var cle = (value as string) switch
         {
-            "up" => "Sage600Brush",
+            "up" => "SuccessBrush",
             "down" => "DangerBrush",
             "honey" => "HoneyInkBrush",
             "success" => "SuccessBrush",

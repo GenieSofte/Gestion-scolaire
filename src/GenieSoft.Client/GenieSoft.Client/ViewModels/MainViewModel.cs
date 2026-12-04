@@ -500,6 +500,7 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnEcranSelectionneChanged(EntreeEcran? value)
     {
+        if (value is not null) ChronoPerformance.MesurerEcran(value.Nom);
         EcranActuel = value?.Fabrique();
     }
 

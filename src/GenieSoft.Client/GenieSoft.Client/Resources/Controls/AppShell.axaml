@@ -2,7 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="using:GenieSoft.Client.Controls"
                     xmlns:conv="using:GenieSoft.Client.Converters"
-                    xmlns:convBase="using:Avalonia.Data.Converters">
+                    xmlns:convBase="using:Avalonia.Data.Converters"
+                    xmlns:svc="using:GenieSoft.Client.Services">
 
   <conv:RessourceEnGeometrie x:Key="RessourceEnGeometrie" />
   <conv:RessourceEnGridLength x:Key="RessourceEnGridLength" />
@@ -20,7 +21,7 @@
        reprise de Sage700Brush (thème clair) pour rester dans la même
        famille que le badge "G" (déjà Sage600Brush) et l'item actif (déjà
        Sage700Brush). -->
-  <SolidColorBrush x:Key="SidebarBgBrush">#1E4636</SolidColorBrush>
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
 
   <!-- Échelle d'encre propre à la sidebar (RAPPORT.md §112). Le fond étant
        FIXE (#1E4636) dans les deux thèmes, les encres du thème (InkMuted,
@@ -30,13 +31,13 @@
        Ink 10,14:1 (AAA) ; Muted 7,69:1 (AAA) ; Faint 5,89:1 (AA, texte
        12 px : titres de groupes, rôle de l'utilisateur). AppShellContrasteTests
        relit ces valeurs dans le rendu et échoue sous 4,5:1. -->
-  <SolidColorBrush x:Key="SidebarInkBrush">#FBFAF7</SolidColorBrush>
-  <SolidColorBrush x:Key="SidebarInkMutedBrush">#D8DDD8</SolidColorBrush>
-  <SolidColorBrush x:Key="SidebarInkFaintBrush">#B9C4BD</SolidColorBrush>
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
   <!-- Travail 9b : surfaces de la barre ; ces 7 pinceaux sont recolorés à chaud par PaletteBarreLaterale (Sauge ci-dessus = valeurs d'origine). -->
-  <SolidColorBrush x:Key="SidebarSunkenBrush">#24523B</SolidColorBrush>
-  <SolidColorBrush x:Key="SidebarLineBrush">#4C7560</SolidColorBrush>
-  <SolidColorBrush x:Key="SidebarActifBrush">#2A5943</SolidColorBrush>
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
+  <!-- Pinceau posé par PaletteBarreLaterale au démarrage (Travail 11a : modifiable, la couleur choisie s'applique aussitôt). -->
 
   <!-- §3, design-system.css:72-186 (tâche « coquille + primitives », P2a).
        Grid deux colonnes (SidebarW puis *) : sidebar en colonne 0, Content
@@ -140,7 +141,7 @@
                               Margin="31,0,12,0"
                               VerticalAlignment="Center"
                               IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}">
-                    <controls:MarqueGenieSchool Variante="Inversee" Taille="36" VerticalAlignment="Center" />
+                    <controls:MarqueGenieSchool Variante="{DynamicResource SidebarMarqueVariante}" Taille="36" VerticalAlignment="Center" />
                     <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
                          (design-system.css §15, @media max-width:1024px). -->
                     <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -160,10 +161,48 @@
                           <TextBlock Text="{TemplateBinding ProfilEnseignementTexte}" FontSize="10.5" FontWeight="SemiBold" Foreground="#1E2A22" />
                         </Border>
                       </Panel>
+                      <!-- Travail 12b : l'année affichée par TOUT le logiciel, choisie ici (couleur = statut). -->
+                      <Button Classes="sidebar-annee" Padding="6,2" Margin="0,2,0,0" Background="Transparent" BorderThickness="0"
+                              HorizontalAlignment="Left" Cursor="Hand"
+                              IsVisible="{TemplateBinding AnneeAffichee, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              ToolTip.Tip="Changer l'année affichée"
+                              AutomationProperties.Name="Année scolaire affichée">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}"
+                                   IsVisible="{TemplateBinding AnneeEstEnCours}" />
+                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource WarnBrush}"
+                                   IsVisible="{TemplateBinding AnneeLectureSeule}" />
+                          <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="#5B8DEF"
+                                   IsVisible="{TemplateBinding AnneeEnPreparation}" />
+                          <TextBlock Text="{TemplateBinding AnneeAffichee}" FontSize="12" FontWeight="SemiBold" />
+                          <controls:Icon Data="{DynamicResource IconChevronDown}" Size="12" />
+                        </StackPanel>
+                        <Button.Flyout>
+                          <Flyout Placement="BottomEdgeAlignedLeft">
+                            <StackPanel Spacing="2" MinWidth="220">
+                              <TextBlock Text="Année affichée" Classes="xs" Margin="8,4" />
+                              <ItemsControl ItemsSource="{Binding AnneesChoix, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="svc:AnneeScolaireApiDto">
+                                    <Button Classes="dropdown-item" HorizontalAlignment="Stretch"
+                                            Command="{Binding ChoisirAnneeCommand, RelativeSource={RelativeSource AncestorType=controls:AppShell}}"
+                                            CommandParameter="{Binding Id}">
+                                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <TextBlock Text="{Binding Libelle}" />
+                                        <TextBlock Grid.Column="1" Classes="xs" Text="{Binding Statut, Converter={x:Static controls:AppShell.ConvertisseurStatutAnnee}}" />
+                                      </Grid>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </Flyout>
+                        </Button.Flyout>
+                      </Button>
                     </StackPanel>
                   </StackPanel>
                   <!-- Variante repliée : même pastille, seule et centrée. -->
-                  <controls:MarqueGenieSchool Variante="Inversee" Taille="36"
+                  <controls:MarqueGenieSchool Variante="{DynamicResource SidebarMarqueVariante}" Taille="36"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
                                       Margin="3,0,0,0"
                                       IsVisible="{TemplateBinding EstReplie}" />
@@ -332,12 +371,16 @@
                          discret (même teinte pour tous les états, la forme seule les distingue).
                          L'icône du panneau déroulant, plus bas, est posée sur une surface claire
                          et garde Sage600Brush. -->
-                    <TextBlock Grid.Column="1"
-                               TextWrapping="Wrap"
-                               Text="{TemplateBinding EtatSynchroTexte}"
-                               FontSize="{DynamicResource TextSm}"
-                               Foreground="{DynamicResource InkMutedBrush}"
-                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <!-- Travail 13b : voyant vert / orange / rouge ; le texte dit toujours l'état, jamais la couleur seule. -->
+                      <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                               Fill="{TemplateBinding VoyantSynchro, Converter={x:Static controls:AppShell.ConvertisseurVoyant}}" />
+                      <TextBlock TextWrapping="Wrap"
+                                 Text="{TemplateBinding EtatSynchroTexte}"
+                                 FontSize="{DynamicResource TextSm}"
+                                 Foreground="{DynamicResource InkMutedBrush}"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
                   </Grid>
                   <Button.Flyout>
                     <Flyout Placement="TopEdgeAlignedLeft">
@@ -358,6 +401,12 @@
                                      FontWeight="{DynamicResource WeightMedium}"
                                      VerticalAlignment="Center" />
                         </StackPanel>
+
+                        <TextBlock Text="{TemplateBinding SynchroBloqueeTexte}"
+                                   IsVisible="{TemplateBinding SynchroBloqueeTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="{DynamicResource TextSm}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DangerBrush}"
+                                   TextWrapping="Wrap" />
 
                         <TextBlock Text="{TemplateBinding ChangementsEnAttenteTexte}"
                                    IsVisible="{TemplateBinding ChangementsEnAttenteTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -523,8 +572,40 @@
           </Border>
 
           <!-- .main-content (:189) : la page hôte, telle quelle. -->
-          <ContentPresenter Grid.Column="1"
-                             Content="{TemplateBinding Content}" />
+          <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <!-- Travail 12b : bandeau ambre quand l'année affichée est clôturée (le serveur refuse aussi les modifications). -->
+            <Border Grid.Row="0" Padding="16,8" Background="{DynamicResource WarnTintBrush}"
+                    BorderBrush="{DynamicResource WarnBrush}" BorderThickness="0,0,0,1"
+                    IsVisible="{TemplateBinding AnneeLectureSeule}">
+              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}">
+                <Run Text="{TemplateBinding AnneeAffichee}" FontWeight="SemiBold" />
+                <Run Text=" est clôturée : vous consultez ses données en lecture seule. Seuls les paiements du reste dû restent possibles." />
+              </TextBlock>
+            </Border>
+            <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}" />
+            <!-- Travail 14b : nouvelle version prête (bleu) et « à jour » après une mise à jour (vert), en bas, jamais bloquants. -->
+            <StackPanel Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16" Spacing="8" MaxWidth="460">
+              <Border Padding="14,10" CornerRadius="10" Background="{DynamicResource InfoTintBrush}"
+                      BorderBrush="{DynamicResource InfoBrush}" BorderThickness="1"
+                      IsVisible="{TemplateBinding MiseAJourVisible}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{TemplateBinding MiseAJourTexte}" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" Content="Installer maintenant" Command="{Binding InstallerMiseAJourCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+                    <Button Content="À la fermeture" Command="{Binding MiseAJourAFermetureCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Padding="14,10" CornerRadius="10" Background="{DynamicResource SuccessTintBrush}"
+                      BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1"
+                      IsVisible="{TemplateBinding MessageAJourVisible}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="OK" Command="{Binding FermerMessageAJourCommand, RelativeSource={RelativeSource TemplatedParent}}" Margin="8,0,0,0" />
+                  <TextBlock Text="{TemplateBinding MessageAJour}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource InkBrush}" />
+                </DockPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
         </Grid>
       </ControlTemplate>
     </Setter>

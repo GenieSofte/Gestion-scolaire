@@ -26,10 +26,14 @@ public sealed class SyncController : ControllerBase
     private readonly int _versionMinimale;
     private readonly ICurrentUserService _utilisateurCourant;
 
+    /// <summary>Travail 14b : version minimale du logiciel du poste (en-tête X-GenieSoft-Version) ; vide = pas de contrôle.</summary>
+    private readonly string? _versionPosteMinimale;
+
     /// <summary>Initialise une nouvelle instance de <see cref="SyncController"/>.</summary>
     public SyncController(ISender mediateur, ICurrentUserService utilisateurCourant, IConfiguration configuration)
     {
         _versionMinimale = configuration.GetValue("Synchronisation:VersionProtocoleMinimale", 0);
+        _versionPosteMinimale = configuration["VersionPoste:Minimale"];
         _mediateur = mediateur;
         _utilisateurCourant = utilisateurCourant;
     }
@@ -43,7 +47,8 @@ public sealed class SyncController : ControllerBase
         if (requete.Changements is null || requete.Changements.Count > MaxChangementsParEnvoi)
             return BadRequest(new { erreur = $"Un envoi compte au plus {MaxChangementsParEnvoi} changements." });
 
-        if (requete.VersionProtocole < _versionMinimale)
+        if (requete.VersionProtocole < _versionMinimale
+            || VersionPosteController.EstTropAncien(_versionPosteMinimale, Request.Headers["X-GenieSoft-Version"].ToString()))
             return StatusCode(StatusCodes.Status426UpgradeRequired,
                 new { erreur = "Ce poste doit être mis à jour avant de synchroniser. Ses saisies sont conservées." });
 

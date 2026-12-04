@@ -22,6 +22,12 @@ public sealed class Depense : EntiteEtablissement
 
     /// <summary>Paiement d'un salaire (spec 2026-11-03) : l'enseignant payé, le mois payé (1er jour, UTC), les heures d'un salaire horaire.</summary>
     public Guid? EnseignantId { get; private set; }
+
+    /// <summary>Travail 12c : l'année scolaire de l'opération (celle qui couvre sa date) ; null pour les données d'avant le rattachement.</summary>
+    public Guid? AnneeScolaireId { get; private set; }
+
+    /// <summary>Rattache l'opération à son année (posé à la création par le service, d'après la date).</summary>
+    public void RattacherAnnee(Guid? anneeScolaireId) => AnneeScolaireId = anneeScolaireId;
     public DateTime? MoisPaye { get; private set; }
     public decimal? NombreHeures { get; private set; }
 

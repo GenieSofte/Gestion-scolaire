@@ -23,6 +23,7 @@ public sealed class ReferentielPaysController : ControllerBase
     private readonly DashboardEtablissementsOptions _options;
     private readonly ILogger<ReferentielPaysController> _logger;
 
+    /// <summary>Construit le contrôleur avec ses dépendances injectées.</summary>
     public ReferentielPaysController(ISender mediateur, IOptions<DashboardEtablissementsOptions> options, ILogger<ReferentielPaysController> logger)
     {
         _mediateur = mediateur;

@@ -12,6 +12,7 @@ namespace GenieSoft.Api.Services;
 /// la victime a changé son mot de passe. Refuse aussi tout jeton d'une école suspendue. Un jeton sans tampon (émis avant cette vérification) est refusé : une reconnexion suffit.</summary>
 public static class ValidationTamponSecurite
 {
+    /// <summary>Rejette le jeton validé s'il est antérieur au dernier changement de sécurité du compte.</summary>
     public static async Task VerifierAsync(TokenValidatedContext contexte)
     {
         var sujet = contexte.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;

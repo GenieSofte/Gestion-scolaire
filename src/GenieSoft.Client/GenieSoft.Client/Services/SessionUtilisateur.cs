@@ -80,6 +80,7 @@ public static class SessionUtilisateur
     /// <summary>Efface la session (déconnexion).</summary>
     public static void Fermer()
     {
+        AnneeActive.Reinitialiser();
         EstEnseignant = false;
         Perimetre = null;
         ReinitialiseParSupportLe = null;

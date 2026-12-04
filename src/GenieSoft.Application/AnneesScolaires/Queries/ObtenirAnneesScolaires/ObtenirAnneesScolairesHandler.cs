@@ -13,7 +13,7 @@ public sealed class ObtenirAnneesScolairesHandler : IRequestHandler<ObtenirAnnee
     {
         var anneesScolaires = await _anneesScolaires.ObtenirToutesAsync(request.EtablissementId, ct);
         return anneesScolaires
-            .Select(a => new AnneeScolaireDto(a.Id, a.Libelle, a.DateDebut, a.DateFin))
+            .Select(a => new AnneeScolaireDto(a.Id, a.Libelle, a.DateDebut, a.DateFin, a.Statut.ToString()))
             .ToList();
     }
 }

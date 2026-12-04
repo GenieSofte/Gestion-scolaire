@@ -33,6 +33,16 @@ public sealed partial class LigneAnnee : ObservableObject
 
     [ObservableProperty]
     public partial bool EstSelectionnee { get; set; }
+
+    // Travail 12b : statut décidé par le serveur ; badge coloré et actions proposées selon lui.
+    public string StatutTexte => GenieSoft.Client.Controls.AppShell.TexteStatutAnnee(Annee.Statut);
+    public bool EstCloturee => Annee.EstCloturee;
+    public bool EstEnPreparation => Annee.Statut == "EnPreparation";
+    public bool StatutEnCours => Annee.Statut == "EnCours";
+
+    /// <summary>Motif obligatoire pour rouvrir une année clôturée (5 à 500 caractères, contrôlé aussi par le serveur).</summary>
+    [ObservableProperty]
+    public partial string MotifReouverture { get; set; } = string.Empty;
 }
 
 public sealed class LignePeriode

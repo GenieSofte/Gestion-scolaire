@@ -16,6 +16,7 @@ public sealed class CategoriesDepenseController : ControllerBase
     private readonly ISender _mediateur;
     private readonly ICurrentUserService _utilisateurCourant;
 
+    /// <summary>Construit le contrôleur avec ses dépendances injectées.</summary>
     public CategoriesDepenseController(ISender mediateur, ICurrentUserService utilisateurCourant)
     {
         _mediateur = mediateur;

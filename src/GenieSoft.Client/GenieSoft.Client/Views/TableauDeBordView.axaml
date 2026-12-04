@@ -5,349 +5,377 @@
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.TableauDeBordView"
              x:DataType="vm:TableauDeBordViewModel">
-  <!-- Transcrit tableau-de-bord.html (lignes 92-236, main.main-content) :
-       en-tête de page, 4 cartes de chiffres-clés, 2 graphiques (courbe des
-       inscriptions + donut des paiements), 2 colonnes (attention requise +
-       activité récente). Premier écran RÉEL à consommer StatCard/Donut/
-       MiniCourbe (tâche E1) — PrimitivesGraphiquesDemoView restait une simple
-       vérification visuelle des 3 primitives, jamais affichée en usage. La
-       sidebar (lignes 16-90) est hors périmètre : cette vue est faite pour
-       être enveloppée dans un AppShell NavActif="tableau-de-bord" (voir
-       MainViewModel.Ecrans), jamais affichée seule. -->
+  <!-- Travail 15 : le tableau de bord répond en 5 secondes à « tout va-t-il bien dans mon école aujourd'hui ? ».
+       Lecture seule (aucune saisie) ; pleine largeur ; 4 cartes cliquables ; vert/ambre/rouge réservés aux ÉTATS. -->
   <UserControl.DataContext>
     <vm:TableauDeBordViewModel />
   </UserControl.DataContext>
 
-  <!-- .main-content : la page entière défile. -->
-  <ScrollViewer>
-    <!-- .page (design-system.css:190-194) : largeur maximale ContentMax,
-         centrée, padding 3 valeurs (horizontale=Space8, haute=Space6,
-         basse=Space24) — même idiome que ElevesListeView.axaml. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
-      <Border.Padding>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                 ConverterParameter="Space8,Space6,Space24" />
-      </Border.Padding>
-      <StackPanel>
+  <UserControl.Styles>
+    <!-- Pleine largeur : marges intérieures fixes au lieu d'un contenu centré. -->
+    <Style Selector="StackPanel.page-tdb">
+      <Setter Property="Margin" Value="32,24,32,64" />
+      <Setter Property="Spacing" Value="24" />
+    </Style>
+    <Style Selector="StackPanel.page-tdb.compact">
+      <Setter Property="Margin" Value="16,16,16,40" />
+      <Setter Property="Spacing" Value="16" />
+    </Style>
 
-        <!-- .page-header (:93-104) : eyebrow icône+texte, titre, une seule
-             action primaire (page-actions ne contient qu'un seul <a> ici,
-             contrairement à eleves.html qui en a deux — pas besoin du
-             StackPanel horizontal intermédiaire d'ElevesListeView.axaml). -->
-        <controls:PageHeader Title="{Binding Salutation}">
-          <controls:PageHeader.Eyebrow>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="{Binding EtablissementEtAnneeAffiche}" VerticalAlignment="Center" />
+    <!-- Chiffres clés : 4 / 2×2 / 1. -->
+    <Style Selector="UniformGrid.chiffres"><Setter Property="Columns" Value="4" /></Style>
+    <Style Selector="UniformGrid.chiffres.moyen"><Setter Property="Columns" Value="2" /></Style>
+    <Style Selector="UniformGrid.chiffres.moyen.etroit"><Setter Property="Columns" Value="1" /></Style>
+
+    <!-- Deux colonnes, l'une sous l'autre en mode compact. -->
+    <Style Selector="UniformGrid.duo"><Setter Property="Columns" Value="2" /></Style>
+    <Style Selector="UniformGrid.duo.compact"><Setter Property="Columns" Value="1" /></Style>
+
+    <!-- Carte de chiffre clé : bouton plat qui ouvre l'écran détaillé. -->
+    <Style Selector="Button.kpi">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="20,18" />
+      <Setter Property="Margin" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Height" Value="NaN" />
+    </Style>
+    <Style Selector="Button.kpi:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="TextBlock.kpi-libelle">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.kpi-valeur">
+      <Setter Property="FontSize" Value="32" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.kpi-repere">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.kpi-pastille">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="Border.carte">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="Margin" Value="6" />
+    </Style>
+    <!-- Blocs gris de chargement. -->
+    <Style Selector="Border.squelette">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <!-- Barre rouge quand une classe a atteint sa capacité. -->
+    <Style Selector="ProgressBar.pleine">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <!-- Apparition douce des chiffres (300 ms), désactivée par la vue si Windows demande de réduire les animations. -->
+    <Style Selector="UniformGrid.apparition">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
+        </Transitions>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page-tdb" Classes.compact="{Binding EstCompact}">
+
+      <!-- 1. Bandeau de l'école : nom en grand, année en badge coloré, date, période, synchronisation.
+           Fond = teinte de la couleur choisie dans Paramètres › Apparence. -->
+      <Border CornerRadius="16" Padding="28,22" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}"
+              Background="{DynamicResource SageTintBrush}">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding NomEcole}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+              <Border CornerRadius="10" Padding="10,3" Background="{DynamicResource SuccessTintBrush}" IsVisible="{Binding AnneeEstEnCours}">
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}">
+                  <Run Text="{Binding AnneeLibelle}" /><Run Text=" · " /><Run Text="{Binding AnneeStatutTexte}" />
+                </TextBlock>
+              </Border>
+              <Border CornerRadius="10" Padding="10,3" Background="{DynamicResource WarnTintBrush}" IsVisible="{Binding AnneeEstCloturee}">
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}">
+                  <Run Text="{Binding AnneeLibelle}" /><Run Text=" · " /><Run Text="{Binding AnneeStatutTexte}" />
+                </TextBlock>
+              </Border>
+              <Border CornerRadius="10" Padding="10,3" Background="{DynamicResource InfoTintBrush}" IsVisible="{Binding AnneeEstEnPreparation}">
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InfoBrush}">
+                  <Run Text="{Binding AnneeLibelle}" /><Run Text=" · " /><Run Text="{Binding AnneeStatutTexte}" />
+                </TextBlock>
+              </Border>
+              <Border CornerRadius="10" Padding="10,3" Background="{DynamicResource SurfaceBrush}"
+                      IsVisible="{Binding PeriodeEnCours, Converter={x:Static convBase:ObjectConverters.IsNotNull}}">
+                <TextBlock FontSize="13" Text="{Binding PeriodeEnCours}" Foreground="{DynamicResource InkMutedBrush}" />
+              </Border>
+            </WrapPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding !EstCompact}">
+            <TextBlock Text="{Binding DateDuJour}" FontSize="13" HorizontalAlignment="Right" Foreground="{DynamicResource InkMutedBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding SynchroAJour}" />
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource WarnBrush}" IsVisible="{Binding !SynchroAJour}" />
+              <TextBlock Text="{Binding SynchroTexte}" FontSize="12" Foreground="{DynamicResource InkMutedBrush}" />
             </StackPanel>
-          </controls:PageHeader.Eyebrow>
-          <controls:PageHeader.Actions>
-            <!-- Audit équipe pluridisciplinaire (RAPPORT.md) : navigue
-                 réellement vers ElevesNouveauView (clé "eleves-nouveau",
-                 déjà routée côté MainViewModel) — ce bouton n'avait aucune
-                 Command jusqu'ici. -->
-            <Button Classes="primary" Command="{Binding VoirNouvelEleveCommand}" IsVisible="{Binding PeutCreerEleve}">
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                <TextBlock Text="Nouvel élève" />
-              </StackPanel>
-            </Button>
-          </controls:PageHeader.Actions>
-        </controls:PageHeader>
-
-        <!-- Erreur de chargement (audit équipe pluridisciplinaire, RAPPORT.md) :
-             bandeau non bloquant — contrairement à un écran de liste, cette
-             page a plusieurs sections indépendantes ; un échec réseau ne doit
-             jamais masquer celles qui ont réussi, juste prévenir qu'au moins
-             une n'a pas pu charger. -->
-        <controls:Banner Classes="danger"
-                          IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconAlertCircle}"
-                          Text="{Binding ErreurChargement}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
-
-        <!-- .stat-grid (design-system.css:355, tableau-de-bord.html:108-127) :
-             4 cartes, valeurs et libellés déjà vérifiés en démo (tâche E1,
-             PrimitivesGraphiquesDemoView) — recopiés ici tels quels. Grid à
-             4 colonnes égales explicites (au lieu de l'UniformGrid de la
-             démo) : ce brief de tâche le demande ainsi pour cet écran réel,
-             cohérent avec les Grid à colonnes explicites de .dash-charts/
-             .dash-columns plus bas. -->
-        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
-          <!-- Valeur réelle GET /api/eleves ; Delta réel GET /api/inscriptions
-               (Inscription.DateCreation, 7 derniers jours). -->
-          <controls:StatCard Grid.Column="0"
-                              Label="Élèves inscrits"
-                              Icon="{DynamicResource IconUsers}"
-                              Valeur="{Binding TexteElevesInscrits}"
-                              Delta="{Binding DeltaElevesInscrits}"
-                              DeltaVariante="up" />
-          <!-- Réel GET /api/presences, filtré sur la date du jour. -->
-          <controls:StatCard Grid.Column="1" IsVisible="{Binding VoitPresences}"
-                              Label="Présence aujourd'hui"
-                              Icon="{DynamicResource IconAttendance}"
-                              Valeur="{Binding TextePresenceAujourdhui}"
-                              Delta="{Binding DeltaPresenceAujourdhui}" />
-          <!-- stat-card suivi de deux tirets puis attention en CSS (:127) :
-               fond+bordure honey via Classes="attention" (ControlTheme,
-               StatCard.axaml). Icône honey (:119, style pose color:honey-ink
-               via var() sur l'instance côté HTML, deux tirets d'origine de
-               var() omis pour rester un commentaire XML valide) reproduite en
-               donnant HoneyInkBrush au Foreground de l'INSTANCE — voir le
-               commentaire de tête de StatCard.cs. Delta en honey via
-               DeltaVariante="honey" depuis la prise en charge de cette
-               variante.
-               NombreEnRetard reste à 0 tant que le calcul backend
-               (SyntheseFinanciereCalculateur) ne compare pas Echeancier.Echeance
-               à aujourd'hui — voir le commentaire de tête du ViewModel. -->
-          <controls:StatCard Grid.Column="2" IsVisible="{Binding VoitFinances}"
-                              Classes="attention"
-                              Foreground="{DynamicResource HoneyInkBrush}"
-                              Label="Paiements en retard"
-                              Icon="{DynamicResource IconWallet}"
-                              Valeur="{Binding NombreEnRetard, StringFormat='{}{0} élèves'}"
-                              Delta="{Binding TexteMontantEnRetard}"
-                              DeltaVariante="honey" />
-          <!-- Réel GET /api/bulletins + /api/periodes-notation (période EnCours). -->
-          <controls:StatCard Grid.Column="3" IsVisible="{Binding VoitBulletins}"
-                              Label="{Binding LibellePeriodeBulletins, StringFormat='Bulletins {0} générés'}"
-                              Icon="{DynamicResource IconFileText}"
-                              Valeur="{Binding TexteBulletinsGeneres}"
-                              Delta="{Binding LibellePeriodeBulletins}" />
+          </StackPanel>
+          <!-- Écran étroit : date et synchronisation passent sous le nom. -->
+          <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0" Spacing="4" IsVisible="{Binding EstCompact}">
+            <TextBlock Text="{Binding DateDuJour}" FontSize="12" Foreground="{DynamicResource InkMutedBrush}" />
+            <TextBlock Text="{Binding SynchroTexte}" FontSize="12" Foreground="{DynamicResource InkMutedBrush}" />
+          </StackPanel>
         </Grid>
+      </Border>
 
-        <!-- .dash-charts (design-system.css:390, grid-template-columns: 3fr
-             2fr) : MiniCourbe à gauche (3fr), Donut+légende à droite (2fr).
-             Marge haute Space4 (:390, margin-top) via RessourceEnMargeHaute,
-             comme le reste du projet contourne l'AVLN3000 d'un Thickness à
-             DynamicResource direct. -->
-        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space4" />
-          </Grid.Margin>
-
-          <!-- Classes="chart-card" recopiée du HTML source (:129) pour
-               mémoire de correspondance seulement : aucun Style ne cible
-               Border.chart-card (Resources/*.axaml) — ses déclarations CSS
-               (display:grid; gap:space-4; align-content:start) sont déjà
-               obtenues nativement par le StackPanel Space4 à l'intérieur. -->
-          <Border Grid.Column="0" Classes="card card-pad chart-card">
-            <StackPanel Spacing="{DynamicResource Space4}">
-              <TextBlock Text="Évolution des inscriptions" Classes="section-title" />
-              <controls:MiniCourbe Points="{Binding Points}"
-                                    EtiquetteDebut="{Binding EtiquetteDebutCourbe}"
-                                    EtiquetteFin="Aujourd'hui" />
-              <!-- .chart-summary (:148) : cumul GET /api/inscriptions (Inscription.DateCreation),
-                   phrase complète composée côté ViewModel (pas de vrai découpage gras/normal
-                   fiable sans re-parser la chaîne — voir ResumeCourbeInscriptions). -->
-              <TextBlock Classes="small" Text="{Binding ResumeCourbeInscriptions}" />
-            </StackPanel>
-          </Border>
-
-          <!-- Réellement branché sur GET /api/syntheses-financieres : les 4
-               vrais statuts du calcul backend (AJour/Partiel/EnRetard/Solde),
-               pas les 3 catégories (à jour/en retard/impayé) de la maquette
-               d'origine — voir le commentaire de tête du ViewModel. -->
-          <Border Grid.Column="1" Classes="card card-pad chart-card" IsVisible="{Binding VoitFinances}">
-            <StackPanel Spacing="{DynamicResource Space4}">
-              <TextBlock Text="Répartition des paiements" Classes="section-title" />
-              <controls:Donut Segments="{Binding Segments}"
-                               TexteCentre="{Binding TexteCentreDonut}"
-                               LibelleCentre="{Binding LibelleCentreDonut}"
-                               HorizontalAlignment="Center" />
-
-              <!-- .chart-legend (:166-170) : hors du contrôle Donut lui-même
-                   (voir Controls/Donut.cs), XAML ordinaire ici. -->
-              <StackPanel Spacing="{DynamicResource Space2}">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                  <Border Grid.Column="0" Width="10" Height="10"
-                          CornerRadius="{DynamicResource RadiusXs}"
-                          Background="{DynamicResource SuccessBrush}" />
-                  <TextBlock Grid.Column="1" Classes="small" Text="À jour" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding NombreAJour}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                  <Border Grid.Column="0" Width="10" Height="10"
-                          CornerRadius="{DynamicResource RadiusXs}"
-                          Background="{DynamicResource InfoBrush}" />
-                  <TextBlock Grid.Column="1" Classes="small" Text="Partiel" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding NombrePartiel}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                  <Border Grid.Column="0" Width="10" Height="10"
-                          CornerRadius="{DynamicResource RadiusXs}"
-                          Background="{DynamicResource WarnBrush}" />
-                  <TextBlock Grid.Column="1" Classes="small" Text="En retard" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding NombreEnRetard}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                  <Border Grid.Column="0" Width="10" Height="10"
-                          CornerRadius="{DynamicResource RadiusXs}"
-                          Background="{DynamicResource Sage600Brush}" />
-                  <TextBlock Grid.Column="1" Classes="small" Text="Soldé" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding NombreSolde}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-        </Grid>
-
-        <!-- .dash-columns (design-system.css:428 : grid-template-columns:
-             3fr 2fr — MÊME ratio que .dash-charts ci-dessus, malgré le nom
-             différent ; align-items:start, d'où VerticalAlignment="Top" sur
-             chaque carte plutôt que le Stretch par défaut d'un Grid, pour ne
-             pas forcer les deux colonnes à la même hauteur). Marge haute
-             Space4 (:428, margin-top), même converter que .dash-charts. -->
-        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space4" />
-          </Grid.Margin>
-
-          <!-- "Attention requise" (.attention-list/.attention-item,
-               design-system.css:430-441) : patron XAML brut, une seule
-               instance dans tout le projet pour l'instant — même statut que
-               .timeline/.doc-list pour les fiches élèves/enseignants (aucun
-               nouveau TemplatedControl). -->
-          <Border Grid.Column="0" Classes="card card-pad" VerticalAlignment="Top">
-            <StackPanel Spacing="{DynamicResource Space4}">
-              <TextBlock Text="Attention requise" Classes="section-title" />
-
-              <!-- .attention-list (:430, gap:space-4). -->
-              <StackPanel Spacing="{DynamicResource Space4}">
-                <!-- .attention-item 1/3, is-warn (:169-176). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitFinances}">
-                  <!-- .attention-icon (:432-436) : pastille AvatarSm/RadiusPill,
-                       is-warn -> HoneyTintBrush/HoneyInkBrush (:437). -->
-                  <Border Grid.Column="0" VerticalAlignment="Top"
-                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
-                          CornerRadius="{DynamicResource RadiusPill}"
-                          Background="{DynamicResource HoneyTintBrush}">
-                    <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}"
-                                    Foreground="{DynamicResource HoneyInkBrush}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" Spacing="0">
-                    <!-- <strong> sans classe : gras par défaut du navigateur
-                         (weight-bold=700), pas weight-semibold — à ne pas
-                         confondre avec .chart-summary-delta ci-dessus qui,
-                         lui, pose explicitement weight-semibold en CSS.
-                         NombreEnRetard reste à 0 tant que le calcul backend
-                         des retards n'est pas corrigé côté Sidikou. -->
-                    <TextBlock Classes="body">
-                      <Run Text="{Binding NombreEnRetard, StringFormat='{}{0} élèves', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" ont un paiement en retard" />
-                    </TextBlock>
-                    <TextBlock Classes="xs" Text="{Binding TexteMontantEnRetard}" />
-                  </StackPanel>
-                  <!-- .attention-item .btn (:441, margin-top:2px, littéral
-                       non tokenisé) ; navigue réellement vers Finances
-                       (audit équipe pluridisciplinaire, RAPPORT.md). -->
-                  <Button Grid.Column="2" Classes="secondary sm" Content="Voir la liste"
-                          Command="{Binding VoirPaiementsEnRetardCommand}"
-                          VerticalAlignment="Top" Margin="0,2,0,0" />
-                </Grid>
-
-                <!-- .attention-item 2/3, is-danger (:177-184). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitPresences}">
-                  <Border Grid.Column="0" VerticalAlignment="Top"
-                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
-                          CornerRadius="{DynamicResource RadiusPill}"
-                          Background="{DynamicResource DangerTintBrush}">
-                    <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="{DynamicResource IconSm}"
-                                    Foreground="{DynamicResource DangerBrush}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" Spacing="0">
-                    <TextBlock Classes="body">
-                      <Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absences et retards', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" en attente de justification" />
-                    </TextBlock>
-                    <TextBlock Classes="xs" Text="{Binding TexteFenetreJustification}" />
-                  </StackPanel>
-                  <!-- Navigue réellement vers Présences (audit équipe
-                       pluridisciplinaire, RAPPORT.md). -->
-                  <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
-                          Command="{Binding TraiterAbsencesCommand}"
-                          VerticalAlignment="Top" Margin="0,2,0,0" />
-                </Grid>
-
-                <!-- .attention-item 3/3, is-info (:185-192). -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding VoitBulletins}">
-                  <Border Grid.Column="0" VerticalAlignment="Top"
-                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
-                          CornerRadius="{DynamicResource RadiusPill}"
-                          Background="{DynamicResource InfoTintBrush}">
-                    <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}"
-                                    Foreground="{DynamicResource InfoBrush}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" Spacing="0">
-                    <TextBlock Classes="body">
-                      <Run Text="Génération des " />
-                      <Run Text="{Binding LibellePeriodeBulletins, StringFormat='bulletins {0}', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text="{Binding TexteBulletinsGeneres, StringFormat=' — {0}', Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Classes="xs" Text="{Binding LibellePeriodeBulletins}" />
-                  </StackPanel>
-                  <!-- Navigue réellement vers Notes &amp; bulletins (audit
-                       équipe pluridisciplinaire, RAPPORT.md). -->
-                  <Button Grid.Column="2" Classes="secondary sm" Content="Continuer"
-                          Command="{Binding ContinuerBulletinsCommand}"
-                          VerticalAlignment="Top" Margin="0,2,0,0" />
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <!-- "Activité récente" (.activity-list/.activity-item,
-               tableau-de-bord.css:16-21) : réel GET /api/journal-audit (via
-               LocalJournalAuditRepository), les 4 entrées les plus récentes
-               de l'établissement. Converti en ItemsControl (contrairement
-               aux 4 Grid statiques d'origine) car le nombre de champs réels
-               par entrée (Action/Module/NomUtilisateur/Horodatage) ne varie
-               plus par cas comme dans la maquette — plus de dot coloré par
-               catégorie (is-success/is-warn) faute de signal fiable dans
-               JournalAudit pour le déduire honnêtement (voir le commentaire
-               de tête du ViewModel), dot neutre LineStrongBrush partout. -->
-          <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
-            <StackPanel Spacing="{DynamicResource Space4}">
-              <TextBlock Text="Activité récente" Classes="section-title" />
-
-              <TextBlock Classes="small" Text="Aucune activité récente." IsVisible="{Binding ActiviteRecenteVide}" />
-
-              <!-- .activity-list (:16, gap:space-4). -->
-              <ItemsControl ItemsSource="{Binding ActivitesRecentes}" IsVisible="{Binding !ActiviteRecenteVide}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="{DynamicResource Space4}" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ActiviteRecenteLigne">
-                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
-                      <TextBlock Grid.Column="0" Classes="xs" Text="{Binding Heure}"
-                                 Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
-                      <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
-                               VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
-                      <StackPanel Grid.Column="2" Spacing="0">
-                        <TextBlock Classes="body" Text="{Binding Titre}" FontWeight="{DynamicResource WeightBold}" />
-                        <TextBlock Classes="small" Text="{Binding SousTitre}" />
-                      </StackPanel>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-        </Grid>
+      <!-- 2. Salutation + phrase du jour : la situation comprise avant même de lire les chiffres. -->
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding Salutation}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <controls:Icon Data="{DynamicResource IconCheckCircle}" Size="16" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding ResumeToutVaBien}" />
+          <controls:Icon Data="{DynamicResource IconAlertCircle}" Size="16" Foreground="{DynamicResource WarnBrush}" IsVisible="{Binding !ResumeToutVaBien}" />
+          <TextBlock Text="{Binding ResumeJour}" FontSize="14" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+        </StackPanel>
       </StackPanel>
-    </Border>
+
+      <!-- Un échec ne cache jamais ce qui a pu être chargé : un bandeau prévient, le reste s'affiche. -->
+      <controls:Banner Classes="danger"
+                       IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding ErreurChargement}" />
+
+      <!-- Chargement : blocs gris à la place d'un écran blanc. -->
+      <UniformGrid Classes="chiffres" Classes.moyen="{Binding EstMoyen}" Classes.etroit="{Binding EstTresEtroit}" Margin="-6,0"
+                   IsVisible="{Binding EstChargement}">
+        <Border Classes="carte squelette" Height="150" />
+        <Border Classes="carte squelette" Height="150" />
+        <Border Classes="carte squelette" Height="150" />
+        <Border Classes="carte squelette" Height="150" />
+      </UniformGrid>
+
+      <!-- École qui démarre : 3 étapes cochables au lieu de cartes à zéro. -->
+      <Border Classes="carte" Margin="0" IsVisible="{Binding EcoleQuiDemarre}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Bienvenue ! Trois étapes pour démarrer" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <controls:Icon Data="{DynamicResource IconCheckCircle}" Size="20" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding EtapeAnneeFaite}" />
+            <Ellipse Width="18" Height="18" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" IsVisible="{Binding !EtapeAnneeFaite}" />
+            <TextBlock Grid.Column="1" Text="1. Créer l'année scolaire et ses périodes" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="secondary sm" Content="Ouvrir" Command="{Binding OuvrirCommand}" CommandParameter="parametres" IsVisible="{Binding !EtapeAnneeFaite}" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <controls:Icon Data="{DynamicResource IconCheckCircle}" Size="20" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding EtapeClassesFaite}" />
+            <Ellipse Width="18" Height="18" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" IsVisible="{Binding !EtapeClassesFaite}" />
+            <TextBlock Grid.Column="1" Text="2. Créer les classes" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="secondary sm" Content="Ouvrir" Command="{Binding OuvrirCommand}" CommandParameter="classes-nouveau" IsVisible="{Binding !EtapeClassesFaite}" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Ellipse Width="18" Height="18" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" />
+            <TextBlock Grid.Column="1" Text="3. Inscrire les élèves" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="secondary sm" Content="Ouvrir" Command="{Binding OuvrirCommand}" CommandParameter="eleves-inscription" IsEnabled="{Binding EtapeClassesFaite}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 3. Quatre chiffres clés, cliquables (apparition douce après le chargement). -->
+      <UniformGrid Classes="chiffres apparition" Classes.moyen="{Binding EstMoyen}" Classes.etroit="{Binding EstTresEtroit}" Margin="-6,0"
+                   IsVisible="{Binding AfficherChiffres}" Opacity="{Binding OpaciteChiffres}">
+        <Button Classes="kpi" Command="{Binding OuvrirCommand}" CommandParameter="eleves"
+                AutomationProperties.Name="Élèves inscrits : ouvrir la liste des élèves">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="kpi-libelle" Text="Élèves inscrits" VerticalAlignment="Center" />
+              <Border Grid.Column="1" Classes="kpi-pastille"><controls:Icon Data="{DynamicResource IconUsers}" Size="18" Foreground="{DynamicResource Sage600Brush}" /></Border>
+            </Grid>
+            <TextBlock Classes="kpi-valeur" Text="{Binding TexteElevesInscrits}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding ComparaisonEleves}" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding ElevesEnHausse}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding ComparaisonEleves}" Foreground="{DynamicResource WarnBrush}" IsVisible="{Binding !ElevesEnHausse}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding DeltaElevesInscrits}" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="kpi" IsVisible="{Binding VoitFinances}" Command="{Binding OuvrirCommand}" CommandParameter="finances"
+                ToolTip.Tip="{Binding TexteEncaisseExact}" AutomationProperties.Name="Montant encaissé : ouvrir Finances">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="kpi-libelle" Text="Encaissé" VerticalAlignment="Center" />
+              <Border Grid.Column="1" Classes="kpi-pastille"><controls:Icon Data="{DynamicResource IconWallet}" Size="18" Foreground="{DynamicResource Sage600Brush}" /></Border>
+            </Grid>
+            <TextBlock Classes="kpi-valeur" Text="{Binding TexteEncaisse}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding PourcentageEncaisse}" Height="6" MinWidth="0" />
+            <TextBlock Classes="kpi-repere" Text="{Binding TextePourcentageEncaisse}" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="kpi" IsVisible="{Binding VoitFinances}" Command="{Binding OuvrirCommand}" CommandParameter="finances"
+                ToolTip.Tip="{Binding TexteResteExact}" AutomationProperties.Name="Reste à encaisser : ouvrir Finances">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="kpi-libelle" Text="Reste à encaisser" VerticalAlignment="Center" />
+              <Border Grid.Column="1" Classes="kpi-pastille"><controls:Icon Data="{DynamicResource IconClock}" Size="18" Foreground="{DynamicResource Sage600Brush}" /></Border>
+            </Grid>
+            <TextBlock Classes="kpi-valeur" Text="{Binding TexteResteAEncaisser}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding DetailResteAEncaisser}" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" IsVisible="{Binding ResteADuRetard}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding DetailResteAEncaisser}" IsVisible="{Binding !ResteADuRetard}" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="kpi" IsVisible="{Binding VoitPresences}" Command="{Binding OuvrirCommand}" CommandParameter="presences"
+                AutomationProperties.Name="Présence du jour : ouvrir les présences">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="kpi-libelle" Text="Présence du jour" VerticalAlignment="Center" />
+              <Border Grid.Column="1" Classes="kpi-pastille"><controls:Icon Data="{DynamicResource IconAttendance}" Size="18" Foreground="{DynamicResource Sage600Brush}" /></Border>
+            </Grid>
+            <TextBlock Classes="kpi-valeur" Text="{Binding TextePresenceAujourdhui}" />
+            <TextBlock Classes="kpi-repere" Text="{Binding DeltaPresenceAujourdhui}" />
+            <TextBlock Classes="kpi-repere" Foreground="{DynamicResource WarnBrush}" Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absence(s) à justifier'}" />
+          </StackPanel>
+        </Button>
+      </UniformGrid>
+
+      <!-- 4. Deux graphiques côte à côte. -->
+      <UniformGrid Classes="duo" Classes.compact="{Binding EstCompact}" Margin="-6,0">
+        <Border Classes="carte">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Inscriptions" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+            <controls:MiniCourbe Points="{Binding Points}" EtiquetteDebut="{Binding EtiquetteDebutCourbe}" EtiquetteFin="Aujourd'hui" />
+            <TextBlock Classes="kpi-repere" Text="{Binding ResumeCourbeInscriptions}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="carte" IsVisible="{Binding VoitFinances}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="État des paiements" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+            <controls:Donut Segments="{Binding Segments}" TexteCentre="{Binding TexteCentreDonut}" LibelleCentre="{Binding LibelleCentreDonut}" HorizontalAlignment="Center" />
+            <WrapPanel HorizontalAlignment="Center" ItemSpacing="14" LineSpacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" /><TextBlock FontSize="12"><Run Text="À jour " /><Run Text="{Binding NombreAJour}" FontWeight="SemiBold" /></TextBlock></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource InfoBrush}" VerticalAlignment="Center" /><TextBlock FontSize="12"><Run Text="Partiel " /><Run Text="{Binding NombrePartiel}" FontWeight="SemiBold" /></TextBlock></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource WarnBrush}" VerticalAlignment="Center" /><TextBlock FontSize="12"><Run Text="En retard " /><Run Text="{Binding NombreEnRetard}" FontWeight="SemiBold" /></TextBlock></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource Sage600Brush}" VerticalAlignment="Center" /><TextBlock FontSize="12"><Run Text="Soldé " /><Run Text="{Binding NombreSolde}" FontWeight="SemiBold" /></TextBlock></StackPanel>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- Classes à surveiller + prochaine échéance du calendrier. -->
+      <UniformGrid Classes="duo" Classes.compact="{Binding EstCompact}" Margin="-6,0">
+        <Border Classes="carte" VerticalAlignment="Top" IsVisible="{Binding AClassesASurveiller}">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Classes les plus remplies" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+              <Button Grid.Column="1" Classes="ghost sm" Content="Toutes les classes" Command="{Binding OuvrirCommand}" CommandParameter="classes" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ClassesASurveiller}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ClasseASurveiller">
+                  <StackPanel Spacing="4" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Nom}" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Classes="kpi-repere" Text="{Binding Texte}" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Taux}" Height="6" MinWidth="0" Classes.pleine="{Binding Pleine}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="carte" VerticalAlignment="Top"
+                IsVisible="{Binding ProchainEvenement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Prochaine échéance" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Border Classes="kpi-pastille"><controls:Icon Data="{DynamicResource IconCalendar}" Size="18" Foreground="{DynamicResource Sage600Brush}" /></Border>
+              <TextBlock Text="{Binding ProchainEvenement}" FontSize="15" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- 5. À traiter (au plus 3 alertes, par urgence) + activité récente. -->
+      <UniformGrid Classes="duo" Classes.compact="{Binding EstCompact}" Margin="-6,0">
+        <Border Classes="carte" VerticalAlignment="Top">
+          <StackPanel Spacing="14">
+            <TextBlock Text="À traiter" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+
+            <Border CornerRadius="10" Padding="12,10" Background="{DynamicResource SuccessTintBrush}" IsVisible="{Binding RienATraiter}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <controls:Icon Data="{DynamicResource IconCheckCircle}" Size="16" Foreground="{DynamicResource SuccessBrush}" />
+                <TextBlock Text="Tout est en ordre aujourd'hui." Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" />
+              </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding AlertePaiements}">
+              <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource DangerTintBrush}" VerticalAlignment="Top">
+                <controls:Icon Data="{DynamicResource IconWallet}" Size="16" Foreground="{DynamicResource DangerBrush}" />
+              </Border>
+              <StackPanel Grid.Column="1">
+                <TextBlock TextWrapping="Wrap"><Run Text="{Binding NombreEnRetard, StringFormat='{}{0} élève(s)', Mode=OneWay}" FontWeight="Bold" /><Run Text=" ont un paiement en retard" /></TextBlock>
+                <TextBlock Classes="kpi-repere" Text="{Binding TexteMontantEnRetard}" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="secondary sm" Content="Voir" VerticalAlignment="Top" Command="{Binding VoirPaiementsEnRetardCommand}" />
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding AlerteAbsences}">
+              <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource WarnTintBrush}" VerticalAlignment="Top">
+                <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="16" Foreground="{DynamicResource WarnBrush}" />
+              </Border>
+              <StackPanel Grid.Column="1">
+                <TextBlock TextWrapping="Wrap"><Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absence(s) et retard(s)', Mode=OneWay}" FontWeight="Bold" /><Run Text=" à justifier" /></TextBlock>
+                <TextBlock Classes="kpi-repere" Text="{Binding TexteFenetreJustification}" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="secondary sm" Content="Voir" VerticalAlignment="Top" Command="{Binding TraiterAbsencesCommand}" />
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding !SynchroAJour}">
+              <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource WarnTintBrush}" VerticalAlignment="Top">
+                <controls:Icon Data="{DynamicResource IconCloudOff}" Size="16" Foreground="{DynamicResource WarnBrush}" />
+              </Border>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Le serveur n'a pas encore tout reçu" FontWeight="Bold" TextWrapping="Wrap" />
+                <TextBlock Classes="kpi-repere" Text="{Binding SynchroTexte}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="carte" VerticalAlignment="Top">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Activité récente" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+            <TextBlock Classes="kpi-repere" Text="Aucune activité récente." IsVisible="{Binding ActiviteRecenteVide}" />
+            <ItemsControl ItemsSource="{Binding ActivitesRecentes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ActiviteRecenteLigne">
+                  <Grid ColumnDefinitions="72,*" Margin="0,0,0,10">
+                    <TextBlock Classes="kpi-repere" Text="{Binding Heure}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Titre}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" />
+                      <TextBlock Classes="kpi-repere" Text="{Binding SousTitre}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

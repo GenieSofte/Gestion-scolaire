@@ -12,16 +12,18 @@ public sealed class CreerGrilleTarifaireHandler : IRequestHandler<CreerGrilleTar
     private readonly IPeriodeFraisRepository _periodesFrais;
     private readonly INiveauClasseRepository _niveauxClasses;
     private readonly IUnitOfWork _uow;
+    private readonly IAnneeScolaireRepository? _annees;
 
     public CreerGrilleTarifaireHandler(
         IGrilleTarifaireRepository grillesTarifaires, ITypeFraisRepository typesFrais,
-        IPeriodeFraisRepository periodesFrais, INiveauClasseRepository niveauxClasses, IUnitOfWork uow)
+        IPeriodeFraisRepository periodesFrais, INiveauClasseRepository niveauxClasses, IUnitOfWork uow, IAnneeScolaireRepository? annees = null)
     {
         _grillesTarifaires = grillesTarifaires;
         _typesFrais = typesFrais;
         _periodesFrais = periodesFrais;
         _niveauxClasses = niveauxClasses;
         _uow = uow;
+        _annees = annees;
     }
 
     public async Task<Guid> Handle(CreerGrilleTarifaireCommand request, CancellationToken ct)
@@ -56,6 +58,9 @@ public sealed class CreerGrilleTarifaireHandler : IRequestHandler<CreerGrilleTar
             request.EtablissementId, request.TypeFraisId, request.PeriodeFraisId, request.Secteur, request.TypeEnseignement,
             request.Montant, request.NiveauClasseId);
 
+        // Travail 12c : rattachée à l'année qui couvre sa date.
+        if (_annees is not null)
+            grille.RattacherAnnee(AnneeScolaire.Active(await _annees.ObtenirToutesAsync(request.EtablissementId, ct), DateTime.UtcNow)?.Id);
         _grillesTarifaires.Ajouter(grille);
         await _uow.EnregistrerAsync(ct);
 

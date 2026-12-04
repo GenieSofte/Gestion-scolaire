@@ -21,7 +21,7 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
         var repository = new LocalAnneeScolaireRepository(contexte);
         var annees = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return annees.Select(a => new AnneeScolaireApiDto(a.Id, a.Libelle, a.DateDebut, a.DateFin)).ToList();
+        return annees.Select(a => new AnneeScolaireApiDto(a.Id, a.Libelle, a.DateDebut, a.DateFin, a.Statut.ToString())).ToList();
     }
 
     private static IReadOnlyDictionary<string, object?> Valeurs(string libelle, DateTime debut, DateTime fin) =>

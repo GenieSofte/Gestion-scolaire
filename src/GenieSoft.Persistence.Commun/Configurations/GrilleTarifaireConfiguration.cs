@@ -31,6 +31,9 @@ public sealed class GrilleTarifaireConfiguration : IEntityTypeConfiguration<Gril
         // ObtenirParCombinaisonAsync (vérifié avant chaque création, voir
         // CreerGrilleTarifaireHandler/ServiceGrillesTarifairesLocal) qui reste le garde-fou
         // réel pour ce cas précis, l'index couvrant les doublons sur un niveau déjà posé.
+        // Travail 12c : année de rattachement (null = donnée d'avant le rattachement).
+        builder.Property(g => g.AnneeScolaireId).HasColumnName("annee_scolaire_id");
+        builder.HasIndex(g => new { g.EtablissementId, g.AnneeScolaireId });
         builder.HasIndex(g => new { g.EtablissementId, g.TypeFraisId, g.PeriodeFraisId, g.Secteur, g.TypeEnseignement, g.NiveauClasseId })
             .IsUnique()
             .HasFilter("est_supprime = false");

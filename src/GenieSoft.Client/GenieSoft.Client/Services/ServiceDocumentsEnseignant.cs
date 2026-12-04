@@ -15,6 +15,17 @@ public sealed record DocumentEnseignantApiDto(Guid Id, string Type, string NomFi
 /// <summary>Appelle les endpoints de gestion des documents d'enseignant de l'Api GénieSchool.</summary>
 public sealed class ServiceDocumentsEnseignant : ServiceApiBase, IDocumentEnseignantRepository
 {
+    private sealed record EspaceStockageApiDto(long Utilise, long Quota);
+
+    /// <summary>Travail 13c : GET api/etablissement/stockage ; null si le serveur ne répond pas.</summary>
+    public async Task<(long Utilise, long Quota)?> ObtenirEspaceAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/etablissement/stockage");
+        using var reponse = await Http.SendAsync(requete, ct);
+        if (!reponse.IsSuccessStatusCode) return null;
+        return await reponse.Content.ReadFromJsonAsync<EspaceStockageApiDto>(cancellationToken: ct) is { } e ? (e.Utilise, e.Quota) : null;
+    }
+
     /// <summary>Liste les documents déposés pour un enseignant.</summary>
     /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
     public async Task<IReadOnlyList<DocumentEnseignantApiDto>> ObtenirDocumentsAsync(Guid enseignantId, CancellationToken ct)

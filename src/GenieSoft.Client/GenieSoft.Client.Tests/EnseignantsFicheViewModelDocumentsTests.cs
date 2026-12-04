@@ -143,7 +143,7 @@ public class EnseignantsFicheViewModelDocumentsTests
 
             var depot = Assert.Single(documents.Depots);
             Assert.Equal((identite.Id, "diplome", "diplome-zm.pdf", "application/pdf", 2048), depot);
-            Assert.Equal("Le document « Diplôme » de Zeinabou Moussa a été enregistré.", vm.MessageConfirmation);
+            Assert.Equal("Le document « Diplôme » de Zeinabou Moussa a été enregistré (2 Ko).", vm.MessageConfirmation);
             Assert.Null(vm.MessageEchec);
             Assert.False(vm.EstEnCoursDepot);
             Assert.True(Carte(vm, "diplome").Fourni);

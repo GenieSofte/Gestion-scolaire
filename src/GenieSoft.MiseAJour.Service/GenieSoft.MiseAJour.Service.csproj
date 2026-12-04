@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!-- Travail 14c : service Windows de mise à jour. Installé une fois par l'administrateur (option de l'installateur), il installe
+       ensuite les nouvelles versions vérifiées (empreinte annoncée par le serveur + signature Authenticode) sans mot de passe. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GenieSoft.MiseAJour.Service</AssemblyName>
+    <RootNamespace>GenieSoft.MiseAJour.Service</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+  </ItemGroup>
+</Project>

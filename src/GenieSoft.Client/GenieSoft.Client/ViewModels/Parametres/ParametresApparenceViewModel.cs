@@ -71,8 +71,8 @@ public partial class ParametresApparenceViewModel : ViewModelBase
         foreach (var o in OptionsBarre) o.EstSelectionnee = o == option;
         MessageBarreEstErreur = !enregistre;
         MessageBarre = enregistre
-            ? $"Barre latérale en {option.Palette.Nom}, enregistrée pour cet appareil."
-            : $"Barre latérale en {option.Palette.Nom} pour cette session, mais le choix n'a pas pu être enregistré sur cet appareil. Il faudra le refaire au prochain démarrage.";
+            ? $"Couleur {option.Palette.Nom} appliquée à tout le logiciel et enregistrée pour cet appareil."
+            : $"Couleur {option.Palette.Nom} appliquée pour cette session, mais le choix n'a pas pu être enregistré sur cet appareil. Il faudra le refaire au prochain démarrage.";
     }
 }
 

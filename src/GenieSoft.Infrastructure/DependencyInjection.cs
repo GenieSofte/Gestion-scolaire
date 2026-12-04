@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IStatutEnseignantRepository, EfStatutEnseignantRepository>();
         services.AddScoped<IEnseignantRepository, EfEnseignantRepository>();
         services.AddScoped<IDocumentEnseignantRepository, EfDocumentEnseignantRepository>();
+        services.AddSingleton<IStockageDocuments, GenieSoft.Infrastructure.Stockage.StockageDocumentsDisque>(); // Travail 13c
         services.AddScoped<IMatiereRepository, EfMatiereRepository>();
         services.AddScoped<INiveauClasseRepository, EfNiveauClasseRepository>();
         services.AddScoped<IClasseRepository, EfClasseRepository>();

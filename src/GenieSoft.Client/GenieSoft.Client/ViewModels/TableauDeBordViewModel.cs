@@ -169,6 +169,145 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial bool EstChargement { get; set; } = true;
 
+    // ---------- Travail 15 : bandeau d'en-tête, résumé du jour, chiffres clés ----------
+
+    [ObservableProperty] public partial string NomEcole { get; set; } = "…";
+    [ObservableProperty] public partial string? AnneeLibelle { get; set; }
+    [ObservableProperty] public partial string? AnneeStatutTexte { get; set; }
+    [ObservableProperty] public partial bool AnneeEstEnCours { get; set; }
+    [ObservableProperty] public partial bool AnneeEstCloturee { get; set; }
+    [ObservableProperty] public partial bool AnneeEstEnPreparation { get; set; }
+    [ObservableProperty] public partial string? PeriodeEnCours { get; set; }
+
+    /// <summary>« jeudi 4 décembre 2026 ».</summary>
+    public string DateDuJour { get; } = DateTime.Today.ToString("dddd d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
+
+    [ObservableProperty] public partial string SynchroTexte { get; set; } = "Tout est envoyé";
+    [ObservableProperty] public partial bool SynchroAJour { get; set; } = true;
+
+    /// <summary>Une phrase qui résume la journée, lue avant les chiffres.</summary>
+    [ObservableProperty] public partial string ResumeJour { get; set; } = "Chargement de la journée…";
+    [ObservableProperty] public partial bool ResumeToutVaBien { get; set; }
+
+    [ObservableProperty] public partial string ComparaisonEleves { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool ElevesEnHausse { get; set; } = true;
+
+    [ObservableProperty] public partial string TexteEncaisse { get; set; } = "…";
+    [ObservableProperty] public partial string TexteEncaisseExact { get; set; } = string.Empty;
+    [ObservableProperty] public partial double PourcentageEncaisse { get; set; }
+    [ObservableProperty] public partial string TextePourcentageEncaisse { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string TexteResteAEncaisser { get; set; } = "…";
+    [ObservableProperty] public partial string TexteResteExact { get; set; } = string.Empty;
+    [ObservableProperty] public partial string DetailResteAEncaisser { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool ResteADuRetard { get; set; }
+
+    /// <summary>Nombre d'alertes de « À traiter » (paiements en retard, absences à justifier).</summary>
+    [ObservableProperty] public partial bool RienATraiter { get; set; }
+    [ObservableProperty] public partial bool AlertePaiements { get; set; }
+    [ObservableProperty] public partial bool AlerteAbsences { get; set; }
+
+    /// <summary>Les 3 classes les plus remplies (par rapport à leur capacité), barre de remplissage.</summary>
+    public ObservableCollection<ClasseASurveiller> ClassesASurveiller { get; } = [];
+    [ObservableProperty] public partial bool AClassesASurveiller { get; set; }
+
+    /// <summary>« Fin du Trimestre 1 dans 5 jours » : la prochaine échéance du calendrier scolaire.</summary>
+    [ObservableProperty] public partial string? ProchainEvenement { get; set; }
+
+    /// <summary>École qui démarre (ni classe ni élève) : 3 étapes à suivre au lieu de cartes à zéro.</summary>
+    [ObservableProperty] public partial bool EcoleQuiDemarre { get; set; }
+    [ObservableProperty] public partial bool EtapeAnneeFaite { get; set; }
+    [ObservableProperty] public partial bool EtapeClassesFaite { get; set; }
+
+    /// <summary>Chiffres affichés seulement une fois chargés, et pas pour une école qui démarre (pas de cartes à zéro).</summary>
+    [ObservableProperty] public partial bool AfficherChiffres { get; set; }
+
+    /// <summary>Passe de 0 à 1 à la fin du chargement : la vue l'anime en 300 ms.</summary>
+    [ObservableProperty] public partial double OpaciteChiffres { get; set; }
+
+    /// <summary>Classement des classes par taux de remplissage (capacité de la classe, sinon capacité par défaut de l'école).</summary>
+    public static IReadOnlyList<ClasseASurveiller> Surveiller(IEnumerable<(Guid ClasseId, string Nom, int? Capacite)> classes,
+        IReadOnlyDictionary<Guid, int> effectifs, int capaciteParDefaut) =>
+        classes
+            .Select(c => (c.Nom, Effectif: effectifs.GetValueOrDefault(c.ClasseId), Capacite: c.Capacite is > 0 ? c.Capacite.Value : capaciteParDefaut))
+            .Where(c => c.Capacite > 0 && c.Effectif > 0)
+            .Select(c => new ClasseASurveiller(c.Nom, c.Effectif, c.Capacite))
+            .OrderByDescending(c => c.Taux).ThenBy(c => c.Nom)
+            .Take(3)
+            .ToList();
+
+    /// <summary>Prochaine fin de période (ou début, si la suivante n'a pas commencé), en jours.</summary>
+    public static string? TexteProchainEvenement(IEnumerable<PeriodeNotationApiDto> periodes, Guid? anneeId, DateTime aujourdHui)
+    {
+        var jour = aujourdHui.Date;
+        var evenements = periodes.Where(p => anneeId is null || p.AnneeScolaireId == anneeId)
+            .SelectMany(p => new[] { (Date: p.DateDebut.Date, Texte: $"Début du {p.Nom}"), (Date: p.DateFin.Date, Texte: $"Fin du {p.Nom}") })
+            .Where(e => e.Date >= jour)
+            .OrderBy(e => e.Date)
+            .FirstOrDefault();
+        if (evenements.Texte is null) return null;
+        var jours = (evenements.Date - jour).Days;
+        return jours switch
+        {
+            0 => $"{evenements.Texte} aujourd'hui",
+            1 => $"{evenements.Texte} demain",
+            _ => $"{evenements.Texte} dans {jours} jours",
+        };
+    }
+
+    // Largeur disponible (posée par la vue) : 4 cartes / 2×2 / 1 ; deux colonnes ou une seule.
+    [ObservableProperty] public partial bool EstCompact { get; set; }
+    [ObservableProperty] public partial bool EstMoyen { get; set; }
+    [ObservableProperty] public partial bool EstTresEtroit { get; set; }
+
+    /// <summary>« 18,4 M », « 950 k », « 12 500 » : lisible d'un coup d'œil ; le montant exact reste en info-bulle.</summary>
+    public static string MontantCourt(decimal montant)
+    {
+        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var absolu = Math.Abs(montant);
+        return absolu >= 1_000_000m ? (montant / 1_000_000m).ToString("0.#", fr) + " M"
+             : absolu >= 100_000m ? (montant / 1_000m).ToString("0", fr) + " k"
+             : montant.ToString("N0", fr).Replace('\u202F', ' ').Replace('\u00A0', ' ');
+    }
+
+    public static string MontantExact(decimal montant) =>
+        montant.ToString("N0", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202F', ' ').Replace('\u00A0', ' ') + " FCFA";
+
+    /// <summary>Phrase du jour : nombre de points à traiter, ou « tout est en ordre ».</summary>
+    public static string PhraseDuJour(int pointsATraiter) => pointsATraiter switch
+    {
+        0 => "Tout est en ordre aujourd'hui.",
+        1 => "1 point demande votre attention.",
+        _ => $"{pointsATraiter} points demandent votre attention.",
+    };
+
+    private void MettreAJourResume()
+    {
+        var points = (NombreEnRetard > 0 ? 1 : 0) + (VoitPresences && NombreAbsencesEnAttente > 0 ? 1 : 0)
+                     + (AnneeEstCloturee ? 1 : 0) + (SynchroAJour ? 0 : 1);
+        ResumeJour = PhraseDuJour(points);
+        ResumeToutVaBien = points == 0;
+        AlertePaiements = VoitFinances && NombreEnRetard > 0;
+        AlerteAbsences = VoitPresences && NombreAbsencesEnAttente > 0;
+        RienATraiter = !AlertePaiements && !AlerteAbsences && SynchroAJour;
+    }
+
+    /// <summary>« Tout est envoyé » (vert) ou l'heure des dernières données reçues si le serveur n'a pas été joint depuis plus d'une
+    /// heure (ambre) : avec le hors-ligne, la direction doit savoir si ce qu'elle lit est à jour.</summary>
+    public static (bool AJour, string Texte) EtatSynchro(bool? dernierCycleReussi, DateTime? derniereReussite, DateTime maintenant)
+    {
+        if (dernierCycleReussi == false || (derniereReussite is { } d && maintenant - d > TimeSpan.FromHours(1)))
+        {
+            return (false, derniereReussite is { } le
+                ? $"Données au {le.ToLocalTime():dd/MM} à {le.ToLocalTime():HH} h {le.ToLocalTime():mm} · envoi en attente"
+                : "Pas encore synchronisé avec le serveur");
+        }
+        return (true, "Tout est envoyé");
+    }
+
+    private void LireSynchronisation() =>
+        (SynchroAJour, SynchroTexte) = EtatSynchro(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe, DateTime.UtcNow);
+
     public TableauDeBordViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<ISyntheseFinanciereRepository>(),
@@ -247,10 +386,14 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             if (VoitPresences) await ChargerPresencesAsync();
             await ChargerBulletinsAsync();
             await ChargerActiviteRecenteAsync();
+            LireSynchronisation();
         }
         finally
         {
+            MettreAJourResume();
             EstChargement = false;
+            AfficherChiffres = !EcoleQuiDemarre;
+            OpaciteChiffres = 1;
         }
     }
 
@@ -268,13 +411,22 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             await Task.WhenAll(tacheEtablissement, tacheAnnees);
 
             var aujourdHui = DateTime.Today;
-            var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
+            var anneeActive = AnneeActive.Pour(tacheAnnees.Result, aujourdHui);
 
             EtablissementEtAnneeAffiche = anneeActive is null
                 ? tacheEtablissement.Result.Nom
                 : $"{tacheEtablissement.Result.Nom} · Année {anneeActive.Libelle}";
+            NomEcole = tacheEtablissement.Result.Nom;
+            AnneeLibelle = anneeActive?.Libelle;
+            AnneeStatutTexte = anneeActive is null ? null : GenieSoft.Client.Controls.AppShell.TexteStatutAnnee(anneeActive.Statut);
+            AnneeEstCloturee = anneeActive?.EstCloturee == true;
+            AnneeEstEnPreparation = anneeActive?.Statut == "EnPreparation";
+            AnneeEstEnCours = anneeActive is not null && !AnneeEstCloturee && !AnneeEstEnPreparation;
+            ComparerAvecAnneePrecedente(tacheAnnees.Result, anneeActive);
 
             _delaiJustificationJours = tacheEtablissement.Result.DelaiJustificationAbsenceJours;
+            _capaciteParDefaut = tacheEtablissement.Result.CapaciteMaxClasse;
+            _anneeAfficheeId = anneeActive?.Id;
             TexteFenetreJustification = $"Sur les {_delaiJustificationJours} derniers jours";
         }
         catch (Exception ex)
@@ -294,7 +446,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         await Task.WhenAll(tacheEcheanciers, tacheAnnees);
 
         var aujourdHui = DateTime.Today;
-        var anneeActive = ReglesEffectif.AnneeEnCours(tacheAnnees.Result, aujourdHui);
+        var anneeActive = AnneeActive.Pour(tacheAnnees.Result, aujourdHui);
         var echeanciers = anneeActive is null
             ? tacheEcheanciers.Result
             : tacheEcheanciers.Result.Where(e => e.AnneeScolaireId is null || e.AnneeScolaireId == anneeActive.Id);
@@ -332,6 +484,18 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
                 ? "Aucun paiement en retard"
                 : $"{montantEnRetard.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ")} FCFA en attente";
 
+            var totalDu = syntheses.Sum(x => x.TotalDu);
+            var totalPaye = syntheses.Sum(x => x.TotalPaye);
+            var reste = syntheses.Sum(x => Math.Max(0m, x.SoldeRestant));
+            TexteEncaisse = MontantCourt(totalPaye);
+            TexteEncaisseExact = MontantExact(totalPaye);
+            PourcentageEncaisse = totalDu <= 0 ? 0 : (double)Math.Min(100m, totalPaye * 100m / totalDu);
+            TextePourcentageEncaisse = totalDu <= 0 ? "Aucun montant attendu" : $"{PourcentageEncaisse:0} % de l'attendu";
+            TexteResteAEncaisser = MontantCourt(reste);
+            TexteResteExact = MontantExact(reste);
+            ResteADuRetard = montantEnRetard > 0;
+            DetailResteAEncaisser = montantEnRetard > 0 ? $"dont {MontantCourt(montantEnRetard)} en retard" : "Aucun retard";
+
             var total = syntheses.Count;
             Segments = total == 0
                 ? []
@@ -340,7 +504,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
                     new SegmentDonut(NombreAJour * 100d / total, Pinceau("SuccessBrush")),
                     new SegmentDonut(NombrePartiel * 100d / total, Pinceau("InfoBrush")),
                     new SegmentDonut(NombreEnRetard * 100d / total, Pinceau("WarnBrush")),
-                    new SegmentDonut(NombreSolde * 100d / total, Pinceau("Sage600Brush")),
+                    new SegmentDonut(NombreSolde * 100d / total, Pinceau("SuccessBrush")),
                 ];
 
             TexteCentreDonut = total == 0 ? "—" : $"{NombreAJour * 100d / total:0} %";
@@ -357,13 +521,29 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     /// jamais créés. Sans le service des classes (anciens tests), les classes supprimées ne peuvent pas être écartées.</summary>
     private async Task<int> CompterInscritsAsync(IReadOnlyList<EleveApiDto> eleves)
     {
-        var annee = ReglesEffectif.AnneeEnCours(await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None), DateTime.Today);
-        if (annee is null) { _elevesComptes = []; return 0; }
+        var annee = AnneeActive.Pour(await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None), DateTime.Today);
+        if (annee is null) { _elevesComptes = []; EcoleQuiDemarre = _serviceClasses is not null; return 0; }
         var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
         var classes = _serviceClasses is null
             ? inscriptions.Select(i => i.ClasseId).Distinct().Select(id => new ClasseApiDto(id, "", Guid.Empty, null, annee.Id, null, default, default, null)).ToList()
             : await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
-        _elevesComptes = ReglesEffectif.Inscrits(eleves, classes, inscriptions, annee.Id).Select(l => l.Eleve.Id).ToHashSet();
+        var lignes = ReglesEffectif.Inscrits(eleves, classes, inscriptions, annee.Id);
+        _elevesComptes = lignes.Select(l => l.Eleve.Id).ToHashSet();
+        var classesAnnee = classes.Where(c => c.AnneeScolaireId == annee.Id && !c.EstSupprime && c.Nom.Length > 0).ToList();
+        var effectifs = lignes.GroupBy(l => l.Classe.Id).ToDictionary(g => g.Key, g => g.Count());
+        ClassesASurveiller.Clear();
+        foreach (var c in Surveiller(classesAnnee.Select(c => (c.Id, c.Nom, c.Capacite)), effectifs, _capaciteParDefaut))
+            ClassesASurveiller.Add(c);
+        AClassesASurveiller = ClassesASurveiller.Count > 0;
+        EtapeAnneeFaite = true;
+        EtapeClassesFaite = classesAnnee.Count > 0;
+        EcoleQuiDemarre = _serviceClasses is not null && (classesAnnee.Count == 0 || _elevesComptes.Count == 0);
+        if (_anneePrecedente is { } precedente)
+        {
+            var avant = ReglesEffectif.Inscrits(eleves, classes, inscriptions, precedente.Id, seulementActifs: false).Count;
+            ComparaisonEleves = avant == 0 ? string.Empty : TexteComparaison(_elevesComptes.Count, avant);
+            ElevesEnHausse = _elevesComptes.Count >= avant;
+        }
         return _elevesComptes.Count;
     }
 
@@ -453,6 +633,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             var periodes = await _servicePeriodesNotation.ObtenirPeriodesNotationAsync(CancellationToken.None);
+            ProchainEvenement = TexteProchainEvenement(periodes, _anneeAfficheeId, DateTime.Today);
             var periodeActive = periodes.FirstOrDefault(p => p.EnCours);
 
             if (periodeActive is null)
@@ -463,6 +644,7 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             }
 
             LibellePeriodeBulletins = periodeActive.Nom;
+            PeriodeEnCours = periodeActive.Nom;
 
             var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(null, periodeActive.Id, null, CancellationToken.None);
             // Numérateur et dénominateur avec la même règle (ReglesEffectif) : jamais « 105 / 100 ».
@@ -501,8 +683,8 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
                 return;
             }
 
-            // Quatre entrées suffisent : on ne lit que celles-là, pas tout le journal (qui grossit sans fin).
-            var page = await _serviceJournalAudit.ObtenirPageAsync(new FiltreJournal(), 1, 4, CancellationToken.None);
+            // Six entrées suffisent (Travail 15) : on ne lit que celles-là, pas tout le journal (qui grossit sans fin).
+            var page = await _serviceJournalAudit.ObtenirPageAsync(new FiltreJournal(), 1, 6, CancellationToken.None);
             var aujourdHui = DateTime.Today;
 
             foreach (var entree in page.Entrees)
@@ -533,14 +715,34 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
             ? pinceau
             : Brushes.Transparent;
 
+    /// <summary>« ▲ 12 élèves de plus que l'an dernier » : compare l'effectif de l'année affichée à celui de l'année précédente.</summary>
+    private void ComparerAvecAnneePrecedente(IReadOnlyList<AnneeScolaireApiDto> annees, AnneeScolaireApiDto? annee)
+    {
+        _anneePrecedente = annee is null ? null : annees.Where(a => a.DateDebut < annee.DateDebut).OrderByDescending(a => a.DateDebut).FirstOrDefault();
+    }
+
+    private AnneeScolaireApiDto? _anneePrecedente;
+    private int _capaciteParDefaut;
+    private Guid? _anneeAfficheeId;
+
+    public static string TexteComparaison(int maintenant, int avant) => (maintenant - avant) switch
+    {
+        0 => "Autant d'élèves que l'an dernier",
+        > 0 and var d => $"▲ {d} élève{(d > 1 ? "s" : "")} de plus que l'an dernier",
+        var d => $"▼ {-d} élève{(-d > 1 ? "s" : "")} de moins que l'an dernier",
+    };
+
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
-    /// <summary>Bouton "Nouvel élève" du PageHeader — jusqu'ici sans Command
-    /// (audit équipe pluridisciplinaire, RAPPORT.md) ; ElevesNouveauView
-    /// existe et est déjà routée ("eleves-nouveau", voir MainViewModel).</summary>
+    /// <summary>Chaque carte s'ouvre d'un clic sur l'écran qui la détaille.</summary>
     [RelayCommand]
-    private void VoirNouvelEleve() => NavigationDemandee?.Invoke(this, "eleves-nouveau");
+    private void Ouvrir(string? cle)
+    {
+        if (cle is "eleves" or "finances" or "presences" or "statistiques" or "journal-audit" or "classes" or "parametres"
+            or "classes-nouveau" or "eleves-inscription")
+            NavigationDemandee?.Invoke(this, cle);
+    }
 
     /// <summary>"Voir la liste" — carte "Attention requise" des paiements en retard.</summary>
     [RelayCommand]
@@ -550,9 +752,14 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void TraiterAbsences() => NavigationDemandee?.Invoke(this, "presences");
 
-    /// <summary>"Continuer" — carte "Attention requise" de la génération des bulletins.</summary>
-    [RelayCommand]
-    private void ContinuerBulletins() => NavigationDemandee?.Invoke(this, "notes");
+}
+
+/// <summary>Travail 15 : une classe à surveiller (effectif / capacité).</summary>
+public sealed record ClasseASurveiller(string Nom, int Effectif, int Capacite)
+{
+    public double Taux => Capacite <= 0 ? 0 : Effectif * 100.0 / Capacite;
+    public string Texte => $"{Effectif} / {Capacite}";
+    public bool Pleine => Effectif >= Capacite;
 }
 
 /// <summary>Une ligne d'"Activité récente" du Tableau de bord, projetée depuis JournalAuditEntreeApiDto.</summary>

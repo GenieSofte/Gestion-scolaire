@@ -78,6 +78,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     {
         _serviceEtablissement = serviceEtablissement;
         _ = ChargerEtablissementAsync();
+        _ = ChargerEspaceAsync();
     }
 
     // ---------- Champs ----------
@@ -288,6 +289,38 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     /// <summary>Nom de l'établissement tel qu'il est ENREGISTRÉ (pas la saisie en cours) : alimente le sous-titre de la page.</summary>
     [ObservableProperty]
     public partial string? NomEtablissementEnregistre { get; set; }
+
+    /// <summary>Travail 13c : jauge de l'espace des documents de l'école (vert < 75 %, ambre < 90 %, rouge au-delà).</summary>
+    [ObservableProperty]
+    public partial string? EspaceTexte { get; set; }
+
+    [ObservableProperty]
+    public partial double EspacePourcentage { get; set; }
+
+    [ObservableProperty]
+    public partial string EspaceNiveau { get; set; } = "ok";
+
+    public static (string Texte, double Pourcentage, string Niveau) DecrireEspace(long utilise, long quota)
+    {
+        var pct = quota <= 0 ? 0 : Math.Min(100, 100d * utilise / quota);
+        var texte = $"{GenieSoft.Domain.Regles.ReglesDocumentEnseignant.TailleLisible(utilise)} utilisés sur {GenieSoft.Domain.Regles.ReglesDocumentEnseignant.TailleLisible(quota)}";
+        if (pct >= 90) texte = $"L'espace de votre école est presque plein ({texte}).";
+        return (texte, pct, pct >= 90 ? "plein" : pct >= 75 ? "attention" : "ok");
+    }
+
+    private async Task ChargerEspaceAsync()
+    {
+        try
+        {
+            if (Composition.ConteneurApplication.Fournisseur.GetService(typeof(IDocumentEnseignantRepository)) is not IDocumentEnseignantRepository documents) return;
+            if (await documents.ObtenirEspaceAsync(CancellationToken.None) is not { } e) return;
+            (EspaceTexte, EspacePourcentage, EspaceNiveau) = DecrireEspace(e.Utilise, e.Quota);
+        }
+        catch (Exception)
+        {
+            // Jauge seulement informative : hors ligne, elle reste masquée.
+        }
+    }
 
     /// <summary>Charge l'identité enregistrée. Appelée à l'ouverture et par « Réessayer ».</summary>
     public async Task ChargerEtablissementAsync()

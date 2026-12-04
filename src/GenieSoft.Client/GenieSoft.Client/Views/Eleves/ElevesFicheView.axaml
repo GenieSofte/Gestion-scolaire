@@ -741,10 +741,10 @@
                         <TextBlock Classes="body" FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" Text="{Binding ActionFraisTitre}" />
                         <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ActionFraisEffet}" />
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding ActionFraisAvecMontant}">
-                          <TextBox Text="{Binding MontantAction}" Width="160" Watermark="Montant" AutomationProperties.Name="Montant" />
+                          <TextBox Text="{Binding MontantAction}" Width="160" PlaceholderText="Montant" AutomationProperties.Name="Montant" />
                           <CheckBox Content="En pourcentage" IsChecked="{Binding ReductionEnPourcentage}" IsVisible="{Binding ActionFrais, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=reduire}" />
                         </StackPanel>
-                        <TextBox Text="{Binding MotifAction}" Watermark="Motif (obligatoire)" AutomationProperties.Name="Motif" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding MotifAction}" PlaceholderText="Motif (obligatoire)" AutomationProperties.Name="Motif" TextWrapping="Wrap" />
                         <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
                           <Button Classes="secondary sm" Content="Annuler" Command="{Binding FermerActionFraisCommand}" />
                           <Button Classes="primary sm" Content="Confirmer" Command="{Binding ConfirmerActionFraisCommand}" />

@@ -19,6 +19,9 @@ public sealed class RemunerationEnseignantConfiguration : IEntityTypeConfigurati
         builder.Property(r => r.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
+        // Travail 12c : année de rattachement (null = donnée d'avant le rattachement).
+        builder.Property(r => r.AnneeScolaireId).HasColumnName("annee_scolaire_id");
+        builder.HasIndex(r => new { r.EtablissementId, r.AnneeScolaireId });
         builder.HasIndex(r => r.EnseignantId).IsUnique();
 
         // La clé vers l'enseignant suffit au contrôle « lien vers une autre école » du push (ControleReferencesEtablissementEf).

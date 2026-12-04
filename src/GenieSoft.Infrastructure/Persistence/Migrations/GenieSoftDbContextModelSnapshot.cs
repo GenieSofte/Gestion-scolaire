@@ -292,6 +292,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("libelle");
 
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("statut");
+
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("supprime_le");
@@ -1535,6 +1541,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("depense_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<bool>("Annulee")
                         .HasColumnType("boolean")
                         .HasColumnName("annulee");
@@ -1640,6 +1650,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ModePaiementId");
 
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
+
                     b.HasIndex("EtablissementId", "DateDepense");
 
                     b.HasIndex("EtablissementId", "EnseignantId", "MoisPaye");
@@ -1731,6 +1743,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("document_enseignant_id");
 
+                    b.Property<string>("CleStockage")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("cle_stockage");
+
                     b.Property<byte[]>("Contenu")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -1743,6 +1760,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
+
+                    b.Property<string>("Empreinte")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("")
+                        .HasColumnName("empreinte");
 
                     b.Property<Guid>("EnseignantId")
                         .HasColumnType("uuid")
@@ -1757,6 +1782,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("nom_fichier");
+
+                    b.Property<long>("Taille")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("taille");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -3126,6 +3157,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("grille_tarifaire_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -3194,6 +3229,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("PeriodeFraisId");
 
                     b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement", "NiveauClasseId")
                         .IsUnique()
@@ -6755,6 +6792,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("remboursement_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -6828,6 +6869,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ModePaiementId");
 
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
+
                     b.HasIndex("EtablissementId", "EleveId");
 
                     b.HasIndex("EtablissementId", "NumeroPiece")
@@ -6841,6 +6884,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("remuneration_enseignant_id");
+
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
 
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
@@ -6892,7 +6939,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EnseignantId")
                         .IsUnique();
 
-                    b.HasIndex("EtablissementId");
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.ToTable("remuneration_enseignant", (string)null);
                 });

@@ -15,6 +15,7 @@ sealed class Program
         // RAPPORT.md §81 : avant tout le reste, pour capter même un plantage pendant
         // l'initialisation d'Avalonia elle-même.
         JournalErreursFatales.Installer();
+        ChronoPerformance.Demarrer(); // Travail 11b
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

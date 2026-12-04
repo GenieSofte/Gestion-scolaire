@@ -55,14 +55,22 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "bureau"; Description: "Créer un raccourci sur le bureau"; GroupDescription: "Raccourcis :"
+; Travail 14c : recommandé dans les écoles où le secrétariat n'a pas les droits administrateur.
+Name: "service"; Description: "Installer le service de mise à jour (les nouvelles versions s'installent ensuite sans mot de passe administrateur)"; GroupDescription: "Mises à jour :"; Flags: unchecked
 
 [Files]
-Source: "{#Publication}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Publication}\*"; DestDir: "{app}"; Excludes: "*.pdb,service\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Publication}\service\*"; DestDir: "{app}\service"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs; Tasks: service
 Source: "{#Guide}"; DestDir: "{app}"; Flags: ignoreversion
 
+[UninstallRun]
+Filename: "{sys}\sc.exe"; Parameters: "stop GenieSoftMiseAJour"; Flags: runhidden; RunOnceId: "ArretService"
+Filename: "{sys}\sc.exe"; Parameters: "delete GenieSoftMiseAJour"; Flags: runhidden; RunOnceId: "SuppressionService"
+
 [InstallDelete]
-; Une version précédente peut avoir laissé des fichiers qui n'existent plus dans celle-ci.
-Type: filesandordirs; Name: "{app}\*.dll"
+; Travail 14a : tout l'ancien programme part, sous-dossiers compris (runtimes\…), pour ne laisser aucun fichier d'une version
+; précédente. Seul {app} est touché : les données (%LOCALAPPDATA%\GenieSoft) ne sont jamais concernées.
+Type: filesandordirs; Name: "{app}\*"
 
 [Icons]
 Name: "{autoprograms}\{#NomApplication}"; Filename: "{app}\{#Executable}"
@@ -70,9 +78,85 @@ Name: "{autoprograms}\Guide d'utilisation {#NomApplication}"; Filename: "{app}\G
 Name: "{autodesktop}\{#NomApplication}"; Filename: "{app}\{#Executable}"; Tasks: bureau
 
 [Run]
+; Travail 14c : service sous le compte système, démarrage automatique. Créé une seule fois ; une mise à jour le remplace.
+Filename: "{sys}\sc.exe"; Parameters: "create GenieSoftMiseAJour binPath= ""{app}\service\GenieSoft.MiseAJour.Service.exe"" start= auto DisplayName= ""GénieSchool - mise à jour"""; Flags: runhidden; Tasks: service
+Filename: "{sys}\sc.exe"; Parameters: "description GenieSoftMiseAJour ""Installe les nouvelles versions signées de GénieSchool annoncées par le serveur."""; Flags: runhidden; Tasks: service
+Filename: "{sys}\sc.exe"; Parameters: "start GenieSoftMiseAJour"; Flags: runhidden; Tasks: service
 Filename: "{app}\{#Executable}"; Description: "Lancer {#NomApplication}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Travail 14b : mise à jour silencieuse lancée par le logiciel lui-même (/RELANCER) : il se rouvre ensuite tout seul.
+Filename: "{app}\{#Executable}"; Parameters: "--apres-mise-a-jour"; Flags: nowait runasoriginaluser; Check: RelancerApresMiseAJour
 
 [Code]
+const
+  CleDesinstallation = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{DC7C49C9-5778-4D41-A90A-DC8E26A53876}_is1';
+
+{ Travail 14a : compare deux versions « 1.4.0 » champ par champ. Renvoie <0, 0 ou >0. }
+function ChampVersion(var Reste: String): Integer;
+var
+  Position: Integer;
+begin
+  Position := Pos('.', Reste);
+  if Position = 0 then
+  begin
+    Result := StrToIntDef(Reste, 0);
+    Reste := '';
+  end
+  else
+  begin
+    Result := StrToIntDef(Copy(Reste, 1, Position - 1), 0);
+    Delete(Reste, 1, Position);
+  end;
+end;
+
+function ComparerVersions(A, B: String): Integer;
+var
+  I, ChampA, ChampB: Integer;
+begin
+  Result := 0;
+  for I := 1 to 4 do
+  begin
+    ChampA := ChampVersion(A);
+    ChampB := ChampVersion(B);
+    if ChampA <> ChampB then
+    begin
+      Result := ChampA - ChampB;
+      exit;
+    end;
+  end;
+end;
+
+{ Travail 14a : jamais une version plus ancienne par-dessus une plus récente (elle ouvrirait une base déjà au nouveau format). }
+function InitializeSetup(): Boolean;
+var
+  Installee: String;
+begin
+  Result := True;
+  if not RegQueryStringValue(HKLM, CleDesinstallation, 'DisplayVersion', Installee) then
+    exit;
+  if ComparerVersions(Installee, '{#Version}') > 0 then
+  begin
+    Log('Version installée ' + Installee + ' plus récente que {#Version} : installation annulée.');
+    if not WizardSilent then
+      MsgBox('Une version plus récente (' + Installee + ') est déjà installée.' + #13#10 +
+        'Installation annulée, rien n''a été modifié.', mbError, MB_OK);
+    Result := False;
+  end;
+end;
+
+{ Travail 14c : le service tient son .exe ouvert ; on l'arrête avant de remplacer les fichiers (il redémarre en fin d'installation). }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop GenieSoftMiseAJour', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+function RelancerApresMiseAJour(): Boolean;
+begin
+  Result := WizardSilent and (Pos('/RELANCER', UpperCase(GetCmdTail)) > 0);
+end;
+
 const
   QuestionDonnees =
     'Supprimer aussi les données de GénieSchool de ce compte Windows ?' + #13#10#13#10 +

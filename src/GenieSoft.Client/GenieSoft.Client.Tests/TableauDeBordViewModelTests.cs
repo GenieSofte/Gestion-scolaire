@@ -469,10 +469,8 @@ public class TableauDeBordViewModelTests
     }
 
     [Theory]
-    [InlineData("VoirNouvelEleve", "eleves-nouveau")]
     [InlineData("VoirPaiementsEnRetard", "finances")]
     [InlineData("TraiterAbsences", "presences")]
-    [InlineData("ContinuerBulletins", "notes")]
     public async Task Les_boutons_dactions_naviguent_vers_le_bon_ecran(string nomCommande, string cleAttendue)
     {
         try
@@ -483,10 +481,8 @@ public class TableauDeBordViewModelTests
 
             var commande = nomCommande switch
             {
-                "VoirNouvelEleve" => vm.VoirNouvelEleveCommand,
                 "VoirPaiementsEnRetard" => vm.VoirPaiementsEnRetardCommand,
                 "TraiterAbsences" => vm.TraiterAbsencesCommand,
-                "ContinuerBulletins" => vm.ContinuerBulletinsCommand,
                 _ => throw new ArgumentOutOfRangeException(nameof(nomCommande)),
             };
             commande.Execute(null);

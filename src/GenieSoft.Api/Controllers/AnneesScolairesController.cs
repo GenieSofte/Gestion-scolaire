@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.AnneesScolaires.Commands.ArchiverAnneeScolaire;
+using GenieSoft.Application.AnneesScolaires.Commands.ChangerStatutAnneeScolaire;
 using GenieSoft.Application.AnneesScolaires.Commands.CreerAnneeScolaire;
 using GenieSoft.Application.AnneesScolaires.Commands.ModifierAnneeScolaire;
 using GenieSoft.Application.AnneesScolaires.Queries.ObtenirAnneesScolaires;
@@ -72,6 +73,35 @@ public sealed class AnneesScolairesController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Travail 12a : ouvre une année en préparation (une seule année en cours par école).</summary>
+    /// <param name="id">Identifiant de l'année.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/ouvrir")]
+    [RequierPermission("annee_scolaire.archiver")]
+    public Task<IActionResult> Ouvrir(Guid id, CancellationToken ct) => ChangerStatut(id, ActionAnneeScolaire.Ouvrir, null, ct);
+
+    /// <summary>Travail 12a : clôture une année ; ses données passent en lecture seule.</summary>
+    /// <param name="id">Identifiant de l'année.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/cloturer")]
+    [RequierPermission("annee_scolaire.archiver")]
+    public Task<IActionResult> Cloturer(Guid id, CancellationToken ct) => ChangerStatut(id, ActionAnneeScolaire.Cloturer, null, ct);
+
+    /// <summary>Travail 12a : rouvre une année clôturée, avec un motif journalisé.</summary>
+    /// <param name="id">Identifiant de l'année.</param>
+    /// <param name="requete">Le motif de la réouverture.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/rouvrir")]
+    [RequierPermission("annee_scolaire.archiver")]
+    public Task<IActionResult> Rouvrir(Guid id, RouvrirAnneeScolaireRequeteApi requete, CancellationToken ct) =>
+        ChangerStatut(id, ActionAnneeScolaire.Rouvrir, requete.Motif, ct);
+
+    private async Task<IActionResult> ChangerStatut(Guid id, ActionAnneeScolaire action, string? motif, CancellationToken ct)
+    {
+        await _mediateur.Send(new ChangerStatutAnneeScolaireCommand(_utilisateurCourant.EtablissementId!.Value, id, action, motif, _utilisateurCourant.UtilisateurId), ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer une année scolaire.</summary>
@@ -85,3 +115,7 @@ public sealed record CreerAnneeScolaireRequeteApi(string Libelle, DateTime DateD
 /// <param name="DateDebut">Date de début de l'année scolaire.</param>
 /// <param name="DateFin">Date de fin de l'année scolaire.</param>
 public sealed record ModifierAnneeScolaireRequeteApi(string Libelle, DateTime DateDebut, DateTime DateFin);
+
+/// <summary>Corps de la requête pour rouvrir une année clôturée.</summary>
+/// <param name="Motif">Pourquoi l'année est rouverte (5 à 500 caractères).</param>
+public sealed record RouvrirAnneeScolaireRequeteApi(string Motif);

@@ -96,6 +96,10 @@ public sealed class EnseignantsController : ControllerBase
 /// <param name="Telephone">Numéro de téléphone de l'enseignant (optionnel).</param>
 /// <param name="Qualification">Qualification académique de l'enseignant (optionnelle).</param>
 /// <param name="Specialite">Spécialité d'enseignement (optionnelle).</param>
+/// <param name="Email">Adresse courriel (optionnelle).</param>
+/// <param name="MatiereIds">Matières enseignées (optionnel).</param>
+/// <param name="NumeroCarteIdentite">Numéro de la carte d'identité (optionnel).</param>
+/// <param name="AnneesExperience">Années d'expérience (optionnel).</param>
 public sealed record CreerEnseignantRequeteApi(
     string Prenom, string Nom, Guid StatutEnseignantId,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite,

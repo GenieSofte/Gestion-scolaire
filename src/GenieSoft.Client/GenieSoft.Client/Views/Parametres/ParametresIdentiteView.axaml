@@ -319,5 +319,28 @@
       </StackPanel>
     </Border>
 
+    <!-- Travail 13c : espace des documents de l'école. Masqué hors ligne. -->
+    <Border Classes="card card-pad" IsVisible="{Binding EspaceTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="card-title" Text="Espace des documents" />
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding EspacePourcentage}" Height="10" CornerRadius="5"
+                     Classes.attention="{Binding EspaceNiveau, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=attention}"
+                     Classes.plein="{Binding EspaceNiveau, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=plein}"
+                     AutomationProperties.Name="Espace utilisé par les documents de l'école" />
+        <TextBlock Text="{Binding EspaceTexte}" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}" />
+      </StackPanel>
+    </Border>
+
   </StackPanel>
+  <UserControl.Styles>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.attention">
+      <Setter Property="Foreground" Value="{DynamicResource HoneyBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.plein">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

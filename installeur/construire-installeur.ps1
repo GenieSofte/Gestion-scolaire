@@ -7,14 +7,22 @@ Construit l'installateur Windows de GénieSchool : installeur\sortie\GenieSchool
 
 Prérequis : SDK .NET 10, Inno Setup 6 (https://jrsoftware.org/isdl.php).
 La version vient de <Version> dans GenieSoft.Client.Desktop.csproj : l'augmenter avant chaque livraison.
-Signature (facultative) : -CertificatPfx chemin\certificat.pfx -MotDePasseCertificat ... (signtool du SDK Windows requis).
+Signature : -CertificatPfx chemin\certificat.pfx ; mot de passe dans la variable d'environnement GENIESOFT_CERTIFICAT_MDP
+(ou -MotDePasseCertificat, déconseillé : il reste dans l'historique). Signtool du SDK Windows requis.
+-Production (Travail 14a) : refuse de construire sans certificat, et écrit version-poste.json (version, empreinte SHA-256,
+version minimale) à publier avec l'installateur pour la mise à jour automatique (Travail 14b).
 #>
 param(
     [string]$ApiBaseUrl = "https://gestion-scolaire-api-gs5p.onrender.com",
     [string]$Iscc = "",
     [string]$CertificatPfx = "",
-    [string]$MotDePasseCertificat = ""
+    [string]$MotDePasseCertificat = "",
+    [switch]$Production,
+    [string]$VersionMinimale = "",
+    [string]$AdresseTelechargement = ""
 )
+if (-not $MotDePasseCertificat) { $MotDePasseCertificat = $env:GENIESOFT_CERTIFICAT_MDP }
+if ($Production -and -not $CertificatPfx) { throw "Production : l'installateur doit être signé (-CertificatPfx), sinon Windows avertit chaque école." }
 
 $ErrorActionPreference = "Stop"
 $racine = Split-Path -Parent $PSScriptRoot
@@ -48,6 +56,11 @@ if (Test-Path $publication) { Remove-Item $publication -Recurse -Force }
 & dotnet publish $projet -c Release -r win-x64 --self-contained true -o $publication
 if ($LASTEXITCODE -ne 0) { throw "Échec de la publication" }
 
+# Travail 14c : le service de mise à jour, publié à part dans publication\service (installé seulement si l'option est cochée).
+$projetService = Join-Path $racine "src\GenieSoft.MiseAJour.Service\GenieSoft.MiseAJour.Service.csproj"
+& dotnet publish $projetService -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o (Join-Path $publication "service")
+if ($LASTEXITCODE -ne 0) { throw "Échec de la publication du service de mise à jour" }
+
 # Rien d'un poste de développement ne doit partir chez les écoles.
 Get-ChildItem $publication -Recurse -Include "geniesoft-local.db*", "poste.json", "preferences.json", "cle-base-locale*.dat", "session-persistante*.dat" |
     Remove-Item -Force
@@ -63,7 +76,7 @@ if ($CertificatPfx) {
     # Pour Inno Setup, $q vaut un guillemet et $f le fichier à signer (programme de désinstallation et installateur).
     $commande = "`$q$($signtool.FullName)`$q sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f `$q$CertificatPfx`$q /p `$q$MotDePasseCertificat`$q `$f"
     $arguments += @("/DOutilSignature", "/Ssignature=$commande")
-    & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $CertificatPfx /p $MotDePasseCertificat (Join-Path $publication "GenieSoft.Client.Desktop.exe")
+    & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $CertificatPfx /p $MotDePasseCertificat (Join-Path $publication "GenieSoft.Client.Desktop.exe") (Join-Path $publication "service\GenieSoft.MiseAJour.Service.exe")
     if ($LASTEXITCODE -ne 0) { throw "Échec de la signature du programme" }
 }
 
@@ -71,4 +84,14 @@ Write-Host "== Construction de l'installateur"
 & $Iscc @arguments (Join-Path $PSScriptRoot "GenieSchool.iss")
 if ($LASTEXITCODE -ne 0) { throw "Échec d'Inno Setup" }
 
-Write-Host "== Prêt : $(Join-Path $sortie "GenieSchool-Installation-$version.exe")"
+$installateur = Join-Path $sortie "GenieSchool-Installation-$version.exe"
+Write-Host "== Prêt : $installateur"
+
+if ($Production) {
+    # Travail 14b : ce que GET /api/version-poste annonce. À recopier dans la configuration du serveur (section VersionPoste).
+    $sha = (Get-FileHash $installateur -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (-not $VersionMinimale) { $VersionMinimale = $version }
+    @{ VersionPoste = @{ Derniere = $version; Minimale = $VersionMinimale; Empreinte = $sha; Adresse = $AdresseTelechargement } } |
+        ConvertTo-Json -Depth 3 | Set-Content -Path (Join-Path $sortie "version-poste.json") -Encoding UTF8
+    Write-Host "== Empreinte SHA-256 : $sha (écrite dans version-poste.json)"
+}

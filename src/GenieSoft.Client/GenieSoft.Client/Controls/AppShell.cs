@@ -268,6 +268,151 @@ public class AppShell : TemplatedControl
         private set => SetAndRaise(ProfilEnseignementTexteProperty, ref _profilEnseignementTexte, value);
     }
 
+    /// <summary>Travail 13b : voyant de synchronisation (vert à jour, orange en attente, rouge bloquée depuis plus de 2 jours).</summary>
+    public static readonly DirectProperty<AppShell, string> VoyantSynchroProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(VoyantSynchro), o => o.VoyantSynchro);
+    public static readonly DirectProperty<AppShell, string?> SynchroBloqueeTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(SynchroBloqueeTexte), o => o.SynchroBloqueeTexte);
+    private string _voyantSynchro = "ok";
+    private string? _synchroBloqueeTexte;
+    public string VoyantSynchro { get => _voyantSynchro; private set => SetAndRaise(VoyantSynchroProperty, ref _voyantSynchro, value); }
+    public string? SynchroBloqueeTexte { get => _synchroBloqueeTexte; private set => SetAndRaise(SynchroBloqueeTexteProperty, ref _synchroBloqueeTexte, value); }
+
+    public const int JoursAvantBlocage = 2;
+
+    /// <summary>« ok », « attente » ou « bloque », avec le texte rouge du dernier cas (aussi utilisé par les tests).</summary>
+    public static (string Voyant, string? Texte) EtatVoyantSynchro(int enAttente, DateTime? plusAncienUtc, DateTime maintenantUtc)
+    {
+        if (enAttente <= 0) return ("ok", null);
+        if (plusAncienUtc is { } d && maintenantUtc - d >= TimeSpan.FromDays(JoursAvantBlocage))
+        {
+            var jours = (int)(maintenantUtc - d).TotalDays;
+            return ("bloque", $"Synchronisation bloquée depuis {jours} jours : contactez l'administrateur. Vos saisies restent gardées sur ce poste.");
+        }
+        return ("attente", null);
+    }
+
+    public static readonly Avalonia.Data.Converters.IValueConverter ConvertisseurVoyant =
+        new Avalonia.Data.Converters.FuncValueConverter<string?, Avalonia.Media.IBrush?>(v =>
+            Avalonia.Application.Current?.FindResource(v switch { "bloque" => "DangerBrush", "attente" => "HoneyBrush", _ => "SuccessBrush" }) as Avalonia.Media.IBrush);
+
+    /// <summary>Travail 14b : bandeau bleu « nouvelle version prête » et bulle verte « à jour ».</summary>
+    public static readonly DirectProperty<AppShell, string?> MiseAJourTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(MiseAJourTexte), o => o.MiseAJourTexte);
+    public static readonly DirectProperty<AppShell, bool> MiseAJourVisibleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(MiseAJourVisible), o => o.MiseAJourVisible);
+    public static readonly DirectProperty<AppShell, string?> MessageAJourProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(MessageAJour), o => o.MessageAJour);
+    public static readonly DirectProperty<AppShell, bool> MessageAJourVisibleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(MessageAJourVisible), o => o.MessageAJourVisible);
+    private string? _miseAJourTexte, _messageAJour;
+    private bool _miseAJourVisible, _messageAJourVisible;
+    public string? MiseAJourTexte { get => _miseAJourTexte; private set => SetAndRaise(MiseAJourTexteProperty, ref _miseAJourTexte, value); }
+    public bool MiseAJourVisible { get => _miseAJourVisible; private set => SetAndRaise(MiseAJourVisibleProperty, ref _miseAJourVisible, value); }
+    public string? MessageAJour { get => _messageAJour; private set => SetAndRaise(MessageAJourProperty, ref _messageAJour, value); }
+    public bool MessageAJourVisible { get => _messageAJourVisible; private set => SetAndRaise(MessageAJourVisibleProperty, ref _messageAJourVisible, value); }
+    public ICommand InstallerMiseAJourCommand { get; }
+    public ICommand MiseAJourAFermetureCommand { get; }
+    public ICommand FermerMessageAJourCommand { get; }
+
+    /// <summary>Texte du bandeau selon l'état (aussi utilisé par les tests).</summary>
+    public static string? TexteMiseAJour(MiseAJourPrete? prete, bool aLaFermeture, string? erreur) =>
+        prete is null ? null
+        : erreur ?? (aLaFermeture
+            ? $"La version {prete.Version} s'installera quand vous fermerez GénieSchool."
+            : $"Nouvelle version {prete.Version} prête." + (string.IsNullOrWhiteSpace(prete.Nouveautes) ? "" : " " + prete.Nouveautes));
+
+    private string? _erreurMiseAJour;
+
+    private void SurMiseAJourChangee() => Dispatcher.UIThread.Post(AppliquerMiseAJour);
+
+    private void AppliquerMiseAJour()
+    {
+        MiseAJourTexte = TexteMiseAJour(MiseAJourPoste.Prete, MiseAJourPoste.InstallerALaFermeture, _erreurMiseAJour);
+        MiseAJourVisible = MiseAJourTexte is not null;
+        MessageAJour = MiseAJourPoste.MessageAJour;
+        MessageAJourVisible = MessageAJour is not null;
+    }
+
+    private async Task InstallerMiseAJourAsync()
+    {
+        var service = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
+        _erreurMiseAJour = await MiseAJourPoste.InstallerMaintenantAsync(service.SynchroniserMaintenantAsync, CancellationToken.None);
+        if (_erreurMiseAJour is null && Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime bureau)
+        {
+            bureau.Shutdown(); // l'installateur rouvre GénieSchool une fois fini
+            return;
+        }
+        AppliquerMiseAJour();
+    }
+
+    /// <summary>Travail 12b : l'année affichée (AnneeActive), son statut et le bandeau « lecture seule ».</summary>
+    public static readonly DirectProperty<AppShell, string?> AnneeAfficheeProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnneeAffichee), o => o.AnneeAffichee);
+    public static readonly DirectProperty<AppShell, string?> AnneeStatutTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnneeStatutTexte), o => o.AnneeStatutTexte);
+    public static readonly DirectProperty<AppShell, bool> AnneeLectureSeuleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeLectureSeule), o => o.AnneeLectureSeule);
+    public static readonly DirectProperty<AppShell, bool> AnneeEnPreparationProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeEnPreparation), o => o.AnneeEnPreparation);
+    public static readonly DirectProperty<AppShell, IReadOnlyList<AnneeScolaireApiDto>> AnneesChoixProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, IReadOnlyList<AnneeScolaireApiDto>>(nameof(AnneesChoix), o => o.AnneesChoix);
+
+    private string? _anneeAffichee, _anneeStatutTexte;
+    private bool _anneeLectureSeule, _anneeEnPreparation;
+    private IReadOnlyList<AnneeScolaireApiDto> _anneesChoix = [];
+
+    public string? AnneeAffichee { get => _anneeAffichee; private set => SetAndRaise(AnneeAfficheeProperty, ref _anneeAffichee, value); }
+    public string? AnneeStatutTexte { get => _anneeStatutTexte; private set => SetAndRaise(AnneeStatutTexteProperty, ref _anneeStatutTexte, value); }
+    public bool AnneeLectureSeule { get => _anneeLectureSeule; private set => SetAndRaise(AnneeLectureSeuleProperty, ref _anneeLectureSeule, value); }
+    public bool AnneeEnPreparation { get => _anneeEnPreparation; private set => SetAndRaise(AnneeEnPreparationProperty, ref _anneeEnPreparation, value); }
+    public IReadOnlyList<AnneeScolaireApiDto> AnneesChoix { get => _anneesChoix; private set => SetAndRaise(AnneesChoixProperty, ref _anneesChoix, value); }
+
+    public static readonly DirectProperty<AppShell, bool> AnneeEstEnCoursProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(AnneeEstEnCours), o => o.AnneeEstEnCours);
+    private bool _anneeEstEnCours;
+    public bool AnneeEstEnCours { get => _anneeEstEnCours; private set => SetAndRaise(AnneeEstEnCoursProperty, ref _anneeEstEnCours, value); }
+
+    public static readonly Avalonia.Data.Converters.IValueConverter ConvertisseurStatutAnnee =
+        new Avalonia.Data.Converters.FuncValueConverter<string?, string>(s => TexteStatutAnnee(s ?? ""));
+
+    public ICommand ChoisirAnneeCommand { get; }
+
+    /// <summary>Texte du badge selon le statut (aussi utilisé par les tests).</summary>
+    public static string TexteStatutAnnee(string statut) => statut switch
+    {
+        "Cloturee" => "Clôturée · lecture seule",
+        "EnPreparation" => "En préparation",
+        _ => "En cours",
+    };
+
+    private void SurAnneeActiveChangee() => Dispatcher.UIThread.Post(AppliquerAnneeActive);
+
+    private void AppliquerAnneeActive()
+    {
+        var annee = AnneeActive.Selectionnee;
+        AnneesChoix = AnneeActive.Annees;
+        AnneeAffichee = annee?.Libelle;
+        AnneeStatutTexte = annee is null ? null : TexteStatutAnnee(annee.Statut);
+        AnneeLectureSeule = annee?.EstCloturee == true;
+        AnneeEnPreparation = annee?.Statut == "EnPreparation";
+        AnneeEstEnCours = annee is not null && !AnneeLectureSeule && !AnneeEnPreparation;
+    }
+
+    private async Task ChargerAnneeActiveAsync()
+    {
+        try
+        {
+            if (AnneeActive.Annees.Count == 0)
+                await AnneeActive.ChargerAsync(ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>());
+        }
+        catch
+        {
+            // Décoratif : sans base (galerie de démonstration), le sélecteur reste simplement masqué.
+        }
+        AppliquerAnneeActive();
+    }
+
     public bool ProfilEstProfessionnel
     {
         get => _profilEstProfessionnel;
@@ -608,6 +753,22 @@ public class AppShell : TemplatedControl
         _ = ChargerCompteursAsync();
         _ = MasquerStagesSiProfessionnelInactifAsync();
         MasquerElementsSansPermission();
+
+        // Changer d'année recharge l'écran affiché, pour qu'il montre aussitôt les données de l'année choisie.
+        ChoisirAnneeCommand = new RelayCommand<Guid>(id =>
+        {
+            var avant = AnneeActive.Selectionnee?.Id;
+            AnneeActive.Choisir(id);
+            if (AnneeActive.Selectionnee?.Id != avant && !string.IsNullOrEmpty(NavActif)) NavigationDemandee?.Invoke(this, NavActif);
+        });
+        AnneeActive.Changee += SurAnneeActiveChangee;
+        _ = ChargerAnneeActiveAsync();
+
+        InstallerMiseAJourCommand = new AsyncRelayCommand(InstallerMiseAJourAsync);
+        MiseAJourAFermetureCommand = new RelayCommand(MiseAJourPoste.ProgrammerALaFermeture);
+        FermerMessageAJourCommand = new RelayCommand(MiseAJourPoste.FermerMessageAJour);
+        MiseAJourPoste.Changee += SurMiseAJourChangee;
+        AppliquerMiseAJour();
     }
 
     /// <summary>Calcule le vrai badge de "Finances" (2026-10-07, audit dédié) : le
@@ -617,14 +778,31 @@ public class AppShell : TemplatedControl
     /// contexte applicatif complet (galerie de démonstration) ou hors ligne sans
     /// établissement encore configuré ; toute erreur ici doit seulement laisser le
     /// badge absent, jamais faire planter l'écran qui l'héberge.</summary>
+    // Travail 11b : le calcul charge tous les échéanciers ; partagé entre les barres (une par écran) et gardé une minute,
+    // au lieu d'être refait à chaque clic de menu. Hors du fil d'affichage.
+    private static Task<int>? _retardsEnCours;
+    private static DateTime _retardsCalculesLe;
+    internal static readonly TimeSpan DureeCacheRetards = TimeSpan.FromMinutes(1);
+
+    private static Task<int> CompterRetardsAsync()
+    {
+        if (_retardsEnCours is { IsFaulted: false } enCours && DateTime.UtcNow - _retardsCalculesLe < DureeCacheRetards)
+            return enCours;
+        _retardsCalculesLe = DateTime.UtcNow;
+        var repository = ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>();
+        return _retardsEnCours = Task.Run(async () =>
+        {
+            var echeanciers = await repository.ObtenirEcheanciersAsync(CancellationToken.None);
+            var maintenant = DateTime.UtcNow;
+            return echeanciers.Count(e => e.Solde > 0 && e.Echeance is { } echeance && echeance < maintenant);
+        });
+    }
+
     private async Task ChargerBadgeFinancesAsync()
     {
         try
         {
-            var repository = ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>();
-            var echeanciers = await repository.ObtenirEcheanciersAsync(CancellationToken.None);
-            var maintenant = DateTime.UtcNow;
-            var enRetard = echeanciers.Count(e => e.Solde > 0 && e.Echeance is { } echeance && echeance < maintenant);
+            var enRetard = await CompterRetardsAsync();
 
             if (enRetard > 0) AppliquerBadgeFinances(enRetard.ToString());
         }
@@ -718,13 +896,18 @@ public class AppShell : TemplatedControl
         {
             var repository = ConteneurApplication.Fournisseur.GetRequiredService<IChangementsSortantsRepository>();
 
-            NombreChangementsEnAttente = await repository.ObtenirNombreEnAttenteAsync(CancellationToken.None);
-            var autresComptes = SessionUtilisateur.UtilisateurId is { } connecte
-                ? await repository.ObtenirNombreEnAttenteAutresComptesAsync(connecte, CancellationToken.None)
-                : 0;
+            // Travail 11b : les trois lectures hors du fil d'affichage ; seules les affectations reviennent sur lui.
+            var connecte = SessionUtilisateur.UtilisateurId;
+            var plusAncien = await Task.Run(() => repository.ObtenirPlusAncienEnAttenteAsync(CancellationToken.None));
+            var (enAttente, autresComptes, enQuarantaine) = await Task.Run(async () => (
+                await repository.ObtenirNombreEnAttenteAsync(CancellationToken.None),
+                connecte is { } id ? await repository.ObtenirNombreEnAttenteAutresComptesAsync(id, CancellationToken.None) : 0,
+                await repository.ObtenirEnQuarantaineAsync(CancellationToken.None)));
+            NombreChangementsEnAttente = enAttente;
             ChangementsEnAttenteTexte = TexteChangementsEnAttente(NombreChangementsEnAttente, autresComptes);
+            (VoyantSynchro, SynchroBloqueeTexte) = EtatVoyantSynchro(enAttente, plusAncien, DateTime.UtcNow);
+            if (VoyantSynchro == "bloque" && !EstSynchroEnCours) EtatSynchroTexte = "Synchronisation bloquée · voir le détail";
 
-            var enQuarantaine = await repository.ObtenirEnQuarantaineAsync(CancellationToken.None);
             NombreAnomalies = enQuarantaine.Count;
             AnomaliesTexte = NombreAnomalies switch
             {
@@ -815,6 +998,8 @@ public class AppShell : TemplatedControl
         base.OnDetachedFromVisualTree(e);
         EtatSynchronisation.Changed -= SurEtatSynchronisationChange;
         ServiceTheme.Changed -= SurThemeChange;
+        AnneeActive.Changee -= SurAnneeActiveChangee;
+        MiseAJourPoste.Changee -= SurMiseAJourChangee;
     }
 
     /// <summary>EtatSynchronisation.Changed peut être levé depuis le thread

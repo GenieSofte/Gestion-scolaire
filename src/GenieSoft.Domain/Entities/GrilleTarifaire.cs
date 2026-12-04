@@ -24,6 +24,11 @@ public sealed class GrilleTarifaire : EntiteEtablissement
 
     public decimal Montant { get; private set; }
 
+    /// <summary>Travail 12c : année du tarif ; null = tarif valable pour toutes les années (tarifs saisis avant le rattachement).</summary>
+    public Guid? AnneeScolaireId { get; private set; }
+
+    public void RattacherAnnee(Guid? anneeScolaireId) => AnneeScolaireId = anneeScolaireId;
+
     private GrilleTarifaire()
     {
     }

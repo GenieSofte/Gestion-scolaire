@@ -14,17 +14,19 @@ public sealed class CreerDepenseHandler : IRequestHandler<CreerDepenseCommand, G
     private readonly IModePaiementRepository _modesPaiement;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IAnneeScolaireRepository? _annees;
     private readonly IEnseignantRepository _enseignants;
 
     public CreerDepenseHandler(
         IDepenseRepository depenses, ICategorieDepenseRepository categories, IModePaiementRepository modesPaiement,
-        IJournalAuditRepository journalAudit, IUnitOfWork uow, IEnseignantRepository enseignants)
+        IJournalAuditRepository journalAudit, IUnitOfWork uow, IEnseignantRepository enseignants, IAnneeScolaireRepository? annees = null)
     {
         _depenses = depenses;
         _categories = categories;
         _modesPaiement = modesPaiement;
         _journalAudit = journalAudit;
         _uow = uow;
+        _annees = annees;
         _enseignants = enseignants;
     }
 
@@ -53,6 +55,9 @@ public sealed class CreerDepenseHandler : IRequestHandler<CreerDepenseCommand, G
             request.EtablissementId, request.CategorieDepenseId, request.ModePaiementId, request.Montant, request.DateDepense,
             request.Fournisseur, request.ReferenceFacture, request.CheminJustificatif, request.Description, request.EnregistrePar,
             request.EnseignantId, request.MoisPaye, request.NombreHeures);
+        // Travail 12c : rattachée à l'année qui couvre sa date.
+        if (_annees is not null)
+            depense.RattacherAnnee(AnneeScolaire.Active(await _annees.ObtenirToutesAsync(request.EtablissementId, ct), request.DateDepense)?.Id);
         _depenses.Ajouter(depense);
 
         if (request.EnregistrePar is { } enregistrePar && enregistrePar != Guid.Empty)

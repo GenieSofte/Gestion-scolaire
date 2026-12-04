@@ -15,6 +15,12 @@ public sealed class Remboursement : EntiteEtablissement
     public string NumeroPiece { get; private set; } = null!;
     public Guid? EffectuePar { get; private set; }
 
+    /// <summary>Travail 12c : l'année scolaire de l'opération (celle qui couvre sa date) ; null pour les données d'avant le rattachement.</summary>
+    public Guid? AnneeScolaireId { get; private set; }
+
+    /// <summary>Rattache l'opération à son année (posé à la création par le service, d'après la date).</summary>
+    public void RattacherAnnee(Guid? anneeScolaireId) => AnneeScolaireId = anneeScolaireId;
+
     private Remboursement()
     {
     }

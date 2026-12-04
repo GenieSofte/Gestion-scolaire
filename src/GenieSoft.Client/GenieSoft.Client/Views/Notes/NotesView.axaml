@@ -543,7 +543,7 @@
                             <controls:Banner Classes="info" Icon="{DynamicResource IconClock}" IsVisible="{Binding EnAttenteDeValidation}"
                                              Text="Cette évaluation attend la validation de la direction. Vous pouvez encore corriger ses notes tant qu'elle n'est pas validée." />
                             <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space2}">
-                              <TextBox Classes="recherche" Classes.compact="{Binding EstCompact}" Text="{Binding Recherche}" Watermark="Rechercher un élève (nom ou matricule)" />
+                              <TextBox Classes="recherche" Classes.compact="{Binding EstCompact}" Text="{Binding Recherche}" PlaceholderText="Rechercher un élève (nom ou matricule)" />
                               <TextBlock Classes="xs" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding !EstEnLectureSeule}"
                                          Text="Entrée ou ↓ : élève suivant · ↑ : précédent · « a » : absent (compte 0) · « n » : non noté" />
                             </WrapPanel>
@@ -577,7 +577,7 @@
                                   </StackPanel>
 
                                   <StackPanel Classes="l-note" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <TextBox Classes="champ-note" Classes.erreur="{Binding AUneErreur}" Text="{Binding Texte}" Watermark="{Binding Indication}"
+                                    <TextBox Classes="champ-note" Classes.erreur="{Binding AUneErreur}" Text="{Binding Texte}" PlaceholderText="{Binding Indication}"
                                              IsVisible="{Binding !EstNeutralisee}"
                                              IsReadOnly="{Binding !EstEditable}" ToolTip.Tip="Note de l'élève (ex. 14,5) · « a » : absent · « n » : non noté" />
                                     <!-- Note neutralisée (RAPPORT.md §120) : la valeur reste lisible, barrée ; on la rétablit par le menu de la ligne. -->

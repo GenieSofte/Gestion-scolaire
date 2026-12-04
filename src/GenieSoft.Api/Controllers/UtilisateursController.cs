@@ -103,6 +103,7 @@ public sealed class UtilisateursController : ControllerBase
     /// <summary>Réinitialise le mot de passe d'un utilisateur de l'établissement avec un mot de passe temporaire
     /// généré par le serveur (changement exigé à la connexion). Nécessite la permission 'utilisateur.modifier'.</summary>
     /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="requete">Corps de la requête de réinitialisation.</param>
     /// <param name="ct">Jeton d'annulation.</param>
     /// <returns>Le mot de passe temporaire généré, à transmettre immédiatement à l'utilisateur (non récupérable ensuite).</returns>
     [HttpPost("{id:guid}/reinitialiser-mot-de-passe")]
@@ -166,6 +167,7 @@ public sealed class UtilisateursController : ControllerBase
 /// <param name="RoleId">Rôle attribué à la création (obligatoire depuis le 2026-10-07, audit RBAC).</param>
 /// <param name="Telephone">Numéro de téléphone (optionnel).</param>
 /// <param name="Email">Adresse courriel (optionnel).</param>
+/// <param name="EnseignantId">Enseignant lié au compte (optionnel).</param>
 public sealed record CreerUtilisateurRequeteApi(
     string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone = null, string? Email = null, Guid? EnseignantId = null);
 

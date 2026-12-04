@@ -23,4 +23,7 @@ public interface IChangementsSortantsRepository
 
     /// <summary>AUDIT Y11 : parmi eux, ceux d'un autre compte, qui attendent la reconnexion de leur auteur.</summary>
     Task<int> ObtenirNombreEnAttenteAutresComptesAsync(System.Guid utilisateurConnecte, CancellationToken ct);
+
+    /// <summary>Travail 13b : date (UTC) du plus ancien changement encore en attente, ou null.</summary>
+    Task<System.DateTime?> ObtenirPlusAncienEnAttenteAsync(CancellationToken ct) => Task.FromResult<System.DateTime?>(null);
 }

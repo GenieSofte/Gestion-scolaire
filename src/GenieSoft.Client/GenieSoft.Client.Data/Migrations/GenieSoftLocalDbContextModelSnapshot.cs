@@ -69,8 +69,8 @@ namespace GenieSoft.Client.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EstEnvoye", "EnQuarantaine")
-                        .HasDatabaseName("IX_changement_sortant_EstEnvoye_EnQuarantaine");
+                    b.HasIndex("EstEnvoye", "EnQuarantaine", "AuteurId")
+                        .HasDatabaseName("IX_changement_sortant_EstEnvoye_EnQuarantaine_AuteurId");
 
                     b.ToTable("changement_sortant", (string)null);
                 });
@@ -382,6 +382,12 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT")
                         .HasColumnName("libelle");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("statut");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -1512,6 +1518,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("depense_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<bool>("Annulee")
                         .HasColumnType("INTEGER")
                         .HasColumnName("annulee");
@@ -1616,6 +1626,8 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasIndex("EnseignantId");
 
                     b.HasIndex("ModePaiementId");
+
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.HasIndex("EtablissementId", "DateDepense");
 
@@ -3047,6 +3059,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("grille_tarifaire_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
@@ -3115,6 +3131,8 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasIndex("PeriodeFraisId");
 
                     b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement", "NiveauClasseId")
                         .IsUnique()
@@ -6592,6 +6610,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("remboursement_id");
 
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
@@ -6665,6 +6687,8 @@ namespace GenieSoft.Client.Data.Migrations
 
                     b.HasIndex("ModePaiementId");
 
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
+
                     b.HasIndex("EtablissementId", "EleveId");
 
                     b.HasIndex("EtablissementId", "NumeroPiece")
@@ -6678,6 +6702,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("remuneration_enseignant_id");
+
+                    b.Property<Guid?>("AnneeScolaireId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("annee_scolaire_id");
 
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
@@ -6729,7 +6757,7 @@ namespace GenieSoft.Client.Data.Migrations
                     b.HasIndex("EnseignantId")
                         .IsUnique();
 
-                    b.HasIndex("EtablissementId");
+                    b.HasIndex("EtablissementId", "AnneeScolaireId");
 
                     b.ToTable("remuneration_enseignant", (string)null);
                 });

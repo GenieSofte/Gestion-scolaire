@@ -29,10 +29,13 @@ public partial class App : Application
         {
             PurgerImpressions();
             desktop.ShutdownRequested += (_, _) => PurgerImpressions();
+            desktop.Exit += (_, _) => Services.MiseAJourPoste.InstallerSiProgramme(); // Travail 14b : « À la fermeture »
+            Services.MiseAJourPoste.DemarrerSurveillance();
             desktop.MainWindow = new MainWindow
             {
                 DataContext = new MainViewModel()
             };
+            desktop.MainWindow.Opened += (_, _) => Services.ChronoPerformance.NoterDemarrage();
 #if DEBUG
             // Les outils de développement n'ont de sens que dans une vraie
             // session bureau interactive. Les attacher depuis Initialize() les

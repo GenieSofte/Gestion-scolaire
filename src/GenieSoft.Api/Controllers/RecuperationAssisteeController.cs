@@ -20,6 +20,7 @@ public sealed class RecuperationAssisteeController : ControllerBase
     private readonly DashboardEtablissementsOptions _options;
     private readonly ILogger<RecuperationAssisteeController> _logger;
 
+    /// <summary>Construit le contrôleur avec ses dépendances injectées.</summary>
     public RecuperationAssisteeController(ISender mediateur, IOptions<DashboardEtablissementsOptions> options, ILogger<RecuperationAssisteeController> logger)
     {
         _mediateur = mediateur;

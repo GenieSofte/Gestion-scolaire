@@ -47,6 +47,12 @@ public sealed class ServiceChangementsSortantsLocal : IChangementsSortantsReposi
         return await repository.ObtenirNombreEnAttenteAsync(ct);
     }
 
+    public async Task<DateTime?> ObtenirPlusAncienEnAttenteAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        return await new LocalChangementSortantRepository(contexte).ObtenirPlusAncienEnAttenteAsync(ct);
+    }
+
     public async Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();

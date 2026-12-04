@@ -77,9 +77,11 @@ public sealed class TypesEvaluationController : ControllerBase
 /// <summary>Corps de la requête pour créer un type d'évaluation.</summary>
 /// <param name="Code">Code unique du type d'évaluation (ex. "CC", "EXA", "COMP").</param>
 /// <param name="Libelle">Libellé descriptif du type d'évaluation (ex. "Contrôle continu", "Examen", "Composition").</param>
+/// <param name="Categorie">Catégorie de l'évaluation (optionnel).</param>
 public sealed record CreerTypeEvaluationRequeteApi(string Code, string Libelle, GenieSoft.Domain.Enums.CategorieEvaluation? Categorie = null);
 
 /// <summary>Corps de la requête pour modifier un type d'évaluation existant.</summary>
 /// <param name="Code">Code du type d'évaluation.</param>
 /// <param name="Libelle">Libellé du type d'évaluation.</param>
+/// <param name="Categorie">Catégorie de l'évaluation (optionnel).</param>
 public sealed record ModifierTypeEvaluationRequeteApi(string Code, string Libelle, GenieSoft.Domain.Enums.CategorieEvaluation? Categorie = null);

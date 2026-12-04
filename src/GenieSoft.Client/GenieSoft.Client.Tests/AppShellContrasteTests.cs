@@ -25,7 +25,7 @@ namespace GenieSoft.Client.Tests;
 [Collection("État applicatif statique séquentiel")]
 public class AppShellContrasteTests
 {
-    private static readonly Color FondSidebar = Color.Parse("#1E4636");
+    private static Color FondSidebar => Color.Parse(GenieSoft.Client.Services.PaletteBarreLaterale.Trouver(GenieSoft.Client.Services.PaletteBarreLaterale.Selectionnee).Fond);
 
     /// <summary>Écart toléré entre le centre de la marque et celui des icônes de
     /// navigation, en pixels (arrondis de mise en page et barre active de 3 px incluses).</summary>
@@ -90,7 +90,7 @@ public class AppShellContrasteTests
         Assert.Equal(21.0, ContrasteWcag.Ratio(Colors.Black, Colors.White), 2);
         Assert.Equal(1.0, ContrasteWcag.Ratio(Colors.White, Colors.White), 2);
         // Valeurs vérifiées à la main : blanc cassé sur le vert de la sidebar.
-        Assert.Equal(10.14, ContrasteWcag.Ratio(Color.Parse("#FBFAF7"), FondSidebar), 2);
+        Assert.Equal(10.14, ContrasteWcag.Ratio(Color.Parse("#FBFAF7"), Color.Parse("#1E4636")), 2);
         // Ordre indifférent.
         Assert.Equal(ContrasteWcag.Ratio(Colors.Black, Colors.White), ContrasteWcag.Ratio(Colors.White, Colors.Black), 6);
     }
@@ -99,9 +99,9 @@ public class AppShellContrasteTests
     public void UneCouleurTranslucideEstComposeeSurSonFond()
     {
         var blancCasse80 = Color.FromArgb(0xCC, 0xFB, 0xFA, 0xF7);
-        var vue = ContrasteWcag.Compose(blancCasse80, FondSidebar);
+        var vue = ContrasteWcag.Compose(blancCasse80, Color.Parse("#1E4636"));
         Assert.Equal(Color.Parse("#CFD6D0"), vue);
-        Assert.True(ContrasteWcag.Ratio(vue, FondSidebar) >= ContrasteWcag.SeuilTresLisible);
+        Assert.True(ContrasteWcag.Ratio(vue, Color.Parse("#1E4636")) >= ContrasteWcag.SeuilTresLisible);
     }
 
     [AvaloniaTheory]

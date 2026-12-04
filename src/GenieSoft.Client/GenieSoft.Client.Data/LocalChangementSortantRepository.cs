@@ -22,6 +22,10 @@ public sealed class LocalChangementSortantRepository : IChangementSortantReposit
     public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) =>
         _contexte.ChangementsSortants.CountAsync(c => !c.EstEnvoye && !c.EnQuarantaine, ct);
 
+    public async Task<DateTime?> ObtenirPlusAncienEnAttenteAsync(CancellationToken ct) =>
+        await _contexte.ChangementsSortants.Where(c => !c.EstEnvoye && !c.EnQuarantaine)
+            .OrderBy(c => c.DateEnregistrement).Select(c => (DateTime?)c.DateEnregistrement).FirstOrDefaultAsync(ct);
+
     public Task<int> ObtenirNombreEnAttenteAutresComptesAsync(Guid utilisateurConnecte, CancellationToken ct) =>
         _contexte.ChangementsSortants.CountAsync(c => !c.EstEnvoye && !c.EnQuarantaine && c.AuteurId != null && c.AuteurId != utilisateurConnecte, ct);
 }

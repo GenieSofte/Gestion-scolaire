@@ -15,6 +15,7 @@ namespace GenieSoft.Api.Controllers;
 /// voir docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md).</summary>
 public sealed class DashboardEtablissementsOptions
 {
+    /// <summary>Section de configuration lue au démarrage.</summary>
     public const string Section = "DashboardEtablissements";
 
     /// <summary>Clé commune, repli de transition quand la clé de la capacité n'est pas posée.</summary>
@@ -22,9 +23,12 @@ public sealed class DashboardEtablissementsOptions
 
     /// <summary>Une clé par capacité (audit Z6) : la fuite de l'une n'ouvre pas les autres.</summary>
     public string CleSuspension { get; set; } = string.Empty;
+    /// <summary>Clé dédiée au référentiel des pays.</summary>
     public string CleReferentielPays { get; set; } = string.Empty;
+    /// <summary>Clé dédiée à la récupération assistée.</summary>
     public string CleRecuperation { get; set; } = string.Empty;
 
+    /// <summary>Clé à utiliser pour une capacité : la dédiée si posée, sinon la commune.</summary>
     public string CleEffective(CapaciteDashboard capacite)
     {
         var dediee = capacite switch
@@ -36,6 +40,7 @@ public sealed class DashboardEtablissementsOptions
         return string.IsNullOrEmpty(dediee) ? CleSecrete : dediee;
     }
 
+    /// <summary>Vrai si la clé fournie correspond, comparée en temps constant.</summary>
     public bool CleValide(CapaciteDashboard capacite, string? fournie)
     {
         var attendue = CleEffective(capacite);
@@ -44,7 +49,16 @@ public sealed class DashboardEtablissementsOptions
     }
 }
 
-public enum CapaciteDashboard { Suspension, ReferentielPays, Recuperation }
+/// <summary>Capacité du dashboard de contrôle, chacune avec sa propre clé.</summary>
+public enum CapaciteDashboard
+{
+    /// <summary>Suspendre ou réactiver un établissement.</summary>
+    Suspension,
+    /// <summary>Gérer le référentiel des pays.</summary>
+    ReferentielPays,
+    /// <summary>Récupération assistée d'un compte.</summary>
+    Recuperation,
+}
 
 /// <summary>Suspend ou réactive un établissement — SEULE écriture possible sur ce statut.
 /// Jamais accessible via le compte JWT de l'établissement (sinon un établissement
@@ -59,6 +73,7 @@ public sealed class EtablissementsSuspensionController : ControllerBase
     private readonly DashboardEtablissementsOptions _options;
     private readonly ILogger<EtablissementsSuspensionController> _logger;
 
+    /// <summary>Construit le contrôleur avec ses dépendances injectées.</summary>
     public EtablissementsSuspensionController(ISender mediateur, IOptions<DashboardEtablissementsOptions> options, ILogger<EtablissementsSuspensionController> logger)
     {
         _mediateur = mediateur;

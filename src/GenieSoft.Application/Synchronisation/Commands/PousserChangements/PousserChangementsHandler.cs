@@ -67,6 +67,8 @@ public sealed class PousserChangementsHandler
         ["enseignant"] = new[] { nameof(Enseignant.UtilisateurId) },
         // Finances, Travail 1a : le payé, le solde et le statut se recalculent à partir des paiements valides (RecalculerEcheanciersAsync).
         // Un poste qui les pousserait écraserait l'encaissement d'un autre poste.
+        // Travail 12a : le statut d'une année (ouverte, clôturée) ne change que par les actions dédiées du serveur.
+        ["anneescolaire"] = new[] { nameof(AnneeScolaire.Statut) },
         ["echeancier"] = new[] { nameof(Echeancier.MontantPaye), nameof(Echeancier.Solde), nameof(Echeancier.Statut),
             nameof(Echeancier.EtatChangeLe), nameof(Echeancier.EtatChangePar) },
     };
@@ -491,6 +493,37 @@ public sealed class PousserChangementsHandler
             throw new DomainException("Ce frais a déjà reçu un paiement : son montant ne peut plus être modifié.");
     }
 
+    /// <summary>Travail 12a : les encaissements restent possibles sur une année clôturée (le reste dû d'une année passée se paie encore).</summary>
+    private static readonly HashSet<string> TablesHorsVerrouAnnee = ["paiement", "recu", "remboursement", "echeancier", "crediteleve"];
+
+    /// <summary>Lien vers l'année, direct ou par la ligne parente : propriété → table de la ligne parente (null = l'année elle-même).</summary>
+    private static readonly (string Propriete, string? TableParente)[] LiensAnnee =
+    [
+        ("AnneeScolaireId", null), ("ClasseId", "classe"), ("PeriodeId", "periodenotation"),
+        ("InscriptionId", "inscription"), ("EvaluationId", "evaluation"),
+    ];
+
+    /// <summary>Travail 12a : refuse tout changement d'une ligne rattachée à une année clôturée.</summary>
+    private async Task VerifierAnneeOuverteAsync(string nomTable, EntiteBase entite, CancellationToken ct)
+    {
+        if (TablesHorsVerrouAnnee.Contains(nomTable)) return;
+        var annee = entite as AnneeScolaire ?? await AnneeDeAsync(entite, profondeur: 0, ct);
+        if (annee is { EstCloturee: true }) throw new DomainException(AnneeScolaire.MessageAnneeCloturee);
+    }
+
+    private async Task<AnneeScolaire?> AnneeDeAsync(object entite, int profondeur, CancellationToken ct)
+    {
+        if (profondeur > 3) return null;
+        foreach (var (propriete, tableParente) in LiensAnnee)
+        {
+            if (entite.GetType().GetProperty(propriete)?.GetValue(entite) is not Guid id || id == Guid.Empty) continue;
+            if (tableParente is null) return await _registre.ObtenirParIdAsync("anneescolaire", id, ct) as AnneeScolaire;
+            if (await _registre.ObtenirParIdAsync(tableParente, id, ct) is { } parente && await AnneeDeAsync(parente, profondeur + 1, ct) is { } annee)
+                return annee;
+        }
+        return null;
+    }
+
     private async Task VerifierEmploiDuTempsAsync(EntiteBase entite, CancellationToken ct)
     {
         switch (entite)
@@ -660,6 +693,7 @@ public sealed class PousserChangementsHandler
                     RecalculerEtHorodater(echeancierCree, 0m, maintenant); // le solde poussé est écarté : la ligne naît à son net
                 }
                 await VerifierEmploiDuTempsAsync(nouvelleEntite, ct);
+                await VerifierAnneeOuverteAsync(changement.NomTable, nouvelleEntite, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
@@ -726,6 +760,8 @@ public sealed class PousserChangementsHandler
             (champsModification, horodatagesModification) = GarderStatutActifSeul(
                 request.Permissions, changement.NomTable, champsModification, horodatagesModification);
 
+            // Travail 12a : ni avant (on ne sort pas une ligne d'une année clôturée), ni après (on n'en fait pas entrer).
+            await VerifierAnneeOuverteAsync(changement.NomTable, entite, ct);
             // Périmètre vérifié avant la fusion (la ligne existante) et après (la ligne obtenue) : on ne déplace pas une note vers sa classe.
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             if (entite is Note noteAvant) await VerifierNoteModifiableAsync(request.Permissions, noteAvant, ct);
@@ -764,6 +800,7 @@ public sealed class PousserChangementsHandler
             }
             if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
+            await VerifierAnneeOuverteAsync(changement.NomTable, entite, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);

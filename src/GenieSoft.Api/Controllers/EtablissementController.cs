@@ -34,6 +34,14 @@ public sealed class EtablissementController : ControllerBase
         return Ok(resultat);
     }
 
+    /// <summary>Travail 13c : espace occupé par les documents de l'école et son quota (jauge des Paramètres).</summary>
+    [HttpGet("stockage")]
+    [RequierPermission("etablissement.consulter")]
+    public async Task<ActionResult<EspaceStockageDto>> Stockage(
+        [FromServices] GenieSoft.Domain.Interfaces.IDocumentEnseignantRepository documents, CancellationToken ct) =>
+        Ok(new EspaceStockageDto(await documents.TailleTotaleAsync(_utilisateurCourant.EtablissementId!.Value, ct),
+            GenieSoft.Domain.Regles.ReglesDocumentEnseignant.QuotaParEcoleOctets));
+
     /// <summary>Modifie l'identité de l'établissement courant (le secteur n'est pas modifiable). Requiert la permission "etablissement.modifier".</summary>
     /// <param name="requete">Les nouvelles données d'identité.</param>
     /// <param name="ct">Jeton d'annulation.</param>
@@ -77,3 +85,6 @@ public sealed record ModifierParametresAcademiquesEtablissementRequeteApi(
     decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
     bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique, decimal? NoteConduiteParDefaut = null,
     decimal? CoefficientConduite = null);
+
+/// <summary>Octets utilisés et quota de l'école.</summary>
+public sealed record EspaceStockageDto(long Utilise, long Quota);

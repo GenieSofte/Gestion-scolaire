@@ -998,7 +998,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         if (_serviceAnnees is null) return;
         var annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(ct);
         var aujourdHui = DateTime.UtcNow.Date;
-        var active = annees.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
+        var active = annees.FirstOrDefault(a => a.Id == AnneeActive.Selectionnee?.Id) // Travail 12b : l'année choisie dans la barre latérale
+                     ?? annees.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
                      ?? annees.OrderByDescending(a => a.DateDebut).FirstOrDefault();
         _anneeActiveId = active?.Id;
         if (active is not null)

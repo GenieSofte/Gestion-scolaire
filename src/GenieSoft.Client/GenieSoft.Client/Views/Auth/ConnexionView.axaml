@@ -30,13 +30,13 @@
 
         <!-- Filigrane : la marque inversée, très grande et à peine visible, coupée par le coin haut droit du panneau (rien derrière, contrairement au bas : la carte d'établissement s'y trouve)
              (ClipToBounds sur le Border). Purement décoratif : ni clic, ni lecteur d'écran. Posé en premier pour rester sous le texte. -->
-        <controls:MarqueGenieSchool Grid.RowSpan="3" Variante="Inversee" Taille="400" Opacity="0.07"
+        <controls:MarqueGenieSchool Grid.RowSpan="3" Variante="{DynamicResource SidebarMarqueVariante}" Taille="400" Opacity="0.07"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-150,-160,0"
                                     AutomationProperties.AccessibilityView="Raw" />
 
         <!-- .auth-brand-top (:725) -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-          <controls:MarqueGenieSchool Variante="Inversee" Taille="44" />
+          <controls:MarqueGenieSchool Variante="{DynamicResource SidebarMarqueVariante}" Taille="44" />
           <TextBlock Text="GénieSchool" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}"
                      VerticalAlignment="Center" />
         </StackPanel>

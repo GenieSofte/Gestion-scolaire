@@ -110,6 +110,8 @@ public sealed class MoteurSynchronisation
                 await TerminerJournalAsync(idJournalReussi, client, envoyesAvecSucces, totalRecus, ct);
             }
 
+            await PurgerEnvoyesAnciensAsync(_contexte, DateTime.UtcNow, ct);
+
             return new ResultatSynchronisation(
                 envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
         }
@@ -118,6 +120,18 @@ public sealed class MoteurSynchronisation
             await EchouerJournalAsync(idJournalEchoue, client, ct);
             throw;
         }
+    }
+
+    /// <summary>Travail 13b : un changement envoyé ET accepté par le serveur ne sert plus à rien sur le poste ; au-delà de 30 jours
+    /// on le supprime, sinon la base locale grossit sans fin. Jamais un changement en attente ni en quarantaine.</summary>
+    public const int JoursConservationEnvoyes = 30;
+
+    public static Task<int> PurgerEnvoyesAnciensAsync(GenieSoftLocalDbContext contexte, DateTime maintenantUtc, CancellationToken ct)
+    {
+        var limite = maintenantUtc.AddDays(-JoursConservationEnvoyes);
+        return contexte.ChangementsSortants
+            .Where(c => c.EstEnvoye && !c.EnQuarantaine && c.DateEnregistrement < limite)
+            .ExecuteDeleteAsync(ct);
     }
 
     private sealed record RequeteCreerAppareil(Guid AppareilId, string NomAppareil, string TypeAppareil, string EmpreinteMaterielle);
@@ -251,7 +265,10 @@ public sealed class MoteurSynchronisation
 
                 if (rejet is not null)
                 {
-                    ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
+                    // Travail 12e : une saisie dans une année clôturée ne passera jamais ; inutile de la retenter, elle part
+                    // tout de suite en quarantaine (écran des anomalies), avec le message clair du serveur.
+                    var definitif = resultat.Motif == GenieSoft.Domain.Entities.AnneeScolaire.MessageAnneeCloturee;
+                    ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", definitif ? 1 : MaxTentatives);
                     rejetes++;
                     continue;
                 }

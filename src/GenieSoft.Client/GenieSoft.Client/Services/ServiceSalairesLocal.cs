@@ -45,7 +45,9 @@ public sealed class ServiceSalairesLocal : ISalairesRepository
         var existante = await contexte.RemunerationsEnseignants.SingleOrDefaultAsync(r => r.Id == enseignantId, ct);
         if (existante is null)
         {
-            contexte.RemunerationsEnseignants.Add(new RemunerationEnseignant(etablissementId, enseignantId, mode, montant));
+            var remuneration = new RemunerationEnseignant(etablissementId, enseignantId, mode, montant);
+            remuneration.RattacherAnnee(AnneeScolaire.Active(await contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct), DateTime.UtcNow)?.Id); // Travail 12c
+            contexte.RemunerationsEnseignants.Add(remuneration);
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(RemunerationEnseignant), enseignantId, nouvelles,
                 module: ModulesAudit.Depense);
         }
@@ -91,6 +93,7 @@ public sealed class ServiceSalairesLocal : ISalairesRepository
             etablissementId, CategorieDepense.IdSalairesEnseignants, requete.ModePaiementId, requete.Montant, requete.DatePaiement,
             $"{enseignant.Prenom} {enseignant.Nom}", requete.Reference, null, requete.Description, enregistrePar,
             enseignant.Id, moisPaye, requete.NombreHeures);
+        depense.RattacherAnnee(AnneeScolaire.Active(await contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct), requete.DatePaiement)?.Id); // Travail 12c
         contexte.Depenses.Add(depense);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Depense), depense.Id,
             new Dictionary<string, object?>

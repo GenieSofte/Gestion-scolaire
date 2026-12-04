@@ -98,5 +98,8 @@ public sealed record CreerMatiereRequeteApi(string Nom, string? Code);
 /// <summary>Corps de la requête pour modifier une matière existante.</summary>
 /// <param name="Nom">Nom de la matière.</param>
 /// <param name="Code">Code optionnel d'identification de la matière.</param>
+/// <param name="OrdreBulletin">Position de la matière sur le bulletin (optionnel).</param>
+/// <param name="GroupeBulletin">Groupe de la matière sur le bulletin (optionnel).</param>
+/// <param name="Nature">Nature de la matière (optionnel).</param>
 public sealed record ModifierMatiereRequeteApi(
     string Nom, string? Code, int? OrdreBulletin = null, string? GroupeBulletin = null, GenieSoft.Domain.Enums.NatureMatiere? Nature = null);

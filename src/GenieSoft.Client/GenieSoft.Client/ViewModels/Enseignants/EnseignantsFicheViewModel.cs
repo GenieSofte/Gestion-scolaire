@@ -667,6 +667,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         try
         {
             using var delai = new CancellationTokenSource(DelaiEnvoiDocument);
+            contenu = Utilitaires.CompressionDocument.Reduire(contenu, controle.TypeContenu); // Travail 13c
             await _documents.DeposerDocumentAsync(_enseignant.Id, carte.Code, controle.NomFichier!, controle.TypeContenu!, contenu, delai.Token);
         }
         catch (Exception ex)
@@ -679,7 +680,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
             EstEnCoursDepot = false;
         }
 
-        Confirmer($"Le document « {carte.Libelle} » de {NomAffiche} a été enregistré.");
+        Confirmer($"Le document « {carte.Libelle} » de {NomAffiche} a été enregistré ({GenieSoft.Domain.Regles.ReglesDocumentEnseignant.TailleLisible(contenu.Length)}).");
         await Documents.ChargerAsync();
         await Alertes.ChargerAsync();
     }

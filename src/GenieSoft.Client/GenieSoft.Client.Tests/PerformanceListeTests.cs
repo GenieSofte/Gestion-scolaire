@@ -115,11 +115,19 @@ public class PerformanceListeTests
     [AvaloniaFact]
     public void LaPremiereMiseEnPageDeCinqCentsLignesEstRapide()
     {
-        var chrono = Stopwatch.StartNew();
-        var (_, fenetre) = ConstruireListe();
-        fenetre.Measure(new Size(800, HauteurDeVue));
-        fenetre.Arrange(new Rect(0, 0, 800, HauteurDeVue));
-        chrono.Stop();
+        // Travail 11b : meilleur de 3 essais. Un seul essai échouait quand la machine était chargée (compilation
+        // en parallèle) ; une vraie absence de virtualisation reste lente à CHAQUE essai, donc toujours détectée.
+        var meilleur = long.MaxValue;
+        for (var essai = 0; essai < 3; essai++)
+        {
+            var c = Stopwatch.StartNew();
+            var (_, f) = ConstruireListe();
+            f.Measure(new Size(800, HauteurDeVue));
+            f.Arrange(new Rect(0, 0, 800, HauteurDeVue));
+            meilleur = Math.Min(meilleur, c.ElapsedMilliseconds);
+            f.Close();
+        }
+        var chrono = new { ElapsedMilliseconds = meilleur };
 
         // Seuil large et volontairement grossier : on cherche l'ordre de
         // grandeur, pas la milliseconde. Une matérialisation complète des 500

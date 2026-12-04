@@ -16,6 +16,19 @@ public sealed class DocumentEnseignant : EntiteEtablissement
     public string TypeContenu { get; private set; } = null!;
     public byte[] Contenu { get; private set; } = null!;
 
+    /// <summary>Travail 13c : empreinte SHA-256 (hex) et taille du fichier ; la base ne garde plus le contenu quand il est confié au
+    /// stockage de fichiers du serveur (<see cref="CleStockage"/> renseignée, <see cref="Contenu"/> vide).</summary>
+    public string Empreinte { get; private set; } = "";
+    public long Taille { get; private set; }
+    public string? CleStockage { get; private set; }
+
+    public void ConfierAuStockage(string cle)
+    {
+        if (string.IsNullOrWhiteSpace(cle)) throw new DomainException("La clé de stockage est obligatoire.");
+        CleStockage = cle;
+        Contenu = [];
+    }
+
     private DocumentEnseignant()
     {
     }
@@ -49,6 +62,8 @@ public sealed class DocumentEnseignant : EntiteEtablissement
         NomFichier = nom;
         TypeContenu = format;
         Contenu = contenu;
+        Empreinte = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(contenu)).ToLowerInvariant();
+        Taille = contenu.Length;
         DateCreation = DateTime.UtcNow;
     }
 }

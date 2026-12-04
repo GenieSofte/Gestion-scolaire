@@ -223,6 +223,18 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         {
             ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
 
+            // Travaux 13a / 14a : copie avant tout changement de format, remise si la mise à jour échoue.
+            string? copie = null;
+            using (var lecture = new GenieSoftLocalDbContext(CreerOptions(chemin, cle)))
+            {
+                var enAttente = File.Exists(chemin) ? lecture.Database.GetPendingMigrations().ToList() : [];
+                if (enAttente.Count > 0)
+                {
+                    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                    copie = SauvegardeAvantMigration.Copier(chemin, enAttente[^1], DateTime.Now);
+                }
+            }
+
             using var contexteVerification = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
 
             // Task.Run (2026-10-07, RAPPORT.md §70) : Database.Migrate() peut être invoqué depuis un
@@ -233,7 +245,17 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
             // indéfiniment puisque ce même thread attend justement ce rouage — blocage observé en
             // pratique (fenêtre jamais affichée, CPU retombant à 0 % après une brève activité).
             // Exécuter sur un thread du pool (sans SynchronizationContext ambiant) élimine ce risque.
-            Task.Run(() => MigrerOuCreer(contexteVerification)).GetAwaiter().GetResult();
+            try
+            {
+                Task.Run(() => MigrerOuCreer(contexteVerification)).GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (copie is not null)
+            {
+                contexteVerification.Dispose();
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                SauvegardeAvantMigration.Restaurer(copie, chemin);
+                throw new MigrationLocaleEchoueeException(ex);
+            }
 
             return true;
         }, LazyThreadSafetyMode.ExecutionAndPublication)).Value;
@@ -729,8 +751,10 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
             builder.Property(c => c.EstEnvoye).IsRequired();
             builder.Property(c => c.NbTentatives).IsRequired().HasDefaultValue(0);
             builder.Property(c => c.EnQuarantaine).IsRequired().HasDefaultValue(false);
-            builder.HasIndex(c => new { c.EstEnvoye, c.EnQuarantaine })
-                .HasDatabaseName("IX_changement_sortant_EstEnvoye_EnQuarantaine");
+            // Travail 11b : AuteurId dans l'index, pour que le compteur « autres comptes » de la barre (à chaque écran)
+            // lise l'index seul : 3,7 s → quelques ms sur 64 000 changements en attente.
+            builder.HasIndex(c => new { c.EstEnvoye, c.EnQuarantaine, c.AuteurId })
+                .HasDatabaseName("IX_changement_sortant_EstEnvoye_EnQuarantaine_AuteurId");
         });
         modelBuilder.Entity<ParametreLocal>(builder =>
         {

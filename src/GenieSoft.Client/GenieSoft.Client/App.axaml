@@ -131,5 +131,9 @@
              ResourceInclude dans Application.Resources — voir le commentaire
              de tête de Segmented.axaml. -->
         <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/Segmented.axaml" />
+        <!-- Travail 12 : les barres de progression prennent la couleur de marque choisie (sinon le bleu Fluent par défaut). -->
+        <Style Selector="ProgressBar">
+            <Setter Property="Foreground" Value="{DynamicResource Sage600Brush}" />
+        </Style>
     </Application.Styles>
 </Application>

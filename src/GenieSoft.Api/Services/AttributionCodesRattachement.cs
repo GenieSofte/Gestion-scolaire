@@ -10,6 +10,7 @@ namespace GenieSoft.Api.Services;
 /// </summary>
 public sealed class AttributionCodesRattachement(IServiceScopeFactory scopes, ILogger<AttributionCodesRattachement> journal) : IHostedService
 {
+    /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         try
@@ -33,5 +34,6 @@ public sealed class AttributionCodesRattachement(IServiceScopeFactory scopes, IL
         }
     }
 
+    /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

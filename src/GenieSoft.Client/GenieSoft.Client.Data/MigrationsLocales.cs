@@ -164,7 +164,9 @@ public static class MigrationsLocales
     /// le script généré par le modèle courant, colonnes de synchro incluses.</summary>
     private static void Etape5(DbConnection cx, string scriptCreation)
     {
-        CreerTableSiAbsente(cx, scriptCreation, "grille_tarifaire");
+        // Travail 12c : annee_scolaire_id et son index sont posés par la migration RattachementAnneeFinances.
+        CreerTableSiAbsente(cx, scriptCreation, "grille_tarifaire", RetirerColonnes("annee_scolaire_id"),
+            indexesAIgnorer: ["IX_grille_tarifaire_etablissement_id_annee_scolaire_id"]);
     }
 
     /// <summary>Etablissement rejoint la synchronisation (Tâche 7, cas particulier :

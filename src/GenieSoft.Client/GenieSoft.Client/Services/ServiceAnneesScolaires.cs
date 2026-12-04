@@ -8,7 +8,11 @@ using System.Threading.Tasks;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Une année scolaire telle que renvoyée par GET /api/annees-scolaires.</summary>
-public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin);
+public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin, string Statut = "EnCours")
+{
+    /// <summary>Travail 12b : une année clôturée ne se modifie plus (le serveur refuse aussi, §178).</summary>
+    public bool EstCloturee => Statut == "Cloturee";
+}
 
 /// <summary>Corps de la requête POST /api/annees-scolaires.</summary>
 public sealed record CreerAnneeScolaireApiRequest(string Libelle, DateTime DateDebut, DateTime DateFin);
@@ -58,6 +62,22 @@ public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepos
     public async Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct)
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/annees-scolaires/{anneeScolaireId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Travail 12b : ouvrir, clôturer ou rouvrir une année. Le statut est décidé par le SERVEUR seul (§178) : l'action
+    /// exige donc le réseau, puis la synchronisation ramène le nouveau statut sur le poste.</summary>
+    /// <param name="action">"ouvrir", "cloturer" ou "rouvrir".</param>
+    public async Task ChangerStatutAsync(Guid anneeScolaireId, string action, string? motif, CancellationToken ct)
+    {
+        if (action is not ("ouvrir" or "cloturer" or "rouvrir"))
+            throw new ArgumentOutOfRangeException(nameof(action));
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/annees-scolaires/{anneeScolaireId}/{action}");
+        if (action == "rouvrir")
+            httpRequete.Content = JsonContent.Create(new { Motif = motif });
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

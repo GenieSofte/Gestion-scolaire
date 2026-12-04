@@ -138,6 +138,24 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
     }
 
     [Fact]
+    public async Task Travail12e_une_saisie_dans_une_annee_cloturee_part_en_quarantaine_des_le_premier_refus()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var motif = GenieSoft.Domain.Entities.AnneeScolaire.MessageAnneeCloturee;
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((ligne.Id, "Rejete", motif)) };
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.True(relue.EnQuarantaine);
+        Assert.Equal(motif, relue.DerniereErreur);
+        Assert.False(relue.EstEnvoye);
+    }
+
+    [Fact]
     public async Task La_3e_tentative_met_en_quarantaine_et_un_4e_cycle_n_envoie_plus_la_ligne()
     {
         var contexte = CreerBase();

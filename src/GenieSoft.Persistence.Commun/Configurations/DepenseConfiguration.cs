@@ -30,6 +30,9 @@ public sealed class DepenseConfiguration : IEntityTypeConfiguration<Depense>
         builder.Property(d => d.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
+        // Travail 12c : année de rattachement (null = donnée d'avant le rattachement).
+        builder.Property(d => d.AnneeScolaireId).HasColumnName("annee_scolaire_id");
+        builder.HasIndex(d => new { d.EtablissementId, d.AnneeScolaireId });
         builder.HasIndex(d => new { d.EtablissementId, d.DateDepense });
         builder.HasIndex(d => new { d.EtablissementId, d.EnseignantId, d.MoisPaye });
 

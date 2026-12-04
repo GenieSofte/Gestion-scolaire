@@ -20,10 +20,11 @@ public sealed class CreerRemboursementHandler : IRequestHandler<CreerRembourseme
     private readonly IModePaiementRepository _modesPaiement;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IAnneeScolaireRepository? _annees;
     private readonly IVerrouEleve _verrou;
 
     public CreerRemboursementHandler(IRemboursementRepository remboursements, IEcheancierRepository echeanciers, IPaiementRepository paiements,
-        IEleveRepository eleves, IModePaiementRepository modesPaiement, IJournalAuditRepository journalAudit, IUnitOfWork uow, IVerrouEleve verrou)
+        IEleveRepository eleves, IModePaiementRepository modesPaiement, IJournalAuditRepository journalAudit, IUnitOfWork uow, IVerrouEleve verrou, IAnneeScolaireRepository? annees = null)
     {
         _remboursements = remboursements;
         _echeanciers = echeanciers;
@@ -32,6 +33,7 @@ public sealed class CreerRemboursementHandler : IRequestHandler<CreerRembourseme
         _modesPaiement = modesPaiement;
         _journalAudit = journalAudit;
         _uow = uow;
+        _annees = annees;
         _verrou = verrou;
     }
 
@@ -58,6 +60,9 @@ public sealed class CreerRemboursementHandler : IRequestHandler<CreerRembourseme
                     ? "Cet élève n'a aucun crédit à rembourser."
                     : $"Le remboursement dépasse le crédit de l'élève ({Echeancier.Fcfa(credit)})."]);
 
+            // Travail 12c : rattachée à l'année qui couvre sa date.
+            if (_annees is not null)
+                remboursement.RattacherAnnee(AnneeScolaire.Active(await _annees.ObtenirToutesAsync(request.EtablissementId, ct), request.DateRemboursement)?.Id);
             _remboursements.Ajouter(remboursement);
             if (request.EffectuePar is { } auteur && auteur != Guid.Empty)
                 _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(request.EtablissementId, auteur, ActionsAudit.Creation, DateTime.UtcNow,

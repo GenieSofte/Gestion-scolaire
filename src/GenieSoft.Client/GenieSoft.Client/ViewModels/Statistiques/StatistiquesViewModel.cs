@@ -302,7 +302,7 @@ public partial class StatistiquesViewModel : ViewModelBase
                 AnneesDisponibles.Clear();
                 foreach (var annee in tacheAnnees.Result.OrderByDescending(a => a.DateDebut)) AnneesDisponibles.Add(annee);
                 AnneeSelectionnee = AnneesDisponibles.FirstOrDefault(a => a.Id == anneeAvant)
-                    ?? ReglesEffectif.AnneeEnCours(AnneesDisponibles, DateTime.Today);
+                    ?? AnneeActive.Pour(AnneesDisponibles, DateTime.Today);
             }
             finally { _rechargement = false; }
 

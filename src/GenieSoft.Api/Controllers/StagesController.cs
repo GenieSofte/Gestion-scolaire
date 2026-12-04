@@ -18,6 +18,7 @@ public sealed class StagesController : ControllerBase
     private readonly ISender _mediateur;
     private readonly ICurrentUserService _utilisateurCourant;
 
+    /// <summary>Construit le contrôleur avec ses dépendances injectées.</summary>
     public StagesController(ISender mediateur, ICurrentUserService utilisateurCourant)
     {
         _mediateur = mediateur;

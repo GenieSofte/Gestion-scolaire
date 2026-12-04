@@ -12690,3 +12690,161 @@ Données du poste : 4 tests de migration attendaient 47 migrations, 48 avec `Bul
 - la limite anti-robots reste en mémoire par instance, pas partagée entre plusieurs serveurs ;
 - l'audit de chaque requête une par une est remplacé par le filtre global et la RLS ;
 - pas de captures d'écran.
+
+## 176. Travail 11 — couleur de la barre, lenteur, avertissements (2026-12-04)
+
+**Avertissements (validé).**
+- `Watermark` est remplacé par `PlaceholderText` (4 endroits).
+- L'API compile désormais sans aucun avertissement de documentation (environ 30 commentaires ajoutés).
+- Les requêtes SQL (`Microsoft.EntityFrameworkCore.Database.Command`) ne sont plus journalisées qu'au niveau Warning, dans tous les environnements : avant, la production les journalisait aussi.
+
+**11a — la couleur de la barre latérale ne s'appliquait pas (bug).**
+- **Cause :** les pinceaux définis dans `AppShell.axaml` n'étaient pas repeints. En plus, les alias `StaticResource` de la barre visaient d'abord les pinceaux de ce même fichier.
+- **Correction :** les 7 pinceaux sont retirés du XAML. `PaletteBarreLaterale` les crée au démarrage, modifiables, au niveau de l'application. Fond, textes, icônes et élément actif suivent maintenant.
+- **Tests :** `AppShellCouleurBarreTests` clique sur les 4 couleurs et vérifie la barre affichée. Les tests de contraste lisent la couleur choisie au lieu d'un vert sauge écrit en dur.
+
+**11b — lenteur.** Les mesures ont été faites avec la vraie base locale du poste de développement.
+- **Cause principale :** à chaque clic de menu, une barre neuve faisait ses lectures de base **sur le fil d'affichage**, ce qui gelait l'écran 2,7 s, puis 16 s au premier affichage.
+  - Le compteur « changements d'autres comptes » parcourait 64 410 lignes en attente : 3,7 s.
+  - Le badge Finances chargeait tous les échéanciers à chaque barre.
+- **Corrections :**
+  - lectures hors du fil d'affichage : la construction de la barre passe de 2,7 s à 3 ms ;
+  - index `(EstEnvoye, EnQuarantaine, AuteurId)`, migration client `IndexChangementsEnAttenteParAuteur` : la requête passe de 3,7 s à 10 ms ;
+  - badge Finances calculé une fois et gardé une minute pour toutes les barres.
+- **Démarrage :** `PublishReadyToRun` est activé, avec précompilation à la publication de l'installeur. La publication `win-x64` est vérifiée et fonctionne. `dotnet run` reste lent par nature : version de développement non optimisée, recompilation, outils de débogage.
+- **Mesure :** `ChronoPerformance` écrit `performance.log` dans le dossier local, avec le démarrage et la durée de chaque écran, sans donnée personnelle, limité à 256 Ko.
+- **Test de chrono des 500 lignes :** on garde le meilleur de 3 essais, car il échouait quand la machine était chargée.
+- **Découverte à suivre :** la base locale du poste de développement fait 315 Mo, avec 64 410 changements jamais envoyés. La synchronisation de ce poste n'aboutit pas depuis longtemps.
+
+**Pas fait :**
+- **11c (embellissement) :** pas commencé ; il faut d'abord des captures à valider avec l'utilisateur ;
+- **barre réutilisée d'un écran à l'autre :** la barre est encore reconstruite à chaque écran, environ 0,5 à 1 s de mise en page en mode test sur une machine chargée. C'est un chantier risqué : abonnements, droits, badges ;
+- **mesures pendant la charge :** elles ont été faites sur une machine chargée (load ~12 sur 4 cœurs) et restent indicatives.
+
+**Tests §176 :** poste 3185/3185 (1 ignoré), Client.Data 246/246, Infra 65/65, Api 133/133, Application 899/899, Persistence.Commun 6/6.
+
+## 177. Couleur de marque unique (accent) qui suit la barre latérale, palette « Blanc clair »
+
+- **Accent par palette** (`PaletteBarreLaterale`, record `Accent`, clair et sombre) : `Sage600/700/Tint/TintStrong`, `FocusRingBrush` et `SelectedBgBrush` sont remplacés dans les deux dictionnaires de thème au choix d'une couleur. Boutons, liens, puces, focus, sélection et barres de progression suivent (~170 usages, tous en DynamicResource).
+- **Le vert « réussi » ne bouge pas** : `SuccessBrush` reste vert ; le donut « soldé » du tableau de bord et la flèche « en hausse » utilisent désormais SuccessBrush au lieu de Sage600.
+- **Palette « Blanc clair »** : barre blanche, texte foncé, accent bleu #1F5FBF ; la marque passe en version couleur sur une barre claire (ressource `SidebarMarqueVariante`, aussi sur les écrans de connexion qui prennent la couleur de la barre via AuthBrand*).
+- **Barres de progression** : elles étaient en bleu Fluent par défaut ; style global sur Sage600Brush.
+- **Documents imprimés** (bulletins, reçus, certificats) : couleurs fixes, volontairement inchangés.
+- Message : « Couleur X appliquée à tout le logiciel et enregistrée pour cet appareil. »
+- **Tests** : contraste AA de chaque accent (clair/sombre, bouton, pâle), recoloration effective dans les deux thèmes avec SuccessBrush inchangé ; 212/212 ciblés. Captures 5 couleurs × 2 thèmes × 2 largeurs (scratchpad, captures12).
+
+**Pas fait :** suite poste complète non relancée ; captures non encore validées par l'utilisateur ; le tri des usages Sage* qui voudraient dire « réussi » n'a porté que sur ceux repérés (donut, delta).
+
+## 178. Travail 12a — statut de l'année scolaire et verrou serveur
+
+- **Domaine** : `StatutAnneeScolaire` (EnCours = 0, EnPreparation, Cloturee). Une nouvelle année naît « en préparation » ; les années existantes passent « en cours » (migration, valeur par défaut). `Ouvrir` (une seule année en cours par école), `Cloturer` (jamais une année non ouverte), `Rouvrir` (motif 5 à 500 caractères). Une année clôturée refuse `Modifier`.
+- **API** : `POST api/annees-scolaires/{id}/ouvrir | cloturer | rouvrir` (permission `annee_scolaire.archiver`, réservée à la direction) ; chaque changement de statut est inscrit au journal d'audit (avant / après / motif). Le statut figure dans `AnneeScolaireDto`.
+- **Synchronisation** : `Statut` est un champ que le serveur seul pose (un poste ne peut ni clôturer ni rouvrir). Tout changement d'une ligne rattachée à une année clôturée est rejeté avec « Cette année scolaire est clôturée… », avant et après la fusion. Le rattachement est direct (`AnneeScolaireId`) ou passe par la classe, la période de notation, l'inscription ou l'évaluation.
+- **Exception voulue** : paiements, reçus, remboursements, échéanciers et crédits restent acceptés sur une année clôturée, pour encaisser le reste dû des années passées.
+- **Migrations** : serveur `StatutAnneeScolaire` (colonne seule, pas de nouvelle table, donc pas de RLS à rejouer) ; poste `StatutAnneeScolaire` (50 migrations).
+- **Tests** : 4 tests de domaine, 3 tests de synchronisation (période refusée dans une année clôturée, libellé d'une année clôturée refusé, statut poussé ignoré). Domaine 1344/1344, Application 902/902, Infrastructure 65/65, Api 133/133.
+
+**Pas fait :**
+- le verrou ne couvre que la synchronisation et la modification de l'année : les autres points d'accès REST (créer une classe, une inscription…) ne vérifient pas encore l'année ;
+- aucun écran pour ouvrir, clôturer ou rouvrir : c'est le lot 12b ;
+- la réouverture demande un motif, mais pas encore de mot de passe ;
+- la suite complète du poste n'a pas été relancée.
+
+## §179 — Travail 12b : une seule année affichée, bandeau lecture seule, ouvrir/clôturer/rouvrir (2026-12-04)
+
+- `Services/AnneeActive.cs` (nouveau) : l'année affichée, UNE pour tout le logiciel. Par défaut l'année « En cours » (repli : règle historique des dates). Le choix reste jusqu'à la déconnexion (`SessionUtilisateur.Fermer` l'oublie). `Pour(liste)` = année choisie si l'écran la connaît.
+- `AnneeScolaireApiDto` porte `Statut` (défaut "EnCours") et `EstCloturee` ; la lecture locale le remplit.
+- Barre latérale (`AppShell`) : pastille d'année sous la marque (point vert en cours, ambre clôturée, bleu en préparation) avec liste déroulante ; changer d'année recharge l'écran affiché. Bandeau ambre au-dessus de chaque écran quand l'année est clôturée.
+- Tableau de bord, Statistiques et Finances suivent l'année choisie.
+- Paramètres › Années : badge de statut coloré ; menu « … » : Ouvrir (en préparation), Clôturer (en cours, bouton rouge, confirmation), Rouvrir (clôturée, motif 5–500 caractères obligatoire). Appel au serveur (`POST /api/annees-scolaires/{id}/ouvrir|cloturer|rouvrir`, il décide seul du statut), puis synchronisation. Messages de réussite/échec propres à chaque action, aucun message technique.
+- Tests : `Travail12bAnneeActiveTests` (9) ; tests liés (années, coquille, finances, tableau de bord, statistiques) 176/176.
+- **Pas fait** : les autres écrans (Notes, Matières, Stages, Examens, Documents, Enseignants, tableau de bord enseignant) choisissent encore leur année eux-mêmes ; les boutons de saisie ne sont pas grisés en année clôturée (le serveur refuse, le bandeau prévient) ; pas de capture ; suite client complète non relancée.
+
+## §180 — Travail 12c : dépenses, remboursements, tarifs et rémunérations rattachés à une année (2026-12-04)
+
+- `AnneeScolaireId` (facultatif) + `RattacherAnnee` sur Depense, Remboursement, GrilleTarifaire, RemunerationEnseignant ; colonne `annee_scolaire_id` indexée avec l'école.
+- Création (serveur et poste) : rattachée à l'année qui couvre la date de l'opération.
+- Migrations `RattachementAnneeFinances` (serveur + poste, 51 migrations poste) avec rattrapage des lignes existantes : dépense/remboursement par leur date, tarif/rémunération à l'année en cours (repli : la plus récente).
+- Correction : le rattrapage visait `a.id` au lieu de `a.annee_scolaire_id` (347 tests poste en échec) — corrigé dans les deux migrations.
+- **Pas fait** : les calculs et l'unicité des tarifs et salaires ne sont pas encore par année.
+
+## §181 — Travail 12d : préparer l'année suivante (2026-12-04)
+
+- Statut : `EnPreparation = 0, EnCours = 1, Cloturee = 2`, pour qu'une année créée par un poste arrive « en préparation » et jamais « en cours » par défaut.
+- `Domain/Regles/PassageAnnee.Preparer` : copie les classes (vides) et décale les périodes à la nouvelle année.
+- `ServicePassageAnneeLocal` (droit de créer une année, un seul enregistrement, inscrit au journal) ; Paramètres › Années › « Préparer l'année suivante » (confirmation, message « L'année X est prête : N classe(s) et M période(s) créées… »).
+- Tests : `PassageAnneeTests` (domaine), `Travail12dPassageAnneeTests` (poste).
+- **Pas fait** : tarifs non copiés (unicité pas par année) ; élèves non promus.
+
+## §182 — Travail 12e : saisie dans une année clôturée (2026-12-04)
+
+- Synchronisation : un refus « année clôturée » met la modification en quarantaine dès le premier refus (inutile de réessayer).
+- Le reste dû des années passées se consulte dans Finances en choisissant l'année.
+- Test : `MoteurSynchronisationQuarantaineTests.Travail12e_…`.
+- **Pas fait** : boutons de saisie non grisés ; points d'accès REST sans verrou d'année ; pas de capture.
+
+## §183 — Travail 15 : nouveau tableau de bord (2026-12-04)
+
+- Pleine largeur, 4 colonnes → 2×2 (< 1100 px) → 1 colonne (< 760 px), réglé par la largeur réelle de l'écran.
+- Bandeau : nom de l'école en grand, année en pastille colorée (en cours / clôturée / en préparation), date, période en cours, point de synchronisation (à jour / en attente / hors ligne).
+- Salutation + phrase du jour ; résumé « Tout est en ordre » quand rien n'attend.
+- 4 chiffres cliquables : élèves (comparaison avec l'an passé), encaissé (jauge %), reste à encaisser (« dont X en retard » en rouge), présence du jour. Montants courts (18,4 M), montant exact en infobulle.
+- 2 graphiques côte à côte ; « À traiter » (3 au plus, avec lien) ; 6 dernières activités ; classes à surveiller (presque pleines) ; prochain événement ; liste de démarrage en 3 étapes pour une école neuve ; blocs de chargement (squelette) ; bandeau d'erreur si une carte échoue.
+- Retirés : bouton « Nouvel élève », carte et ligne « Bulletins ».
+- Tests : `Travail15TableauDeBordTests` + tests existants mis à jour ; tableau de bord / années / 12b / 12d / 15 : 94/94.
+- **Pas fait** : l'apparition des chiffres est un fondu d'opacité de 300 ms, pas un compteur qui défile, et « réduire les animations » du système n'est pas détecté ; captures clair/sombre × 3 largeurs non encore faites ; tests de rôles par carte limités aux tests existants.
+- **Constaté, hors Travail 15** : 14 tests de thème (ThemeTests, anneau de focus) échouent depuis §177 : la couleur par défaut est devenue « bleu nuit » et ces tests attendent encore le vert sauge.
+
+## §184 — Travail 13 : préparer la mise en production (2026-12-04)
+
+- **13a — sauvegardes** :
+  - `scripts/production/sauvegarde-base.sh` : `pg_dump` chiffré (gpg AES256), rotation 7 jours / 4 semaines / 12 mois, copie hors serveur (rclone), message « Sauvegarde du JJ/MM faite (taille) » ;
+  - `scripts/production/test-restauration.sh` : restaure la dernière sauvegarde dans une base jetable et compte écoles et élèves ;
+  - poste : copie de la base locale avant chaque mise à jour de la base (`SauvegardeAvantMigration`, 3 copies dans `sauvegardes/`), remise automatique si la mise à jour échoue, avec le message « La mise à jour n'a pas pu s'appliquer. Vos données sont intactes. Contactez l'administrateur. »
+- **13b — synchronisation** :
+  - les changements envoyés et acceptés depuis plus de 30 jours sont supprimés à la fin de chaque synchronisation réussie (jamais un changement en attente ni en quarantaine) ;
+  - voyant dans la barre latérale : vert à jour, orange en attente, rouge quand le plus ancien changement en attente a plus de 2 jours (« Synchronisation bloquée depuis N jours : contactez l'administrateur… ») ;
+  - le renvoi depuis la quarantaine existait déjà.
+- **13c — documents** :
+  - les documents des enseignants vont dans un dossier de fichiers du serveur (`Stockage:Dossier`) ; la base ne garde que nom, empreinte SHA-256, taille et clé de stockage ; un même fichier n'est stocké qu'une fois par école ;
+  - sans dossier configuré, rien ne change : le contenu reste en base ;
+  - quota de 2 Go par école, avec un refus clair au dépôt ; jauge « Espace des documents » dans Paramètres › Identité (`GET api/etablissement/stockage`) ;
+  - une image de plus de 2000 px ou de plus de 1 Mo est redimensionnée sur le poste avant l'envoi ; le message de réussite donne la taille ;
+  - le téléchargement ne se fait qu'à l'ouverture d'un document (c'était déjà le cas) ;
+  - migration serveur `StockageDocumentsEtQuota` (taille et empreinte calculées pour les documents existants).
+- **13d — surveillance** : `GET /health` (base + disque, « Degraded » à 80 %, 503 si la base ne répond pas) ; l'API dans docker-compose (profil `api`) avec redémarrage, `mem_limit`, sonde de santé et rotation des journaux.
+- **13e** : `docs/MISE-EN-PRODUCTION.md`, la liste de contrôle du jour J et le plan de retour arrière.
+- **Pas fait** :
+  - les 64 000 changements bloqués du poste de développement n'ont pas été examinés (base de développement, pas celle d'une école) ;
+  - les fichiers remplacés restent sur le disque (pas de comptage de références) ;
+  - pas d'alerte envoyée par mail ou SMS : l'hébergeur doit surveiller `/health` ;
+  - les scripts de sauvegarde n'ont pas été lancés sur un vrai serveur ;
+  - sur Render, le dossier de stockage doit être un **disque persistant** (sinon il est perdu à chaque déploiement) et il doit entrer dans les sauvegardes ; ce n'est pas encore le cas ;
+  - un paiement saisi sur un poste il y a plus de 30 jours perd la mention « saisi sur ce poste » après la purge.
+
+## §185 — Travail 14 : mise à jour sûre et automatique des postes (2026-12-04)
+
+- **14a — installateur** (`installeur/GenieSchool.iss`, `construire-installeur.ps1`) :
+  - refuse une version plus ancienne que celle installée (« Une version plus récente (X) est déjà installée. Installation annulée, rien n'a été modifié. ») ;
+  - supprime tout l'ancien programme, sous-dossiers compris, sans jamais toucher `%LOCALAPPDATA%` ;
+  - l'option `-Production` refuse de construire sans certificat et écrit `version-poste.json` (version, empreinte SHA-256, version minimale) ;
+  - le mot de passe du certificat peut passer par la variable d'environnement `GENIESOFT_CERTIFICAT_MDP`.
+- **14b — mise à jour automatique** :
+  - `GET /api/version-poste` (section de configuration `VersionPoste`) annonce la dernière version ;
+  - le serveur refuse la synchronisation d'un poste sous `VersionPoste:Minimale` (en-tête `X-GenieSoft-Version`), avec un message qui rassure ;
+  - le poste (`MiseAJourPoste`) vérifie au démarrage puis toutes les 6 h ; il ne télécharge qu'en HTTPS et supprime un fichier dont l'empreinte ne correspond pas ;
+  - bandeau bleu « Nouvelle version X prête » avec « Installer maintenant » (envoie d'abord les saisies, installe en silence puis rouvre le logiciel) ou « À la fermeture » ;
+  - bulle verte « GénieSchool est à jour (X) » au premier lancement qui suit.
+- **14c — service de mise à jour** (`src/GenieSoft.MiseAJour.Service`, option de l'installateur) :
+  - service Windows sous le compte système, canal nommé ;
+  - accepte seulement un installateur téléchargé par le logiciel ; le copie dans un dossier privé ; revérifie la version annoncée, l'empreinte et la signature Authenticode (WinVerifyTrust) ; puis installe sans mot de passe administrateur.
+- **Tests** :
+  - poste : `Travail13et14PosteTests` + écrans liés, 129/129 ;
+  - service : `RegleDemandeTests`, 12/12 ;
+  - base locale : `Travail13et14DonneesLocalesTests` ;
+  - serveur : `Travail13et14ServeurTests`.
+- **Pas fait** :
+  - rien n'a été essayé sur un vrai Windows (installateur, service, UAC, signature) ;
+  - le logiciel ne vérifie pas lui-même la signature : seul le service le fait, l'installation sans service compte sur l'empreinte et sur HTTPS ;
+  - installée par le service, la nouvelle version ne se rouvre pas toute seule (le service tourne sous le compte système) : elle s'ouvre au prochain lancement ;
+  - le contenu des « Nouveautés » vient de la configuration du serveur et n'est montré que dans le bandeau d'avant l'installation.

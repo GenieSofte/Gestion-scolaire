@@ -10,6 +10,7 @@ namespace GenieSoft.Api.Services;
 /// </summary>
 public sealed class AttributionClesVerificationCartes(IServiceScopeFactory scopes, ILogger<AttributionClesVerificationCartes> journal) : IHostedService
 {
+    /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         try
@@ -30,5 +31,6 @@ public sealed class AttributionClesVerificationCartes(IServiceScopeFactory scope
         }
     }
 
+    /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

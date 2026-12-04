@@ -187,6 +187,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // anonymes portent [AllowAnonymous] et sont listées dans ProtectionParDefautTests (une nouvelle fait échouer ce test).
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddHealthChecks()
+    .AddCheck<GenieSoft.Api.Services.SanteBaseDeDonnees>("base")
+    .AddCheck<GenieSoft.Api.Services.SanteDisque>("disque");
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -281,6 +284,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+// Travail 13d : sondé par l'hébergeur et docker-compose. 200 = sain ou dégradé (disque ≥ 80 %), 503 = base injoignable.
+app.MapHealthChecks("/health").DisableRateLimiting();
 
 app.Run();
 

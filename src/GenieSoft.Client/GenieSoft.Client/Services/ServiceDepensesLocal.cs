@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -50,6 +51,7 @@ public sealed class ServiceDepensesLocal : IDepenseRepository
         var depense = new Depense(
             etablissementId, requete.CategorieDepenseId, requete.ModePaiementId, requete.Montant, requete.DateDepense,
             requete.Fournisseur, requete.ReferenceFacture, requete.CheminJustificatif, requete.Description, enregistrePar);
+        depense.RattacherAnnee(AnneeScolaire.Active(await contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct), requete.DateDepense)?.Id); // Travail 12c
         depenses.Ajouter(depense);
 
         await contexte.SaveChangesAsync(ct);

@@ -4,6 +4,7 @@
     <Project Path="src/GenieSoft.Contracts/GenieSoft.Contracts.csproj" />
     <Project Path="src/GenieSoft.Domain/GenieSoft.Domain.csproj" />
     <Project Path="src/GenieSoft.Infrastructure/GenieSoft.Infrastructure.csproj" />
+    <Project Path="src/GenieSoft.MiseAJour.Service/GenieSoft.MiseAJour.Service.csproj" />
   </Folder>
   <Folder Name="/src/GenieSoft.Client/">
     <Project Path="src/GenieSoft.Client/GenieSoft.Client.Desktop/GenieSoft.Client.Desktop.csproj" />

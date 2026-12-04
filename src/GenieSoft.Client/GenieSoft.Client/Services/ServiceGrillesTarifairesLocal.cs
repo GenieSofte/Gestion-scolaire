@@ -92,6 +92,7 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         var grille = new GrilleTarifaire(
             etablissementId, requete.TypeFraisId, requete.PeriodeFraisId, secteur, typeEnseignement, requete.Montant, requete.NiveauClasseId);
 
+        grille.RattacherAnnee(AnneeScolaire.Active(await contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct), DateTime.UtcNow)?.Id); // Travail 12c
         repository.Ajouter(grille);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(GrilleTarifaire), grille.Id,
             new Dictionary<string, object?>
