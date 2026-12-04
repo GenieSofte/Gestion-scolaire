@@ -80,7 +80,19 @@ public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepos
             httpRequete.Content = JsonContent.Create(new { Motif = motif });
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
+        if (reponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new AppelApiEchoueException(MessageIntrouvable(await reponse.Content.ReadAsStringAsync(ct)), 404);
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
+
+    public const string MessageServeurPasAJour =
+        "Le serveur ne connaît pas encore cette action : il n'est pas à jour. Faites déployer la dernière version du serveur, puis réessayez.";
+
+    public const string MessageAnneePasEncoreSurServeur =
+        "Cette année n'est pas encore arrivée sur le serveur. Lancez une synchronisation, puis réessayez.";
+
+    /// <summary>404 vide = la route n'existe pas (serveur ancien) ; 404 avec message = l'année n'est pas (encore) sur le serveur.</summary>
+    public static string MessageIntrouvable(string corps) =>
+        string.IsNullOrWhiteSpace(corps) ? MessageServeurPasAJour : MessageAnneePasEncoreSurServeur;
 }

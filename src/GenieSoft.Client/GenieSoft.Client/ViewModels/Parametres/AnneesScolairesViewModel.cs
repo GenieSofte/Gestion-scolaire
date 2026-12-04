@@ -478,6 +478,17 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
     /// <summary>Appel réseau (le serveur décide du statut), puis synchronisation pour ramener le statut sur ce poste.</summary>
     private static async Task ChangerStatutEnLigneAsync(Guid id, string action, string? motif, CancellationToken ct)
     {
+        // Une année préparée sur ce poste n'existe sur le serveur qu'après l'envoi : on synchronise d'abord.
+        try
+        {
+            await GenieSoft.Client.Composition.ConteneurApplication.Fournisseur
+                .GetRequiredService<ServiceSynchronisationArrierePlan>().SynchroniserMaintenantAsync(ct);
+        }
+        catch (Exception)
+        {
+            // Hors ligne ou synchro en échec : l'appel ci-dessous dira clairement ce qui manque.
+        }
+
         await new ServiceAnneesScolaires().ChangerStatutAsync(id, action, motif, ct);
         try
         {
