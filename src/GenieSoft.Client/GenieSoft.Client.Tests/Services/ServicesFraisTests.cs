@@ -96,6 +96,14 @@ public class ServicesFraisTests : IDisposable
     private static async Task<Guid> InsererTypeSystemeAsync()
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        // La base de test survit aux passages : réutiliser le type système, sinon ils s'accumulent jusqu'au plafond de 30 types.
+        var existants = await contexte.TypesFrais.Where(t => t.Systeme && t.Code == "SCOLARITE" && !t.EstSupprime).ToListAsync(Ct);
+        if (existants.Count > 0)
+        {
+            foreach (var doublon in existants.Skip(1)) doublon.MarquerSupprime(null, DateTime.UtcNow); // laissés par les anciens passages
+            await contexte.SaveChangesAsync(Ct);
+            return existants[0].Id;
+        }
         var type = new TypeFrais("Frais de scolarité", "SCOLARITE", true, true, null, systeme: true, etablissementId: null);
         contexte.TypesFrais.Add(type);
         await contexte.SaveChangesAsync(Ct);
