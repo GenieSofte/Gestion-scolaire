@@ -1,12 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>Les quatre informations de l'élève sur un reçu.</summary>
 public sealed record IdentiteDocumentRecu(string NomEleve, string Matricule, string Classe, string ModePaiement);
+
+/// <summary>Travail 16 : une ligne du reçu, un type de frais réglé par ce paiement (« Scolarité — Trimestre 1 », dû, payé ce jour, reste).</summary>
+public sealed record LigneDocumentRecu(string Designation, string Du, string Paye, string Reste);
+
+/// <summary>Ce qu'il faut pour une ligne : le libellé du frais, son dû, ce que ce reçu y a versé et ce qui reste.</summary>
+public sealed record LigneEntreeRecu(string Designation, decimal Du, decimal Paye, decimal Reste);
 
 /// <summary>Une moitié de la feuille du reçu : « EXEMPLAIRE ÉCOLE » (gardé par l'école) ou « EXEMPLAIRE PARENT » (remis au parent).</summary>
 public sealed record ExemplaireRecu(string Libelle, DocumentRecu Document);
@@ -25,8 +32,14 @@ public sealed record DocumentRecu(
     string MontantEnLettres,
     string SoldeRestant,
     bool Annule,
-    PiedDocumentBulletin Pied)
+    PiedDocumentBulletin Pied,
+    IReadOnlyList<LigneDocumentRecu>? LignesFrais = null,
+    string? MentionAnnulation = null)
 {
+    /// <summary>Les lignes à imprimer : celles des frais, ou à défaut (ancien reçu, une seule ligne) le motif et le montant.</summary>
+    public IReadOnlyList<LigneDocumentRecu> Lignes =>
+        LignesFrais is { Count: > 0 } lignes ? lignes : [new LigneDocumentRecu(Motif, "—", Montant, "—")];
+
     /// <summary>Le libellé du signataire unique du reçu.</summary>
     public const string Signataire = "Le Comptable";
 
@@ -42,7 +55,8 @@ public sealed record EntreeDocumentRecu(
     ModePaiementApiDto? ModePaiement,
     decimal SoldeRestant,
     AnneeScolaireApiDto? Annee,
-    EtablissementApiDto Etablissement);
+    EtablissementApiDto Etablissement,
+    IReadOnlyList<LigneEntreeRecu>? Lignes = null);
 
 /// <summary>Met en forme la page d'un reçu de paiement : fonction pure. Le nom de l'établissement, son logo, son adresse et son signataire viennent
 /// de l'identité de l'établissement (Paramètres › Identité) — plus aucun littéral écrit en dur dans la page.</summary>
@@ -77,7 +91,11 @@ public static class ConstructeurDocumentRecu
             new PiedDocumentBulletin(
                 EnteteEtablissementDocument.FaitA(etablissement, recu.DateEmission.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
                 $"Reçu n° {recu.NumeroRecu}",
-                "Page 1 / 1"));
+                "Page 1 / 1"),
+            entree.Lignes?.Select(l => new LigneDocumentRecu(l.Designation, FormaterFcfa(l.Du), FormaterFcfa(l.Paye), FormaterFcfa(l.Reste))).ToList(),
+            recu.Annule
+                ? $"Avis d'annulation {GenieSoft.Client.Services.ServiceRecusLocal.NumeroAvisAnnulation(recu.NumeroRecu)} · motif : {EnteteEtablissementDocument.Texte(recu.MotifAnnulation) ?? "non précisé"}"
+                : null);
     }
 
     /// <summary>« 60 000 FCFA » : espace normal comme séparateur de milliers, comme partout dans l'application.</summary>

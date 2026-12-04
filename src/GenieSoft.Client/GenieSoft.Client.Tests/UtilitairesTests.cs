@@ -90,8 +90,10 @@ public class UtilitairesTests
         return Assert.IsType<ISolidColorBrush>(valeur, exactMatch: false).Color;
     }
 
-    private static bool ContientLaCouleur(WriteableBitmap image, Color cible, byte tolerance = 12)
+    // minimum : le lissage coloré du texte donne quelques pixels proches de l'accent ; un anneau de 2px autour du bouton en donne des centaines.
+    private static bool ContientLaCouleur(WriteableBitmap image, Color cible, byte tolerance = 12, int minimum = 20)
     {
+        var trouves = 0;
         var taille = image.PixelSize;
         for (var y = 0; y < taille.Height; y++)
         {
@@ -103,7 +105,7 @@ public class UtilitairesTests
                     && Math.Abs(pixel.G - cible.G) <= tolerance
                     && Math.Abs(pixel.B - cible.B) <= tolerance)
                 {
-                    return true;
+                    if (++trouves >= minimum) return true;
                 }
             }
         }

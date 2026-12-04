@@ -12848,3 +12848,68 @@ Données du poste : 4 tests de migration attendaient 47 migrations, 48 avec `Bul
   - le logiciel ne vérifie pas lui-même la signature : seul le service le fait, l'installation sans service compte sur l'empreinte et sur HTTPS ;
   - installée par le service, la nouvelle version ne se rouvre pas toute seule (le service tourne sous le compte système) : elle s'ouvre au prochain lancement ;
   - le contenu des « Nouveautés » vient de la configuration du serveur et n'est montré que dans le bandeau d'avant l'installation.
+
+## §186 — Travail 16 : un seul reçu par paiement (2026-12-04)
+
+Validé en entier par l'utilisateur. Le point 6 (reçu séparé par type de frais) est **volontairement reporté** : personne ne le demande, et il compliquerait le numérotage et l'annulation.
+
+- **16a — un seul reçu** :
+  - un paiement de plusieurs frais crée **un `Paiement` par frais** (les statistiques par type de frais restent exactes) ;
+  - mais **un seul `Recu`** : le numéro de la première ligne, un montant égal à la somme des lignes ;
+  - toutes les lignes pointent vers ce reçu (`Paiement.RecuId`) : aucune nouvelle table, aucune migration ;
+  - c'est vrai sur le poste (`ServicePaiementsLocal.CreerPaiementsAsync`) comme sur le serveur (`CreerPaiementsHandler`) ;
+  - une même échéance ne peut pas apparaître deux fois dans un paiement ;
+  - le format de numéro existant (horodatage + suffixe aléatoire) évite déjà les doublons entre postes hors ligne : rien à changer.
+- **16b — encaissement** (`EnregistrerPaiementViewModel`) :
+  - champ « Montant remis par le parent » et bouton « Répartir » : le montant remplit les échéances de la plus ancienne à la plus récente, **jamais au-delà du reste dû** ;
+  - au-delà de ce que l'élève doit, le surplus est signalé en rouge (« … n'ont pas été placés. Rendez la monnaie ou corrigez le montant. ») ;
+  - chaque ligne reste modifiable ;
+  - le numéro n'a plus de suffixe « -1 », « -2 » : « Un seul reçu (REC-…) pour les N échéances. » ;
+  - message de succès : « Paiement de X FCFA enregistré : reçu REC-… prêt à imprimer. »
+- **16c — reçu imprimé** (écran, PDF, Word) :
+  - tableau « Désignation | Dû | Payé | Reste », une ligne par frais (« Scolarité — 1er trimestre »), puis le total réglé, le montant en lettres et le reste de l'année ;
+  - les deux exemplaires (école, parent) sortent du même reçu, avec le même numéro ;
+  - un ancien reçu (une ligne par frais) garde sa présentation : motif et montant.
+- **16d — annulation** :
+  - bouton « Annuler ce reçu » sur l'écran du reçu (droit `recu.annuler`) ;
+  - motif obligatoire (5 à 250 caractères) et mot de passe retapé, avec le même contrôle que la réouverture des notes (§162) : un mauvais mot de passe compte comme un échec de connexion et ne modifie rien ;
+  - **tout** le reçu est annulé : chaque échéance retrouve son reste à payer, la synthèse de l'élève est recalculée ;
+  - l'annulation reste refusée si l'argent a déjà été remboursé ;
+  - avis d'annulation `AN-<numéro du reçu>`, imprimé en rouge sur le reçu avec le motif ;
+  - message : « Reçu REC-… annulé (avis AN-REC-…). Le reste à payer de l'élève a été mis à jour. » ;
+  - le serveur (`AnnulerRecuHandler`) annule lui aussi toutes les lignes d'un reçu groupé ;
+  - **synchronisation** : un reçu peut désormais être poussé en modification depuis un poste (`DroitsPoussee`, droit `recu.annuler`), mais `PousserChangementsHandler.VerifierAnnulationRecu` n'accepte que le passage de « valable » à « annulé » avec un motif ; numéro, élève, montant et date restent figés, et un reçu annulé ne se rétablit pas ;
+  - un paiement, lui, ne se modifie toujours jamais depuis un poste.
+- **16e — tests** :
+  - serveur : `CreerPaiementsHandlerTests`, `AnnulerRecuHandlerTests` (reçu groupé) et `PousserChangementsHandlerTests` (`VerifierAnnulationRecu`) ;
+  - suites complètes : Domain 1346/1346, Application 906/906 ;
+  - poste :
+    - `Travail16RecuUniqueTests`, sur une vraie base SQLite : 5 frais donnent 1 reçu et 5 lignes, 1 frais donne 1 reçu et 1 ligne, total au franc près ; l'annulation remet chaque reste à payer ; un mauvais mot de passe ne change rien ; sans le droit, c'est refusé ;
+    - `DocumentsAdministratifsTests` : reçu à 5 lignes, deux exemplaires au même numéro, ancien reçu, avis d'annulation, motif ;
+    - suite poste complète (dernier passage) : 3222 réussis sur 3237, 14 échecs, tous déjà là avant le Travail 16 (13 `ThemeTests` sur les couleurs, `AnneauDeFocusNApparaitPasAuPointeur`) ; aucune régression.
+    - `EnregistrerPaiementViewModelTests` : répartition, montant en trop, francs entiers, numéro unique.
+- **Pas fait** :
+  - pas de test de synchronisation **de bout en bout** (poste → serveur PostgreSQL) d'un reçu groupé, ni d'une annulation faite hors ligne : seules les règles serveur sont testées ;
+  - le surplus n'est **pas** placé automatiquement au crédit de l'élève : il est refusé et signalé (le crédit vient toujours d'une réduction après paiement, Travail 1b) ;
+  - l'écran Finances ne propose pas encore « Annuler » directement sur une ligne : on passe par « Voir le reçu » ;
+  - un mauvais mot de passe est journalisé avec l'action existante `reouverture_refusee` (avec le geste « Annulation du reçu »), pas une action dédiée ;
+  - pas de captures d'écran ;
+  - point 6 reporté.
+
+## §187 — Tests en échec : causes et corrections (2026-12-04)
+
+- **Poste, 13 `ThemeTests`** : pas un bug de l'application. Depuis le Travail 9b, la palette choisie (« Bleu nuit » par défaut) repeint l'accent (`Sage600/700`, `SageTint*`, `FocusRing`, `SelectedBg`) et le panneau de marque (`AuthBrand*`) ; les tests attendaient encore les valeurs sauge figées de tokens.css. Les tests comparent maintenant ces pinceaux à la palette choisie, et un test vérifie que la palette « sauge » redonne exactement les valeurs du CSS.
+- **Poste, `AnneauDeFocusNApparaitPasAuPointeur`** : faux positif. La capture ne montre aucun anneau ; quelques pixels du lissage coloré du texte « OK » tombaient près du nouvel accent bleu. La détection exige maintenant au moins 20 pixels (un anneau de 2 px en fait des centaines).
+- **API, `VersionPosteController.Obtenir`** (Travail 14b) : **vrai bug**. La route devait être publique (le poste la lit avant de se connecter) mais n'avait pas `[AllowAnonymous]` : la protection par défaut renvoyait 401. Corrigé et ajouté à la liste des portes anonymes.
+- **API, isolement des écoles** : **vraie faille**. `AnneeScolaireId` de `Depense`, `GrilleTarifaire`, `Remboursement` et `RemunerationEnseignant` (réforme Finances) n'avait pas de clé étrangère et échappait au contrôle de poussée : un poste pouvait rattacher une fiche à l'année d'une autre école. Ajoutées à `ControleReferencesEtablissementEf.LiensSansCle`.
+- Les « 9 échecs, relation etablissement does not exist » d'avant ne se reproduisent plus (la base de test Testcontainers est bien migrée) ; il ne restait que les 2 ci-dessus.
+- **Résultats** : API 142/142, Persistence.Commun 6/6, poste ciblé (thème, utilitaires, apparence, contraste) 107/107.
+- **Pas fait** : suite complète du poste non relancée après ces corrections (17 min) ; pas de test qui pousse réellement une dépense vers l'année d'une autre école (seule la couverture de la colonne est testée).
+
+## §188 — Sauvegardes sur le VPS Contabo (2026-12-04)
+
+- `sauvegarde-base.sh` archive aussi le **dossier des documents** (`GENIESOFT_STOCKAGE_DIR` = `Stockage:Dossier` de l'API) : `documents_<date>.dump.gpg`, même chiffrement, même rotation 7/4/12, même copie hors serveur.
+- **Bug corrigé (existait avant)** : avec `set -o pipefail`, la rotation échouait dès qu'un dossier était vide (« semaine » avant le premier dimanche, « mois » avant le 1er) : le script s'arrêtait avant la copie hors serveur et le message. Même piège sur la copie mensuelle des documents.
+- `test-restauration.sh` ne prend que `geniesoft_*` (sinon il pouvait prendre l'archive des documents).
+- Testé en local avec un faux `pg_dump` : les deux fichiers sont créés, se déchiffrent (dump + liste des documents), la rotation garde 7 de chaque, code de sortie 0.
+- **Pas fait** : rien lancé sur le VPS ; `rclone` non essayé ; `test-restauration.sh` non relancé.

@@ -70,7 +70,10 @@
               <TextBlock Grid.Column="1" Text="{Binding Document.SousTitre}" FontSize="11" Foreground="{StaticResource EncreDouce}" />
             </Grid>
             <Border IsVisible="{Binding Document.Annule}" Background="{StaticResource AlerteTeinte}" BorderBrush="{StaticResource Alerte}" BorderThickness="1" Padding="8,4">
-              <TextBlock Text="REÇU ANNULÉ — ce reçu n'a plus de valeur." FontWeight="Bold" Foreground="{StaticResource Alerte}" HorizontalAlignment="Center" />
+              <StackPanel Spacing="2">
+                <TextBlock Text="REÇU ANNULÉ — ce reçu n'a plus de valeur." FontWeight="Bold" Foreground="{StaticResource Alerte}" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Document.MentionAnnulation}" FontSize="10.5" Foreground="{StaticResource Alerte}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+              </StackPanel>
             </Border>
 
             <!-- ③ L'élève en quatre colonnes alignées. -->
@@ -95,21 +98,31 @@
               </Grid>
             </Border>
 
-            <!-- ④ Désignation | Montant, puis le total réglé. -->
+            <!-- ④ Travail 16 : une ligne par frais réglé (Désignation | Dû | Payé | Reste), puis le total réglé. -->
             <Border BorderBrush="{StaticResource Encre}" BorderThickness="1.2">
               <StackPanel>
                 <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.2" Padding="10,4">
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,95,95,95" ColumnSpacing="10">
                     <TextBlock Classes="th" Text="DÉSIGNATION" />
-                    <TextBlock Grid.Column="1" Classes="th" Text="MONTANT" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="1" Classes="th" Text="DÛ" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="th" Text="PAYÉ" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="th" Text="RESTE" HorizontalAlignment="Right" />
                   </Grid>
                 </Border>
-                <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67" Padding="10,7">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                    <TextBlock Text="{Binding Document.Motif}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Column="1" Text="{Binding Document.Montant}" />
-                  </Grid>
-                </Border>
+                <ItemsControl ItemsSource="{Binding Document.Lignes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:LigneDocumentRecu">
+                      <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67" Padding="10,6">
+                        <Grid ColumnDefinitions="*,95,95,95" ColumnSpacing="10">
+                          <TextBlock Text="{Binding Designation}" TextWrapping="Wrap" />
+                          <TextBlock Grid.Column="1" Text="{Binding Du}" HorizontalAlignment="Right" Foreground="{StaticResource EncreDouce}" />
+                          <TextBlock Grid.Column="2" Text="{Binding Paye}" HorizontalAlignment="Right" FontWeight="Bold" />
+                          <TextBlock Grid.Column="3" Text="{Binding Reste}" HorizontalAlignment="Right" Foreground="{StaticResource EncreDouce}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <Border Background="{StaticResource Creux}" Padding="10,6">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                     <TextBlock Text="TOTAL RÉGLÉ" FontSize="10.5" FontWeight="Bold" LetterSpacing="0.6" />

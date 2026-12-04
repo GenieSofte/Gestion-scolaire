@@ -14,6 +14,8 @@ using Microsoft.EntityFrameworkCore;
 using GenieSoft.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
 
+using GenieSoft.Client.ViewModels.Modals;
+
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>
@@ -48,14 +50,16 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     private readonly IEcheancierRepository _serviceEcheanciers;
     private readonly IEtablissementRepository _serviceEtablissement;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly ITypeFraisRepository? _serviceTypesFrais;
+    private readonly IPeriodeFraisRepository? _servicePeriodesFrais;
     private readonly Guid? _recuId;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter), nameof(PeutAnnulerRecu))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter), nameof(PeutAnnulerRecu))]
     public partial string? ErreurChargement { get; set; }
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
@@ -97,7 +101,7 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
 
     /// <summary>La page du reçu, telle qu'elle s'affiche, s'exporte et s'imprime ; null tant que le reçu n'est pas chargé.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter))]
+    [NotifyPropertyChangedFor(nameof(AfficherDocument), nameof(PeutExporter), nameof(PeutAnnulerRecu))]
     public partial DocumentRecu? Document { get; set; }
 
     public bool AfficherDocument => !EstChargement && ErreurChargement is null && Document is not null;
@@ -108,7 +112,7 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
 
     /// <summary>Un export (PDF, Word ou impression) est en cours : les boutons attendent et l'avancement s'affiche.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PeutExporter))]
+    [NotifyPropertyChangedFor(nameof(PeutExporter), nameof(PeutAnnulerRecu))]
     public partial bool EstExportEnCours { get; set; }
 
     [ObservableProperty]
@@ -121,6 +125,21 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
     public partial string? MessageConfirmation { get; set; }
 
     public bool PeutExporter => AfficherDocument && !EstExportEnCours;
+
+    /// <summary>Travail 16 : « Annuler ce reçu », pour un reçu affiché, encore valable, avec le droit recu.annuler.</summary>
+    public bool PeutAnnulerRecu => PeutExporter && Document is { Annule: false } && GardeDroits.Autorise(CodesPermission.RecuAnnuler);
+
+    [RelayCommand]
+    private async Task AnnulerRecuAsync()
+    {
+        if (!PeutAnnulerRecu || _recuId is not { } recuId || Document is not { } document) return;
+        var modale = new AnnulerRecuViewModel(document.NumeroRecu, document.Montant, SessionUtilisateur.NomComplet ?? "votre compte",
+            (motDePasse, motif, ct) => _serviceRecus.AnnulerRecuAsync(recuId, motif, motDePasse, ct));
+        if (await ServiceModal.Instance.OuvrirAsync(modale) is not { } avis) return;
+        await ChargerAsync();
+        MessageErreurExport = null;
+        MessageConfirmation = $"Reçu {document.NumeroRecu} annulé (avis {avis}). Le reste à payer de l'élève a été mis à jour.";
+    }
 
     /// <summary>« Exporter » et « Imprimer » : le reçu affiché, tel quel ; null s'il n'est pas (encore) affiché.</summary>
     public ExportRecu? PreparerExport(FormatExportBulletin format)
@@ -167,7 +186,9 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
                ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+               ConteneurApplication.Fournisseur.GetService<ITypeFraisRepository>(),
+               ConteneurApplication.Fournisseur.GetService<IPeriodeFraisRepository>())
     {
     }
 
@@ -175,8 +196,11 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
         IRecuRepository serviceRecus, IEleveRepository serviceEleves, IClasseRepository serviceClasses,
         IInscriptionRepository serviceInscriptions, IPaiementRepository servicePaiements,
         IModePaiementRepository serviceModesPaiement, IEcheancierRepository serviceEcheanciers,
-        IEtablissementRepository serviceEtablissement, IAnneeScolaireRepository serviceAnneesScolaires)
+        IEtablissementRepository serviceEtablissement, IAnneeScolaireRepository serviceAnneesScolaires,
+        ITypeFraisRepository? serviceTypesFrais = null, IPeriodeFraisRepository? servicePeriodesFrais = null)
     {
+        _serviceTypesFrais = serviceTypesFrais;
+        _servicePeriodesFrais = servicePeriodesFrais;
         _serviceRecus = serviceRecus;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
@@ -245,8 +269,27 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation, I
             var modePaiement = paiement is not null ? tacheModesPaiement.Result.FirstOrDefault(m => m.Id == paiement.ModePaiementId) : null;
             var soldeRestant = tacheEcheanciers.Result.Where(e => e.EleveId == recu.EleveId).Sum(e => e.Solde);
 
+            // Travail 16 : une ligne par frais réglé par ce reçu (toutes ses lignes de paiement).
+            var typesFrais = _serviceTypesFrais is null ? [] : await _serviceTypesFrais.ObtenirTypesFraisAsync(ct);
+            var periodesFrais = _servicePeriodesFrais is null ? [] : await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(ct);
+            var lignes = tachePaiements.Result
+                .Where(p => p.RecuId == recu.Id || p.Id == recu.PaiementId)
+                .GroupBy(p => p.EcheancierId)
+                .Select(g =>
+                {
+                    var echeancier = tacheEcheanciers.Result.FirstOrDefault(e => e.Id == g.Key);
+                    var type = echeancier is null ? null : typesFrais.FirstOrDefault(t => t.Id == echeancier.TypeFraisId)?.Nom;
+                    var periode = echeancier is null ? null : periodesFrais.FirstOrDefault(pf => pf.Id == echeancier.PeriodeFraisId)?.Libelle;
+                    var designation = type is null ? (recu.Motif ?? ConstructeurDocumentRecu.MotifParDefaut)
+                        : periode is null ? type : $"{type} — {periode}";
+                    return new LigneEntreeRecu(designation, echeancier?.NetDu ?? 0m, g.Sum(p => p.Montant), echeancier?.Solde ?? 0m);
+                })
+                .ToList();
+            // Plusieurs lignes ou une seule : le total imprimé est toujours celui du reçu ; s'il ne correspond pas, on garde l'ancienne présentation.
+            if (lignes.Sum(l => l.Paye) != recu.Montant) lignes = [];
+
             var document = ConstructeurDocumentRecu.Construire(
-                new EntreeDocumentRecu(recu, eleve, classe, modePaiement, soldeRestant, annee, tacheEtablissement.Result));
+                new EntreeDocumentRecu(recu, eleve, classe, modePaiement, soldeRestant, annee, tacheEtablissement.Result, lignes));
             // Finances 5d : dès la 2e sortie, la page dit qu'elle est un duplicata (le parent ne peut pas présenter deux originaux).
             var dejaSortis = await ImpressionsRecu.CompterAsync(recu.Id);
             if (dejaSortis > 0) document = document with { Titre = $"{document.Titre} — DUPLICATA n° {dejaSortis}" };

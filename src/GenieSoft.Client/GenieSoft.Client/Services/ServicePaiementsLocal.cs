@@ -134,30 +134,33 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         if (modePaiement.EstSupprime)
             throw new DomainException($"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour un nouveau paiement.");
 
+        if (requete.Lignes.Count == 0)
+            throw new DomainException("Choisissez au moins un frais à payer.");
+        if (requete.Lignes.Select(l => l.EcheancierId).Distinct().Count() != requete.Lignes.Count)
+            throw new DomainException("Une même échéance apparaît deux fois dans ce paiement.");
+        // Travail 16 : un seul reçu pour tout le lot, au numéro de la première ligne.
+        var numero = requete.Lignes[0].NumeroRecu.Trim();
         var recusExistants = await recus.ObtenirTousAsync(etablissementId, ct);
-        var numerosDejaVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), numero, StringComparison.OrdinalIgnoreCase)))
+            throw new DomainException($"Le numéro de reçu « {numero} » est déjà utilisé. Générez-en un nouveau.");
         var lignesValidees = new List<(Echeancier Echeancier, PaiementLigneApiRequest Item)>();
 
         foreach (var item in requete.Lignes)
         {
-            var numero = item.NumeroRecu.Trim();
-            if (!numerosDejaVus.Add(numero))
-                throw new DomainException($"Le numéro de reçu « {numero} » est utilisé deux fois dans ce lot.");
-            if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), numero, StringComparison.OrdinalIgnoreCase)))
-                throw new DomainException($"Le numéro de reçu « {numero} » est déjà utilisé. Générez-en un nouveau.");
 
             var echeancier = await echeanciers.ObtenirParIdAsync(item.EcheancierId, etablissementId, ct)
                 ?? throw new DomainException("Un des échéanciers sélectionnés est introuvable.");
             if (echeancier.EleveId != requete.EleveId)
                 throw new DomainException("L'élève du paiement doit correspondre à l'élève de l'échéancier.");
             if (item.Montant > echeancier.Solde)
-                throw new DomainException($"Le montant dépasse le solde de l'échéancier (reçu « {numero} »).");
+                throw new DomainException($"Le montant dépasse le reste dû de l'échéance ({echeancier.Solde:N0} FCFA).");
 
             lignesValidees.Add((echeancier, item));
         }
 
         var maintenant = DateTime.UtcNow;
         var idsCrees = new List<Guid>();
+        Recu? recu = null;
 
         foreach (var (echeancier, item) in lignesValidees)
         {
@@ -168,8 +171,12 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
                 requete.ModePaiementId, item.ReferenceTransaction, enregistrePar);
             paiements.Ajouter(paiement);
 
-            var recu = new Recu(etablissementId, item.NumeroRecu.Trim(), requete.EleveId, paiement.Id, item.Montant, item.MotifRecu, requete.DatePaiement, enregistrePar);
-            recus.Ajouter(recu);
+            if (recu is null)
+            {
+                recu = new Recu(etablissementId, numero, requete.EleveId, paiement.Id,
+                    lignesValidees.Sum(l => l.Item.Montant), item.MotifRecu, requete.DatePaiement, enregistrePar);
+                recus.Ajouter(recu);
+            }
             paiement.LierRecu(recu.Id, maintenant);
 
             idsCrees.Add(paiement.Id);

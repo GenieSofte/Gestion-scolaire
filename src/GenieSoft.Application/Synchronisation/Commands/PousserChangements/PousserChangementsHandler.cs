@@ -772,6 +772,7 @@ public sealed class PousserChangementsHandler
             var echeancierAvant = entite is Echeancier ech ? TermesFrais.De(ech) : null;
             var creditEcheancierAvant = (entite as Echeancier)?.Credit;
             var archiveAvant = entite.EstSupprime;
+            var recuAvant = entite is Recu r0 ? (r0.NumeroRecu, r0.EleveId, r0.PaiementId, r0.Montant, r0.DateEmission, r0.Annule) : default;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
@@ -788,6 +789,7 @@ public sealed class PousserChangementsHandler
             VerifierReglesMetier(entite);
             await VerifierNoteConduiteAsync(request, entite, ct);
             if (entite is Depense depenseModifiee) await VerifierPlafondSalaireAsync(depenseModifiee, ct);
+            if (entite is Recu recuModifie) VerifierAnnulationRecu(recuModifie, recuAvant);
             if (entite is Echeancier echeancierModifie)
             {
                 await VerifierMontantEcheancierPayeAsync(echeancierModifie, montantEcheancierAvant!.Value, ct);
@@ -1080,6 +1082,17 @@ public sealed class PousserChangementsHandler
     /// particulière, c'est l'écran de connexion qui la demande), mais seulement la SIENNE — sinon un compte pourrait faire croire
     /// qu'un collègue a accepté — et seulement en création : une acceptation ne se réécrit jamais. Le document et la version sont
     /// revérifiés ici, la création générique contournant le constructeur du domaine.</summary>
+    /// <summary>Travail 16 : un reçu poussé en modification ne peut que passer de « valide » à « annulé », avec un motif ; tout le
+    /// reste (numéro, élève, montant, date) est figé. Un reçu annulé ne se rétablit pas.</summary>
+    public static void VerifierAnnulationRecu(Recu apres,
+        (string NumeroRecu, Guid EleveId, Guid? PaiementId, decimal Montant, DateTime DateEmission, bool Annule) avant)
+    {
+        if (avant.Annule || !apres.Annule || string.IsNullOrWhiteSpace(apres.MotifAnnulation)
+            || apres.NumeroRecu != avant.NumeroRecu || apres.EleveId != avant.EleveId || apres.PaiementId != avant.PaiementId
+            || apres.Montant != avant.Montant || apres.DateEmission != avant.DateEmission)
+            throw new DomainException("Un reçu enregistré ne se modifie pas : il peut seulement être annulé, avec un motif.");
+    }
+
     private static void ValiderAcceptationConditions(PousserChangementsCommand request, ChangementEntrantDto changement)
     {
         if (changement.TypeOperation != "Creation")

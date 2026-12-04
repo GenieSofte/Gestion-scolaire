@@ -1197,10 +1197,9 @@ public class PousserChangementsHandlerTests
 
     [Theory]
     [InlineData("paiement")]
-    [InlineData("recu")]
     public async Task Handle_refuse_toute_modification_d_un_paiement_ou_d_un_recu(string table)
     {
-        // Le poste crée paiement et reçu en un seul enregistrement et ne les modifie jamais ; l'annulation d'un reçu passe par le serveur.
+        // Le poste crée paiement et reçu en un seul enregistrement ; un paiement ne se modifie jamais (un reçu : voir VerifierAnnulationRecu).
         // Même avec paiement.creer, changer le montant d'un paiement déjà enregistré est refusé.
         var c = new Contexte();
         var changement = new ChangementEntrantDto(Guid.NewGuid(), table, Guid.NewGuid(), "Modification",
@@ -1210,6 +1209,41 @@ public class PousserChangementsHandlerTests
         await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(
             new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["paiement.creer", "recu.annuler"]),
             CancellationToken.None));
+    }
+
+    // ---- Travail 16 : un reçu poussé en modification ne peut que passer à « annulé » ----
+
+    private static (string, Guid, Guid?, decimal, DateTime, bool) EtatRecu(GenieSoft.Domain.Entities.Recu r) =>
+        (r.NumeroRecu, r.EleveId, r.PaiementId, r.Montant, r.DateEmission, r.Annule);
+
+    [Fact]
+    public void VerifierAnnulationRecu_accepte_le_passage_a_annule_avec_un_motif()
+    {
+        var recu = new GenieSoft.Domain.Entities.Recu(Guid.NewGuid(), "REC-1", Guid.NewGuid(), null, 5000m, null, DateTime.UtcNow, null);
+        var avant = EtatRecu(recu);
+        recu.Annuler("Erreur de saisie", DateTime.UtcNow);
+
+        PousserChangementsHandler.VerifierAnnulationRecu(recu, avant);
+    }
+
+    [Fact]
+    public void VerifierAnnulationRecu_refuse_un_reçu_qui_reste_valable_ou_deja_annule()
+    {
+        var recu = new GenieSoft.Domain.Entities.Recu(Guid.NewGuid(), "REC-1", Guid.NewGuid(), null, 5000m, null, DateTime.UtcNow, null);
+        Assert.Throws<DomainException>(() => PousserChangementsHandler.VerifierAnnulationRecu(recu, EtatRecu(recu)));
+
+        recu.Annuler("Erreur de saisie", DateTime.UtcNow);
+        Assert.Throws<DomainException>(() => PousserChangementsHandler.VerifierAnnulationRecu(recu, EtatRecu(recu)));
+    }
+
+    [Fact]
+    public void VerifierAnnulationRecu_refuse_un_montant_change()
+    {
+        var recu = new GenieSoft.Domain.Entities.Recu(Guid.NewGuid(), "REC-1", Guid.NewGuid(), null, 5000m, null, DateTime.UtcNow, null);
+        var avant = EtatRecu(recu) with { Item4 = 9000m };
+        recu.Annuler("Erreur de saisie", DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() => PousserChangementsHandler.VerifierAnnulationRecu(recu, avant));
     }
 
     [Theory]

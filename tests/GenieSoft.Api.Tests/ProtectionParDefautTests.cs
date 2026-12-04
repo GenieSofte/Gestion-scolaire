@@ -31,6 +31,8 @@ public class ProtectionParDefautTests
         // Écriture du référentiel des pays par le dashboard (RAPPORT.md §128) : clé du dashboard comparée en temps constant, limite de débit.
         "ReferentielPaysController.Creer",
         "ReferentielPaysController.Modifier",
+        // Travail 14b : la version publiée des postes, lue avant toute connexion ; rien de sensible (numéro, adresse, empreinte).
+        "VersionPosteController.Obtenir",
     ];
 
     private readonly GenieSoftApiFactory _fabrique;

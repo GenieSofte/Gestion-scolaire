@@ -178,12 +178,66 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         var n => $"Total à encaisser : {FormaterFcfa(TotalAEncaisser)} FCFA ({n} échéances)",
     };
 
-    public string TexteBoutonEnregistrer => PlusieursSelectionnes ? $"Enregistrer {NombreSelectionnes} paiements" : "Enregistrer le paiement";
+    public string TexteBoutonEnregistrer => "Enregistrer le paiement";
 
-    /// <summary>« Un reçu par échéance cochée : REC-…-1 à REC-…-3. » ; vide tant qu'une seule échéance est cochée.</summary>
+    /// <summary>Travail 16 : un seul reçu pour toutes les échéances cochées.</summary>
     public string TexteNumerosRecus => PlusieursSelectionnes
-        ? $"Un reçu par échéance cochée : {NumeroRecu.Trim()}-1 à {NumeroRecu.Trim()}-{NombreSelectionnes.ToString(CultureInfo.InvariantCulture)}."
+        ? $"Un seul reçu ({NumeroRecu.Trim()}) pour les {NombreSelectionnes.ToString(CultureInfo.InvariantCulture)} échéances."
         : string.Empty;
+
+    /// <summary>Travail 16 : le montant remis par le parent, réparti par « Répartir » de la plus ancienne échéance à la plus récente.</summary>
+    [ObservableProperty]
+    public partial decimal? MontantRecu { get; set; }
+
+    /// <summary>Le message à montrer une fois la modale fermée sur un succès.</summary>
+    public string? MessageSucces { get; private set; }
+
+    [ObservableProperty]
+    public partial string? MessageRepartition { get; set; }
+
+    [ObservableProperty]
+    public partial bool RepartitionEnErreur { get; set; }
+
+    /// <summary>Remplit chaque échéance jusqu'à son reste dû, la plus ancienne d'abord ; jamais au-delà.
+    /// Renvoie ce qui n'a pu être placé (0 si tout est réparti).</summary>
+    internal static decimal Repartir(IEnumerable<EcheancierPaiementLigne> lignes, decimal montant)
+    {
+        var reste = montant;
+        foreach (var ligne in lignes)
+        {
+            var part = Math.Min(reste, ligne.Solde);
+            ligne.EstSelectionne = part > 0m;
+            ligne.Montant = part > 0m ? part : null;
+            reste -= part;
+        }
+        return reste;
+    }
+
+    [RelayCommand]
+    private void RepartirMontant()
+    {
+        RepartitionEnErreur = true;
+        if (MontantRecu is not { } montant || montant <= 0m)
+        {
+            MessageRepartition = "Saisissez le montant remis par le parent.";
+            return;
+        }
+        if (montant != Math.Floor(montant))
+        {
+            MessageRepartition = "Le montant se saisit en francs entiers.";
+            return;
+        }
+        if (EcheanciersDisponibles.Count == 0)
+        {
+            MessageRepartition = "Cet élève n'a aucune échéance à régler.";
+            return;
+        }
+        var restant = Repartir(EcheanciersDisponibles, montant);
+        RepartitionEnErreur = restant > 0m;
+        MessageRepartition = restant > 0m
+            ? $"Le montant dépasse ce que l'élève doit : {FormaterFcfa(restant)} FCFA n'ont pas été placés. Rendez la monnaie ou corrigez le montant."
+            : $"{FormaterFcfa(montant)} FCFA répartis sur {NombreSelectionnes.ToString(CultureInfo.InvariantCulture)} échéance(s), de la plus ancienne à la plus récente. Vous pouvez corriger chaque ligne.";
+    }
 
     private void SurSelectionChangee()
     {
@@ -588,7 +642,6 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     {
         var lignes = EcheanciersDisponibles.Where(e => e.EstSelectionne).ToList();
         var plusieurs = lignes.Count > 1;
-        var suffixeMax = plusieurs ? 1 + lignes.Count.ToString(CultureInfo.InvariantCulture).Length : 0;
         var numero = NumeroRecu?.Trim() ?? string.Empty;
 
         ErreurEleve = EleveSelectionne is null ? "Sélectionnez un élève." : null;
@@ -596,11 +649,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         ErreurMode = ModeSelectionne is null ? "Sélectionnez un mode de paiement." : null;
         ErreurNumeroRecu = numero.Length == 0
             ? "Le numéro de reçu est obligatoire."
-            : numero.Length + suffixeMax > LongueurNumeroRecuMax
-                ? plusieurs
-                    ? $"Avec {lignes.Count} reçus, le numéro de base ne peut pas dépasser {LongueurNumeroRecuMax - suffixeMax} caractères (« -1 », « -2 »… lui sont ajoutés)."
-                    : "Le numéro de reçu ne peut pas dépasser 50 caractères."
-                : null;
+            : numero.Length > LongueurNumeroRecuMax ? "Le numéro de reçu ne peut pas dépasser 50 caractères." : null;
 
         var montantsValides = true;
         foreach (var ligne in EcheanciersDisponibles)
@@ -634,15 +683,16 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             }
             else
             {
-                // Plusieurs : un paiement et un reçu par échéance (numéro de base + « -1 », « -2 »…), tout ou rien.
+                // Plusieurs (Travail 16) : un paiement par échéance, un seul reçu pour tout, tout ou rien.
                 await _servicePaiements.CreerPaiementsAsync(
                     new CreerPaiementsApiRequest(
                         EleveSelectionne!.Id, ModeSelectionne!.Id, date,
-                        [.. lignes.Select((l, i) => new PaiementLigneApiRequest(
-                            l.EcheancierId, l.Montant!.Value, $"{numero}-{(i + 1).ToString(CultureInfo.InvariantCulture)}", null, motif))]),
+                        [.. lignes.Select(l => new PaiementLigneApiRequest(
+                            l.EcheancierId, l.Montant!.Value, numero, null, motif))]),
                     CancellationToken.None);
             }
 
+            MessageSucces = $"Paiement de {FormaterFcfa(lignes.Sum(l => l.Montant!.Value))} FCFA enregistré : reçu {numero} prêt à imprimer.";
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)

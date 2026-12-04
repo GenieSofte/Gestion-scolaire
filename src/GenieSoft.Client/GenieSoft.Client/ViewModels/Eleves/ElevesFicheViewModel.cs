@@ -778,7 +778,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             var modale = await ModalesFinancesEleve.CreerPaiementAsync(_eleve.Id, _fiche);
             if (await ServiceModal.Instance.OuvrirAsync(modale) == true)
             {
-                Confirmer($"Le paiement a été enregistré dans le dossier de {NomAffiche}.");
+                Confirmer(modale.MessageSucces ?? $"Le paiement a été enregistré dans le dossier de {NomAffiche}.");
                 await Finances.ChargerAsync();
                 await Alertes.ChargerAsync();
             }

@@ -46,7 +46,7 @@ public class CreerPaiementsHandlerTests
     }
 
     [Fact]
-    public async Task Handle_cree_un_paiement_et_un_recu_par_echeancier_et_recalcule_la_synthese_une_seule_fois()
+    public async Task Handle_cree_un_paiement_par_echeancier_un_seul_recu_et_recalcule_la_synthese_une_seule_fois()
     {
         var (paiements, recus, _, _, _, syntheses, journalAudit, uow, handler, echeancier1, echeancier2) = CreerHandler();
         var enregistrePar = Guid.NewGuid();
@@ -59,7 +59,9 @@ public class CreerPaiementsHandlerTests
 
         Assert.Equal(2, ids.Count);
         paiements.Verify(p => p.Ajouter(It.IsAny<Paiement>()), Times.Exactly(2));
-        recus.Verify(r => r.Ajouter(It.IsAny<Recu>()), Times.Exactly(2));
+        // Travail 16 : un seul reçu, au numéro de la première ligne, dont le total est la somme des lignes.
+        recus.Verify(r => r.Ajouter(It.Is<Recu>(x => x.NumeroRecu == "REC-0001" && x.Montant == 50000m)), Times.Once);
+        recus.Verify(r => r.Ajouter(It.IsAny<Recu>()), Times.Once);
         Assert.Equal(20000m, echeancier1.MontantPaye);
         Assert.Equal(30000m, echeancier2.MontantPaye);
         // TotalDu = 50000 (échéancier1) + 30000 (échéancier2) = 80000 ; TotalPaye = 20000 + 30000 = 50000 < 80000 → Partiel.
@@ -108,15 +110,34 @@ public class CreerPaiementsHandlerTests
     }
 
     [Fact]
-    public async Task Handle_refuse_un_numero_de_recu_reutilise_dans_le_meme_lot()
+    public async Task Handle_refuse_une_meme_echeance_deux_fois_dans_le_lot()
     {
-        var (paiements, _, _, _, _, _, _, _, handler, echeancier1, echeancier2) = CreerHandler();
+        var (paiements, _, _, _, _, _, _, _, handler, echeancier1, _) = CreerHandler();
         var commande = new CreerPaiementsCommand(
             _etablissementId, _eleveId, _modePaiementId, DateTime.UtcNow,
-            [new PaiementLigneItem(echeancier1.Id, 10000m, "REC-DOUBLON"), new PaiementLigneItem(echeancier2.Id, 10000m, "REC-DOUBLON")]);
+            [new PaiementLigneItem(echeancier1.Id, 10000m, "REC-X"), new PaiementLigneItem(echeancier1.Id, 10000m, "REC-X")]);
 
         await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
         paiements.Verify(p => p.Ajouter(It.IsAny<Paiement>()), Times.Never);
+    }
+
+    /// <summary>Travail 16 : chaque paiement du lot pointe vers le même reçu ; un lot d'une seule ligne donne 1 reçu, 1 ligne.</summary>
+    [Fact]
+    public async Task Handle_relie_toutes_les_lignes_au_meme_recu()
+    {
+        var (paiements, recus, _, _, _, _, _, _, handler, echeancier1, echeancier2) = CreerHandler();
+        var ajoutes = new List<Paiement>();
+        Recu? recu = null;
+        paiements.Setup(p => p.Ajouter(It.IsAny<Paiement>())).Callback<Paiement>(ajoutes.Add);
+        recus.Setup(r => r.Ajouter(It.IsAny<Recu>())).Callback<Recu>(r => recu = r);
+
+        await handler.Handle(new CreerPaiementsCommand(_etablissementId, _eleveId, _modePaiementId, DateTime.UtcNow,
+            [new PaiementLigneItem(echeancier1.Id, 15000m, "REC-UN"), new PaiementLigneItem(echeancier2.Id, 5000m, "REC-UN")]), CancellationToken.None);
+
+        Assert.NotNull(recu);
+        Assert.Equal(2, ajoutes.Count);
+        Assert.All(ajoutes, p => Assert.Equal(recu!.Id, p.RecuId));
+        Assert.Equal(ajoutes.Sum(p => p.Montant), recu!.Montant);
     }
 
     [Fact]

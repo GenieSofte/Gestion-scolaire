@@ -56,8 +56,14 @@ public sealed class ServiceReouvertureEvaluationLocal : IServiceReouvertureEvalu
     /// rétablissement d'une note. Un poste resté ouvert ne suffit pas. Un mauvais mot de passe compte comme un échec de connexion
     /// (5 essais, puis compte bloqué), est noté au journal d'audit avec le geste tenté, et RIEN n'est modifié ; un bon mot de passe
     /// remet le compteur à zéro. Renvoie le compte vérifié (son nom va au journal du geste).</summary>
+    public static Task<Utilisateur> VerifierMotDePasseAsync(
+        GenieSoftLocalDbContext contexte, string? motDePasse, Evaluation evaluation, string geste, CancellationToken ct) =>
+        VerifierMotDePasseAsync(contexte, motDePasse, nameof(Evaluation), evaluation.Id, "Evaluation", evaluation.Nom, geste, ModulesAudit.Notes, ct);
+
+    /// <summary>Même vérification pour tout geste officiel (Travail 16 : annulation d'un reçu).</summary>
     public static async Task<Utilisateur> VerifierMotDePasseAsync(
-        GenieSoftLocalDbContext contexte, string? motDePasse, Evaluation evaluation, string geste, CancellationToken ct)
+        GenieSoftLocalDbContext contexte, string? motDePasse, string entite, Guid entiteId, string cleLibelle, string libelle,
+        string geste, string module, CancellationToken ct)
     {
         var utilisateurId = SessionUtilisateur.UtilisateurId
             ?? throw new DomainException("Aucun utilisateur connecté : geste impossible.");
@@ -73,8 +79,8 @@ public sealed class ServiceReouvertureEvaluationLocal : IServiceReouvertureEvalu
         if (string.IsNullOrEmpty(motDePasse) || !new LocalPasswordHasher().Verifier(motDePasse, utilisateur.MotDePasseHash))
         {
             utilisateur.EnregistrerEchecConnexion(maintenant, PolitiqueVerrouillageCompte.SeuilTentatives, PolitiqueVerrouillageCompte.DureeVerrouillage);
-            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ReouvertureRefusee, nameof(Evaluation), evaluation.Id,
-                new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Geste"] = geste, ["Raison"] = "Mot de passe incorrect" }, null, ModulesAudit.Notes);
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ReouvertureRefusee, entite, entiteId,
+                new Dictionary<string, object?> { [cleLibelle] = libelle, ["Geste"] = geste, ["Raison"] = "Mot de passe incorrect" }, null, module);
             await contexte.SaveChangesAsync(ct); // seuls le compteur et la trace sont enregistrés
             throw new DomainException(utilisateur.EstVerrouille(maintenant) ? MessageCompteBloque : MessageMotDePasseIncorrect);
         }

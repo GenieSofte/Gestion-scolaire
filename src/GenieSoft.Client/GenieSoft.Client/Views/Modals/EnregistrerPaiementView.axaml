@@ -78,6 +78,20 @@
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Field.Margin>
           <StackPanel Spacing="{DynamicResource Space2}" IsEnabled="{Binding !DemandeModificationEcheancier}">
+            <!-- Travail 16 : le montant remis par le parent, réparti de la plus ancienne échéance à la plus récente. -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" IsVisible="{Binding PeutBasculerSelection}">
+              <NumericUpDown Grid.Column="0" Value="{Binding MontantRecu}" Minimum="0" Maximum="9999999999" Increment="500"
+                             FormatString="N0" ShowButtonSpinner="False" Watermark="Montant remis par le parent (FCFA)"
+                             AutomationProperties.Name="Montant remis par le parent" />
+              <Button Grid.Column="1" Classes="secondary sm" Content="Répartir" Command="{Binding RepartirMontantCommand}"
+                      ToolTip.Tip="Remplit les échéances de la plus ancienne à la plus récente" />
+            </Grid>
+            <Panel IsVisible="{Binding MessageRepartition, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding MessageRepartition}"
+                         Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding !RepartitionEnErreur}" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding MessageRepartition}"
+                         Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding RepartitionEnErreur}" />
+            </Panel>
             <Button Classes="ghost sm" HorizontalAlignment="Left" IsVisible="{Binding PeutBasculerSelection}"
                     Content="{Binding TexteBasculerSelection}" Command="{Binding BasculerSelectionCommand}" />
             <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
@@ -195,7 +209,7 @@
           <!-- Numéro généré automatiquement (horodatage + suffixe aléatoire, résistant aux
                collisions même hors ligne), modifiable pour les cas exceptionnels, avec un bouton
                "Régénérer" (2026-10-07, audit dédié — jusqu'ici un compteur naïf, ignoré hors ligne).
-               Plusieurs échéances cochées : numéro de base, suivi de « -1 », « -2 »… (Point 13.1). -->
+               Plusieurs échéances cochées : un seul reçu, un seul numéro (Travail 16). -->
           <controls:Field Grid.Column="1" Grid.Row="0" Label="Numéro de reçu" Error="{Binding ErreurNumeroRecu}" IsRequired="True">
             <StackPanel Spacing="{DynamicResource Space1}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">

@@ -361,4 +361,55 @@ public class DocumentsAdministratifsTests
         Assert.False(manuel.ASignature); // « zone vide, signée et tamponnée à la main »
         Assert.False(manuel.ACachet);
     }
+
+    // ---- Travail 16 : un seul reçu par paiement, une ligne par frais ----
+
+    [Fact]
+    public void Un_paiement_de_cinq_frais_donne_un_recu_de_cinq_lignes_au_total_exact()
+    {
+        LigneEntreeRecu[] lignes =
+        [
+            new("Inscription", 25000m, 25000m, 0m), new("Scolarité — Trimestre 1", 40000m, 20000m, 20000m),
+            new("Tenue", 15000m, 5000m, 10000m), new("Cantine", 20000m, 5000m, 15000m), new("Assurance", 5000m, 5000m, 0m),
+        ];
+        var recu = Recu() with { Montant = lignes.Sum(l => l.Paye) };
+
+        var document = ConstructeurDocumentRecu.Construire(new EntreeDocumentRecu(recu, Aminata, Classe, Airtel, 45000m, Annee, Etablissement(), lignes));
+
+        Assert.Equal(5, document.Lignes.Count);
+        Assert.Equal(("Scolarité — Trimestre 1", "40 000 FCFA", "20 000 FCFA", "20 000 FCFA"),
+            (document.Lignes[1].Designation, document.Lignes[1].Du, document.Lignes[1].Paye, document.Lignes[1].Reste));
+        Assert.Equal("60 000 FCFA", document.Montant);
+        // Les deux exemplaires sont tirés du même reçu : même numéro, mêmes lignes.
+        Assert.All(document.Exemplaires, e => Assert.Equal("REC-2026-000042", e.Document.NumeroRecu));
+        Assert.All(document.Exemplaires, e => Assert.Equal(5, e.Document.Lignes.Count));
+    }
+
+    [Fact]
+    public void Un_ancien_recu_sans_lignes_garde_une_seule_ligne_motif_et_montant()
+    {
+        var document = UnRecu();
+
+        var ligne = Assert.Single(document.Lignes);
+        Assert.Equal(("Frais de scolarité — Trimestre 1", "60 000 FCFA"), (ligne.Designation, ligne.Paye));
+        Assert.Null(document.MentionAnnulation);
+    }
+
+    [Fact]
+    public void Un_recu_annule_porte_son_avis_d_annulation_et_son_motif()
+    {
+        var recu = Recu(annule: true) with { MotifAnnulation = "Erreur d'élève" };
+
+        var document = ConstructeurDocumentRecu.Construire(new EntreeDocumentRecu(recu, Aminata, Classe, Airtel, 0m, Annee, Etablissement()));
+
+        Assert.Equal("Avis d'annulation AN-REC-2026-000042 · motif : Erreur d'élève", document.MentionAnnulation);
+        Assert.Equal("AN-REC-2026-000042", ServiceRecusLocal.NumeroAvisAnnulation(" REC-2026-000042 "));
+    }
+
+    [Theory]
+    [InlineData(null, "Indiquez le motif de l'annulation.")]
+    [InlineData("abc", "Le motif doit faire au moins 5 caractères.")]
+    [InlineData("Erreur de saisie", null)]
+    public void Le_motif_d_annulation_est_valide(string? motif, string? attendu) =>
+        Assert.Equal(attendu, ServiceRecusLocal.ValiderMotif(motif));
 }

@@ -33,6 +33,7 @@ public class AnnulerRecuHandlerTests
 
         recus.Setup(r => r.ObtenirParIdAsync(recu.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(recu);
         paiements.Setup(p => p.ObtenirParIdAsync(paiement.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(paiement);
+        paiements.Setup(p => p.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Paiement> { paiement });
         echeanciers.Setup(e => e.ObtenirParIdAsync(echeancier.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancier);
         echeanciers.Setup(e => e.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });
 
@@ -78,6 +79,37 @@ public class AnnulerRecuHandlerTests
 
         Assert.True(recu.Annule);
         journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
+    }
+
+    /// <summary>Travail 16 : un reçu à plusieurs lignes s'annule en entier ; chaque échéance revient à son état d'avant.</summary>
+    [Fact]
+    public async Task Handle_annule_toutes_les_lignes_dun_recu_groupe()
+    {
+        var (recus, paiements, echeanciers, _, _, uow, handler, _, _, _) = CreerScenario();
+        var e1 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 30000m, null);
+        var e2 = new Echeancier(_etablissementId, _eleveId, Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 20000m, null);
+        e1.AppliquerPaiement(30000m, DateTime.UtcNow);
+        e2.AppliquerPaiement(5000m, DateTime.UtcNow);
+        var p1 = new Paiement(_etablissementId, _eleveId, e1.Id, 30000m, DateTime.UtcNow, Guid.NewGuid(), null, null);
+        var p2 = new Paiement(_etablissementId, _eleveId, e2.Id, 5000m, DateTime.UtcNow, Guid.NewGuid(), null, null);
+        var groupe = new Recu(_etablissementId, "REC-GROUPE", _eleveId, p1.Id, 35000m, null, DateTime.UtcNow, null);
+        p1.LierRecu(groupe.Id, DateTime.UtcNow);
+        p2.LierRecu(groupe.Id, DateTime.UtcNow);
+        recus.Setup(r => r.ObtenirParIdAsync(groupe.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(groupe);
+        paiements.Setup(p => p.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Paiement> { p1, p2 });
+        paiements.Setup(p => p.SommeValideParEcheancierAsync(e1.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(30000m);
+        paiements.Setup(p => p.SommeValideParEcheancierAsync(e2.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(5000m);
+        echeanciers.Setup(e => e.ObtenirParIdAsync(e1.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(e1);
+        echeanciers.Setup(e => e.ObtenirParIdAsync(e2.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(e2);
+        echeanciers.Setup(e => e.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { e1, e2 });
+
+        await handler.Handle(new AnnulerRecuCommand(_etablissementId, groupe.Id, "Erreur de saisie"), CancellationToken.None);
+
+        Assert.True(groupe.Annule);
+        Assert.Equal(0m, e1.MontantPaye);
+        Assert.Equal(0m, e2.MontantPaye);
+        Assert.Equal(30000m, e1.Solde);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

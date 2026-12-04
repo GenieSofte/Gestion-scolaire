@@ -56,6 +56,8 @@
           <controls:PageHeader.Actions>
             <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
               <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" ToolTip.Tip="{Binding LibelleRetour}" />
+              <Button Classes="ghost sm danger" Content="Annuler ce reçu" Command="{Binding AnnulerRecuCommand}"
+                      IsVisible="{Binding PeutAnnulerRecu}" ToolTip.Tip="Annule tout le reçu, avec un motif et votre mot de passe" />
               <Button Classes="secondary" IsEnabled="{Binding PeutExporter}" ToolTip.Tip="Enregistrer ce reçu en PDF ou en Word">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />

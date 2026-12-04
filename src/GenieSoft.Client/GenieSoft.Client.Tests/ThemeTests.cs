@@ -42,10 +42,6 @@ public class ThemeTests
     [InlineData("InkFaintBrush", "#66756C")]
     [InlineData("LineBrush", "#E5E2D9")]
     [InlineData("LineStrongBrush", "#928869")]
-    [InlineData("Sage600Brush", "#2D6A4F")]
-    [InlineData("Sage700Brush", "#1E4636")]
-    [InlineData("SageTintBrush", "#EAF2ED")]
-    [InlineData("SageTintStrongBrush", "#D7E8DE")]
     [InlineData("HoneyBrush", "#E9C46A")]
     [InlineData("HoneyInkBrush", "#5C4415")]
     [InlineData("HoneyTintBrush", "#FBF3E0")]
@@ -58,8 +54,6 @@ public class ThemeTests
     [InlineData("InfoTintBrush", "#E8EFF5")]
     [InlineData("SuccessBrush", "#2D6A4F")]
     [InlineData("SuccessTintBrush", "#EAF2ED")]
-    [InlineData("FocusRingBrush", "#2D6A4F")]
-    [InlineData("SelectedBgBrush", "#EAF2ED")]
     [InlineData("DisabledBgBrush", "#F4F2EC")]
     [InlineData("DisabledInkBrush", "#A9B3AC")]
     public void LeThemeClairCorrespondAuCss(string cle, string hexAttendu)
@@ -78,10 +72,6 @@ public class ThemeTests
     [InlineData("InkFaintBrush", "#7D8C83")]
     [InlineData("LineBrush", "#2A3B32")]
     [InlineData("LineStrongBrush", "#61816F")]
-    [InlineData("Sage600Brush", "#8FBFA8")]
-    [InlineData("Sage700Brush", "#B7DBC7")]
-    [InlineData("SageTintBrush", "#1E332A")]
-    [InlineData("SageTintStrongBrush", "#26402F")]
     [InlineData("HoneyBrush", "#E9C46A")]
     [InlineData("HoneyInkBrush", "#FBF3E0")]
     [InlineData("HoneyTintBrush", "#3A2F16")]
@@ -94,8 +84,6 @@ public class ThemeTests
     [InlineData("InfoTintBrush", "#1C2C3A")]
     [InlineData("SuccessBrush", "#8FBFA8")]
     [InlineData("SuccessTintBrush", "#1E332A")]
-    [InlineData("FocusRingBrush", "#8FBFA8")]
-    [InlineData("SelectedBgBrush", "#1E332A")]
     [InlineData("DisabledBgBrush", "#1A2921")]
     [InlineData("DisabledInkBrush", "#52605A")]
     public void LeThemeSombreCorrespondAuCss(string cle, string hexAttendu)
@@ -148,8 +136,6 @@ public class ThemeTests
     // sémantique — un panneau de marque et les nuances du sélecteur de thème
     // ne s'inversent pas. Le bug de thème sombre de .auth-brand venait de là.
     [AvaloniaTheory]
-    [InlineData("AuthBrandBgBrush", "#1E4636")]
-    [InlineData("AuthBrandFgBrush", "#FBFAF7")]
     [InlineData("SwatchLightPaperBrush", "#FBFAF7")]
     [InlineData("SwatchLightSurfaceBrush", "#FFFFFF")]
     [InlineData("SwatchLightAccentBrush", "#2D6A4F")]
@@ -161,5 +147,48 @@ public class ThemeTests
         var attendu = Color.Parse(hexAttendu);
         Assert.Equal(attendu, CouleurDe(cle, ThemeVariant.Light));
         Assert.Equal(attendu, CouleurDe(cle, ThemeVariant.Dark));
+    }
+
+    // Travail 9b : l'accent et le panneau de marque suivent la palette choisie (Paramètres > Apparence),
+    // pas tokens.css ; la palette « sauge » redonne exactement les valeurs du CSS.
+    [AvaloniaTheory]
+    [InlineData("Sage600Brush")]
+    [InlineData("Sage700Brush")]
+    [InlineData("SageTintBrush")]
+    [InlineData("SageTintStrongBrush")]
+    [InlineData("FocusRingBrush")]
+    [InlineData("SelectedBgBrush")]
+    public void LAccentSuitLaPaletteChoisie(string cle)
+    {
+        var p = GenieSoft.Client.Services.PaletteBarreLaterale.Trouver(GenieSoft.Client.Services.PaletteBarreLaterale.Selectionnee);
+        string Attendu(GenieSoft.Client.Services.Accent a) => cle switch
+        {
+            "Sage700Brush" => a.Fonce,
+            "SageTintBrush" or "SelectedBgBrush" => a.Pale,
+            "SageTintStrongBrush" => a.PaleFort,
+            _ => a.Principal,
+        };
+        Assert.Equal(Color.Parse(Attendu(p.Clair)), CouleurDe(cle, ThemeVariant.Light));
+        Assert.Equal(Color.Parse(Attendu(p.Sombre)), CouleurDe(cle, ThemeVariant.Dark));
+    }
+
+    [AvaloniaFact]
+    public void LePanneauDeMarqueSuitLaPaletteSansDependreDuTheme()
+    {
+        var p = GenieSoft.Client.Services.PaletteBarreLaterale.Trouver(GenieSoft.Client.Services.PaletteBarreLaterale.Selectionnee);
+        foreach (var v in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            Assert.Equal(Color.Parse(p.Fond), CouleurDe("AuthBrandBgBrush", v));
+            Assert.Equal(Color.Parse(p.Encre), CouleurDe("AuthBrandFgBrush", v));
+        }
+    }
+
+    [Fact]
+    public void LaPaletteSaugeRedonneLesValeursDuCss()
+    {
+        var s = GenieSoft.Client.Services.PaletteBarreLaterale.Trouver("sauge");
+        Assert.Equal(("#2D6A4F", "#1E4636", "#EAF2ED", "#D7E8DE"), (s.Clair.Principal, s.Clair.Fonce, s.Clair.Pale, s.Clair.PaleFort));
+        Assert.Equal(("#8FBFA8", "#B7DBC7", "#1E332A", "#26402F"), (s.Sombre.Principal, s.Sombre.Fonce, s.Sombre.Pale, s.Sombre.PaleFort));
+        Assert.Equal("#1E4636", s.Fond);
     }
 }

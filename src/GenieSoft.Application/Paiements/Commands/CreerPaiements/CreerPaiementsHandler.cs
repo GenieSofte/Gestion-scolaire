@@ -53,25 +53,18 @@ public sealed class CreerPaiementsHandler : IRequestHandler<CreerPaiementsComman
         if (modePaiement.EstSupprime)
             throw new ErreurValidationException([$"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour un nouveau paiement."]);
 
+        // Travail 16 : un seul reçu pour tout le lot, au numéro de la première ligne.
+        var numero = request.Lignes[0].NumeroRecu.Trim();
         var recusExistants = await _recus.ObtenirTousAsync(request.EtablissementId, ct);
-        var numerosDejaVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var erreurs = new List<string>();
+        if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), numero, StringComparison.OrdinalIgnoreCase)))
+            erreurs.Add($"Le numéro de reçu « {numero} » est déjà utilisé. Générez-en un nouveau.");
+        if (request.Lignes.Select(l => l.EcheancierId).Distinct().Count() != request.Lignes.Count)
+            erreurs.Add("Une même échéance apparaît deux fois dans ce paiement.");
         var lignesValidees = new List<(Echeancier Echeancier, PaiementLigneItem Item)>();
 
         foreach (var item in request.Lignes)
         {
-            var numero = item.NumeroRecu.Trim();
-            if (!numerosDejaVus.Add(numero))
-            {
-                erreurs.Add($"Le numéro de reçu « {numero} » est utilisé deux fois dans ce lot.");
-                continue;
-            }
-            if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), numero, StringComparison.OrdinalIgnoreCase)))
-            {
-                erreurs.Add($"Le numéro de reçu « {numero} » est déjà utilisé. Générez-en un nouveau.");
-                continue;
-            }
-
             var echeancier = await _echeanciers.ObtenirParIdAsync(item.EcheancierId, request.EtablissementId, ct);
             if (echeancier is null)
             {
@@ -85,7 +78,7 @@ public sealed class CreerPaiementsHandler : IRequestHandler<CreerPaiementsComman
             }
             if (item.Montant > echeancier.Solde)
             {
-                erreurs.Add($"Le montant dépasse le solde de l'échéancier (reçu « {numero} »).");
+                erreurs.Add($"Le montant dépasse le reste dû de l'échéance ({echeancier.Solde:N0} FCFA).");
                 continue;
             }
 
@@ -97,6 +90,7 @@ public sealed class CreerPaiementsHandler : IRequestHandler<CreerPaiementsComman
 
         var maintenant = DateTime.UtcNow;
         var idsCrees = new List<Guid>();
+        Recu? recu = null;
 
         foreach (var (echeancier, item) in lignesValidees)
         {
@@ -116,8 +110,12 @@ public sealed class CreerPaiementsHandler : IRequestHandler<CreerPaiementsComman
                 request.ModePaiementId, item.ReferenceTransaction, request.EnregistrePar);
             _paiements.Ajouter(paiement);
 
-            var recu = new Recu(request.EtablissementId, item.NumeroRecu.Trim(), request.EleveId, paiement.Id, item.Montant, item.MotifRecu, request.DatePaiement, request.EnregistrePar);
-            _recus.Ajouter(recu);
+            if (recu is null)
+            {
+                recu = new Recu(request.EtablissementId, numero, request.EleveId, paiement.Id,
+                    lignesValidees.Sum(l => l.Item.Montant), item.MotifRecu, request.DatePaiement, request.EnregistrePar);
+                _recus.Ajouter(recu);
+            }
             paiement.LierRecu(recu.Id, maintenant);
 
             idsCrees.Add(paiement.Id);

@@ -41,31 +41,31 @@ public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Uni
         // Lève DomainException si déjà annulé — garde-fou load-bearing contre la double-soustraction ci-dessous.
         recu.Annuler(request.MotifAnnulation, maintenant);
 
-        if (recu.PaiementId.HasValue)
+        // Travail 16 : un reçu peut porter plusieurs lignes ; toutes sont annulées ensemble.
+        var lignes = (await _paiements.ObtenirTousAsync(request.EtablissementId, ct))
+            .Where(p => !p.EstSupprime && (p.RecuId == recu.Id || p.Id == recu.PaiementId))
+            .ToList();
+        if (lignes.Count > 0)
         {
-            var paiement = await _paiements.ObtenirParIdAsync(recu.PaiementId.Value, request.EtablissementId, ct);
-            if (paiement is not null)
+            foreach (var paiement in lignes.GroupBy(p => p.EcheancierId))
             {
-                var echeancier = await _echeanciers.ObtenirParIdAsync(paiement.EcheancierId, request.EtablissementId, ct);
-                if (echeancier is not null)
-                {
-                    // Finances, Travail 1a : le reçu annulé n'est pas encore enregistré, son paiement compte encore dans la somme.
-                    echeancier.RecalculerPaiements(Math.Max(0m,
-                        await _paiements.SommeValideParEcheancierAsync(echeancier.Id, request.EtablissementId, ct) - paiement.Montant), maintenant);
-
-                    var tousEcheanciers = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
-                    var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == recu.EleveId).ToList();
-                    // Travail 1b : un paiement dont l'argent a déjà été rendu ne s'annule pas, sinon le crédit devient négatif.
-                    if (CreditEleve.Disponible(echeanciersEleve,
-                            await _paiements.SommeRembourseeParEleveAsync(recu.EleveId, request.EtablissementId, ct)) < 0)
-                        throw new DomainException("Cet élève a déjà été remboursé de ce paiement : le reçu ne peut plus être annulé.");
-                    var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(echeanciersEleve);
-
-                    var synthesesExistantes = await _syntheses.ObtenirTousAsync(request.EtablissementId, ct);
-                    var syntheseExistante = synthesesExistantes.FirstOrDefault(s => s.EleveId == recu.EleveId);
-                    syntheseExistante?.Recalculer(totalDu, totalPaye, soldeRestant, statut, maintenant);
-                }
+                var echeancier = await _echeanciers.ObtenirParIdAsync(paiement.Key, request.EtablissementId, ct);
+                // Finances, Travail 1a : le reçu annulé n'est pas encore enregistré, ses lignes comptent encore dans la somme.
+                echeancier?.RecalculerPaiements(Math.Max(0m,
+                    await _paiements.SommeValideParEcheancierAsync(paiement.Key, request.EtablissementId, ct) - paiement.Sum(p => p.Montant)), maintenant);
             }
+
+            var tousEcheanciers = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
+            var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == recu.EleveId).ToList();
+            // Travail 1b : un paiement dont l'argent a déjà été rendu ne s'annule pas, sinon le crédit devient négatif.
+            if (CreditEleve.Disponible(echeanciersEleve,
+                    await _paiements.SommeRembourseeParEleveAsync(recu.EleveId, request.EtablissementId, ct)) < 0)
+                throw new DomainException("Cet élève a déjà été remboursé de ce paiement : le reçu ne peut plus être annulé.");
+            var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(echeanciersEleve);
+
+            var synthesesExistantes = await _syntheses.ObtenirTousAsync(request.EtablissementId, ct);
+            var syntheseExistante = synthesesExistantes.FirstOrDefault(s => s.EleveId == recu.EleveId);
+            syntheseExistante?.Recalculer(totalDu, totalPaye, soldeRestant, statut, maintenant);
         }
 
         if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)

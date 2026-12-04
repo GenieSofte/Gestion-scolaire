@@ -72,6 +72,8 @@ public static partial class GenerateurWordBulletins
         {
             yield return Paragraphe(new Para("center", Apres: 8),
                 Texte("REÇU ANNULÉ — ce reçu n'a plus de valeur.", new Typo(12, Gras: true, Couleur: Alerte)));
+            if (recu.MentionAnnulation is { } mention)
+                yield return Paragraphe(new Para("center", Apres: 8), Texte(mention, new Typo(10.5, Couleur: Alerte)));
         }
 
         yield return IdentiteRecu(recu.Identite);
@@ -104,27 +106,29 @@ public static partial class GenerateurWordBulletins
         ]);
     }
 
-    /// <summary>Le motif et le montant, puis le total réglé sur fond clair.</summary>
+    /// <summary>Travail 16 : une ligne par frais (désignation, dû, payé, reste), puis le total réglé sur fond clair.</summary>
     private static XElement TableauRecu(DocumentRecu recu)
     {
-        var grille = Grille(Reste, 180);
+        var grille = Grille(Reste, 110, 110, 110);
         var tete = new Marges(11.3, 6, 11.3, 6);
-        var ligne = new Marges(11.3, 10, 11.3, 10);
+        var ligne = new Marges(11.3, 8, 11.3, 8);
         var total = new Marges(11.3, 8, 11.3, 8);
         var titre = new Typo(9.6, Gras: true, Espacement: 0.58);
+        var normal = new Typo(12);
+        var pale = new Typo(12, Couleur: EncreDouce);
 
-        return Table(grille, Cadre.Tout(CadreEpais),
-        [
-            Rangee(null,
-                Cellule(new CaseTableau(grille[0], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(new Para(), Texte("DÉSIGNATION", titre))),
-                Cellule(new CaseTableau(grille[1], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(new Para("right"), Texte("MONTANT", titre)))),
-            Rangee(null,
-                Cellule(new CaseTableau(grille[0], ligne, Bas: TraitFin), Paragraphe(new Para(), Texte(recu.Motif, new Typo(12.67)))),
-                Cellule(new CaseTableau(grille[1], ligne, Bas: TraitFin), Paragraphe(new Para("right"), Texte(recu.Montant, new Typo(12.67))))),
-            Rangee(null,
-                Cellule(new CaseTableau(grille[0], total, Fond: Creux), Paragraphe(new Para(), Texte("TOTAL RÉGLÉ", new Typo(11, Gras: true, Espacement: 0.59)))),
-                Cellule(new CaseTableau(grille[1], total, Fond: Creux), Paragraphe(new Para("right"), Texte(recu.Montant, new Typo(14, Gras: true))))),
-        ]);
+        XElement Tete(int i, string texte, string? aligne = null) =>
+            Cellule(new CaseTableau(grille[i], tete, Fond: SaugeTeinte, Bas: CadreEpais), Paragraphe(aligne is null ? new Para() : new Para(aligne), Texte(texte, titre)));
+        XElement Case(int i, string texte, Typo typo, string? aligne = "right") =>
+            Cellule(new CaseTableau(grille[i], ligne, Bas: TraitFin), Paragraphe(aligne is null ? new Para() : new Para(aligne), Texte(texte, typo)));
+
+        var rangees = new List<XElement> { Rangee(null, Tete(0, "DÉSIGNATION"), Tete(1, "DÛ", "right"), Tete(2, "PAYÉ", "right"), Tete(3, "RESTE", "right")) };
+        rangees.AddRange(recu.Lignes.Select(l => Rangee(null,
+            Case(0, l.Designation, normal, null), Case(1, l.Du, pale), Case(2, l.Paye, new Typo(12, Gras: true)), Case(3, l.Reste, pale))));
+        rangees.Add(Rangee(null,
+            Cellule(new CaseTableau(grille[0] + grille[1] + grille[2], total, Colonnes: 3, Fond: Creux), Paragraphe(new Para(), Texte("TOTAL RÉGLÉ", new Typo(11, Gras: true, Espacement: 0.59)))),
+            Cellule(new CaseTableau(grille[3], total, Fond: Creux), Paragraphe(new Para("right"), Texte(recu.Montant, new Typo(14, Gras: true))))));
+        return Table(grille, Cadre.Tout(CadreEpais), rangees);
     }
 
     /// <summary>À gauche la somme en lettres et le reste à payer ; à droite la seule signature, celle du comptable.</summary>

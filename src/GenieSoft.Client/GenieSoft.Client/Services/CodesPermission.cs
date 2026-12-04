@@ -87,6 +87,7 @@ public static class CodesPermission
     public const string TuteurCreer = "tuteur.creer";
     public const string EleveTuteurCreer = "eleve_tuteur.creer";
     public const string PaiementCreer = "paiement.creer";
+    public const string RecuAnnuler = "recu.annuler";
     public const string EcheancierCreer = "echeancier.creer";
     public const string PresenceCreer = "presence.creer";
     public const string PresenceModifier = "presence.modifier";

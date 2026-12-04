@@ -8,7 +8,7 @@ set -euo pipefail
 DIR="${GENIESOFT_SAUVEGARDE_DIR:-/var/backups/geniesoft}"
 BASE=geniesoft_test_restauration
 
-dernier="$(ls -1t "$DIR"/jour/*.dump.gpg | head -1)"
+dernier="$(ls -1t "$DIR"/jour/geniesoft_*.dump.gpg | head -1)"
 [ -n "$dernier" ] || { echo "ÉCHEC : aucune sauvegarde trouvée dans $DIR/jour."; exit 1; }
 
 psql "$GENIESOFT_RESTAURATION_URL" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE"

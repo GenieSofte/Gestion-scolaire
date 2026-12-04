@@ -440,7 +440,7 @@ public class EnregistrerPaiementViewModelTests
         new(id, IdEleveAvecEcheancier, IdTypeFrais, periode, total, date, paye, total - paye, StatutEcheancierApi.Actif);
 
     [Fact]
-    public void Cocher_une_deuxieme_echeance_additionne_le_total_et_annonce_un_recu_par_echeance()
+    public void Cocher_une_deuxieme_echeance_additionne_le_total_et_annonce_un_seul_recu()
     {
         var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
 
@@ -451,8 +451,8 @@ public class EnregistrerPaiementViewModelTests
         Assert.True(vm.PlusieursSelectionnes);
         Assert.Equal(70000m, vm.TotalAEncaisser);
         Assert.Equal("Total à encaisser : 70 000 FCFA (2 échéances)", vm.TexteTotal);
-        Assert.Equal("Enregistrer 2 paiements", vm.TexteBoutonEnregistrer);
-        Assert.Equal($"Un reçu par échéance cochée : {vm.NumeroRecu}-1 à {vm.NumeroRecu}-2.", vm.TexteNumerosRecus);
+        Assert.Equal("Enregistrer le paiement", vm.TexteBoutonEnregistrer);
+        Assert.Equal($"Un seul reçu ({vm.NumeroRecu}) pour les 2 échéances.", vm.TexteNumerosRecus);
     }
 
     [Fact]
@@ -539,7 +539,7 @@ public class EnregistrerPaiementViewModelTests
     }
 
     [Fact]
-    public async Task Plusieurs_echeances_cochees_sont_envoyees_en_un_lot_avec_un_recu_chacune()
+    public async Task Plusieurs_echeances_cochees_sont_envoyees_en_un_lot_sous_un_seul_numero_de_recu()
     {
         var paiements = new FakePaiementRepository();
         var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
@@ -557,8 +557,8 @@ public class EnregistrerPaiementViewModelTests
         Assert.Equal(IdEleveAvecEcheancier, lot.EleveId);
         Assert.Equal(ModeEspeces.Id, lot.ModePaiementId);
         Assert.Equal(2, lot.Lignes.Count);
-        Assert.Equal((IdEcheancier, 40000m, "REC-MANUEL-7-1", "Frais de l'année"), (lot.Lignes[0].EcheancierId, lot.Lignes[0].Montant, lot.Lignes[0].NumeroRecu, lot.Lignes[0].MotifRecu));
-        Assert.Equal((IdEcheancierJamaisPaye, 12000m, "REC-MANUEL-7-2", "Frais de l'année"), (lot.Lignes[1].EcheancierId, lot.Lignes[1].Montant, lot.Lignes[1].NumeroRecu, lot.Lignes[1].MotifRecu));
+        Assert.Equal((IdEcheancier, 40000m, "REC-MANUEL-7", "Frais de l'année"), (lot.Lignes[0].EcheancierId, lot.Lignes[0].Montant, lot.Lignes[0].NumeroRecu, lot.Lignes[0].MotifRecu));
+        Assert.Equal((IdEcheancierJamaisPaye, 12000m, "REC-MANUEL-7", "Frais de l'année"), (lot.Lignes[1].EcheancierId, lot.Lignes[1].Montant, lot.Lignes[1].NumeroRecu, lot.Lignes[1].MotifRecu));
         Assert.True(resultat); // La modale se ferme en annonçant l'enregistrement.
     }
 
@@ -575,20 +575,53 @@ public class EnregistrerPaiementViewModelTests
     }
 
     [Fact]
-    public async Task Le_numero_de_base_doit_laisser_la_place_du_suffixe_quand_plusieurs_recus_sont_crees()
+    public async Task Un_numero_de_50_caracteres_passe_aussi_pour_plusieurs_echeances()
     {
         var paiements = new FakePaiementRepository();
         var vm = CreerViewModel(EleveAvecEcheancier, paiements, out _);
-        vm.NumeroRecu = new string('A', 49);
+        vm.NumeroRecu = new string('A', 50);
+        vm.EcheanciersDisponibles[0].EstSelectionne = true;
+        vm.EcheanciersDisponibles[1].EstSelectionne = true; // Travail 16 : plus de suffixe, un seul reçu.
 
-        await vm.EnregistrerCommand.ExecuteAsync(null); // Une échéance : 49 caractères passent.
-        Assert.NotNull(paiements.DernierPaiement);
-
-        vm.EcheanciersDisponibles[1].EstSelectionne = true; // Deux : « -1 » porterait le numéro à 51.
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
-        Assert.Equal("Avec 2 reçus, le numéro de base ne peut pas dépasser 48 caractères (« -1 », « -2 »… lui sont ajoutés).", vm.ErreurNumeroRecu);
-        Assert.Null(paiements.DernierLot);
+        Assert.Null(vm.ErreurNumeroRecu);
+        Assert.NotNull(paiements.DernierLot);
+        Assert.StartsWith("Paiement de ", vm.MessageSucces);
+        Assert.EndsWith($"FCFA enregistré : reçu {new string('A', 50)} prêt à imprimer.", vm.MessageSucces);
+    }
+
+    /// <summary>Travail 16 : « Répartir » remplit de la plus ancienne à la plus récente, sans dépasser le reste dû ; l'excédent est signalé.</summary>
+    [Fact]
+    public void Repartir_remplit_dans_l_ordre_sans_depasser_le_reste()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        var premier = vm.EcheanciersDisponibles[0].Solde;
+
+        vm.MontantRecu = premier + 1000m;
+        vm.RepartirMontantCommand.Execute(null);
+
+        Assert.Equal(premier, vm.EcheanciersDisponibles[0].Montant);
+        Assert.Equal(1000m, vm.EcheanciersDisponibles[1].Montant);
+        Assert.Equal(premier + 1000m, vm.TotalAEncaisser);
+        Assert.False(vm.RepartitionEnErreur);
+
+        vm.MontantRecu = vm.EcheanciersDisponibles.Sum(e => e.Solde) + 500m;
+        vm.RepartirMontantCommand.Execute(null);
+        Assert.True(vm.RepartitionEnErreur);
+        Assert.Contains("500 FCFA n'ont pas été placés", vm.MessageRepartition);
+        Assert.All(vm.EcheanciersDisponibles, l => Assert.Equal(l.Solde, l.Montant));
+    }
+
+    [Fact]
+    public void Repartir_sans_montant_ou_avec_des_centimes_le_dit()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        vm.RepartirMontantCommand.Execute(null);
+        Assert.Equal("Saisissez le montant remis par le parent.", vm.MessageRepartition);
+        vm.MontantRecu = 100.5m;
+        vm.RepartirMontantCommand.Execute(null);
+        Assert.Equal("Le montant se saisit en francs entiers.", vm.MessageRepartition);
     }
 
     [Fact]

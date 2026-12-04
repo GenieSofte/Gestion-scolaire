@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GenieSoft.Api.Controllers;
@@ -10,6 +11,7 @@ namespace GenieSoft.Api.Controllers;
 public sealed class VersionPosteController(IConfiguration configuration) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public ActionResult<VersionPosteDto> Obtenir()
     {
         var section = configuration.GetSection("VersionPoste");

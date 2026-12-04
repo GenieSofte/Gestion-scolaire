@@ -131,8 +131,10 @@ public static class DroitsPoussee
         ["classe"] = ["classe.modifier", "classe.archiver"],
         ["matiere"] = ["matiere.modifier", "matiere.archiver"],
         ["stage"] = ["stage.modifier", "stage.archiver"],
-        ["echeancier"] = ["echeancier.modifier"],
+        ["echeancier"] = ["echeancier.modifier", "recu.annuler"],      // Travail 16 : l'annulation d'un reçu recalcule ses échéances
         ["depense"] = ["depense.annuler"],
+        // Travail 16 : un reçu se modifie depuis un poste pour une seule chose, son annulation (revérifiée par PousserChangementsHandler).
+        ["recu"] = ["recu.annuler"],
         ["remunerationenseignant"] = ["depense.creer"],
         ["categoriedepense"] = ["categorie_depense.archiver"],
         ["modepaiement"] = ["mode_paiement.archiver"],
@@ -190,8 +192,8 @@ public static class DroitsPoussee
         // Réglages de l'établissement (tour de sécurité du 2026-10-28) : identité, mentions, règles académiques, numérotation des
         // matricules (ServiceEtablissementLocal, ServiceMatriculesLocal) ; signature numérique de la carte (ServiceVisuelsOfficielsLocal).
         ["etablissement"] = ["etablissement.modifier", "etablissement.signature_gerer"],
-        // Synthèse financière : recalculée par l'enregistrement d'un paiement (ServicePaiementsLocal), rien d'autre.
-        ["synthesefinanciereeleve"] = ["paiement.creer"],
+        // Synthèse financière : recalculée par l'enregistrement d'un paiement ou l'annulation d'un reçu (ServiceRecusLocal).
+        ["synthesefinanciereeleve"] = ["paiement.creer", "recu.annuler"],
         // Synchronisation fermée par défaut (2026-10-28).
         ["presence"] = ["presence.modifier", "presence.justifier"],     // ModifierPresenceAsync, JustifierAsync (+ règle de justification du handler)
         ["synthesebulletin"] = ["bulletin.publier"],                    // ServiceBulletinsLocal.PublierBulletinAsync (RenseignerDecision)
@@ -208,9 +210,9 @@ public static class DroitsPoussee
     /// de « permission » modifiée valait pour toutes les écoles.</summary>
     private static readonly HashSet<string> TablesDesDroits = ["role", "rolepermission", "permission"];
 
-    /// <summary>Paiement et reçu : le poste les crée en un seul enregistrement (ServicePaiementsLocal) et ne les modifie jamais ; un reçu
-    /// s'annule par le serveur (RecusController). Une modification poussée changerait le montant d'un paiement déjà encaissé.</summary>
-    private static readonly HashSet<string> TablesSansModificationDepuisUnPoste = ["paiement", "recu"];
+    /// <summary>Paiement : le poste le crée avec son reçu (ServicePaiementsLocal) et ne le modifie jamais. Une modification poussée
+    /// changerait le montant d'un paiement déjà encaissé. Le reçu, lui, peut être annulé (Travail 16).</summary>
+    private static readonly HashSet<string> TablesSansModificationDepuisUnPoste = ["paiement"];
 
     /// <summary>Tables qu'aucun chemin du poste n'écrit, ni en création ni en modification (inventaire du 2026-10-28 : aucun
     /// <c>new T(...)</c>, aucune méthode d'entité appelée, dépôts locaux sans appelant). Elles s'écrivent par le serveur, en ligne
