@@ -12964,3 +12964,5 @@ Validé en entier par l'utilisateur. Le point 6 (reçu séparé par type de frai
 - **2026-12-05 — adresse de production** : `https://api.geniesofte.com` (répond 401 sans connexion) mise dans le `client.settings.json` du poste de dev et comme valeur par défaut de `installeur/construire-installeur.ps1` (remplace Render).
 
 - **2026-12-05 — clé de signature des mises à jour créée** par l'utilisateur (clé privée hors dépôt, chiffrée) ; clé publique écrite dans `SignatureMiseAJour.cs`. Poste et service à recompiler et livrer.
+
+- **2026-12-05 — PDF « Comment GénieSchool calcule les bulletins »** pour fondateurs et directeurs : `installeur/Calcul-des-bulletins-GenieSchool.pdf` (8 pages), source `installeur/calcul-bulletins/calcul-bulletins.html`, rendu par Chrome sans interface. Écrit d'après `MoteurBulletin.cs` et `ModelesBulletinPrets.cs`. Non commité.

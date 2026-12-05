@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comment GénieSchool calcule les bulletins</title>
+<style>
+@font-face { font-family: "Public Sans"; font-weight: 400; src: url("../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-Regular.otf"); }
+@font-face { font-family: "Public Sans"; font-weight: 600; src: url("../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-SemiBold.otf"); }
+@font-face { font-family: "Public Sans"; font-weight: 700; src: url("../../src/GenieSoft.Client/GenieSoft.Client/Assets/Fonts/PublicSans-Bold.otf"); }
+@page { size: A4; margin: 18mm; }
+body { font-family: "Public Sans", sans-serif; font-size: 10.5pt; line-height: 1.5; color: #12211B; }
+.couverture { text-align: center; padding-top: 40mm; break-after: page; }
+.couverture img { height: 22mm; margin-bottom: 14mm; }
+h1 { font-size: 26pt; color: #1E4636; margin: 0 0 4mm; }
+.sous-titre { font-size: 12pt; color: #5A6B62; }
+.resume { text-align: left; margin: 20mm 8mm 0; background: #F2F8F4; border-radius: 3mm; padding: 6mm 8mm; }
+h2 { font-size: 15pt; color: #1E4636; border-bottom: 2px solid #D7E8DE; padding-bottom: 2mm; margin-top: 9mm; break-after: avoid; }
+h3 { font-size: 11.5pt; color: #1E4636; margin: 5mm 0 2mm; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 4mm; break-inside: avoid; font-size: 10pt; }
+th, td { border: 1px solid #C9D8CF; padding: 1.6mm 2.4mm; text-align: left; vertical-align: top; }
+th { background: #E6F1EA; color: #1E4636; font-weight: 600; }
+td.n { text-align: right; white-space: nowrap; }
+tr.total td { font-weight: 700; background: #F2F8F4; }
+.formule { background: #F2F8F4; border-left: 4px solid #2F7A57; padding: 2.5mm 4mm; margin: 3mm 0; font-weight: 600; break-inside: avoid; }
+.note { background: #FFF7E6; border-left: 4px solid #D99A1E; padding: 2.5mm 4mm; margin: 3mm 0; break-inside: avoid; }
+.saut { break-before: page; }
+</style>
+</head>
+<body>
+
+<section class="couverture">
+  <img src="../../src/GenieSoft.Client/GenieSoft.Client/Assets/Marque/marque-couleur.png" alt="GénieSchool">
+  <h1>Comment GénieSchool calcule les bulletins</h1>
+  <p class="sous-titre">Guide pour les fondateurs et les directeurs d'école</p>
+  <div class="resume">
+    <p><strong>En une phrase :</strong> chaque note est ramenée sur 20, on fait la moyenne de chaque matière, on la multiplie par son
+    coefficient, puis on divise le total des points par le total des coefficients.</p>
+    <p>Ce guide explique chaque étape avec un exemple chiffré, pour que vous puissiez refaire le calcul à la main et répondre
+    à un parent qui pose une question.</p>
+  </div>
+</section>
+
+<h2>1. Les quatre étapes du calcul</h2>
+<table>
+  <tr><th>Étape</th><th>Ce qui est calculé</th></tr>
+  <tr><td>1</td><td>Chaque note est ramenée sur 20.</td></tr>
+  <tr><td>2</td><td>Pour chaque matière : la moyenne des notes de classe, la moyenne de la composition, puis la moyenne de la matière.</td></tr>
+  <tr><td>3</td><td>Points de la matière = moyenne de la matière × coefficient.</td></tr>
+  <tr><td>4</td><td>Moyenne générale = total des points ÷ total des coefficients. Puis le rang, la distinction et la décision.</td></tr>
+</table>
+<p>Le même calcul est fait sur le poste de l'école et sur le serveur : le bulletin imprimé, l'aperçu et le conseil de classe donnent
+toujours le même résultat.</p>
+
+<h2>2. Étape 1 : chaque note est ramenée sur 20</h2>
+<p>Une évaluation peut être notée sur 10, sur 20, sur 40… GénieSchool la convertit toujours sur 20 avant de calculer.</p>
+<div class="formule">Note sur 20 = note obtenue ÷ barème × 20</div>
+<p>Exemple : 8 sur 10 devient 8 ÷ 10 × 20 = <strong>16 sur 20</strong>.</p>
+<table>
+  <tr><th>Cas</th><th>Ce qui se passe</th></tr>
+  <tr><td>L'élève a une note</td><td>Elle compte, ramenée sur 20.</td></tr>
+  <tr><td>L'élève est marqué « Absent »</td><td>Il reçoit <strong>0</strong>, et ce 0 compte dans la moyenne.</td></tr>
+  <tr><td>Aucune note saisie (« non noté »)</td><td>L'évaluation est <strong>ignorée</strong> pour cet élève : elle ne fait ni monter ni baisser sa moyenne.</td></tr>
+</table>
+<p>Une évaluation peut aussi avoir un coefficient (par exemple un devoir qui compte double). Sans coefficient, elle compte 1.</p>
+
+<h2>3. Étape 2 : la moyenne de chaque matière</h2>
+<p>Dans le modèle <strong>Collège / lycée</strong>, les évaluations d'une matière sont rangées en deux groupes :</p>
+<table>
+  <tr><th>Groupe</th><th>Évaluations concernées</th></tr>
+  <tr><td>Notes de classe</td><td>Devoirs, interrogations, travaux pratiques</td></tr>
+  <tr><td>Composition</td><td>Compositions et examens</td></tr>
+</table>
+<div class="formule">Moyenne de la matière = (moyenne des notes de classe + moyenne de la composition) ÷ 2</div>
+<p>Les deux groupes pèsent autant l'un que l'autre. Si un groupe n'a aucune note (par exemple pas de composition en EPS),
+la matière prend simplement la moyenne de l'autre groupe : l'élève n'est pas pénalisé.</p>
+
+<h3>Exemple : Mathématiques</h3>
+<table>
+  <tr><th>Évaluation</th><th>Groupe</th><th class="n">Note</th><th class="n">Sur 20</th></tr>
+  <tr><td>Devoir 1</td><td>Notes de classe</td><td class="n">12 / 20</td><td class="n">12</td></tr>
+  <tr><td>Interrogation</td><td>Notes de classe</td><td class="n">8 / 10</td><td class="n">16</td></tr>
+  <tr><td>Composition</td><td>Composition</td><td class="n">11 / 20</td><td class="n">11</td></tr>
+</table>
+<p>Notes de classe : (12 + 16) ÷ 2 = <strong>14</strong>. Composition : <strong>11</strong>.<br>
+Moyenne de Mathématiques : (14 + 11) ÷ 2 = <strong>12,50</strong>.</p>
+
+<h3>Une matière sans aucune note</h3>
+<p>Elle apparaît avec la mention <strong>NC</strong> (non classé), qui n'est pas la même chose que 0. Selon le modèle de bulletin :</p>
+<table>
+  <tr><th>Modèle</th><th>Matière NC</th></tr>
+  <tr><td>Collège / lycée</td><td>Son coefficient est <strong>retiré</strong> du total : elle ne compte pas.</td></tr>
+  <tr><td>Formation professionnelle</td><td>Elle compte <strong>0 point</strong> et son coefficient reste dans le total.</td></tr>
+</table>
+
+<h2 class="saut">4. Étapes 3 et 4 : points et moyenne générale</h2>
+<div class="formule">Points de la matière = moyenne de la matière × coefficient<br>
+Moyenne générale = total des points ÷ total des coefficients</div>
+
+<h3>Exemple complet d'un élève</h3>
+<table>
+  <tr><th>Matière</th><th class="n">Moyenne</th><th class="n">Coefficient</th><th class="n">Points</th><th>Remarque</th></tr>
+  <tr><td>Mathématiques</td><td class="n">12,50</td><td class="n">4</td><td class="n">50,00</td><td>Calculée plus haut</td></tr>
+  <tr><td>Français</td><td class="n">9,50</td><td class="n">3</td><td class="n">28,50</td><td>Classe 10, composition 9</td></tr>
+  <tr><td>EPS</td><td class="n">15,00</td><td class="n">1</td><td class="n">15,00</td><td>Pas de composition : notes de classe seules</td></tr>
+  <tr><td>Anglais</td><td class="n">NC</td><td class="n">—</td><td class="n">—</td><td>Aucune note : coefficient retiré</td></tr>
+  <tr class="total"><td>Total</td><td class="n"></td><td class="n">8</td><td class="n">93,50</td><td></td></tr>
+</table>
+<p>Moyenne générale : 93,50 ÷ 8 = 11,6875, affichée <strong>11,69</strong>.</p>
+
+<div class="note"><strong>Arrondi :</strong> tous les calculs sont faits avec les valeurs exactes. On arrondit seulement à l'affichage,
+à deux chiffres après la virgule (11,6875 devient 11,69 ; 11,685 devient 11,69). Les erreurs d'arrondi ne s'accumulent donc pas d'une étape à l'autre.</div>
+
+<h3>La conduite</h3>
+<p>Deux façons de faire, selon le réglage de l'école :</p>
+<ul>
+  <li><strong>Note de conduite par défaut</strong> (réglée dans les Paramètres) : chaque élève reçoit automatiquement cette note,
+  qui compte dans le total avec son coefficient (1 si rien n'est indiqué). Le conseil de classe peut la baisser pour un élève,
+  jamais la monter au-dessus de la note par défaut.</li>
+  <li><strong>Sans note par défaut</strong> : la conduite est une matière comme une autre, notée par des évaluations.</li>
+</ul>
+<p>La conduite seule ne suffit pas à faire une moyenne : un élève sans aucune note dans les matières n'a pas de moyenne générale.</p>
+
+<h2 class="saut">5. Le rang</h2>
+<p>Les élèves sont classés de la meilleure à la plus faible moyenne générale, <strong>telle qu'elle est affichée</strong> (deux décimales).
+Il y a aussi un rang dans chaque matière.</p>
+<p>En cas d'égalité, les élèves ont le même rang, et le rang suivant est sauté, comme aux Jeux olympiques :</p>
+<table>
+  <tr><th>Élève</th><th class="n">Moyenne</th><th>Rang</th></tr>
+  <tr><td>Aïcha</td><td class="n">14,20</td><td>1re</td></tr>
+  <tr><td>Moussa</td><td class="n">13,50</td><td>2e ex æquo</td></tr>
+  <tr><td>Fatima</td><td class="n">13,50</td><td>2e ex æquo</td></tr>
+  <tr><td>Ibrahim</td><td class="n">12,10</td><td>4e</td></tr>
+</table>
+<p>Seuls les élèves inscrits et actifs sont classés et comptés dans l'effectif. Un élève parti en cours de période garde ses moyennes
+sur son bulletin, mais sans rang.</p>
+<p>Le bulletin affiche aussi, pour la classe : la moyenne de la classe, la plus forte et la plus faible moyenne, générales et par matière.</p>
+
+<h2>6. Distinction et décision</h2>
+<h3>Distinctions (modèle Collège / lycée)</h3>
+<table>
+  <tr><th>Moyenne générale affichée</th><th>Distinction proposée</th></tr>
+  <tr><td>16 et plus</td><td>Félicitations</td></tr>
+  <tr><td>14 à moins de 16</td><td>Encouragements</td></tr>
+  <tr><td>12 à moins de 14</td><td>Tableau d'honneur</td></tr>
+  <tr><td>Moins de 12</td><td>Aucune</td></tr>
+</table>
+<p>Une distinction peut aussi exiger une conduite minimale. L'élève de l'exemple (11,69) n'a pas de distinction.</p>
+
+<h3>Décision de fin d'année</h3>
+<p>GénieSchool <strong>propose</strong> une décision au conseil de classe : « Passe » si la moyenne atteint le seuil de passage, « Redouble » sinon.
+Le seuil se règle dans les Paramètres de l'école (10 par défaut). <strong>C'est le conseil de classe qui décide</strong> : il peut modifier la proposition.</p>
+
+<h3>Moyenne annuelle</h3>
+<div class="formule">Moyenne annuelle = moyenne des moyennes générales des périodes<br>
+(avec deux semestres : (semestre 1 + semestre 2) ÷ 2)</div>
+<p>Elle n'est calculée que lorsque toutes les périodes ont une moyenne. Un modèle peut aussi donner plus de poids à une période.</p>
+
+<h2 class="saut">7. Ce que l'école peut régler</h2>
+<p>Ces réglages se trouvent dans <strong>Paramètres › Bulletins</strong> (modèle de bulletin) et <strong>Paramètres › Matières</strong>.</p>
+<table>
+  <tr><th>Réglage</th><th>Collège / lycée</th><th>Formation professionnelle</th></tr>
+  <tr><td>Groupes de notes</td><td>Notes de classe + composition, à poids égaux</td><td>Une seule moyenne de tous les devoirs</td></tr>
+  <tr><td>Matière sans note</td><td>NC, coefficient retiré</td><td>0 point, coefficient gardé</td></tr>
+  <tr><td>Rang général et par matière</td><td>Oui</td><td>Oui</td></tr>
+  <tr><td>Distinctions</td><td>12 / 14 / 16</td><td>Aucune</td></tr>
+  <tr><td>Décision proposée</td><td>Passe / Redouble</td><td>Admis(e) / Refusé(e)</td></tr>
+  <tr><td>Moyenne annuelle</td><td>Moyenne des périodes</td><td>Moyenne des périodes</td></tr>
+</table>
+<p>Les coefficients des matières se fixent <strong>par niveau</strong> (6e, 5e…). Le poids des groupes de notes, les seuils de distinction et
+le mode de moyenne annuelle peuvent être ajustés dans le modèle de l'école.</p>
+
+<h2>8. Les garde-fous</h2>
+<ul>
+  <li><strong>Pas de coefficient, pas de bulletin.</strong> Si une matière a des notes mais aucun coefficient pour ce niveau, le calcul s'arrête
+  et GénieSchool indique la matière à corriger. Le logiciel ne met jamais un coefficient 1 « en silence ».</li>
+  <li><strong>Évaluations hors groupe.</strong> Une évaluation de catégorie « Autre » n'entre dans aucun groupe : GénieSchool la signale
+  pour que vous la reclassiez.</li>
+  <li><strong>Détail vérifiable.</strong> Dans l'aperçu du bulletin, chaque moyenne affiche son calcul, par exemple
+  « 11,69 = 93,50 points ÷ 8 coefficients », pour pouvoir répondre à un parent.</li>
+</ul>
+
+<h2>9. Questions fréquentes</h2>
+<h3>Un élève absent à la composition : que se passe-t-il ?</h3>
+<p>S'il est marqué « Absent », il a 0 à cette composition. Si l'enseignant ne saisit rien, la composition est ignorée et la matière prend
+la moyenne des notes de classe.</p>
+<h3>Pourquoi deux élèves ont-ils le même rang ?</h3>
+<p>Parce qu'ils ont la même moyenne affichée. Le rang suivant est alors sauté.</p>
+<h3>Pourquoi la moyenne du bulletin diffère-t-elle d'un calcul à la main ?</h3>
+<p>Le plus souvent : une note qui n'a pas été ramenée sur 20, une évaluation « non notée » comptée 0 par erreur, ou une matière NC comptée.
+Le détail affiché dans l'aperçu montre chaque étape.</p>
+
+</body>
+</html>
