@@ -108,7 +108,7 @@ Paramètres › Frais de scolarité.
 2. **Rythmes de paiement** : les périodes de paiement (Annuel, Trimestre 1…).
 3. **Tarifs** : le montant de chaque type de frais, niveau par niveau. « Appliquer à tous » et « Copier depuis un autre niveau » accélèrent la saisie.
 
-Le tarif est proposé automatiquement quand on assigne des frais à un élève, et reste modifiable à ce moment-là.
+Les frais obligatoires sont facturés automatiquement aux élèves de chaque niveau, au tarif de la grille. Un écart pour un élève se règle par une réduction, depuis sa fiche.
 
 ### Créer les matières
 
@@ -218,18 +218,29 @@ Si une carte ne peut pas sortir, GénieSchool dit ce qui manque : photo, informa
 
 ## 4. Comptabilité : frais, paiements et dépenses
 
-### Assigner des frais à un élève
+### Les frais d'un élève
 
-Finances › Assigner des frais : choisissez l'élève, le type de frais, les périodes et le montant (proposé d'après les tarifs). Vous pouvez accorder une réduction (bourse, remise familiale…) avec son motif. GénieSchool crée l'échéancier de l'élève.
+Les frais **obligatoires** (scolarité, inscription…) sont facturés automatiquement à l'inscription, d'après le tarif du niveau. Les frais **facultatifs** (cantine, transport…) s'ajoutent avec « Ajouter un frais facultatif », pour un élève, une classe ou toute l'école.
+
+Dans la fiche de l'élève, onglet Finances, le menu « … » d'un frais permet, avec un motif :
+
+- **Accorder une réduction** (en FCFA ou en pourcentage) : l'élève paie moins ;
+- **Exonérer l'élève** : il ne doit plus rien pour ce frais ;
+- **Annuler le frais** : frais facturé par erreur ;
+- **Rétablir le frais** : revenir en arrière.
+
+Ce qui avait déjà été payé en trop devient un **crédit**, que « Rembourser » rend à la famille.
 
 ### Enregistrer un paiement
 
 Finances › Enregistrer un paiement.
 
 1. Recherchez l'élève : ses échéances à régler s'affichent, celles en retard sont signalées.
-2. Saisissez le montant, la date, le mode de paiement (espèces, Mobile Money…) et, si besoin, un motif.
-3. Le numéro de reçu est proposé automatiquement.
-4. Enregistrez, puis « Voir le reçu » pour l'imprimer ou l'exporter en PDF ou Word.
+2. Saisissez le « Montant remis par le parent », puis « Répartir » : il règle les échéances de la plus ancienne à la plus récente, jamais au-delà du dû.
+3. Complétez la date, le mode de paiement (espèces, Mobile Money…) et, si besoin, un motif.
+4. Enregistrez, puis « Voir le reçu » pour l'imprimer ou l'exporter en PDF ou Word. Un seul reçu couvre toutes les échéances réglées ; dès la 2e impression, il porte « DUPLICATA ».
+
+Un reçu saisi par erreur s'annule avec « Annuler ce reçu » (motif et mot de passe) : chaque échéance retrouve son reste à payer.
 
 Une échéance peut encore être corrigée (montant, date) tant qu'aucun paiement n'a été enregistré dessus.
 

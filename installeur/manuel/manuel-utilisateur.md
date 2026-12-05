@@ -28,6 +28,64 @@ Les mots en **gras** sont écrits exactement comme sur l'écran : cherchez-les t
 n'autorise pas n'apparaît simplement pas sur votre écran.
 :::
 
+## Premier lancement
+
+### Rattacher le poste à votre école
+
+::: {.fiche}
+**Pour :** la personne qui installe GénieSchool **Durée :** 1 minute, une seule fois par ordinateur
+:::
+
+::: {.objectif}
+Indiquer à un ordinateur neuf pour quelle école il va travailler.
+:::
+
+GénieSchool s'installe avec le même fichier dans toutes les écoles. C'est au premier lancement que l'ordinateur apprend à quelle
+école il appartient, grâce au **code de l'école** (8 lettres et chiffres, par exemple `K7PM-4XQ2`). Ce code vous est communiqué par
+GénieSoft ; il figure aussi sur la fiche de l'établissement.
+
+**Étapes**
+
+1. Vérifiez que l'ordinateur est connecté à Internet : **Cette étape nécessite une connexion Internet.**
+2. Lancez GénieSchool. L'écran **Rattacher ce poste à votre école** s'affiche.
+3. Saisissez le code de l'école, puis cliquez sur **Rechercher l'école**.
+4. Lisez le nom affiché sous **École trouvée**. Si c'est bien votre école, cliquez sur **Oui, c'est mon école** ; sinon,
+   **Ce n'est pas mon école — saisir un autre code**.
+5. L'écran de connexion apparaît : connectez-vous avec votre identifiant et votre mot de passe.
+
+::: {.resultat}
+**Résultat attendu :** aux lancements suivants, GénieSchool ouvre directement l'écran de connexion. Les données de l'école se
+téléchargent sur le poste à la première connexion.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *Le code n'est pas reconnu.* → Vérifiez chaque caractère, ou demandez le code à GénieSoft.
+- *L'identifiant est refusé alors que le mot de passe est juste.* → Le poste est peut-être rattaché à une autre école : un poste
+  ne travaille que pour une seule école.
+- *« Poste non autorisé ».* → Un nouveau poste doit être autorisé par GénieSoft dans les 72 heures qui suivent son rattachement.
+  Contactez GénieSoft.
+:::
+
+### Les mises à jour du logiciel
+
+::: {.fiche}
+**Pour :** tous **Durée :** quelques secondes
+:::
+
+::: {.objectif}
+Garder GénieSchool à jour sans réinstaller.
+:::
+
+GénieSchool vérifie seul, au démarrage puis régulièrement, si une nouvelle version existe. Quand c'est le cas, un bandeau bleu
+l'annonce : vous pouvez l'installer tout de suite ou à la fermeture du logiciel. Vos saisies sont envoyées au serveur avant
+l'installation : rien n'est perdu.
+
+::: {.conseil}
+**Conseil :** seules les versions signées par GénieSoft sont acceptées. Un fichier venu d'ailleurs est refusé.
+:::
+
 ## Élèves
 
 ### La liste des élèves
@@ -606,6 +664,24 @@ passe alors à l'état « Corrigé ».
 Finances, et le bulletin redevient disponible.
 :::
 
+### Comment les moyennes sont calculées
+
+::: {.objectif}
+Comprendre d'où vient chaque chiffre du bulletin, pour pouvoir le vérifier et l'expliquer à un parent.
+:::
+
+1. Chaque note est ramenée sur 20 (8 sur 10 devient 16 sur 20). **Absent** compte 0 ; une note non saisie est ignorée.
+2. Moyenne de la matière (modèle collège / lycée) = (moyenne des notes de classe + moyenne de la composition) ÷ 2. S'il n'y a pas
+   de composition, la matière prend la moyenne des notes de classe.
+3. Points = moyenne de la matière × coefficient.
+4. Moyenne générale = total des points ÷ total des coefficients. Une matière sans aucune note est marquée **NC**.
+5. Rang : les élèves à égalité ont le même rang, et le rang suivant est sauté (deux 2e, puis un 4e).
+
+::: {.conseil}
+**Conseil :** l'aperçu du bulletin affiche le détail de chaque moyenne (par exemple « 11,69 = 93,50 points ÷ 8 coefficients »).
+Le guide **Comment GénieSchool calcule les bulletins**, fourni avec le logiciel, détaille chaque règle avec un exemple complet.
+:::
+
 ## Présences
 
 ### Faire l'appel
@@ -713,12 +789,12 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
-| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et **Solde net** (les cartes passent à la ligne si la fenêtre est étroite). |
-| 2 | Onglets | **Paiements**, **Dépenses**, **Assignations** (frais attribués), **Salaires**. |
+| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et **Solde net**. Au-dessus, le bandeau **À encaisser cette année** résume l'encaissé, le reste, le retard et les réductions accordées. |
+| 2 | Onglets | **Paiements**, **Dépenses**, **Salaires**. |
 | 3 | Zone de recherche | Un élève ou une classe. |
 | 4 | Filtres **Tous / À jour / En retard / Impayé** | Ne montre que les élèves dans cette situation. |
-| 5 | Une ligne d'élève | Classe, **Payé** (avec une barre de progression et le montant dû en dessous), **Reste**, prochaine échéance et statut. Le reste et l'échéance passent en rouge dès qu'une échéance est dépassée. |
-| 6 | **Assigner des frais** | Attribue des frais (scolarité, inscription…) à un élève et crée son échéancier. |
+| 5 | Une ligne d'élève | Classe, **Payé** (avec une barre de progression et le montant dû en dessous), **Reste**, prochaine échéance et statut. Le menu de la ligne propose **Voir la situation** : le détail de l'élève s'ouvre à droite. |
+| 6 | **Ajouter un frais facultatif** | Facture un frais facultatif (cantine, transport…) à une classe ou à toute l'école. Les frais obligatoires, eux, sont facturés automatiquement. |
 
 **Étapes pour trouver les retards**
 
@@ -737,8 +813,12 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 ::: {.erreur}
 **Erreurs fréquentes et solutions**
 
-- *Un élève n'a aucune ligne.* → Il n'a pas encore de frais : **Assigner des frais** (6).
-- *Les années passées manquent.* → Cochez **Inclure les années avant 2026-2027**.
+- *Un élève n'a aucune ligne.* → Son niveau n'a pas de tarif : complétez les **Tarifs** (Paramètres › Frais de scolarité). Les
+  frais obligatoires sont alors facturés automatiquement.
+- *Les années passées manquent.* → Cochez **Inclure les années avant …**, ou choisissez l'année dans la barre latérale.
+
+**Les statuts d'un élève :** **À jour** (vert), **En retard** dès qu'une date limite est dépassée (orange), **Impayé** après plus
+de 30 jours de retard (rouge).
 :::
 
 ### Enregistrer un paiement
@@ -751,16 +831,19 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 Encaisser un versement d'une famille et lui remettre un reçu.
 :::
 
-**Étape 1 — Ouvrir la fenêtre.** Dans **Finances**, cliquez sur **Enregistrer un paiement** (en haut à droite, à côté de
-**Assigner des frais**).
+**Étape 1 — Ouvrir la fenêtre.** Dans **Finances**, cliquez sur **Enregistrer un paiement** (en haut à droite).
 
 **Étape 2 — Choisir l'élève.** Tapez son nom, son prénom ou son matricule : ses **Échéances à régler** s'affichent, celles en
-retard sont signalées. Cochez celles que le versement règle.
+retard sont signalées.
 
-**Étape 3 — Compléter.** Montant, **Date du paiement**, mode de paiement (espèces, Mobile Money…) et, si besoin, un motif. Le numéro
-de reçu est proposé automatiquement.
+**Étape 3 — Répartir l'argent.** Saisissez le **Montant remis par le parent**, puis cliquez sur **Répartir** : la somme règle les
+échéances de la plus ancienne à la plus récente, jamais au-delà de ce qui est dû. Chaque ligne reste modifiable. Si le parent a
+donné plus que ce que l'élève doit, le surplus s'affiche en rouge : rendez la monnaie ou corrigez le montant.
 
-**Étape 4 — Enregistrer**, puis **Voir le reçu** pour l'imprimer ou l'exporter en PDF ou Word. Le reçu sort en **double sur une seule feuille A4** : la moitié du haut (« EXEMPLAIRE ÉCOLE ») reste à l'école, celle du bas (« EXEMPLAIRE PARENT ») est remise à la famille. Pliez puis découpez le long des pointillés « DÉCOUPER ICI ». Seul le comptable signe et appose le cachet.
+**Étape 4 — Compléter.** **Date du paiement**, mode de paiement (espèces, Mobile Money…) et, si besoin, un motif. Un seul reçu
+est créé pour toutes les échéances réglées.
+
+**Étape 5 — Enregistrer**, puis **Voir le reçu** pour l'imprimer ou l'exporter en PDF ou Word. Le reçu sort en **double sur une seule feuille A4** : la moitié du haut (« EXEMPLAIRE ÉCOLE ») reste à l'école, celle du bas (« EXEMPLAIRE PARENT ») est remise à la famille. Pliez puis découpez le long des pointillés « DÉCOUPER ICI ». Seul le comptable signe et appose le cachet.
 
 ::: {.resultat}
 **Résultat attendu :** le solde de l'élève diminue dans la liste, et le reçu apparaît aussi dans **Documents**.
@@ -775,11 +858,69 @@ de reçu est proposé automatiquement.
 
 - *« Le numéro de reçu « … » est déjà utilisé. Générez-en un nouveau. »* → Laissez GénieSchool proposer le numéro.
 - *Une échéance est fausse.* → Elle peut encore être corrigée (montant, date) tant qu'aucun paiement n'a été enregistré dessus.
+- *Le reçu porte « DUPLICATA ».* → C'est normal dès la deuxième impression ou exportation du même reçu.
 :::
 
 ::: {.conseil}
 **Conseil :** les dépenses de l'école (eau, électricité…) s'enregistrent dans l'onglet **Dépenses** ; une dépense saisie par erreur
 s'annule avec un motif et reste tracée.
+:::
+
+### Annuler un reçu
+
+::: {.fiche}
+**Pour :** Direction · Comptable (droit d'annuler un reçu) **Durée :** 1 minute
+:::
+
+::: {.objectif}
+Défaire un paiement saisi par erreur, en gardant une trace.
+:::
+
+**Étapes**
+
+1. Ouvrez le reçu (**Voir le reçu**), puis cliquez sur **Annuler ce reçu**.
+2. Saisissez le motif (obligatoire) et retapez votre mot de passe.
+3. Confirmez.
+
+::: {.resultat}
+**Résultat attendu :** tout le reçu est annulé, chaque échéance retrouve son reste à payer, et un avis d'annulation (**AN-** suivi
+du numéro du reçu) est imprimé en rouge sur le reçu avec le motif.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *L'annulation est refusée.* → L'argent de ce reçu a déjà été remboursé : un reçu remboursé ne s'annule plus.
+:::
+
+### Réduire, exonérer ou annuler un frais
+
+::: {.fiche}
+**Pour :** Direction · Comptable **Durée :** 1 minute
+:::
+
+::: {.objectif}
+Adapter ce qu'un élève doit payer : remise, bourse, dispense ou frais facturé par erreur.
+:::
+
+Ces gestes se font dans la fiche de l'élève, onglet **Finances**, avec le menu **…** de la ligne du frais. Chacun demande un motif
+et reste inscrit dans l'historique de l'élève (date, auteur, avant et après).
+
+| Geste | Quand l'utiliser | Effet |
+|---|---|---|
+| **Accorder une réduction** | Remise familiale, bourse partielle | L'élève paie moins. En FCFA ou **En pourcentage**. |
+| **Exonérer l'élève** | Enfant du personnel, bourse complète | L'élève ne doit plus rien pour ce frais ; le frais reste visible. |
+| **Annuler le frais** | Frais facturé par erreur | Le frais apparaît barré en bas de la fiche. |
+| **Rétablir le frais** | Erreur d'exonération ou d'annulation | Le frais redevient dû. |
+
+::: {.resultat}
+**Résultat attendu :** les tuiles **Dû**, **Payé**, **Reste** et **Crédit** de la fiche sont recalculées. Un frais exonéré ou
+annulé ne compte plus dans le reste à encaisser de l'école.
+:::
+
+::: {.conseil}
+**Conseil :** si l'élève avait déjà payé, l'argent en trop devient un **Crédit**. Le bouton **Rembourser** de la tuile **Crédit**
+rend cet argent à la famille (connexion Internet nécessaire).
 :::
 
 ## Documents
@@ -902,14 +1043,34 @@ Créer l'année scolaire et ses périodes de notation (trimestres ou semestres),
 **Résultat attendu :** l'année apparaît dans **Vos années** et ses périodes à droite, sous **Périodes pédagogiques de …**.
 :::
 
+**Les trois états d'une année**
+
+| État | Pastille | Ce qu'on peut faire |
+|---|---|---|
+| **En préparation** | bleue | Une année neuve. On la prépare : périodes, classes, tarifs. |
+| **En cours** | verte | L'année de travail. Une seule année est en cours à la fois. |
+| **Clôturée** | orange | Lecture seule. Seuls les paiements restent possibles, pour encaisser le reste dû. |
+
+Le menu **…** d'une année propose, selon son état : **Ouvrir l'année**, **Clôturer l'année** (avec confirmation) ou
+**Rouvrir l'année** (motif obligatoire). Ces gestes sont réservés à la direction et demandent une connexion Internet.
+
+**Préparer l'année suivante :** le bouton **Préparer l'année suivante** crée la nouvelle année avec les mêmes classes (vides) et
+les mêmes périodes, décalées d'un an.
+
+**Changer d'année affichée :** cliquez sur l'année, en haut de la barre latérale, et choisissez-en une autre. Tout le logiciel
+affiche alors cette année ; un bandeau orange rappelle quand elle est clôturée.
+
 ::: {.bonne-pratique}
-**Bonnes pratiques :** créez l'année suivante avant la rentrée : c'est elle qui permet de **Dupliquer** les classes.
+**Bonnes pratiques :** préparez l'année suivante avant la rentrée, puis, le jour de la rentrée, clôturez l'ancienne et ouvrez la
+nouvelle.
 :::
 
 ::: {.erreur}
 **Erreurs fréquentes et solutions**
 
 - *Une période est refusée.* → Chaque période doit rester dans les dates de l'année.
+- *« Cette année n'est pas encore arrivée sur le serveur. »* → Lancez une synchronisation, puis réessayez **Ouvrir l'année**.
+- *« Le serveur ne connaît pas encore cette action ».* → Le serveur n'est pas à jour : contactez GénieSoft.
 :::
 
 ::: {.conseil}
@@ -1153,7 +1314,14 @@ Lister ce que l'école facture : scolarité, inscription, cantine, transport… 
 | 1 | **Types de frais** | L'onglet des types. |
 | 2 | Les types existants | Chacun peut être **renommé** ou archivé ; un type archivé reste dans l'historique. |
 | 3 | **Nom du type de frais** | De 2 à 60 caractères, différent des autres. |
-| 4 | Ajouter un type de frais | Avec **Quand ce frais est-il payé ?** : **à chaque période** (scolarité) ou **une seule fois par an** (inscription). |
+| 4 | Ajouter un type de frais | Avec **Quand ce frais est-il payé ?** : **Payé à chaque période** (scolarité) ou **Payé une seule fois par an** (inscription). |
+
+**Obligatoire ou facultatif.** Un type neuf est **facultatif** (badge violet) : il se facture à la demande, avec **Ajouter un frais
+facultatif**. **Rendre obligatoire** (badge bleu, cadenas) le facture automatiquement à tous les élèves inscrits, d'après le tarif
+de leur niveau ; il faut d'abord au moins un tarif. **Rendre facultatif** ne retire rien de ce qui est déjà facturé.
+
+**Classes et dates limites.** Le menu du type ouvre **Classes et dates limites** : décochez une classe pour l'exclure de ce frais,
+et fixez la date limite de paiement de chaque période. Passé cette date, l'élève passe **En retard**.
 
 **Étapes**
 
@@ -1201,7 +1369,7 @@ Définir les échéances de paiement : trimestres, mensualités, année complèt
 :::
 
 ::: {.conseil}
-**Conseil :** la date limite de paiement ne se fixe pas ici, mais au moment d'**assigner des frais** à un élève (Finances).
+**Conseil :** la date limite de paiement se fixe dans **Types de frais**, menu du type, **Classes et dates limites**.
 :::
 
 ### Frais de scolarité : tarifs par niveau
@@ -1211,8 +1379,8 @@ Définir les échéances de paiement : trimestres, mensualités, année complèt
 :::
 
 ::: {.objectif}
-Fixer le montant de chaque type de frais, niveau par niveau et période par période. Ce montant est proposé automatiquement quand
-on assigne des frais à un élève.
+Fixer le montant de chaque type de frais, niveau par niveau et période par période. C'est ce montant qui est facturé
+automatiquement aux élèves du niveau.
 :::
 
 ![Paramètres, Frais de scolarité, Tarifs](captures/parametres-frais-tarifs.png)
@@ -1221,7 +1389,7 @@ on assigne des frais à un élève.
 |:-:|---|---|
 | 1 | Onglets des frais | **Tarifs**, **Types de frais**, **Rythmes de paiement**. |
 | 2 | **Période** | Le rythme dont on saisit les tarifs. |
-| 3 | **Type d'enseignement** | **Général** ou **Professionnel** : chacun a sa grille. |
+| 3 | **Type d'enseignement** | N'apparaît que si l'école a deux types ; une école est normalement soit générale, soit professionnelle. |
 | 4 | Alerte | Le nombre de cases encore sans tarif pour cette période. |
 | 5 | Un niveau | Une ligne par niveau, avec le nombre de tarifs manquants. |
 | 6 | **Appliquer à tous** | Donne le même montant à tous les niveaux pour ce type de frais. |
@@ -1231,13 +1399,14 @@ on assigne des frais à un élève.
 
 1. Cliquez sur **Paramètres**, **Frais de scolarité**, onglet **Tarifs** (1).
 2. Choisissez la période (2) et le type d'enseignement (3).
-3. Cliquez sur une case **—** et saisissez le montant ; ou utilisez **Appliquer à tous** (6) pour toute une colonne.
+3. Cliquez sur une case **+** et saisissez le montant ; ou utilisez **Appliquer à tous** (6) pour toute une colonne. Une petite
+   croix retire un montant.
 4. Pour un niveau qui reprend les montants d'un autre : **Copier…** (7).
 5. Passez à la période suivante et recommencez.
 
 ::: {.resultat}
-**Résultat attendu :** l'alerte (4) disparaît quand toutes les cases ont un tarif ; dans **Finances › Assigner des frais**, les montants
-sont proposés tout seuls.
+**Résultat attendu :** l'alerte (4) disparaît quand toutes les cases ont un tarif ; les frais obligatoires sont facturés
+automatiquement aux élèves de chaque niveau.
 :::
 
 ::: {.bonne-pratique}
@@ -1250,7 +1419,9 @@ plus sûr.
 
 - *La grille est vide.* → Créez d'abord les niveaux (**Académique › Niveaux et filières**), les types de frais et les rythmes.
 - *Un encadré parle de tarifs « hors matrice ».* → Ils n'ont pas de niveau : cliquez sur **Convertir** ou **Retirer**.
-- *Le montant d'un élève est différent.* → C'est permis : le tarif est seulement proposé, il reste modifiable à l'assignation.
+- *Le montant d'un élève est différent.* → Accordez-lui une réduction depuis sa fiche (onglet **Finances**).
+- *J'ai changé un montant.* → Il vaut pour les nouveaux frais ; GénieSchool propose ensuite de mettre à jour les frais encore non
+  payés.
 :::
 
 ### Compte et sécurité

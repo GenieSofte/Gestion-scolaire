@@ -82,7 +82,7 @@ public static class Scenarios
         new("finances-liste", "Finances",
         [
             (1, "carte:Paiements en retard+carte:Dépenses"), (2, "texte:Paiements+texte:Salaires"), (3, "champ:Rechercher un élève, une classe…"),
-            (4, "texte:Tous+texte:Impayé"), (5, "libelle:Abdoulaye Abdou#1"), (6, "texte:Assigner des frais"),
+            (4, "texte:Tous+texte:Impayé"), (5, "libelle:Abdoulaye Abdou#1"), (6, "texte:Ajouter un frais facultatif"),
         ]),
         new("finances-depenses", "Finances", [(1, "texte:Dépenses#1")], [c => OngletFinances(c, GenieSoft.Client.ViewModels.Finances.OngletFinances.Depenses)]),
         new("finances-salaires", "Finances", [(1, "texte:Salaires#1")], [c => OngletFinances(c, GenieSoft.Client.ViewModels.Finances.OngletFinances.Salaires)]),
@@ -113,7 +113,7 @@ public static class Scenarios
         ], [c => Parametres(c, "academique", "evaluations")]),
         new("parametres-academique-bulletins", "Paramètres",
         [
-            (1, "texte:Bulletins#1"), (2, "texte:Collège / lycée — composition et rang+texte:Moyenne de matière : moyenne des devoirs · sans rang"), (3, "texte:· modèle par défaut"), (4, "texte:Modèle de chaque niveau"),
+            (1, "texte:Bulletins#1"), (2, "texte:Collège / lycée — composition et rang+debut:Moyenne de matière : "), (3, "texte:· modèle par défaut"), (4, "texte:Modèle de chaque niveau"),
         ], [c => Parametres(c, "academique", "bulletins")]),
         new("parametres-academique-statuts-eleves", "Paramètres",
         [
@@ -141,7 +141,7 @@ public static class Scenarios
         ], [c => Parametres(c, "securite", null)]),
         new("parametres-securite-suite", "Paramètres",
         [
-            (1, "libelle:Postes de l'établissement"), (2, "libelle:Synchronisé hier · 16/11/2026 16:12"),
+            (1, "libelle:Postes de l'établissement"), (2, "debut:Synchronisé "),
             (3, "debut:Pas de synchronisation depuis plus d'une semaine#1"),
         ], [c => Parametres(c, "securite", null), c => Defiler(c, "Postes de l'établissement")]),
         new("parametres-securite-journal", "Paramètres",
