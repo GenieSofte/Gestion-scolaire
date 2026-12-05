@@ -12962,3 +12962,5 @@ Validé en entier par l'utilisateur. Le point 6 (reçu séparé par type de frai
 - **2026-12-05 — suite complète du poste relancée** après cbba0fb : 3 257 réussis, 0 échec, 1 ignoré (12 min 50 s). Migration `RenvoyerStatutAnneesAuxPostes` toujours sans test automatique.
 
 - **2026-12-05 — adresse de production** : `https://api.geniesofte.com` (répond 401 sans connexion) mise dans le `client.settings.json` du poste de dev et comme valeur par défaut de `installeur/construire-installeur.ps1` (remplace Render).
+
+- **2026-12-05 — clé de signature des mises à jour créée** par l'utilisateur (clé privée hors dépôt, chiffrée) ; clé publique écrite dans `SignatureMiseAJour.cs`. Poste et service à recompiler et livrer.

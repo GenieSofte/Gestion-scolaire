@@ -11,7 +11,7 @@ public static class SignatureMiseAJour
 {
     /// <summary>Clé publique (SubjectPublicKeyInfo, base64). Écrite par scripts/production/creer-cle-mise-a-jour.sh.
     /// Vide tant que la clé n'est pas créée : AUCUNE mise à jour automatique n'est alors acceptée (refus par défaut).</summary>
-    public const string ClePublique = "";
+    public const string ClePublique = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEMUiSNoOFcPwkK751BFmQHRv14TLDMlYspPYAAtdQx2e39/WI+9a0uAMJY8EDT/X4J57QLsA2BvK5PEj5pPYIfQ==";
 
     /// <summary>Ce qui est signé : la version ET l'empreinte, pour qu'une vieille version signée ne passe pas pour une nouvelle.</summary>
     public static byte[] Message(string version, string empreinteSha256) =>
