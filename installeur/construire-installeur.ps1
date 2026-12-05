@@ -14,7 +14,7 @@ Signature : -CertificatPfx chemin\certificat.pfx ; mot de passe dans la variable
 version minimale) à publier avec l'installateur pour la mise à jour automatique (Travail 14b).
 #>
 param(
-    [string]$ApiBaseUrl = "https://gestion-scolaire-api-gs5p.onrender.com",
+    [string]$ApiBaseUrl = "https://api.geniesofte.com",
     [string]$Iscc = "",
     [string]$CertificatPfx = "",
     [string]$MotDePasseCertificat = "",
