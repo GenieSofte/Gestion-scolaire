@@ -287,5 +287,5 @@ public class ConstructeurDocumentBulletinTests
 /// <summary>Service d'aperçu figé pour les tests de l'écran : rend le calcul fourni, sans lire aucune base.</summary>
 internal sealed class ApercuFixe(Func<ApercuBulletinClasse> calcul) : IServiceApercuBulletin
 {
-    public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct) => Task.FromResult(calcul());
+    public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct, Guid? matiereId = null, bool inclureNonValidees = false) => Task.FromResult(calcul());
 }

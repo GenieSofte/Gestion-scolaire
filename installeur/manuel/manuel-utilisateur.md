@@ -249,7 +249,7 @@ combien de champs obligatoires il reste.
 :::
 
 ::: {.conseil}
-**Conseil :** pour une rentrée avec beaucoup d'élèves, utilisez plutôt **Importer** (menu « … » de la liste) avec le modèle CSV
+**Conseil :** pour une rentrée avec beaucoup d'élèves, utilisez plutôt **Importer** (menu « … » de la liste) : choisissez la classe, déposez le fichier Excel ou CSV de la classe, corrigez les lignes signalées, puis cliquez sur « Créer N élèves ». Tout est vérifié avant d'être enregistré, et l'import peut être annulé pendant 7 jours.
 fourni.
 :::
 
@@ -568,12 +568,12 @@ Créer une évaluation (devoir, composition…) et saisir les notes de toute la 
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
 | 1 | **Classe**, **Matière**, **Période** | Le contexte de saisie. À droite : l'enseignant de la matière et le nombre d'élèves. |
-| 2 | Une évaluation | Nom, date, note maximale, coefficient, nombre de notes saisies et état (**Brouillon**, **Verrouillée**…). Un clic l'ouvre. |
-| 3 | **Ajouter une évaluation** | Crée une évaluation : type, intitulé, coefficient, note maximale et date. |
+| 2 | Une évaluation | Nom, date, note maximale, poids, nombre de notes saisies (avec une fine barre) et état (**Brouillon**, **Verrouillée**…). Un clic l'ouvre. |
+| 3 | **Ajouter une évaluation** | Crée une évaluation : type, intitulé, **poids dans la moyenne**, note maximale et date. |
 | 4 | Recherche et raccourcis | Retrouve un élève ; rappelle les touches de saisie. |
 | 5 | État de la note | **Absent · compte 0**, **Non noté** ou la note saisie. |
-| 6 | **Notes / Vue d'ensemble** | Passe de la saisie d'une évaluation au tableau de toutes les évaluations de la période. |
-| 7 | **Enregistrer** et **Verrouiller…** | Enregistre les notes ; verrouille l'évaluation pour qu'elle compte dans le bulletin. |
+| 6 | **Notes / Vue d'ensemble** | Passe de la saisie d'une évaluation au tableau de toutes les évaluations de la période. **← Avancement**, au-dessus, ramène à l'avancement de toute la période. |
+| 7 | **Verrouiller…** (ou **Enregistrer**) | L'action principale : **Enregistrer** pendant une saisie, puis **Verrouiller…** pour que l'évaluation compte dans le bulletin. |
 
 **Étape 1 — Choisir le contexte.** Cliquez sur **Notes & bulletins**, onglet **Saisie des notes**, puis choisissez la classe, la
 matière et la période (1).
@@ -588,8 +588,28 @@ enseignant voit à la place **Soumettre pour validation…** : la direction vali
 
 ::: {.resultat}
 **Résultat attendu :** le compteur de l'évaluation (« 11/11 saisies ») se met à jour ; une fois verrouillée, l'évaluation passe à
-**Verrouillée** et compte dans la moyenne officielle. La barre du bas donne la moyenne, la meilleure et la plus faible note.
+**Verrouillée** et compte dans la moyenne officielle. La barre du bas donne la moyenne, la plus forte et la plus faible note, et la part
+des notes ≥ 10/20.
 :::
+
+::: {.conseil}
+**Le poids d'une évaluation.** Une évaluation de poids 2 compte deux fois : avec 10 (poids 1) et 16 (poids 2), la moyenne est
+(10 + 16 × 2) ÷ 3 = 14. Une note sur 40 est d'abord ramenée sur 20 (30/40 = 15/20). Le poids ne se change que tant que
+l'évaluation est en brouillon. Si votre école calcule une **moyenne simple**, le champ est grisé : les poids ne comptent pas.
+:::
+
+### La vue d'ensemble d'une matière
+
+**Notes / Vue d'ensemble** montre toutes les évaluations de la matière sur la période, une colonne chacune.
+
+- L'en-tête de colonne donne le barème et le poids (« /20 · ×2 ») et la date. Une évaluation annulée est grisée et barrée.
+  **Un clic sur l'en-tête** ouvre « Modifier l'évaluation ».
+- **Moyenne provisoire** compte toutes les évaluations non annulées ; **moyenne officielle**, celle du bulletin, seulement les
+  verrouillées. Les deux sont calculées exactement comme le bulletin (mêmes composantes, mêmes poids).
+- **Un clic sur une moyenne** ouvre « Comment cette moyenne est calculée » : chaque note ramenée sur 20, son poids, la moyenne de
+  chaque partie (notes de classe, composition), puis la moyenne de la matière.
+- Sous le tableau, une ligne de synthèse par évaluation : moyenne, plus forte, plus faible et part des notes ≥ 10/20.
+- **Exporter en PDF** ou **Exporter en Excel** enregistre ce tableau tel qu'affiché.
 
 ::: {.bonne-pratique}
 **Bonnes pratiques**
@@ -612,6 +632,43 @@ enseignant voit à la place **Soumettre pour validation…** : la direction vali
 **Conseil :** le menu « … » d'une ligne donne l'historique de la note : chaque changement, avec son auteur.
 :::
 
+### Importer les notes depuis Excel
+
+::: {.fiche}
+**Pour :** Enseignants · Direction **Durée :** 5 minutes environ
+:::
+
+::: {.objectif}
+Remplir les notes de toute une classe dans Excel, puis les importer d'un coup, avec les mêmes règles que la saisie à l'écran.
+:::
+
+**Étape 1 — Télécharger le modèle.** Dans la saisie des notes, choisissez la classe, la matière et la période, puis cliquez sur
+**Importer des notes (Excel)** sous la liste des évaluations. Cliquez sur **Télécharger le modèle**. Le fichier contient les élèves
+de la classe et une colonne par évaluation, avec les notes déjà saisies. La direction peut cocher **Toutes les matières** : le fichier
+a alors une feuille par matière. Les évaluations doivent exister avant : créez-les d'abord avec **Ajouter une évaluation**.
+
+**Étape 2 — Remplir le modèle.** Dans chaque case : un nombre (12,5 ou 12.5 ; 14/20 est accepté), **ABS** pour un absent (compte 0),
+**NN** ou **DISP** pour non noté (ne compte pas), ou rien (rien n'est enregistré). Vous pouvez trier les lignes ou en supprimer. Une
+colonne marquée 🔒 est verrouillée : elle sera ignorée.
+
+**Étape 3 — Vérifier.** Cliquez sur **Choisir le fichier rempli**. GénieSchool compare chaque case aux notes enregistrées : nouvelles,
+identiques, **différentes** (ancienne → nouvelle) et **à corriger**. Corrigez une erreur directement dans la case. Pour une note
+différente, l'ancienne est **gardée** sauf si vous cochez **Remplacer** ; **Remplacer toutes les différences** demande de taper leur
+nombre pour confirmer.
+
+**Étape 4 — Enregistrer.** Cliquez sur **Enregistrer N notes** : tout est enregistré d'un coup, ou rien. Tant que les évaluations ne
+sont pas verrouillées, **Annuler cet import** remet les notes d'avant ; une note modifiée depuis l'import est gardée.
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« Ce fichier a été modifié en dehors de GénieSchool »* → Les colonnes cachées du modèle ont été touchées, ou le fichier vient d'une autre école. Téléchargez un nouveau modèle.
+- *« Ce fichier est celui de 5e B… »* → Choisissez la classe du fichier, ou téléchargez le modèle de la classe ouverte.
+- *« … n'est pas dans la classe … : ignoré »* → Une ligne a été ajoutée à la main. Inscrivez l'élève, puis téléchargez un nouveau modèle.
+- *« Des notes ont été modifiées depuis la vérification »* → Quelqu'un a saisi des notes entre-temps : déposez de nouveau le fichier.
+- *« La clé de sécurité de l'école n'est pas encore sur ce poste »* → Synchronisez, puis réessayez.
+:::
+
 ### Générer les bulletins
 
 ::: {.fiche}
@@ -627,23 +684,23 @@ bulletins.
 
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
-| 1 | Onglet **Bulletins** | Le suivi des bulletins par classe. |
-| 2 | **Période** | Le trimestre ou le semestre traité. |
-| 3 | Statut | **Non généré**, **Partiellement publiés**… : où en sont les bulletins de la classe. |
-| 4 | **Conseil de classe** | Conduite, travail, distinction, décision et appréciation générale de chaque élève. |
-| 5 | **Voir** et **Exporter** | Ouvre les bulletins de la classe ; les exporte en PDF ou Word. |
-| 6 | **Régénérer** | Recalcule les bulletins après une correction de notes (nouvelle version). |
-| 7 | **Générer** | Calcule les bulletins d'une classe qui n'en a pas encore. |
+| 1 | **Avancement de la période** et **Période** | Le trimestre ou le semestre traité, choisi dans la ligne de titre. |
+| 2 | Les étapes | **Saisie → Validation → Bulletins → Conseil → Publiés** : le nombre de classes à chaque étape. Un clic filtre ; un second clic retire le filtre. Une phrase dit quoi faire ensuite. |
+| 3 | La grille classes × matières | ✓ tout est verrouillé · ◐ en cours · ○ aucune évaluation · — matière non enseignée. Un clic ouvre la saisie de ce cours. Un enseignant ne voit que ses cours. |
+| 4 | Statut | **Non généré**, **Générés**, **Publiés**… et, en clair, ce qui manque (« Sans évaluation : Anglais. »). |
+| 5 | **Générer** ou **Voir** | L'action principale de la ligne. |
+| 6 | Menu **⋯** | **Conseil de classe**, **Régénérer**, export PDF ou Word, impression. |
 
 **Étapes**
 
 1. Vérifiez que les évaluations de la période sont **verrouillées** : seules elles comptent.
 2. Onglet **Bulletins** (1), choisissez la période (2).
-3. Sur la ligne de la classe, cliquez sur **Générer** (7).
-4. Tenez le **Conseil de classe** (4), puis **Voir** (5) pour relire, publier et imprimer.
+3. Sur la ligne de la classe, cliquez sur **Générer** (5). Si la classe n'est pas complète, GénieSchool le dit et propose
+   **Compléter d'abord** (conseillé) ou **Générer quand même** ; ce second choix est inscrit au journal.
+4. Tenez le **Conseil de classe** (menu ⋯), puis **Voir** pour relire, publier et imprimer.
 
 ::: {.resultat}
-**Résultat attendu :** la ligne de la classe affiche sa moyenne et un statut ; **Voir**, **Exporter** et **Régénérer** apparaissent.
+**Résultat attendu :** la ligne de la classe affiche sa moyenne et son statut ; **Voir** devient l'action principale, et le menu ⋯ propose l'export et **Régénérer**.
 :::
 
 ::: {.bonne-pratique}
@@ -673,12 +730,12 @@ Comprendre d'où vient chaque chiffre du bulletin, pour pouvoir le vérifier et 
 1. Chaque note est ramenée sur 20 (8 sur 10 devient 16 sur 20). **Absent** compte 0 ; une note non saisie est ignorée.
 2. Moyenne de la matière (modèle collège / lycée) = (moyenne des notes de classe + moyenne de la composition) ÷ 2. S'il n'y a pas
    de composition, la matière prend la moyenne des notes de classe.
-3. Points = moyenne de la matière × coefficient.
+3. Points = moyenne de la matière × coefficient. (Dans une composante, chaque note compte autant de fois que le **poids** de son évaluation.)
 4. Moyenne générale = total des points ÷ total des coefficients. Une matière sans aucune note est marquée **NC**.
 5. Rang : les élèves à égalité ont le même rang, et le rang suivant est sauté (deux 2e, puis un 4e).
 
 ::: {.conseil}
-**Conseil :** l'aperçu du bulletin affiche le détail de chaque moyenne (par exemple « 11,69 = 93,50 points ÷ 8 coefficients »).
+**Conseil :** dans la vue d'ensemble d'une matière, un clic sur une moyenne montre son calcul pas à pas. L'aperçu du bulletin affiche aussi le détail de chaque moyenne (par exemple « 11,69 = 93,50 points ÷ 8 coefficients »).
 Le guide **Comment GénieSchool calcule les bulletins**, fourni avec le logiciel, détaille chaque règle avec un exemple complet.
 :::
 
@@ -789,8 +846,8 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 
 | N° | Élément | À quoi il sert |
 |:-:|---|---|
-| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et **Solde net**. Au-dessus, le bandeau **À encaisser cette année** résume l'encaissé, le reste, le retard et les réductions accordées. |
-| 2 | Onglets | **Paiements**, **Dépenses**, **Salaires**. |
+| 1 | Indicateurs | **Paiements en retard**, **Encaissé**, **Reçus émis**, **Dépenses** et **Solde net**. Au-dessus, le bandeau **À encaisser cette année** résume l'encaissé, le reste et le retard ; en dessous, la ligne **Accordé aux familles** montre les réductions et les exonérations. |
+| 2 | Onglets | **Paiements**, **Encaissements**, **Dépenses**, **Salaires**. |
 | 3 | Zone de recherche | Un élève ou une classe. |
 | 4 | Filtres **Tous / À jour / En retard / Impayé** | Ne montre que les élèves dans cette situation. |
 | 5 | Une ligne d'élève | Classe, **Payé** (avec une barre de progression et le montant dû en dessous), **Reste**, prochaine échéance et statut. Le menu de la ligne propose **Voir la situation** : le détail de l'élève s'ouvre à droite. |
@@ -864,6 +921,55 @@ est créé pour toutes les échéances réglées.
 ::: {.conseil}
 **Conseil :** les dépenses de l'école (eau, électricité…) s'enregistrent dans l'onglet **Dépenses** ; une dépense saisie par erreur
 s'annule avec un motif et reste tracée.
+:::
+
+### Ce qui est accordé aux familles
+
+Sous la barre de progression du bandeau **À encaisser cette année**, la ligne **Accordé aux familles** donne ce que l'école a
+renoncé à encaisser :
+
+| Élément | Ce qu'il compte |
+|---|---|
+| **Réductions** | Les remises sur les frais encore actifs, et le nombre d'élèves qui en ont une. |
+| **Exonérations** | Les frais dont l'élève est exonéré, et le nombre d'élèves exonérés. Ce qui avait déjà été payé avant l'exonération n'y est pas : il apparaît en **Payé en trop (crédit)**. |
+
+Ces montants **ne comptent pas dans le total** : **Encaissé + Reste à encaisser** donne toujours le montant global, au franc près.
+Un frais **annulé** (erreur de saisie) n'apparaît nulle part : ce n'est pas une aide.
+
+1. Cliquez sur **Réductions** ou sur **Exonérations**.
+2. La liste ne garde que les élèves concernés ; une pastille rappelle le filtre. Cliquez sur sa croix, ou sur **Voir toute
+   l'année**, pour revenir à la liste complète.
+
+### Retrouver un encaissement
+
+L'onglet **Encaissements** liste **les reçus** de l'année, **du plus récent au plus ancien** : c'est le journal de caisse.
+
+![L'onglet Encaissements : les reçus groupés par mois, avec le sous-total à droite](captures/finances-encaissements.png)
+
+| Élément | Rôle |
+|---|---|
+| **Période** | **Aujourd'hui**, **Cette semaine**, **Ce mois** (par défaut), **Mois précis** (choisissez le mois), **Toute l'année** ou **Dates…** (du … au …, dans l'année scolaire). |
+| **Mode** | Espèces, Mobile Money… Un reçu payé de plusieurs façons porte la mention **Plusieurs modes**. |
+| Recherche | Le nom d'un élève ou un numéro de reçu. |
+| Ordre | **Plus récents en haut** ; cliquez pour mettre les plus anciens en haut. |
+| **Total des lignes affichées** | La somme des reçus visibles, et leur nombre. Il suit toujours les filtres. |
+| Groupes | **Aujourd'hui**, **Hier**, puis un jour par jour sur la semaine, puis un mois par mois. Le sous-total du groupe est à droite. |
+
+Un clic sur une ligne ouvre le reçu : vous pouvez le réimprimer (**DUPLICATA**) ou l'annuler, selon vos droits. Le bouton retour
+vous ramène à l'onglet **Encaissements**.
+
+::: {.resultat}
+**Résultat attendu :** en fin de journée, **Aujourd'hui** donne d'un coup d'œil ce qui est entré en caisse.
+:::
+
+::: {.erreur}
+**Erreurs fréquentes et solutions**
+
+- *« La date de début doit être avant la date de fin. »* → Inversez les deux dates.
+- *« Choisissez des dates dans l'année scolaire… »* → Les dates doivent être entre le début et la fin de l'année choisie dans la
+  barre latérale.
+- *Un reçu barré avec **Annulé**.* → Il a été annulé : il reste visible pour le contrôle, mais il n'est pas compté dans le total.
+- *L'onglet n'apparaît pas.* → Votre rôle ne permet pas de consulter les paiements.
 :::
 
 ### Annuler un reçu

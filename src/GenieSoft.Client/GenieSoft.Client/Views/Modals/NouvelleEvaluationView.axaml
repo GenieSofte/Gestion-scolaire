@@ -72,8 +72,8 @@
           <TextBox Text="{Binding Nom}" PlaceholderText="ex. Devoir 3" />
         </controls:Field>
 
-        <controls:Field Grid.Column="0" Grid.Row="1" Label="Coefficient" Error="{Binding CoefficientErreur}" IsRequired="True">
-          <NumericUpDown Value="{Binding Coefficient}" Minimum="0" Increment="0.5" FormatString="0.##" HorizontalAlignment="Stretch" />
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Poids dans la moyenne" Help="{Binding AidePoids}" Error="{Binding CoefficientErreur}" IsRequired="True">
+          <NumericUpDown Value="{Binding Coefficient}" IsEnabled="{Binding PoidsModifiable}" Minimum="0" Increment="0.5" FormatString="0.##" HorizontalAlignment="Stretch" />
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="1" Label="Note maximale (barème)" Error="{Binding NoteMaximaleErreur}" IsRequired="True">

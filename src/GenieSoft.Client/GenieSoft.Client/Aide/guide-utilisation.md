@@ -180,9 +180,16 @@ Un matricule déjà attribué à un autre élève est refusé. En numérotation 
 
 Une classe qui a atteint son effectif maximum refuse l'inscription. Seul un administrateur peut inscrire quand même, par « Inscrire quand même » : le dépassement est noté au journal d'audit.
 
-### Importer une liste d'élèves
+### Importer une classe
 
-Élèves › Importer. Le fichier est un CSV (séparateur « ; ») avec, dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), puis, facultatifs, Sexe, Lieu de naissance, Établissement précédent et Classe (nom exact d'une classe existante). Le matricule est obligatoire, même en numérotation automatique. « Télécharger le modèle » donne un fichier prêt à remplir. 2000 lignes et 2 Mo au plus par fichier.
+Élèves › « … » › Importer. Un assistant en 4 étapes ; rien n'est enregistré avant la dernière.
+
+1. **Fichier** : choisissez la classe de destination, puis le fichier Excel (.xlsx) ou CSV. « Télécharger le modèle Excel » donne un fichier prêt à remplir. 2000 lignes et 2 Mo au plus.
+2. **Colonnes** : GénieSchool reconnaît les en-têtes courants (« NOM », « Prénoms », « Date naiss. », « Contact »…). Vérifiez chaque colonne grâce aux exemples affichés. Si tout est reconnu, l'étape est passée.
+3. **Vérification** : seules les lignes à traiter sont montrées. *À corriger* (nom, sexe ou date manquant ou illisible, même élève deux fois) : corrigez dans les cases. *À vérifier* (élève qui semble déjà exister, téléphone illisible) : la ligne est ignorée, sauf si vous cochez « Créer quand même ». Le sexe accepte M, F, G, garçon, fille… Le matricule peut rester vide si la numérotation est automatique.
+4. **Terminé** : les élèves sont inscrits dans la classe avec leurs frais obligatoires (sauf si vous avez coché « Importer sans appliquer les frais »). Un même téléphone de parent relie les frères et sœurs au même parent. Vous pouvez télécharger les lignes non importées (avec leur raison) pour les corriger et les réimporter.
+
+**Annuler cet import** est possible pendant 7 jours : les élèves qui ont déjà un paiement, une note ou une présence sont gardés, et l'écran dit lesquels.
 
 ### Importer les photos
 
@@ -248,6 +255,12 @@ Une échéance peut encore être corrigée (montant, date) tant qu'aucun paiemen
 
 Finances : l'onglet Paiements montre, pour chaque élève, ce qui est payé, le solde, l'échéance et le statut (À jour, En retard, Impayé). Filtrez ou recherchez par élève ou par classe ; « Exporter » produit la liste. Le nombre de paiements en retard s'affiche aussi à côté de Finances dans le menu.
 
+Sous le bandeau « À encaisser cette année », la ligne « Accordé aux familles » montre les réductions et les exonérations, avec le nombre d'élèves. Elles ne comptent pas dans le total ; un clic dessus filtre la liste sur ces élèves.
+
+### Retrouver un encaissement
+
+L'onglet Encaissements liste les reçus du plus récent au plus ancien, groupés par jour puis par mois, avec un sous-total par groupe. Choisissez la période (Aujourd'hui, Cette semaine, Ce mois, Mois précis, Toute l'année ou Dates…), le mode de paiement, ou cherchez un élève ou un numéro de reçu. Un reçu annulé reste visible, barré, mais n'est pas compté. Un clic sur une ligne ouvre le reçu.
+
 ### Enregistrer une dépense
 
 Finances › Enregistrer une dépense : catégorie (Eau, Électricité…), mode de paiement, montant, date, fournisseur et, facultatifs, les références de facture et de justificatif.
@@ -273,11 +286,26 @@ Présences › Registre des absences : filtrez par classe ou par dates, puis « 
 Notes & bulletins › Saisie des notes.
 
 1. Choisissez la classe, la matière et la période.
-2. « Ajouter une évaluation » : type, intitulé (par exemple Devoir 3), coefficient, note maximale et date.
+2. « Ajouter une évaluation » : type, intitulé (par exemple Devoir 3), poids dans la moyenne, note maximale et date.
 3. Saisissez les notes au clavier : Entrée ou ↓ passe à l'élève suivant, ↑ revient au précédent, « a » marque absent (compte 0), « n » laisse non noté.
 4. Enregistrez.
 
-La **moyenne provisoire** compte toutes les évaluations ; la **moyenne officielle**, celle du bulletin, ne compte que les évaluations verrouillées.
+La **moyenne provisoire** compte toutes les évaluations ; la **moyenne officielle**, celle du bulletin, ne compte que les évaluations verrouillées. Toutes deux sont calculées comme le bulletin.
+
+Le **poids** d'une évaluation dit combien de fois elle compte : poids 2 = deux fois. Une note sur 40 est ramenée sur 20 (30/40 = 15/20). Le poids ne change que sur un brouillon ; si l'école calcule une moyenne simple, il est grisé.
+
+Dans la **vue d'ensemble** : un clic sur l'en-tête d'une évaluation l'ouvre pour la modifier ; un clic sur une moyenne montre son calcul pas à pas. Une ligne de synthèse donne, par évaluation, la moyenne, la plus forte, la plus faible et la part des notes ≥ 10/20. « Exporter en PDF » ou « en Excel » enregistre le tableau.
+
+### Importer les notes depuis Excel
+
+Saisie des notes › « Importer des notes (Excel) », sous la liste des évaluations.
+
+1. « Télécharger le modèle » : les élèves de la classe, une colonne par évaluation, les notes déjà saisies. La direction peut prendre toutes les matières (une feuille chacune).
+2. Remplissez-le : un nombre (12,5, 12.5 ou 14/20), ABS = absent (compte 0), NN ou DISP = non noté, case vide = rien. Les lignes peuvent être triées.
+3. « Choisir le fichier rempli » : chaque case est comparée aux notes enregistrées. Une note différente garde l'ancienne valeur, sauf si vous cochez « Remplacer ».
+4. « Enregistrer » : tout ou rien. « Annuler cet import » remet les notes d'avant tant que les évaluations ne sont pas verrouillées.
+
+Un fichier modifié en dehors de GénieSchool, ou venant d'une autre classe, est refusé avec la marche à suivre.
 
 ### Faire valider une évaluation
 
@@ -291,7 +319,9 @@ L'historique d'une note ou d'une évaluation montre chaque changement et son aut
 
 ### Générer les bulletins
 
-Notes & bulletins › Bulletins. Pour chaque classe, lancez la génération : GénieSchool calcule les moyennes et les rangs à partir des **évaluations verrouillées**. Verrouillez donc les évaluations avant.
+Notes & bulletins › Bulletins. En haut, **l'avancement de la période** : le nombre de classes à chaque étape (Saisie, Validation, Bulletins, Conseil, Publiés) et une phrase qui dit quoi faire. Un clic sur une étape filtre les classes. La grille classes × matières montre ✓ (tout verrouillé), ◐ (en cours), ○ (aucune évaluation) ; un clic ouvre la saisie du cours.
+
+Pour chaque classe, « Générer » calcule les moyennes et les rangs à partir des **évaluations verrouillées**. Si la classe n'est pas complète, ce qui manque est dit en clair : « Compléter d'abord » (conseillé) ou « Générer quand même », choix inscrit au journal. Les autres actions (conseil, régénérer, exporter, imprimer) sont dans le menu ⋯.
 
 La génération des bulletins **demande une connexion internet**. Hors ligne, vos notes restent enregistrées sur le poste.
 

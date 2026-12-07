@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.ImportClasse"
+             xmlns:services="using:GenieSoft.Client.Services"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.ImportClasse.ImporterClasseView"
+             x:DataType="vm:ImporterClasseViewModel">
+  <!-- Travail 19 : assistant « Importer une classe » (Fichier, Colonnes, Vérification, Terminé). Rien n'est écrit avant « Créer ». -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="880" Margin="16"
+          HorizontalAlignment="Center" VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+      <StackPanel Grid.Row="0" Spacing="2">
+        <TextBlock Text="Importer une classe" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Classes="small" Text="{Binding TexteEtape}" Foreground="{DynamicResource InkMutedBrush}" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Spacing="8">
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding Message}"
+                         IsVisible="{Binding Message, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+        <controls:Banner Classes="info" Icon="{DynamicResource IconCheck}" Text="{Binding NoteColonnes}"
+                         IsVisible="{Binding NoteColonnes, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="2" MaxHeight="520">
+        <Panel>
+          <!-- ① Fichier -->
+          <StackPanel IsVisible="{Binding EstEtapeFichier}" Spacing="12">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="small" Text="Classe de destination" FontWeight="{DynamicResource WeightSemibold}" />
+              <ComboBox ItemsSource="{Binding Classes}" SelectedItem="{Binding ClasseChoisie}" MinWidth="240" PlaceholderText="Choisir une classe"
+                        AutomationProperties.Name="Classe de destination">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:ClasseApiDto"><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <TextBlock Classes="small" TextWrapping="Wrap"
+                       Text="Fichier Excel (.xlsx) ou CSV, 2 000 lignes et 2 Mo au plus. Colonnes reconnues : matricule, nom, prénom (ou « nom et prénom » ensemble), sexe, date de naissance, lieu de naissance, nom et téléphone du parent, établissement précédent. Rien n'est enregistré avant la dernière étape." />
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <Button Classes="primary" Click="SurClicChoisirFichier" IsEnabled="{Binding ClasseChoisie, Converter={x:Static convBase:ObjectConverters.IsNotNull}}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Choisir un fichier" />
+                </StackPanel>
+              </Button>
+              <Button Classes="ghost" Click="SurClicTelechargerModele">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Télécharger le modèle Excel" />
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+          </StackPanel>
+
+          <!-- ② Colonnes -->
+          <StackPanel IsVisible="{Binding EstEtapeColonnes}" Spacing="8">
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="Vérifiez ce que contient chaque colonne. Les exemples viennent de votre fichier." />
+            <ItemsControl ItemsSource="{Binding Colonnes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ColonneChoix">
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                    <WrapPanel ItemSpacing="12" LineSpacing="4">
+                      <StackPanel Width="260">
+                        <TextBlock Text="{Binding Entete}" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="small" Text="{Binding Exemples}" Foreground="{DynamicResource InkMutedBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <ComboBox ItemsSource="{x:Static vm:ColonneChoix.Options}" SelectedItem="{Binding Option}" MinWidth="240"
+                                AutomationProperties.Name="{Binding Entete}" />
+                    </WrapPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- ③ Vérification -->
+          <StackPanel IsVisible="{Binding EstEtapeVerification}" Spacing="8">
+            <WrapPanel ItemSpacing="16" LineSpacing="4">
+              <TextBlock Text="{Binding TexteCompteurs}" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+              <CheckBox Content="Tout voir" IsChecked="{Binding ToutVoir}" />
+            </WrapPanel>
+            <TextBlock Classes="small" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap"
+                       Text="Seules les lignes qui demandent une action sont affichées. Corrigez directement dans les cases : la ligne est revérifiée aussitôt." />
+            <ItemsControl ItemsSource="{Binding LignesVisibles}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:LigneApercu">
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,8">
+                    <StackPanel Spacing="6">
+                      <WrapPanel ItemSpacing="8">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Foreground="{DynamicResource SuccessBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstPret}" />
+                        <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource WarnBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstAVerifier}" />
+                        <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource DangerBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstACorriger}" />
+                        <TextBlock Text="{Binding TexteStatut}" FontWeight="{DynamicResource WeightSemibold}" />
+                        <TextBlock Classes="small" Text="{Binding TexteLigne}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock Classes="small" Text="{Binding Raison}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </WrapPanel>
+                      <WrapPanel ItemSpacing="8" LineSpacing="6">
+                        <TextBox Text="{Binding Nom}" Width="150" Watermark="Nom" AutomationProperties.Name="Nom" />
+                        <TextBox Text="{Binding Prenom}" Width="150" Watermark="Prénom" AutomationProperties.Name="Prénom" />
+                        <TextBox Text="{Binding Sexe}" Width="60" Watermark="M/F" AutomationProperties.Name="Sexe" />
+                        <TextBox Text="{Binding DateNaissance}" Width="120" Watermark="JJ/MM/AAAA" AutomationProperties.Name="Date de naissance" />
+                        <TextBox Text="{Binding Matricule}" Width="140" Watermark="Matricule" AutomationProperties.Name="Matricule" />
+                        <CheckBox Content="Créer quand même" IsChecked="{Binding ACreer}" IsVisible="{Binding EstAVerifier}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <CheckBox Content="Importer sans appliquer les frais (déjà encaissés ailleurs : aucun impayé ne sera créé)" IsChecked="{Binding SansFrais}" />
+          </StackPanel>
+
+          <!-- ④ Terminé -->
+          <StackPanel IsVisible="{Binding EstEtapeTermine}" Spacing="12">
+            <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageSucces}" />
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <Button Classes="ghost" Click="SurClicTelechargerNonImportees" IsVisible="{Binding ALignesNonImportees}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Télécharger les lignes non importées" />
+                </StackPanel>
+              </Button>
+              <Button Classes="secondary" Content="Annuler cet import" Command="{Binding AnnulerImportCommand}" IsVisible="{Binding PeutAnnulerImport}" />
+            </WrapPanel>
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+
+      <!-- Boutons toujours visibles en bas. -->
+      <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="12" LineSpacing="8">
+        <controls:Spinner IsVisible="{Binding EstOccupe}" VerticalAlignment="Center" />
+        <Button Content="Retour" Classes="secondary" Command="{Binding RetourCommand}" IsVisible="{Binding EstEtapeColonnes}" />
+        <Button Content="Retour" Classes="secondary" Command="{Binding RetourCommand}" IsVisible="{Binding EstEtapeVerification}" />
+        <Button Content="Fermer" Classes="secondary" Command="{Binding FermerCommand}" IsVisible="{Binding !EstEtapeTermine}" IsCancel="True" />
+        <Button Content="Continuer" Classes="primary" Command="{Binding ValiderColonnesCommand}" IsVisible="{Binding EstEtapeColonnes}" />
+        <Button Content="{Binding TexteBoutonCreer}" Classes="primary" Command="{Binding CreerCommand}" IsEnabled="{Binding PeutCreer}" IsVisible="{Binding EstEtapeVerification}" />
+        <Button Content="Terminer" Classes="primary" Command="{Binding FermerCommand}" IsVisible="{Binding EstEtapeTermine}" IsDefault="True" />
+      </WrapPanel>
+    </Grid>
+  </Border>
+</UserControl>

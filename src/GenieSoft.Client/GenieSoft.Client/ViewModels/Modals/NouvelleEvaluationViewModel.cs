@@ -61,8 +61,8 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
     public string Titre => EstModification ? "Modifier l'évaluation" : "Ajouter une évaluation";
 
     public string Explication => EstModification
-        ? "Corrigez l'intitulé, la date, le barème ou le coefficient. Les notes déjà saisies sont conservées ; elles doivent rester comprises dans le barème."
-        : "L'évaluation rejoint la liste des évaluations de la classe. Sa note maximale (le barème) borne les notes saisies ; son coefficient pèse dans la moyenne.";
+        ? "Corrigez l'intitulé, la date, le barème ou le poids. Les notes déjà saisies sont conservées ; elles doivent rester comprises dans le barème."
+        : "L'évaluation rejoint la liste des évaluations de la classe. Sa note maximale (le barème) borne les notes saisies ; son poids compte dans la moyenne (poids 2 = la note compte deux fois).";
 
     public string LibelleValider => EstModification ? "Enregistrer les modifications" : "Ajouter l'évaluation";
 
@@ -96,6 +96,18 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
 
     [ObservableProperty]
     public partial string? CoefficientErreur { get; set; }
+
+    /// <summary>Travail 21a : le modèle de bulletin fait une moyenne simple ; le poids ne compterait pas, le champ est donc désactivé et la raison affichée.</summary>
+    public bool ModeleSimple { get; init; }
+
+    /// <summary>Le poids ne change que sur un brouillon : une fois soumise, l'évaluation est figée.</summary>
+    private readonly bool _evaluationNonBrouillon;
+
+    public bool PoidsModifiable => !ModeleSimple && !_evaluationNonBrouillon;
+
+    public string? AidePoids => ModeleSimple
+        ? ViewModels.Notes.NotesViewModel.MessageModeleSimple
+        : _evaluationNonBrouillon ? "Le poids ne se change que tant que l'évaluation est en brouillon." : "Poids 2 : la note compte deux fois dans la moyenne.";
 
     [ObservableProperty]
     public partial DateTimeOffset? DateEvaluation { get; set; }
@@ -153,6 +165,7 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Gui
         : this(Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty, typesDisponibles, serviceEvaluations, debutPeriode, finPeriode)
     {
         _evaluationModifiee = evaluation.Id;
+        _evaluationNonBrouillon = !evaluation.EstBrouillon;
         TypeSelectionne = typesDisponibles.FirstOrDefault(t => t.Id == evaluation.TypeEvaluationId);
         Nom = evaluation.Nom;
         NoteMaximale = evaluation.Bareme;

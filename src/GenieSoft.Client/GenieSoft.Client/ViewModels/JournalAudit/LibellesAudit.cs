@@ -57,6 +57,7 @@ public static class LibellesAudit
             ["facturation_automatique"] = ("Frais facturés automatiquement", VarianteBadgeAudit.Info),
             ["impression_recu"] = ("Reçu imprimé", VarianteBadgeAudit.Neutral),
             ["renvoi_quarantaine"] = ("Saisies renvoyées au serveur", VarianteBadgeAudit.Info),
+            ["generation_bulletins_incomplete"] = ("Bulletins générés, classe incomplète", VarianteBadgeAudit.Warn),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =

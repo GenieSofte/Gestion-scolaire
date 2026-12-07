@@ -63,7 +63,7 @@ public sealed class Evaluation : EntiteEtablissement
         if (noteMaximale.HasValue && (noteMaximale.Value <= 0 || noteMaximale.Value > 999.99m))
             throw new DomainException("La note maximale doit être comprise entre 0 (exclu) et 999,99.");
         if (coefficient.HasValue && (coefficient.Value <= 0 || coefficient.Value > 999.99m))
-            throw new DomainException("Le coefficient doit être compris entre 0 (exclu) et 999,99.");
+            throw new DomainException("Le poids doit être compris entre 0 (exclu) et 999,99.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

@@ -166,7 +166,7 @@ public sealed class ServiceNotesLocal : INoteRepository
     }
 
     /// <summary>Écrit l'entrée du journal des notes si l'état change réellement (voir <see cref="ReglesNote.ActionJournal"/>).</summary>
-    private static void Consigner(
+    internal static void Consigner(
         GenieSoftLocalDbContext contexte, Guid etablissementId, Guid noteId, bool existait,
         decimal? ancienneValeur, bool ancienAbsent, decimal? nouvelleValeur, bool nouvelAbsent, Guid parQui, DateTime maintenant, string? motif)
     {

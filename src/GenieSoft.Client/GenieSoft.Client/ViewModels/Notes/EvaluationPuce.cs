@@ -47,8 +47,15 @@ public sealed partial class EvaluationPuce : ObservableObject
     public partial string Progression { get; set; } = string.Empty;
 
     /// <summary>Met à jour la progression : élèves notés ou absents sur l'effectif.</summary>
-    public void DefinirProgression(int saisies, int effectif) =>
+    public void DefinirProgression(int saisies, int effectif)
+    {
         Progression = effectif == 0 ? string.Empty : $"{saisies}/{effectif} saisie{(saisies > 1 ? "s" : string.Empty)}";
+        PartSaisie = effectif == 0 ? 0 : (double)saisies / effectif;
+    }
+
+    /// <summary>Travail 22d : la barre de 2 px sous la puce (part des élèves notés ou absents).</summary>
+    [ObservableProperty]
+    public partial double PartSaisie { get; set; }
 
     public bool EstBrouillon => Statut == StatutEvaluationApi.Brouillon;
     public bool EstAValider => Statut == StatutEvaluationApi.Soumise;
@@ -71,8 +78,13 @@ public sealed partial class EvaluationPuce : ObservableObject
     public string BaremeAffiche => CalculsNotes.FormaterNote(Bareme);
     public string CoefficientAffiche => CalculsNotes.FormaterNote(Coefficient);
 
-    /// <summary>« sur 20 · coef. 1 ».</summary>
-    public string Detail => $"sur {BaremeAffiche} · coef. {CoefficientAffiche}";
+    /// <summary>« sur 20 · poids 1 ».</summary>
+    public string Detail => $"sur {BaremeAffiche} · poids {CoefficientAffiche}";
+
+    /// <summary>En-tête de colonne de la vue d'ensemble (Travail 21a) : « /20 · ×2 ».</summary>
+    public string EnteteColonne => $"/{BaremeAffiche} · ×{CoefficientAffiche}";
+
+    public string DateCourte => Date.ToString("dd/MM", System.Globalization.CultureInfo.InvariantCulture);
 
     public string DateAffichee => Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 

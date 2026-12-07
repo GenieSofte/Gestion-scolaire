@@ -52,4 +52,18 @@ public class ObtenirEcheanciersHandlerTests
 
         Assert.Equal(StatutEcheancier.Solde, resultat.Single().Statut);
     }
+
+    [Fact]
+    public async Task Handle_renvoie_l_etat_exonere()
+    {
+        var etablissementId = Guid.NewGuid();
+        var echeancier = new Echeancier(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Parse("20262027-0000-0000-0000-000000000001"), 10000m, DateTime.UtcNow.AddDays(30));
+        echeancier.Exonerer("Orphelin", Guid.NewGuid(), DateTime.UtcNow);
+        var repo = new Mock<IEcheancierRepository>();
+        repo.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });
+
+        var resultat = await new ObtenirEcheanciersHandler(repo.Object).Handle(new ObtenirEcheanciersQuery(etablissementId), CancellationToken.None);
+
+        Assert.Equal(EtatEcheancier.Exonere, resultat.Single().Etat);
+    }
 }

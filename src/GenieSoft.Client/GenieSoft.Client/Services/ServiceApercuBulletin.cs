@@ -53,7 +53,10 @@ public sealed class ApercuBulletinImpossibleException(string message) : Exceptio
 public interface IServiceApercuBulletin
 {
     /// <exception cref="ApercuBulletinImpossibleException">La classe ou la période n'existe pas sur ce poste.</exception>
-    Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct);
+    /// <param name="matiereId">Travail 21 : une seule matière (vue d'ensemble de l'écran Notes) ; son coefficient vide n'empêche pas le calcul
+    /// de sa moyenne (1 par défaut, il ne change pas la moyenne de la matière).</param>
+    /// <param name="inclureNonValidees">Moyenne PROVISOIRE : compte aussi les évaluations en brouillon ou soumises (jamais les annulées).</param>
+    Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct, Guid? matiereId = null, bool inclureNonValidees = false);
 }
 
 /// <summary>
@@ -110,7 +113,7 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         _gabarits = gabarits;
     }
 
-    public async Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct)
+    public async Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct, Guid? matiereId = null, bool inclureNonValidees = false)
     {
         var tacheClasses = _classes.ObtenirClassesAsync(ct);
         var tachePeriodes = _periodes.ObtenirPeriodesNotationAsync(ct);
@@ -174,14 +177,14 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var notesParEvaluation = tacheNotes.Result.ToLookup(n => n.EvaluationId);
 
         List<EvaluationApiDto> EvaluationsRetenues(Guid idPeriode) => tacheEvaluations.Result
-            .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && e.Statut == StatutEvaluationApi.Validee && !e.Annulee)
+            .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && (inclureNonValidees || e.Statut == StatutEvaluationApi.Validee) && !e.Annulee
+                && (matiereId is null || e.MatiereId == matiereId))
             .ToList();
 
         ResultatCalculBulletin Calculer(Guid idPeriode, IReadOnlyDictionary<Guid, decimal>? notesConduite)
         {
             var evaluations = EvaluationsRetenues(idPeriode);
-            var matieres = coefficients.Keys
-                .Concat(evaluations.Select(e => e.MatiereId))
+            var matieres = (matiereId is { } seule ? new[] { seule } : coefficients.Keys.Concat(evaluations.Select(e => e.MatiereId)))
                 .Distinct()
                 .Select(id =>
                 {
@@ -189,7 +192,7 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                     var nom = matiere?.Nom ?? "Matière supprimée";
                     return new MatiereCalcul(
                         id, nom, ClassementProvisoire.Nature(matiere?.Nature ?? NatureMatiere.Normale, nom),
-                        coefficients.TryGetValue(id, out var c) ? c : null, matiere?.OrdreBulletin ?? 0, matiere?.GroupeBulletin);
+                        coefficients.TryGetValue(id, out var c) ? c : matiereId is null ? null : 1m, matiere?.OrdreBulletin ?? 0, matiere?.GroupeBulletin);
                 })
                 .ToList();
             var evaluationsCalcul = evaluations
@@ -217,7 +220,7 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var numeroPeriode = periodesAnnee.FindIndex(p => p.Id == periodeId) + 1;
         var moyennesAnnuelles = new Dictionary<Guid, decimal?>();
         var moyennesPeriodes = new Dictionary<Guid, IReadOnlyList<decimal?>>();
-        if (resultat.EstCalculable && numeroPeriode > 0 && numeroPeriode == periodesAnnee.Count
+        if (matiereId is null && resultat.EstCalculable && numeroPeriode > 0 && numeroPeriode == periodesAnnee.Count
             && modele.Calcul.MoyenneAnnuelle != ModeMoyenneAnnuelle.Aucune)
         {
             var resultatsAnnee = new List<ResultatCalculBulletin>();

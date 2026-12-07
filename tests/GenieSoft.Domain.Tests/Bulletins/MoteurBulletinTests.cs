@@ -563,4 +563,80 @@ public class MoteurBulletinTests
         Assert.Null(classe.Calculer(modele, 18m, new Dictionary<Guid, decimal> { [eleve] = 10m }).Eleve(eleve)!.DistinctionProposee);
         Assert.Equal("Félicitations", classe.Calculer(modele, 18m).Eleve(eleve)!.DistinctionProposee);
     }
+
+    // ---------- Travail 21 : poids des évaluations et détail du calcul ----------
+
+    private static ComposanteDetaillee ComposanteDevoirs(ResultatCalculBulletin r, Guid eleve) =>
+        r.Eleve(eleve)!.Lignes.Single().Decomposition!.Single(c => c.Notes.Count > 0);
+
+    [Fact]
+    public void Travail21_une_note_de_poids_2_compte_deux_fois()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        var m = classe.Matiere("Maths", 2);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, coefficient: 1m), 10m);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, coefficient: 2m), 16m);
+
+        var composante = ComposanteDevoirs(classe.Calculer(ModelesBulletinPrets.CollegeLycee), eleve);
+
+        Assert.Equal(14m, composante.Moyenne); // (10 + 16 × 2) ÷ 3
+        Assert.Equal([1m, 2m], composante.Notes.Select(n => n.Poids));
+    }
+
+    [Fact]
+    public void Travail21_30_sur_40_vaut_15_sur_20()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        var m = classe.Matiere("Maths", 1);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, bareme: 40m), 30m);
+
+        var note = ComposanteDevoirs(classe.Calculer(ModelesBulletinPrets.CollegeLycee), eleve).Notes.Single();
+
+        Assert.Equal(15m, note.SurVingt);
+        Assert.Equal(40m, note.Bareme);
+    }
+
+    [Fact]
+    public void Travail21_en_moyenne_simple_les_poids_ne_comptent_pas()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        var m = classe.Matiere("Maths", 1);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, coefficient: 1m), 10m);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, coefficient: 2m), 16m);
+        var modele = ModelesBulletinPrets.CollegeLycee;
+        modele = modele with { Calcul = modele.Calcul with { MoyenneComposante = ModeMoyenneComposante.Simple } };
+
+        var composante = ComposanteDevoirs(classe.Calculer(modele), eleve);
+
+        Assert.Equal(13m, composante.Moyenne);
+        Assert.All(composante.Notes, n => Assert.Equal(1m, n.Poids));
+    }
+
+    [Fact]
+    public void Travail21_le_detail_redonne_la_moyenne_de_la_colonne()
+    {
+        var classe = new Classe();
+        var eleve = classe.Eleve();
+        var m = classe.Matiere("Maths", 3);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Devoir, coefficient: 2m), 12m);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Interrogation, bareme: 10m), 7m);
+        classe.Note(eleve, classe.Evaluation(m, CategorieEvaluation.Composition), null, absent: true);
+
+        var ligne = classe.Calculer(ModelesBulletinPrets.CollegeLycee).Eleve(eleve)!.Lignes.Single();
+        var retenues = ligne.Decomposition!.Where(c => c.Retenue && c.Moyenne is not null).ToList();
+
+        // Chaque composante redonnée par le détail : moyenne pondérée de ses notes sur 20.
+        foreach (var c in retenues)
+        {
+            Assert.Equal(c.Moyenne, c.Notes.Sum(n => n.SurVingt * n.Poids) / c.Notes.Sum(n => n.Poids));
+        }
+
+        // La moyenne de la matière : moyenne pondérée des composantes retenues, comme la colonne.
+        Assert.Equal(ligne.Moyenne, retenues.Sum(c => c.Moyenne!.Value * c.Poids) / retenues.Sum(c => c.Poids));
+        Assert.Contains(retenues.SelectMany(c => c.Notes), n => n.Absent && n.SurVingt == 0m);
+    }
 }
+

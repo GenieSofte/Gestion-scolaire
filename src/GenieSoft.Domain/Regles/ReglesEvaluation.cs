@@ -74,11 +74,11 @@ public static class ReglesEvaluation
 
         if (coefficient is null)
         {
-            resultat.AjouterErreur(ChampCoefficient, "Le coefficient est obligatoire (ex. 1).");
+            resultat.AjouterErreur(ChampCoefficient, "Le poids est obligatoire (ex. 1).");
         }
         else if (coefficient <= 0 || coefficient > ValeurMax)
         {
-            resultat.AjouterErreur(ChampCoefficient, $"Le coefficient doit être supérieur à 0 et ne peut pas dépasser {ReglesNote.FormaterNombre(ValeurMax)}.");
+            resultat.AjouterErreur(ChampCoefficient, $"Le poids doit être supérieur à 0 et ne peut pas dépasser {ReglesNote.FormaterNombre(ValeurMax)}.");
         }
 
         if (date is null)

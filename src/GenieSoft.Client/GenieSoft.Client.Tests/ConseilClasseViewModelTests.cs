@@ -524,12 +524,12 @@ public class ConseilClasseViewModelTests : IDisposable
 
     private sealed class ApercuFixe(ApercuBulletinClasse apercu) : IServiceApercuBulletin
     {
-        public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct) => Task.FromResult(apercu);
+        public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct, Guid? matiereId = null, bool inclureNonValidees = false) => Task.FromResult(apercu);
     }
 
     private sealed class ApercuQuiEchoue(Exception erreur) : IServiceApercuBulletin
     {
-        public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct) => Task.FromException<ApercuBulletinClasse>(erreur);
+        public Task<ApercuBulletinClasse> CalculerAsync(Guid classeId, Guid periodeId, CancellationToken ct, Guid? matiereId = null, bool inclureNonValidees = false) => Task.FromException<ApercuBulletinClasse>(erreur);
     }
 
     private sealed class FauxEleves(IReadOnlyList<EleveApiDto> eleves) : IEleveRepository

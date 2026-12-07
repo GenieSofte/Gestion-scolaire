@@ -25,7 +25,8 @@ public enum StatutEcheancierApi
 public sealed record EcheancierApiDto(
     Guid Id, Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
     decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut,
-    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null, decimal? NetDuCalcule = null)
+    decimal MontantReduction = 0m, string? MotifReduction = null, Guid? AnneeScolaireId = null, decimal? NetDuCalcule = null,
+    GenieSoft.Domain.Enums.EtatEcheancier Etat = GenieSoft.Domain.Enums.EtatEcheancier.Actif)
 {
     /// <summary>Le dû de ce frais (Travail 4a) : 0 s'il est annulé ou exonéré. Sans valeur (réponse d'un ancien serveur), le net de la réduction.</summary>
     public decimal NetDu => NetDuCalcule ?? MontantTotal - MontantReduction;

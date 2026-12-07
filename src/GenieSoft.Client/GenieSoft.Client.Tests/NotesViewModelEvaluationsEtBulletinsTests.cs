@@ -71,7 +71,7 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
 
         Assert.Equal("Sélectionnez un type d'évaluation.", modale.TypeErreur);
         Assert.Equal("Le nom de l'évaluation est obligatoire (ex. « Devoir 3 »).", modale.NomErreur);
-        Assert.Equal("Le coefficient doit être supérieur à 0 et ne peut pas dépasser 999,99.", modale.CoefficientErreur);
+        Assert.Equal("Le poids doit être supérieur à 0 et ne peut pas dépasser 999,99.", modale.CoefficientErreur);
         Assert.Equal("Le barème est obligatoire (ex. 20).", modale.NoteMaximaleErreur);
         Assert.Equal("La date doit être comprise entre le 01/09/2026 et le 15/12/2026.", modale.DateErreur);
         Assert.Empty(banc.Evaluations.Creations);
@@ -608,8 +608,11 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
         var tache = banc.Vm.GenererPourClasseCommand.ExecuteAsync(banc.Vm.LignesBulletins.Single());
         var confirmation = await ModalesDeTest.AttendreAsync<ConfirmationViewModel>();
 
-        Assert.Equal("Générer les bulletins de 6ème A ?", confirmation.Titre);
-        Assert.Equal(
+        // Travail 22b : la classe n'est pas complète (une évaluation non verrouillée) : une seule fenêtre dit ce qui manque, puis les avertissements.
+        Assert.Equal("6ème A n'est pas complète", confirmation.Titre);
+        Assert.Equal("Générer quand même", confirmation.TexteConfirmer);
+        Assert.Equal("Compléter d'abord", confirmation.TexteAnnuler);
+        Assert.EndsWith(
             "1 évaluation n'est pas verrouillée : elle ne comptera pas dans les bulletins. " +
             "7 modifications de ce poste ne sont pas encore synchronisées : le bulletin pourrait ne pas en tenir compte.",
             confirmation.Message);

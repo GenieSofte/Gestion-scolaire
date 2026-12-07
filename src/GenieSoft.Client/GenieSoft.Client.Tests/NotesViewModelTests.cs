@@ -204,7 +204,7 @@ public class NotesViewModelTests : IDisposable
         Assert.True(banc.Ligne(banc.Aminata).EstNote);
         Assert.True(banc.Ligne(banc.Zeinabou).EstNonNote);
         Assert.Equal("1/3 saisies · 2 manquantes", banc.Vm.ProgressionTexte);
-        Assert.Equal("Interrogation · 10/10/2026 · sur 10 · coef. 1", banc.Vm.EnteteEvaluation);
+        Assert.Equal("Interrogation · 10/10/2026 · sur 10 · poids 1", banc.Vm.EnteteEvaluation);
         Assert.False(banc.Vm.ADesModifications);
         Assert.Equal(string.Empty, banc.Vm.StatutBarre);
     }

@@ -289,41 +289,7 @@ public class ElevesListeViewModelOperationsTests
     // ---------- Importer ----------
 
     [Fact]
-    public async Task ImporterOuvreLaModaleEtRechargeLaListeApresUnImportReussi()
-    {
-        SessionUtilisateur.Fermer();
-        try
-        {
-            var eleves = new FakeEleveRepository { Eleves = [Eleve("Amina", "A")] };
-            var vm = CreerViewModelConnecte(eleves);
-            Assert.Equal(1, eleves.NombreAppelsObtenir);
-            Assert.Null(ServiceModal.Instance.ModalActif);
-
-            var tacheImport = vm.ImporterCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ImporterElevesViewModel>(ServiceModal.Instance.ModalActif);
-
-            var csv = "Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent\n"
-                + "Fatima;Souley;MAT-999;2012-03-15;Féminin;Niamey;École X\n";
-            await modal.ImporterAsync(Encoding.UTF8.GetBytes(csv));
-
-            Assert.Equal(1, modal.NombreReussis);
-            Assert.Single(eleves.Creations);
-
-            modal.TerminerCommand.Execute(null);
-            await tacheImport;
-
-            Assert.Null(ServiceModal.Instance.ModalActif);
-            Assert.Equal(2, eleves.NombreAppelsObtenir);
-        }
-        finally
-        {
-            if (ServiceModal.Instance.ModalActif is ImporterElevesViewModel modalRestant) modalRestant.AnnulerCommand.Execute(null);
-            SessionUtilisateur.Fermer();
-        }
-    }
-
-    [Fact]
-    public async Task ImporterNeRechargePasSiAucuneLigneNAEteImportee()
+    public async Task Importer_ouvre_l_assistant_d_import_de_classe_et_ne_recharge_pas_si_rien_n_est_importe()
     {
         SessionUtilisateur.Fermer();
         try
@@ -332,25 +298,17 @@ public class ElevesListeViewModelOperationsTests
             var vm = CreerViewModelConnecte(eleves);
 
             var tacheImport = vm.ImporterCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ImporterElevesViewModel>(ServiceModal.Instance.ModalActif);
-
-            var csv = "Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent\n"
-                + ";Souley;MAT-999;2012-03-15;Féminin;Niamey;École X\n"; // prénom manquant -> échec
-            await modal.ImporterAsync(Encoding.UTF8.GetBytes(csv));
-
-            Assert.Equal(0, modal.NombreReussis);
-            Assert.Equal(1, modal.NombreEchecs);
-            Assert.Empty(eleves.Creations);
-
-            var nombreAppelsAvantFermeture = eleves.NombreAppelsObtenir;
-            modal.TerminerCommand.Execute(null);
+            var modal = Assert.IsType<GenieSoft.Client.ViewModels.ImportClasse.ImporterClasseViewModel>(ServiceModal.Instance.ModalActif);
+            var appelsAvant = eleves.NombreAppelsObtenir;
+            modal.FermerCommand.Execute(null);
             await tacheImport;
 
-            Assert.Equal(nombreAppelsAvantFermeture, eleves.NombreAppelsObtenir);
+            Assert.Null(ServiceModal.Instance.ModalActif);
+            Assert.Equal(appelsAvant, eleves.NombreAppelsObtenir);
         }
         finally
         {
-            if (ServiceModal.Instance.ModalActif is ImporterElevesViewModel modalRestant) modalRestant.AnnulerCommand.Execute(null);
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.ImportClasse.ImporterClasseViewModel m) m.FermerCommand.Execute(null);
             SessionUtilisateur.Fermer();
         }
     }

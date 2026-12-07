@@ -12,7 +12,8 @@ namespace GenieSoft.Client.ViewModels.Notes;
 /// génération, "—" plutôt qu'une valeur approximative.
 /// </summary>
 public sealed record ClasseBulletinLigne(
-    Guid ClasseId, string Classe, int Effectif, int NombreBulletins, string MoyenneAffichee, string StatutLibelle)
+    Guid ClasseId, string Classe, int Effectif, int NombreBulletins, string MoyenneAffichee, string StatutLibelle,
+    string CeQuiManque = "", bool Incomplete = false)
 {
     public const string LibelleNonGenere = "Non généré";
     public const string LibelleGeneres = "Générés";
@@ -27,4 +28,7 @@ public sealed record ClasseBulletinLigne(
     public bool EstGenere => StatutLibelle == LibelleGeneres;
     public bool EstPartiellementPublie => StatutLibelle == LibellePartiellementPublies;
     public bool EstPublie => StatutLibelle == LibellePublies;
+
+    /// <summary>Travail 22b : l'état dit en mots ce qui manque (« Sans évaluation : Anglais, SVT. »).</summary>
+    public bool ACeQuiManque => !string.IsNullOrEmpty(CeQuiManque);
 }

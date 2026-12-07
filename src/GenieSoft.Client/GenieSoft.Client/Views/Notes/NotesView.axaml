@@ -205,6 +205,12 @@
     </Style>
     <!-- Neutralisée ou annulée (RAPPORT.md §120) : la valeur reste lisible, barrée. -->
     <Style Selector="TextBlock.barre"><Setter Property="TextDecorations" Value="Strikethrough" /></Style>
+    <Style Selector="TextBlock.tabular"><Setter Property="FontFeatures" Value="+tnum" /></Style>
+    <Style Selector="Button.annulee"><Setter Property="Opacity" Value="0.55" /></Style>
+    <!-- Travail 22 : quatre couleurs de sens — vert fait, ambre en cours, gris vide ; le rouge reste aux erreurs. -->
+    <Style Selector="TextBlock.cours.complet"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></Style>
+    <Style Selector="TextBlock.cours.encours"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.cours.vide"><Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" /></Style>
     <Style Selector="TextBlock.t-numero"><Setter Property="Width" Value="44" /></Style>
     <Style Selector="TextBlock.t-eleve"><Setter Property="Width" Value="280" /></Style>
     <Style Selector="TextBlock.t-note"><Setter Property="Width" Value="170" /></Style>
@@ -364,6 +370,13 @@
 
                 <!-- Contexte sur UNE ligne (RAPPORT.md §114, S1-S2) : classe, matière, période, puis enseignant et effectif. Pendant une saisie non enregistrée, les sélecteurs
                      sont grisés et un cadenas en dit la raison dans son info-bulle : aucune phrase ne s'insère, rien ne saute. -->
+                <Button Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding RevenirAvancementCommand}" ToolTip.Tip="Voir l'avancement de toute la période"
+                        AutomationProperties.Name="Retour à l'avancement de la période">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Avancement" />
+                  </StackPanel>
+                </Button>
                 <Border Classes="card barre-contexte">
                   <Grid Classes="contexte" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,*,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
                         ColumnSpacing="{DynamicResource Space4}" RowSpacing="0">
@@ -454,7 +467,10 @@
                                     </MultiBinding>
                                   </TextBlock.Text>
                                 </TextBlock>
-                                <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Classes="xs" Text="{Binding Progression}" TextWrapping="Wrap" />
+                                <StackPanel Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Spacing="2">
+                                  <TextBlock Classes="xs tabular" Text="{Binding Progression}" TextWrapping="Wrap" />
+                                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding PartSaisie}" Height="2" MinHeight="2" MinWidth="0" />
+                                </StackPanel>
                               </Grid>
                             </Button>
                           </DataTemplate>
@@ -464,6 +480,13 @@
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                           <TextBlock Text="Ajouter une évaluation" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding ImporterNotesCommand}" IsVisible="{Binding PeutImporterNotes}"
+                              ToolTip.Tip="Remplir les notes de la classe dans Excel, puis les importer">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                          <TextBlock Text="Importer des notes (Excel)" />
                         </StackPanel>
                       </Button>
                     </StackPanel>
@@ -477,7 +500,6 @@
                           <Grid Classes="entete-carte" Classes.compact="{Binding EstCompact}" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto"
                                 ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}">
                             <StackPanel Classes="e-titre" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
-                              <TextBlock Classes="card-title" Text="{Binding EnteteEvaluation}" TextWrapping="Wrap" IsVisible="{Binding !ModeVueEnsemble}" />
                               <TextBlock Classes="card-title" Text="Vue d'ensemble de la matière" TextWrapping="Wrap" IsVisible="{Binding ModeVueEnsemble}" />
                               <!-- Une seule ligne d'état (S7) : l'état et la progression ne sont plus répétés ailleurs dans la carte. -->
                               <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space1}" IsVisible="{Binding !ModeVueEnsemble}">
@@ -635,6 +657,59 @@
                             <TextBlock Classes="xs" Text="{Binding VueEnsembleRetenues}" TextWrapping="Wrap" />
                           </StackPanel>
 
+                          <controls:Banner Classes="info" IsVisible="{Binding ModeleSimple}" Icon="{DynamicResource IconInfo}" Text="{x:Static vm:NotesViewModel.MessageModeleSimple}" />
+
+                          <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                            <TextBlock Classes="xs" VerticalAlignment="Center" Text="Cliquez une colonne pour modifier l'évaluation, une moyenne pour voir son calcul." TextWrapping="Wrap" />
+                            <Button Classes="secondary sm" Tag="pdf" Click="SurClicExporterVueEnsemble" AutomationProperties.Name="Exporter la vue d'ensemble en PDF">
+                              <TextBlock Text="Exporter en PDF" />
+                            </Button>
+                            <Button Classes="secondary sm" Tag="xlsx" Click="SurClicExporterVueEnsemble" AutomationProperties.Name="Exporter la vue d'ensemble en Excel">
+                              <TextBlock Text="Exporter en Excel" />
+                            </Button>
+                          </WrapPanel>
+
+                          <!-- Travail 21b : « Comment cette moyenne est calculée » — lignes produites par le moteur, rien n'est recalculé ici. -->
+                          <Border Classes="card card-pad" IsVisible="{Binding DetailAffiche}">
+                            <StackPanel Spacing="{DynamicResource Space2}">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="0">
+                                  <TextBlock Classes="small" Text="Comment cette moyenne est calculée" FontWeight="{DynamicResource WeightSemibold}" />
+                                  <TextBlock Classes="xs" Text="{Binding EleveDetail.Nom, FallbackValue=''}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="ghost icon sm" Command="{Binding FermerDetailCommand}" ToolTip.Tip="Fermer le détail" AutomationProperties.Name="Fermer le détail">
+                                  <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+                                </Button>
+                              </Grid>
+                              <TextBlock Classes="xs" Text="{Binding DetailResume}" TextWrapping="Wrap" />
+                              <ItemsControl ItemsSource="{Binding DetailComposantes}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:ComposanteDetailAffichee">
+                                    <StackPanel Spacing="2" Margin="0,4">
+                                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}">
+                                        <TextBlock Classes="small" Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Classes.barre="{Binding !Retenue}" />
+                                        <TextBlock Classes="xs tabular" Text="{Binding Poids}" VerticalAlignment="Center" />
+                                        <TextBlock Classes="small tabular" Text="{Binding Moyenne, StringFormat='= {0}/20'}" FontWeight="{DynamicResource WeightSemibold}" />
+                                      </WrapPanel>
+                                      <ItemsControl ItemsSource="{Binding Notes}">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate x:DataType="vm:NoteDetailAffichee">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,0,0,0">
+                                              <TextBlock Classes="xs" Text="{Binding Libelle}" TextTrimming="CharacterEllipsis" />
+                                              <TextBlock Grid.Column="1" Classes="xs tabular" Text="{Binding Valeur}" Margin="8,0" />
+                                              <TextBlock Grid.Column="2" Classes="xs tabular" Text="{Binding Poids}" MinWidth="36" TextAlignment="Right" />
+                                            </Grid>
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </StackPanel>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <TextBlock Classes="small tabular" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding DetailMoyenne, StringFormat='Moyenne de la matière : {0}/20'}" />
+                            </StackPanel>
+                          </Border>
+
                       <!-- Première colonne (élèves) figée : seules les évaluations défilent. Les lignes ont une hauteur fixe, donc les deux colonnes restent alignées. -->
                       <Grid ColumnDefinitions="Auto,*">
                         <StackPanel Grid.Column="0">
@@ -653,6 +728,14 @@
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
+                          <Border Height="96" Width="210" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,1" Background="{DynamicResource SurfaceSunkenBrush}">
+                            <StackPanel Spacing="0" VerticalAlignment="Center" Margin="12,0">
+                              <TextBlock Classes="xs" Text="Moyenne" FontWeight="{DynamicResource WeightSemibold}" />
+                              <TextBlock Classes="xs" Text="Plus forte" />
+                              <TextBlock Classes="xs" Text="Plus faible" />
+                              <TextBlock Classes="xs" Text="Notes ≥ 10/20" />
+                            </StackPanel>
+                          </Border>
                         </StackPanel>
 
                         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -664,12 +747,17 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate x:DataType="vm:EvaluationPuce">
-                                    <Border Width="110" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,4">
-                                      <StackPanel Spacing="0" VerticalAlignment="Center">
-                                        <TextBlock Classes.barre="{Binding EstAnnulee}" Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
-                                        <TextBlock Text="{Binding Detail}" Classes="xs" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding EtatLibelle}" Classes="xs" TextAlignment="Center" />
-                                      </StackPanel>
+                                    <Border Width="110" Height="64" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                      <Button Classes="ghost" Classes.annulee="{Binding EstAnnulee}" Padding="6,4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}"
+                                              Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).ModifierDepuisEnteteCommand}" CommandParameter="{Binding}">
+                                        <StackPanel Spacing="0">
+                                          <TextBlock Classes.barre="{Binding EstAnnulee}" Text="{Binding Nom}" Classes="small" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource WeightMedium}" />
+                                          <TextBlock Classes.barre="{Binding EstAnnulee}" Text="{Binding EnteteColonne}" Classes="xs tabular" TextAlignment="Center" />
+                                          <TextBlock Text="{Binding DateCourte}" Classes="xs tabular" TextAlignment="Center" />
+                                        </StackPanel>
+                                      </Button>
                                     </Border>
                                   </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -699,12 +787,35 @@
                                       </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                      <TextBlock Text="{Binding MoyenneProvisoire}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
+                                      <Button Classes="ghost" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              ToolTip.Tip="Comment cette moyenne est calculée" AutomationProperties.Name="Comment cette moyenne est calculée"
+                                              Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirDetailCommand}" CommandParameter="{Binding}">
+                                        <TextBlock Text="{Binding MoyenneProvisoire}" Classes="tabular" FontWeight="{DynamicResource WeightSemibold}" TextDecorations="Underline" />
+                                      </Button>
                                     </Border>
                                     <Border Width="120" Height="48" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                                       <TextBlock Text="{Binding MoyenneOfficielle}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="{DynamicResource WeightSemibold}" />
                                     </Border>
                                   </StackPanel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Travail 21c : synthèse par évaluation, alignée sous chaque colonne. -->
+                            <ItemsControl ItemsSource="{Binding StatistiquesEvaluations}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatistiqueEvaluation">
+                                  <Border Width="110" Height="96" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Background="{DynamicResource SurfaceSunkenBrush}">
+                                    <StackPanel Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                      <TextBlock Classes="xs tabular" Text="{Binding Moyenne}" FontWeight="{DynamicResource WeightSemibold}" TextAlignment="Center" />
+                                      <TextBlock Classes="xs tabular" Text="{Binding PlusForte}" TextAlignment="Center" />
+                                      <TextBlock Classes="xs tabular" Text="{Binding PlusFaible}" TextAlignment="Center" />
+                                      <TextBlock Classes="xs tabular" Text="{Binding Reussite}" TextAlignment="Center" />
+                                    </StackPanel>
+                                  </Border>
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -731,29 +842,128 @@
             <TabItem Header="Bulletins">
               <StackPanel Spacing="{DynamicResource Space4}">
 
-                <!-- La période se choisit ICI aussi (elle est partagée avec la saisie). Avant, l'onglet n'avait aucun sélecteur : la dépendance était invisible. -->
+                <!-- Travail 22a : la période dans la ligne de titre, puis le pipeline de la période (Saisie → Validation → Bulletins → Conseil → Publiés), une phrase d'action, des étapes cliquables qui filtrent. -->
                 <Border Classes="card card-pad">
-                  <StackPanel Spacing="{DynamicResource Space2}">
-                    <controls:Field Label="Période" MaxWidth="420" HorizontalAlignment="Left">
+                  <StackPanel Spacing="{DynamicResource Space3}">
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+                      <TextBlock Classes="card-title" Text="Avancement de la période" VerticalAlignment="Center" />
                       <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}" IsEnabled="{Binding ContexteModifiable}"
-                                PlaceholderText="Choisir une période…" HorizontalAlignment="Stretch">
+                                PlaceholderText="Choisir une période…" MinWidth="200" AutomationProperties.Name="Période">
                         <ComboBox.ItemTemplate>
                           <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
-                    </controls:Field>
+                    </WrapPanel>
                     <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !ContexteModifiable}"
                                Text="Des notes saisies ne sont pas enregistrées : enregistrez-les ou abandonnez-les dans l'onglet « Saisie des notes » pour changer de période." />
+
+                    <ItemsControl ItemsSource="{Binding Pipeline}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EtapePipeline">
+                          <Button Classes="ghost" Height="76" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Margin="0,0,8,0" Padding="8,6"
+                                  ToolTip.Tip="Afficher seulement les classes à cette étape (cliquer à nouveau pour tout afficher)"
+                                  AutomationProperties.Name="{Binding Libelle}"
+                                  Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).FiltrerEtapeCommand}" CommandParameter="{Binding}">
+                            <StackPanel Spacing="4">
+                              <TextBlock Classes="xs" Text="{Binding Libelle}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="tabular" Text="{Binding NombreTexte}" FontSize="20" FontWeight="{DynamicResource WeightSemibold}" />
+                              <ProgressBar Minimum="0" Maximum="1" Value="{Binding Part}" Height="2" MinHeight="2" MinWidth="0" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}">
+                      <TextBlock Classes="small" Text="{Binding PhraseAvancement}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{DynamicResource WeightMedium}" />
+                      <Button Classes="ghost sm" IsVisible="{Binding FiltreEtapeActif}" Command="{Binding FiltrerEtapeCommand}" CommandParameter="{x:Null}"
+                              AutomationProperties.Name="Retirer le filtre">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="{Binding LibelleFiltreEtape}" />
+                          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+                        </StackPanel>
+                      </Button>
+                    </WrapPanel>
+
+                    <!-- Travail 22c : grille classes × matières (✓ complet, ◐ en cours, ○ vide, — non enseignée). Un clic ouvre la saisie. Sous 760 px : une liste. -->
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="300" IsVisible="{Binding !EstCompact}">
+                      <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                          <Border Width="140" />
+                          <ItemsControl ItemsSource="{Binding MatieresAvancement}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <TextBlock Width="64" Classes="xs" Text="{Binding}" TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding AvancementClasses}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AvancementClasse">
+                              <StackPanel Orientation="Horizontal" Height="32">
+                                <TextBlock Width="140" Text="{Binding Classe}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <ItemsControl ItemsSource="{Binding Cellules}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CelluleAvancement">
+                                      <Button Classes="ghost" Width="64" Height="32" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              IsHitTestVisible="{Binding EstCliquable}" Focusable="{Binding EstCliquable}" ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}"
+                                              Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirCoursCommand}" CommandParameter="{Binding}">
+                                        <TextBlock Classes="cours" Text="{Binding Symbole}" FontSize="15" Classes.complet="{Binding EstComplet}" Classes.encours="{Binding EstEnCours}" Classes.vide="{Binding EstVide}" />
+                                      </Button>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </ScrollViewer>
+                    <TextBlock Classes="xs" IsVisible="{Binding !EstCompact}" Text="✓ tout est verrouillé · ◐ en cours · ○ aucune évaluation · — matière non enseignée" />
+
+                    <ItemsControl ItemsSource="{Binding AvancementClasses}" IsVisible="{Binding EstCompact}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AvancementClasse">
+                          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                            <StackPanel Spacing="2">
+                              <TextBlock Text="{Binding Classe}" FontWeight="{DynamicResource WeightMedium}" />
+                              <TextBlock Classes="xs" Text="{Binding CeQuiManque}" TextWrapping="Wrap" />
+                              <ItemsControl ItemsSource="{Binding Cellules}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:CelluleAvancement">
+                                    <Button Classes="ghost sm" IsVisible="{Binding EstCliquable}" ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}"
+                                            Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirCoursCommand}" CommandParameter="{Binding}">
+                                      <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Classes="cours" Text="{Binding Symbole}" Classes.complet="{Binding EstComplet}" Classes.encours="{Binding EstEnCours}" Classes.vide="{Binding EstVide}" />
+                                        <TextBlock Classes="xs" Text="{Binding Matiere}" VerticalAlignment="Center" />
+                                      </StackPanel>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </Border>
 
                 <controls:Banner Classes="warn" Icon="{DynamicResource IconWifiOff}" IsVisible="{Binding GenerationHorsLigne}"
                                  Text="Hors ligne : la génération des bulletins demande une connexion. Vos notes restent enregistrées sur ce poste et partiront à la prochaine synchronisation." />
-
-                <UniformGrid Classes="chiffres" Classes.compact="{Binding EstCompact}" Columns="2">
-                  <controls:StatCard Label="Bulletins générés" Icon="{DynamicResource IconFileText}" Valeur="{Binding StatBulletinsGeneres}" Delta="{Binding PeriodeSelectionnee.Nom}" />
-                  <controls:StatCard Label="Classes entièrement publiées" Icon="{DynamicResource IconCheck}" Valeur="{Binding StatClassesPubliees}" />
-                </UniformGrid>
 
                 <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding ErreurBulletins, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding ErreurBulletins}" />
@@ -809,37 +1019,45 @@
                                   <TextBlock Grid.Column="0" Text="{Binding Classe}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                   <TextBlock Grid.Column="1" Text="{Binding Effectif}" VerticalAlignment="Center" TextAlignment="Right" />
                                   <TextBlock Grid.Column="2" Text="{Binding MoyenneAffichee}" VerticalAlignment="Center" TextAlignment="Right" />
-                                  <controls:Badge Grid.Column="3" VerticalAlignment="Center" Classes.neutral="{Binding EstNonGenere}" Classes.info="{Binding EstGenere}"
-                                                  Classes.warn="{Binding EstPartiellementPublie}" Classes.success="{Binding EstPublie}" Content="{Binding StatutLibelle}" />
-                                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                                    <Button Classes="ghost sm" Content="Conseil de classe" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
-                                            ToolTip.Tip="Décisions du conseil et appréciations par matière de cette classe"
-                                            Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}" />
-                                    <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
+                                  <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2" MaxWidth="280">
+                                    <controls:Badge HorizontalAlignment="Left" Classes.neutral="{Binding EstNonGenere}" Classes.info="{Binding EstGenere}"
+                                                    Classes.warn="{Binding EstPartiellementPublie}" Classes.success="{Binding EstPublie}" Content="{Binding StatutLibelle}" />
+                                    <TextBlock Classes="xs" Text="{Binding CeQuiManque}" IsVisible="{Binding ACeQuiManque}" TextWrapping="Wrap" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
+                                    <Button Classes="primary sm" Content="Générer" IsVisible="{Binding !AAuMoinsUnBulletin}"
+                                            IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                            ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
+                                            Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
+                                    <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
-                                    <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}" ToolTip.Tip="Enregistrer les bulletins de la classe, un élève par page"
-                                            IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}">
-                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                                        <TextBlock Text="Exporter" />
-                                        <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
-                                      </StackPanel>
+                                    <Button Name="MenuLigneBulletins" Classes="ghost icon sm" ToolTip.Tip="Autres actions" AutomationProperties.Name="{Binding Classe, StringFormat='Autres actions pour {0}'}">
+                                      <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                                       <Button.Flyout>
                                         <Flyout Placement="BottomEdgeAlignedRight">
                                           <StackPanel>
-                                            <Button Classes="dropdown-item" Click="SurClicExporterClassePdf">
+                                            <Button Classes="dropdown-item" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
+                                                    Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}">
+                                              <TextBlock Text="Conseil de classe" />
+                                            </Button>
+                                            <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                                    Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}">
+                                              <TextBlock Text="Régénérer les bulletins" />
+                                            </Button>
+                                            <Border Classes="dropdown-sep" IsVisible="{Binding AAuMoinsUnBulletin}" />
+                                            <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicExporterClassePdf">
                                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                                 <controls:Icon Data="{DynamicResource IconFileText}" />
                                                 <TextBlock Text="Tous les bulletins en PDF" />
                                               </StackPanel>
                                             </Button>
-                                            <Button Classes="dropdown-item" Click="SurClicExporterClasseWord">
+                                            <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicExporterClasseWord">
                                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                                 <controls:Icon Data="{DynamicResource IconEdit}" />
                                                 <TextBlock Text="Tous les bulletins en Word (.docx)" />
                                               </StackPanel>
                                             </Button>
-                                            <Border Classes="dropdown-sep" />
-                                            <Button Classes="dropdown-item" Click="SurClicImprimerClasse">
+                                            <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicImprimerClasse">
                                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                                 <controls:Icon Data="{DynamicResource IconPrinter}" />
                                                 <TextBlock Text="Imprimer tous les bulletins" />
@@ -849,9 +1067,6 @@
                                         </Flyout>
                                       </Button.Flyout>
                                     </Button>
-                                    <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutGenererBulletins}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
-                                            ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
-                                            Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
                                   </StackPanel>
                                 </Grid>
                               </Border>
@@ -877,34 +1092,41 @@
                               </Grid>
                               <TextBlock Classes="small" Text="{Binding Effectif, StringFormat='Effectif : {0}'}" />
                               <TextBlock Classes="small" Text="{Binding MoyenneAffichee, StringFormat='Moyenne de classe : {0}'}" />
-                              <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
-                                <Button Classes="ghost sm" Content="Conseil de classe" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
-                                        Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}" />
-                                <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
+                              <TextBlock Classes="xs" Text="{Binding CeQuiManque}" IsVisible="{Binding ACeQuiManque}" TextWrapping="Wrap" />
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
+                                <Button Classes="primary sm" Content="Générer" IsVisible="{Binding !AAuMoinsUnBulletin}"
+                                        IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                        ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
+                                        Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
+                                <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
-                                <Button Classes="ghost sm" IsVisible="{Binding AAuMoinsUnBulletin}"
-                                        IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                                    <TextBlock Text="Exporter" />
-                                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
-                                  </StackPanel>
+                                <Button Name="MenuLigneBulletins" Classes="ghost icon sm" ToolTip.Tip="Autres actions" AutomationProperties.Name="{Binding Classe, StringFormat='Autres actions pour {0}'}">
+                                  <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                                   <Button.Flyout>
-                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <Flyout Placement="BottomEdgeAlignedRight">
                                       <StackPanel>
-                                        <Button Classes="dropdown-item" Click="SurClicExporterClassePdf">
+                                        <Button Classes="dropdown-item" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutOuvrirConseil}"
+                                                Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).OuvrirConseilClasseCommand}" CommandParameter="{Binding}">
+                                          <TextBlock Text="Conseil de classe" />
+                                        </Button>
+                                        <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
+                                                Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}">
+                                          <TextBlock Text="Régénérer les bulletins" />
+                                        </Button>
+                                        <Border Classes="dropdown-sep" IsVisible="{Binding AAuMoinsUnBulletin}" />
+                                        <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicExporterClassePdf">
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                             <controls:Icon Data="{DynamicResource IconFileText}" />
                                             <TextBlock Text="Tous les bulletins en PDF" />
                                           </StackPanel>
                                         </Button>
-                                        <Button Classes="dropdown-item" Click="SurClicExporterClasseWord">
+                                        <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicExporterClasseWord">
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                             <controls:Icon Data="{DynamicResource IconEdit}" />
                                             <TextBlock Text="Tous les bulletins en Word (.docx)" />
                                           </StackPanel>
                                         </Button>
-                                        <Border Classes="dropdown-sep" />
-                                        <Button Classes="dropdown-item" Click="SurClicImprimerClasse">
+                                        <Button Classes="dropdown-item" IsVisible="{Binding AAuMoinsUnBulletin}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).EstExportEnCours}" Click="SurClicImprimerClasse">
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                             <controls:Icon Data="{DynamicResource IconPrinter}" />
                                             <TextBlock Text="Imprimer tous les bulletins" />
@@ -914,9 +1136,7 @@
                                     </Flyout>
                                   </Button.Flyout>
                                 </Button>
-                                <Button Classes="secondary sm" Content="{Binding LibelleBouton}" IsVisible="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).PeutGenererBulletins}" IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
-                                        Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
-                              </WrapPanel>
+                              </StackPanel>
                             </StackPanel>
                           </Border>
                         </DataTemplate>
@@ -940,22 +1160,27 @@
         <StackPanel Grid.Column="0" Grid.Row="0" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="{Binding StatutBarre}" FontWeight="{DynamicResource WeightMedium}" TextWrapping="Wrap"
                      IsVisible="{Binding StatutBarre, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Classes="small" Text="{Binding ResumeLigne}" TextWrapping="Wrap"
-                     IsVisible="{Binding ResumeLigne, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="2"
+                     IsVisible="{Binding ResumeLigne, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{Binding ResumeLigne}">
+            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="xs" Text="Moyenne" VerticalAlignment="Center" /><TextBlock Classes="small tabular" Text="{Binding ResumeMoyenne}" FontWeight="{DynamicResource WeightSemibold}" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="xs" Text="Plus forte" VerticalAlignment="Center" /><TextBlock Classes="small tabular" Text="{Binding ResumeMeilleure}" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="xs" Text="Plus faible" VerticalAlignment="Center" /><TextBlock Classes="small tabular" Text="{Binding ResumePlusFaible}" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="xs" Text="≥ 10/20" VerticalAlignment="Center" /><TextBlock Classes="small tabular" Text="{Binding ResumeReussite}" /></StackPanel>
+          </WrapPanel>
           <TextBlock Classes="xs" Text="{Binding RaisonActionImpossible}" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}"
                      IsVisible="{Binding ARaisonActionImpossible}" />
         </StackPanel>
         <WrapPanel Classes="b-actions" Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" VerticalAlignment="Center"
                    IsVisible="{Binding BarreActionsVisible}">
           <Button Classes="ghost" Content="Abandonner" IsVisible="{Binding ADesModifications}" Command="{Binding AbandonnerModificationsCommand}" />
-          <Button Classes="primary" Classes.loading="{Binding EstEnCoursEnregistrement}" IsEnabled="{Binding PeutEnregistrer}" IsVisible="{Binding !EstEnLectureSeule}"
+          <Button Classes="primary" Classes.loading="{Binding EstEnCoursEnregistrement}" IsEnabled="{Binding PeutEnregistrer}" IsVisible="{Binding EnregistrerVisible}"
                   Command="{Binding EnregistrerCommand}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
               <TextBlock Text="Enregistrer" />
             </StackPanel>
           </Button>
-          <Button Classes="secondary" IsVisible="{Binding AUneAction}" Content="{Binding LibelleAction}" Command="{Binding VerrouillerCommand}" Margin="16,0,0,0"
+          <Button Classes.primary="{Binding !ADesModifications}" Classes.secondary="{Binding ADesModifications}" IsVisible="{Binding AUneAction}" Content="{Binding LibelleAction}" Command="{Binding VerrouillerCommand}"
                   IsEnabled="{Binding PeutLancerAction}" ToolTip.Tip="{Binding RaisonActionImpossible}" ToolTip.ShowOnDisabled="True" />
         </WrapPanel>
       </Grid>

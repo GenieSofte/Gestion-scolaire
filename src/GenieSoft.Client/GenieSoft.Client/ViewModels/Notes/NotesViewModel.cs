@@ -13,6 +13,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Bulletins;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Regles;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private readonly IServiceDocumentsBulletin? _serviceDocumentsBulletin;
     private readonly IChoixNotesRepository? _serviceChoixNotes;
     private readonly IServiceReouvertureEvaluation? _serviceReouverture;
+    private readonly IServiceApercuBulletin? _serviceApercu;
+    private int _jetonMoteur;
+    private readonly Dictionary<Guid, LigneMatiereCalculee> _lignesMoteur = [];
     private readonly IFabriqueConseilClasse? _fabriqueConseil;
     private readonly Func<DateTime> _maintenant;
     private readonly Func<bool?> _derniereSynchroReussie;
@@ -195,6 +199,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     public bool AUneEvaluation => Evaluations.Count > 0;
     public bool AucuneEvaluation => ContexteComplet && ErreurContexte is null && ErreurGrille is null && !EstChargementGrille && Evaluations.Count == 0;
     public bool PeutAjouterEvaluation => ContexteComplet && _enseignantResolu is not null && PeutCreerEvaluation;
+
+    /// <summary>Travail 20 : importer les notes de la classe depuis Excel (droit de saisie, classe, période et matière choisies).</summary>
+    public bool PeutImporterNotes => ContexteComplet && GardeDroits.Autorise(CodesPermission.NoteCreer);
 
     // ---------- Saisie d'une évaluation ----------
 
@@ -336,6 +343,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
 
     public int NombreModifications => Lignes.Count(l => l.EstModifiee);
     public bool ADesModifications => NombreModifications > 0;
+
+    /// <summary>Travail 22d : une seule action principale. « Enregistrer » se montre pendant une saisie (ou s'il n'y a pas d'autre action) ; sinon l'action du cycle
+    /// (Soumettre / Verrouiller) prend la place principale.</summary>
+    public bool EnregistrerVisible => !EstEnLectureSeule && (ADesModifications || !AUneAction);
     public bool ADesErreurs => Lignes.Any(l => !l.EstValide);
     public bool PeutEnregistrer => ADesModifications && !ADesErreurs && !EstEnCoursEnregistrement && PeutSaisir && !EstEnLectureSeule;
 
@@ -408,6 +419,80 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     [ObservableProperty]
     public partial string VueEnsembleRetenues { get; set; } = string.Empty;
 
+    /// <summary>Travail 21c : une case par évaluation, alignée sous sa colonne.</summary>
+    public ObservableCollection<StatistiqueEvaluation> StatistiquesEvaluations { get; } = [];
+
+    /// <summary>Travail 21a : le modèle de bulletin de la classe fait une moyenne SIMPLE ; les poids des évaluations ne comptent pas.</summary>
+    [ObservableProperty]
+    public partial bool ModeleSimple { get; set; }
+
+    public const string MessageModeleSimple = "Votre école calcule une moyenne simple : les poids ne comptent pas. Voir avec la direction.";
+
+    // ---------- Travail 21b : « Comment cette moyenne est calculée » ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailAffiche))]
+    public partial LigneVueEnsemble? EleveDetail { get; set; }
+
+    public bool DetailAffiche => EleveDetail is not null;
+
+    public ObservableCollection<ComposanteDetailAffichee> DetailComposantes { get; } = [];
+
+    [ObservableProperty]
+    public partial string DetailResume { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DetailMoyenne { get; set; } = "—";
+
+    [RelayCommand]
+    private void VoirDetail(LigneVueEnsemble? ligne)
+    {
+        DetailComposantes.Clear();
+        EleveDetail = ligne;
+        if (ligne is null)
+        {
+            return;
+        }
+
+        if (!_lignesMoteur.TryGetValue(ligne.EleveId, out var calcul) || calcul.Decomposition is not { } decomposition)
+        {
+            DetailMoyenne = ligne.MoyenneProvisoire;
+            DetailResume = "Le détail n'est pas disponible : aucune note ne compte encore pour cet élève.";
+            return;
+        }
+
+        foreach (var c in decomposition)
+        {
+            DetailComposantes.Add(new ComposanteDetailAffichee(
+                c.Libelle, $"poids {MoteurBulletin.Format(c.Poids)}", CalculsNotes.FormaterMoyenne(c.Moyenne), c.Retenue,
+                c.Notes.Select(n => new NoteDetailAffichee(
+                    n.Libelle,
+                    n.Absent ? "Absent → 0/20" : n.Valeur is { } v ? (n.Bareme == 20m ? $"{CalculsNotes.FormaterNote(v)}/20" : $"{CalculsNotes.FormaterNote(v)}/{CalculsNotes.FormaterNote(n.Bareme)} = {CalculsNotes.FormaterMoyenne(n.SurVingt)}/20") : "Non noté",
+                    $"× {MoteurBulletin.Format(n.Poids)}")).ToList()));
+        }
+
+        DetailMoyenne = CalculsNotes.FormaterMoyenne(calcul.Moyenne);
+        DetailResume = ModeleSimple
+            ? "Moyenne simple : chaque note compte autant, quel que soit son poids. Toutes les notes sont ramenées sur 20 ; un absent compte 0."
+            : "Chaque note est ramenée sur 20 puis compte autant de fois que son poids. Un absent compte 0 ; une note non saisie, annulée ou neutralisée ne compte pas.";
+    }
+
+    [RelayCommand]
+    private void FermerDetail() => VoirDetail(null);
+
+    /// <summary>Travail 21c : la vue d'ensemble telle qu'affichée, pour l'export PDF ou Excel.</summary>
+    public ExportVueEnsembleNotes ConstruireExportVueEnsemble() => new(
+        $"Notes — {MatiereSelectionnee?.Nom}",
+        $"{ClasseSelectionnee?.Libelle} · {MatiereSelectionnee?.Nom} · {PeriodeSelectionnee?.Nom}",
+        Evaluations.Select(e => $"{e.Nom} ({e.EnteteColonne})").ToList(),
+        LignesVueEnsemble.ToList(), StatistiquesEvaluations.ToList(), VueEnsembleMoyenne, _maintenant());
+
+    public void SignalerExportVueEnsemble(bool reussi, string? fichier = null)
+    {
+        MessageEchec = reussi ? null : "Le fichier n'a pas pu être enregistré. Vérifiez qu'il n'est pas ouvert dans un autre programme, puis réessayez.";
+        MessageConfirmation = reussi ? $"La vue d'ensemble a été exportée : {fichier}." : null;
+    }
+
     // ---------- Messages des actions (succès et échec, en français, jamais techniques) ----------
 
     [ObservableProperty]
@@ -433,6 +518,72 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     // ---------- Onglet « Bulletins » ----------
 
     public ObservableCollection<ClasseBulletinLigne> LignesBulletins { get; } = [];
+
+    // ---------- Travail 22a/22c : avancement de la période ----------
+
+    private IReadOnlyList<AvancementClasse> _avancement = [];
+
+    public ObservableCollection<EtapePipeline> Pipeline { get; } = [];
+
+    /// <summary>Lignes de la grille classes × matières (filtrées par l'étape choisie dans le pipeline).</summary>
+    public ObservableCollection<AvancementClasse> AvancementClasses { get; } = [];
+
+    /// <summary>Titres des colonnes de la grille : les matières enseignées dans au moins une classe visible.</summary>
+    public ObservableCollection<string> MatieresAvancement { get; } = [];
+
+    [ObservableProperty]
+    public partial string PhraseAvancement { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FiltreEtapeActif), nameof(LibelleFiltreEtape))]
+    public partial EtapeClasse? FiltreEtape { get; set; }
+
+    public bool FiltreEtapeActif => FiltreEtape is not null;
+
+    public string LibelleFiltreEtape => FiltreEtape is { } e ? $"Filtré : {CalculAvancement.Libelles[e]}" : string.Empty;
+
+    partial void OnFiltreEtapeChanged(EtapeClasse? value) => AppliquerFiltreAvancement();
+
+    /// <summary>Un clic sur une étape filtre la grille et le tableau ; un second clic sur la même étape retire le filtre.</summary>
+    [RelayCommand]
+    private void FiltrerEtape(EtapePipeline? etape) => FiltreEtape = etape is null || etape.Etape == FiltreEtape ? null : etape.Etape;
+
+    private void AppliquerFiltreAvancement()
+    {
+        AvancementClasses.Clear();
+        foreach (var classe in _avancement.Where(c => FiltreEtape is null || c.Etape == FiltreEtape))
+        {
+            AvancementClasses.Add(classe);
+        }
+    }
+
+    /// <summary>Un clic dans la grille ouvre la saisie de ce cours (classe, matière) sur la période affichée.</summary>
+    [RelayCommand]
+    private async Task OuvrirCoursAsync(CelluleAvancement? cellule)
+    {
+        if (cellule is not { EstCliquable: true } || ClassesDisponibles.FirstOrDefault(c => c.Classe.Id == cellule.ClasseId) is not { } classe)
+        {
+            return;
+        }
+
+        if (!await PeutQuitterLEvaluationAsync())
+        {
+            return;
+        }
+
+        ClasseSelectionnee = classe;
+        if (MatieresDisponibles.FirstOrDefault(m => m.Id == cellule.MatiereId) is { } matiere)
+        {
+            MatiereSelectionnee = matiere;
+        }
+
+        ModeVueEnsemble = false;
+        OngletActif = 0;
+    }
+
+    /// <summary>« ← Avancement » (Travail 22d) : retour à la vue de la période.</summary>
+    [RelayCommand]
+    private void RevenirAvancement() => OngletActif = 1;
 
     [ObservableProperty]
     public partial string StatBulletinsGeneres { get; set; } = "—";
@@ -478,7 +629,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             serviceDocumentsBulletin: ConteneurApplication.Fournisseur.GetService<IServiceDocumentsBulletin>(),
             serviceChoixNotes: ConteneurApplication.Fournisseur.GetService<IChoixNotesRepository>(),
             fabriqueConseil: ConteneurApplication.Fournisseur.GetService<IFabriqueConseilClasse>(),
-            serviceReouverture: ConteneurApplication.Fournisseur.GetService<IServiceReouvertureEvaluation>())
+            serviceReouverture: ConteneurApplication.Fournisseur.GetService<IServiceReouvertureEvaluation>(),
+            serviceApercu: ConteneurApplication.Fournisseur.GetService<IServiceApercuBulletin>())
     {
     }
 
@@ -490,9 +642,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         IHistoriqueNotesRepository? serviceHistorique = null, IChangementsSortantsRepository? serviceChangements = null,
         IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null,
         IServiceDocumentsBulletin? serviceDocumentsBulletin = null, IChoixNotesRepository? serviceChoixNotes = null,
-        IFabriqueConseilClasse? fabriqueConseil = null, IServiceReouvertureEvaluation? serviceReouverture = null)
+        IFabriqueConseilClasse? fabriqueConseil = null, IServiceReouvertureEvaluation? serviceReouverture = null,
+        IServiceApercuBulletin? serviceApercu = null)
     {
         _serviceReouverture = serviceReouverture;
+        _serviceApercu = serviceApercu;
         _serviceDocumentsBulletin = serviceDocumentsBulletin;
         _serviceChoixNotes = serviceChoixNotes;
         _fabriqueConseil = fabriqueConseil;
@@ -848,6 +1002,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         Lignes.Clear();
         LignesAffichees.Clear();
         LignesVueEnsemble.Clear();
+        StatistiquesEvaluations.Clear();
+        EleveDetail = null;
         EvaluationSelectionnee = null;
         _roster = [];
         _notesEnregistrees = [];
@@ -868,6 +1024,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(ContexteComplet));
         OnPropertyChanged(nameof(AucuneEvaluation));
         OnPropertyChanged(nameof(PeutAjouterEvaluation));
+        OnPropertyChanged(nameof(PeutImporterNotes));
         OnPropertyChanged(nameof(EvaluationAffichee));
         OnPropertyChanged(nameof(AUneEvaluation));
         OnPropertyChanged(nameof(ModeSaisieAffiche));
@@ -879,6 +1036,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(AUneInfoLectureSeule));
         OnPropertyChanged(nameof(ModeAction));
         OnPropertyChanged(nameof(AUneAction));
+        OnPropertyChanged(nameof(EnregistrerVisible));
         OnPropertyChanged(nameof(LibelleAction));
         OnPropertyChanged(nameof(EnAttenteDeValidation));
         OnPropertyChanged(nameof(BarreActionsVisible));
@@ -913,6 +1071,22 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         FermerMessages();
         AppliquerSelection(puce);
         RaffraichirEtatEcran();
+    }
+
+    /// <summary>Travail 21a : un clic sur l'en-tête d'une colonne de la vue d'ensemble ouvre « Modifier l'évaluation » (poids, barème, date…).</summary>
+    [RelayCommand]
+    private async Task ModifierDepuisEnteteAsync(EvaluationPuce? puce)
+    {
+        if (puce is null)
+        {
+            return;
+        }
+
+        await SelectionnerEvaluationAsync(puce);
+        if (ReferenceEquals(EvaluationSelectionnee, puce))
+        {
+            await ModifierEvaluationAsync();
+        }
     }
 
     /// <summary>Vrai si l'on peut laisser l'évaluation affichée : rien n'est en attente, ou l'utilisateur a choisi d'enregistrer (et cela a réussi) ou d'abandonner.</summary>
@@ -1123,6 +1297,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         OnPropertyChanged(nameof(NombreModifications));
         OnPropertyChanged(nameof(ADesModifications));
         OnPropertyChanged(nameof(ADesErreurs));
+        OnPropertyChanged(nameof(EnregistrerVisible));
         OnPropertyChanged(nameof(PeutEnregistrer));
         OnPropertyChanged(nameof(StatutBarre));
         OnPropertyChanged(nameof(ContexteModifiable));
@@ -1312,6 +1487,17 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     // =====================================================================================================
 
     [RelayCommand]
+    private async Task ImporterNotesAsync()
+    {
+        if (ClasseSelectionnee is not { } classe || MatiereSelectionnee is not { } matiere || PeriodeSelectionnee is not { } periode) return;
+        if (!await PeutQuitterLEvaluationAsync()) return;
+        FermerMessages();
+        var importe = await ServiceModal.Instance.OuvrirAsync(new ImportNotes.ImporterNotesViewModel(
+            classe.Classe.Id, classe.Classe.Nom, periode.Id, periode.Nom, matiere.Id, matiere.Nom, peutToutesMatieres: !SessionUtilisateur.EstEnseignant));
+        if (importe == true) ChargementContexte = ChargerContexteAsync();
+    }
+
+    [RelayCommand]
     private async Task AjouterEvaluationAsync()
     {
         if (ClasseSelectionnee is not { } classe || MatiereSelectionnee is not { } matiere || PeriodeSelectionnee is not { } periode || _enseignantResolu is not { } enseignant)
@@ -1332,7 +1518,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             return;
         }
 
-        var modale = new NouvelleEvaluationViewModel(periode.Id, classe.Id, matiere.Id, enseignant, _typesEvaluation, _serviceEvaluations, periode.DateDebut, periode.DateFin);
+        var modale = new NouvelleEvaluationViewModel(periode.Id, classe.Id, matiere.Id, enseignant, _typesEvaluation, _serviceEvaluations, periode.DateDebut, periode.DateFin) { ModeleSimple = ModeleSimple };
         Guid? creee;
         try
         {
@@ -1380,7 +1566,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             return;
         }
 
-        var modale = new NouvelleEvaluationViewModel(evaluation, _typesEvaluation, _serviceEvaluations, periode.DateDebut, periode.DateFin);
+        var modale = new NouvelleEvaluationViewModel(evaluation, _typesEvaluation, _serviceEvaluations, periode.DateDebut, periode.DateFin) { ModeleSimple = ModeleSimple };
         Guid? modifiee;
         try
         {
@@ -1871,6 +2057,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private void ConstruireVueEnsemble()
     {
         LignesVueEnsemble.Clear();
+        EleveDetail = null;
         var evaluations = Evaluations.ToList();
         var annulees = evaluations.Count(e => e.EstAnnulee);
         var comptees = evaluations.Count - annulees;
@@ -1924,7 +2111,115 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         VueEnsembleMoyenne = moyennesProvisoires.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennesProvisoires.Average())} / 20" : "—";
         VueEnsembleMeilleure = moyennesProvisoires.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennesProvisoires.Max())} / 20" : "—";
         VueEnsemblePlusFaible = moyennesProvisoires.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennesProvisoires.Min())} / 20" : "—";
+        ConstruireStatistiquesEvaluations(evaluations);
         OnPropertyChanged(nameof(VueEnsembleAffichee));
+        MoteurVueEnsemble = AppliquerMoteurAsync();
+    }
+
+    /// <summary>La dernière mise à jour par le moteur (tests : à attendre avant de lire les moyennes).</summary>
+    public Task MoteurVueEnsemble { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Travail 21a : les moyennes de la vue d'ensemble viennent du MOTEUR UNIQUE (même modèle, mêmes composantes que le bulletin), lues sur le poste.
+    /// Provisoire = toutes les évaluations non annulées ; officielle = validées seulement. Si le moteur ne peut pas calculer, l'affichage immédiat (même règle
+    /// sans composantes) reste en place.</summary>
+    private async Task AppliquerMoteurAsync()
+    {
+        _lignesMoteur.Clear();
+        if (_serviceApercu is null || ClasseSelectionnee is not { } classe || MatiereSelectionnee is not { } matiere || PeriodeSelectionnee is not { } periode)
+        {
+            return;
+        }
+
+        var jeton = ++_jetonMoteur;
+        try
+        {
+            var provisoire = await _serviceApercu.CalculerAsync(classe.Classe.Id, periode.Id, CancellationToken.None, matiere.Id, inclureNonValidees: true);
+            var officielle = await _serviceApercu.CalculerAsync(classe.Classe.Id, periode.Id, CancellationToken.None, matiere.Id);
+            if (jeton != _jetonMoteur)
+            {
+                return;
+            }
+
+            ModeleSimple = provisoire.Modele.Calcul.MoyenneComposante == ModeMoyenneComposante.Simple;
+            var moyennes = new List<decimal>();
+            for (var i = 0; i < LignesVueEnsemble.Count; i++)
+            {
+                var ligne = LignesVueEnsemble[i];
+                var p = LigneMoteur(provisoire, ligne.EleveId, matiere.Id);
+                var o = LigneMoteur(officielle, ligne.EleveId, matiere.Id);
+                if (p is not null)
+                {
+                    _lignesMoteur[ligne.EleveId] = p;
+                }
+
+                if (p?.Moyenne is { } m)
+                {
+                    moyennes.Add(m);
+                }
+
+                LignesVueEnsemble[i] = ligne with { MoyenneProvisoire = CalculsNotes.FormaterMoyenne(p?.Moyenne), MoyenneOfficielle = CalculsNotes.FormaterMoyenne(o?.Moyenne) };
+            }
+
+            VueEnsembleMoyenne = moyennes.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennes.Average())} / 20" : "—";
+            VueEnsembleMeilleure = moyennes.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennes.Max())} / 20" : "—";
+            VueEnsemblePlusFaible = moyennes.Count > 0 ? $"{CalculsNotes.FormaterMoyenne(moyennes.Min())} / 20" : "—";
+        }
+        catch (Exception)
+        {
+            // Le calcul détaillé est un plus : en cas de panne, l'affichage immédiat reste juste (même règle sans composantes) ; on le dit sans jargon.
+            if (jeton == _jetonMoteur)
+            {
+                MessageEchec = "Les moyennes détaillées n'ont pas pu être calculées. Les moyennes affichées comptent toutes les notes à part égale de leur poids.";
+            }
+        }
+    }
+
+    private static LigneMatiereCalculee? LigneMoteur(ApercuBulletinClasse apercu, Guid eleveId, Guid matiereId)
+    {
+        var eleve = apercu.Resultat.Eleve(eleveId);
+        return eleve?.Lignes.FirstOrDefault(l => l.MatiereId == matiereId) ?? (eleve?.Conduite?.MatiereId == matiereId ? eleve.Conduite : null);
+    }
+
+    /// <summary>Travail 21c : moyenne, plus forte, plus faible et réussite (≥ 10/20) de chaque évaluation, sur les notes enregistrées qui comptent.</summary>
+    private void ConstruireStatistiquesEvaluations(IReadOnlyList<EvaluationPuce> evaluations)
+    {
+        StatistiquesEvaluations.Clear();
+        foreach (var evaluation in evaluations)
+        {
+            var notes = new List<decimal>();
+            if (!evaluation.EstAnnulee)
+            {
+                foreach (var eleve in _roster)
+                {
+                    if (_notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note) && !note.Neutralisee)
+                    {
+                        if (note.Absent)
+                        {
+                            notes.Add(0m);
+                        }
+                        else if (note.Valeur is { } v)
+                        {
+                            notes.Add(v);
+                        }
+                    }
+                }
+            }
+
+            StatistiquesEvaluations.Add(StatistiquesDe(notes, evaluation.Bareme));
+        }
+    }
+
+    public static StatistiqueEvaluation StatistiquesDe(IReadOnlyList<decimal> notes, decimal bareme)
+    {
+        if (notes.Count == 0 || bareme <= 0)
+        {
+            return new StatistiqueEvaluation("—", "—", "—", "—");
+        }
+
+        var reussite = notes.Count(n => n / bareme * 20m >= 10m) * 100m / notes.Count;
+        return new StatistiqueEvaluation(
+            CalculsNotes.FormaterMoyenne(notes.Average()), CalculsNotes.FormaterNote(notes.Max()), CalculsNotes.FormaterNote(notes.Min()),
+            $"{Math.Round(reussite, 0, MidpointRounding.AwayFromZero)} %");
     }
 
     private static string CalculerInitiales(string prenom, string nom)
@@ -1962,6 +2257,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         try
         {
             var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(null, periode.Id, null, CancellationToken.None);
+            var evaluationsPeriode = (await _serviceEvaluations.ObtenirEvaluationsAsync(CancellationToken.None)).Where(e => e.PeriodeId == periode.Id).ToList();
             if (generation != Volatile.Read(ref _generationBulletins))
             {
                 return;
@@ -1975,8 +2271,19 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             var inscriptionsParClasse = _inscriptions.Where(i => i.AnneeScolaireId == periode.AnneeScolaireId)
                 .GroupBy(i => i.ClasseId).ToDictionary(g => g.Key, g => g.Select(i => i.EleveId).ToHashSet());
 
+            // Travail 22a/22c : l'avancement. Les évaluations sont déjà restreintes au périmètre d'un enseignant ; ses cours aussi.
+            var perimetre = await PerimetreSession.ObtenirAsync(CancellationToken.None);
+            var cours = _affectations.Where(a => a.AnneeScolaireId == periode.AnneeScolaireId && idsClasses.Contains(a.ClasseId)
+                    && (perimetre is null || perimetre.PeutNoter(a.ClasseId, a.MatiereId)))
+                .Select(a => (a.ClasseId, a.MatiereId)).ToHashSet();
+            var classesVisibles = classesAnnee.Where(c => perimetre is null || cours.Any(k => k.ClasseId == c.Id)).ToList();
+            var idsMatieres = cours.Select(k => k.MatiereId).ToHashSet();
+            var matieresGrille = _matieres.Where(m => idsMatieres.Contains(m.Id)).OrderBy(m => m.Nom, StringComparer.OrdinalIgnoreCase).Select(m => (m.Id, m.Nom)).ToList();
+            var statuts = new Dictionary<Guid, string>();
+
             int totalAvecBulletin = 0, totalEleves = 0;
-            foreach (var classe in classesAnnee)
+            var lignes = new List<ClasseBulletinLigne>();
+            foreach (var classe in classesVisibles)
             {
                 var inscrits = inscriptionsParClasse.GetValueOrDefault(classe.Id) ?? [];
                 var bulletinsClasse = bulletinsParClasse.GetValueOrDefault(classe.Id, []);
@@ -1991,9 +2298,34 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
                     : bulletinsClasse.Any(b => b.Statut == StatutBulletinApi.Publie) ? ClasseBulletinLigne.LibellePartiellementPublies
                     : ClasseBulletinLigne.LibelleGeneres;
 
-                LignesBulletins.Add(new ClasseBulletinLigne(
+                statuts[classe.Id] = statut;
+                lignes.Add(new ClasseBulletinLigne(
                     classe.Id, classe.Nom, inscrits.Count, elevesAvecBulletin, moyenneClasse is { } m ? CalculsNotes.FormaterMoyenne(m) : "—", statut));
             }
+
+            _avancement = CalculAvancement.Calculer(classesVisibles.Select(c => (c.Id, c.Nom)).ToList(), matieresGrille, cours, evaluationsPeriode, statuts);
+            var parClasse = _avancement.ToDictionary(a => a.ClasseId);
+            foreach (var ligne in lignes)
+            {
+                var a = parClasse[ligne.ClasseId];
+                var incomplete = a.Etape is EtapeClasse.Saisie or EtapeClasse.Validation;
+                LignesBulletins.Add(ligne with { CeQuiManque = ligne.AAuMoinsUnBulletin ? string.Empty : a.CeQuiManque, Incomplete = incomplete });
+            }
+
+            Pipeline.Clear();
+            foreach (var etape in CalculAvancement.Pipeline(_avancement))
+            {
+                Pipeline.Add(etape);
+            }
+
+            MatieresAvancement.Clear();
+            foreach (var (_, nom) in matieresGrille)
+            {
+                MatieresAvancement.Add(nom);
+            }
+
+            PhraseAvancement = CalculAvancement.PhraseAction(_avancement);
+            AppliquerFiltreAvancement();
 
             StatBulletinsGeneres = $"{totalAvecBulletin} / {totalEleves}";
             StatClassesPubliees = $"{bulletinsParClasse.Count(kv => kv.Value.All(b => b.Statut == StatutBulletinApi.Publie))} / {classesAnnee.Count}";
@@ -2060,6 +2392,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             return;
         }
 
+        var forcee = false;
         var avertissements = new List<string>();
         if (nonVerrouillees > 0)
         {
@@ -2076,7 +2409,30 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
                 : $"{enAttente} modifications de ce poste ne sont pas encore synchronisées : le bulletin pourrait ne pas en tenir compte.");
         }
 
-        if (ligne.AAuMoinsUnBulletin || avertissements.Count > 0)
+        // Travail 22b : classe incomplète → UNE fenêtre qui dit ce qui manque, « Compléter d'abord » (choix par défaut) ou « Générer quand même » ; ce choix est journalisé.
+        if (ligne.Incomplete && !ligne.AAuMoinsUnBulletin)
+        {
+            bool generer;
+            try
+            {
+                generer = await ServiceModal.Instance.ConfirmerAsync(
+                    $"{ligne.Classe} n'est pas complète",
+                    string.Join(" ", new[] { AvecPoint(ligne.CeQuiManque) }.Concat(avertissements).Where(t => !string.IsNullOrWhiteSpace(t))),
+                    _ => Task.CompletedTask, texteConfirmer: "Générer quand même", texteAnnuler: "Compléter d'abord");
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+
+            if (!generer)
+            {
+                return;
+            }
+
+            forcee = true;
+        }
+        else if (ligne.AAuMoinsUnBulletin || avertissements.Count > 0)
         {
             var message = new StringBuilder();
             if (ligne.AAuMoinsUnBulletin)
@@ -2112,6 +2468,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             var ct = CancellationToken.None;
             await _serviceSynthesesPeriode.GenererSynthesesAsync(ligne.ClasseId, periode.Id, ct);
             await _serviceBulletins.GenererBulletinsAsync(ligne.ClasseId, periode.Id, ct);
+            if (forcee)
+            {
+                JournaliserGenerationIncomplete(ligne, periode);
+            }
+
             ChargementBulletins = ChargerBulletinsAsync();
             await ChargementBulletins;
             var generes = LignesBulletins.FirstOrDefault(l => l.ClasseId == ligne.ClasseId)?.NombreBulletins ?? 0;
@@ -2123,6 +2484,22 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         {
             MessageEchec = MessageGenerationEchouee(ligne.Classe, ex);
             EstChargementBulletins = false;
+        }
+    }
+
+    private static void JournaliserGenerationIncomplete(ClasseBulletinLigne ligne, PeriodeNotationApiDto periode)
+    {
+        try
+        {
+            using var contexte = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            JournalAuditDecisions.Ajouter(contexte, GenieSoft.Domain.Common.ActionsAudit.GenerationBulletinsIncomplete, "Classe", ligne.ClasseId,
+                new Dictionary<string, object?> { ["classe"] = ligne.Classe, ["periode"] = periode.Nom, ["manque"] = ligne.CeQuiManque },
+                module: GenieSoft.Domain.Common.ModulesAudit.Notes);
+            contexte.SaveChanges();
+        }
+        catch (Exception)
+        {
+            // La trace ne doit jamais faire échouer une génération déjà faite.
         }
     }
 

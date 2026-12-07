@@ -190,11 +190,38 @@
                 <TextBlock Classes="small" Text="Reste à encaisser" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteReste, FallbackValue=—}" /></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource HoneyBrush}" />
                 <TextBlock Classes="small" Text="Dont en retard" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource HoneyInkBrush}" Text="{Binding Bilan.TexteRetard, FallbackValue=—}" /></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="10" Height="10" Fill="{DynamicResource InkFaintBrush}" />
-                <TextBlock Classes="small" Text="Réductions accordées" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteReductions, FallbackValue=—}" /></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Bilan.ACredit, FallbackValue=False}"><Ellipse Width="10" Height="10" Fill="{DynamicResource VioletBrush}" />
                 <TextBlock Classes="small" Text="Payé en trop (crédit)" /><TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteCredit, FallbackValue=—}" /></StackPanel>
             </WrapPanel>
+            <!-- Travail 17a : ce que l'école renonce à encaisser, à part : Encaissé + Reste = Global reste vrai. -->
+            <StackPanel Spacing="8" IsVisible="{Binding Bilan.AAccorde, FallbackValue=False}">
+              <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,4,0,0" />
+              <WrapPanel Orientation="Horizontal" ItemSpacing="20" LineSpacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="small" Text="Accordé aux familles" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteAccorde, FallbackValue=—}" VerticalAlignment="Center" />
+                  <TextBlock Classes="xs" Text="(ne compte pas dans le total)" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Classes="ghost sm" Command="{Binding FiltrerAccordCommand}" CommandParameter="Avec réduction" IsVisible="{Binding Bilan.AReductions, FallbackValue=False}"
+                        ToolTip.Tip="Voir les élèves qui ont une réduction"
+                        AutomationProperties.Name="Réductions accordées : voir les élèves concernés">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Width="10" Height="10" Stroke="{DynamicResource InkFaintBrush}" StrokeThickness="2" VerticalAlignment="Center" />
+                    <TextBlock Classes="small" Text="Réductions" />
+                    <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteReductionsDetail, FallbackValue=—}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="ghost sm" Command="{Binding FiltrerAccordCommand}" CommandParameter="Exonérés" IsVisible="{Binding Bilan.AExonerations, FallbackValue=False}"
+                        ToolTip.Tip="Voir les élèves exonérés"
+                        AutomationProperties.Name="Exonérations : voir les élèves exonérés">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Width="10" Height="10" Stroke="{DynamicResource VioletBrush}" StrokeThickness="2" VerticalAlignment="Center" />
+                    <TextBlock Classes="small" Text="Exonérations" />
+                    <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Bilan.TexteExonerationsDetail, FallbackValue=—}" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
+            </StackPanel>
           </StackPanel>
         </Border>
 
@@ -249,6 +276,9 @@
           </StackPanel.Margin>
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Paiements"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Paiements}}" />
+          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Encaissements" IsVisible="{Binding VoitEncaissements}"
+                       AutomationProperties.Name="Encaissements : les reçus de l'année, du plus récent au plus ancien"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Encaissements}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Dépenses"
                        IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Depenses}}" />
           <RadioButton GroupName="OngletFinances" Classes="segment" Content="Salaires" IsVisible="{Binding VoitSalaires}"
@@ -645,6 +675,92 @@
               </StackPanel>
             </Grid>
           </Border>
+        </StackPanel>
+
+        <!-- ================= Onglet Encaissements (Travail 17b) ================= -->
+        <!-- Un reçu par ligne, groupé par jour puis par mois, sous-total en tête de groupe. Chaque ligne tient sur deux lignes
+             de texte et le montant à droite : la même mise en page sert sur un petit écran comme sur un grand. -->
+        <StackPanel IsVisible="{Binding EstOngletEncaissements}" Spacing="12">
+          <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="8">
+            <ComboBox ItemsSource="{Binding PeriodesEncaissements}" SelectedIndex="{Binding PeriodeEncaissementsIndex}" MinWidth="160"
+                      AutomationProperties.Name="Période" />
+            <ComboBox ItemsSource="{Binding MoisEncaissements}" SelectedItem="{Binding MoisEncaissementsChoisi}" MinWidth="160"
+                      IsVisible="{Binding EstMoisPrecisEncaissements}" AutomationProperties.Name="Mois" />
+            <CalendarDatePicker SelectedDate="{Binding DebutEncaissements}" Watermark="Du" IsVisible="{Binding EstDatesEncaissements}"
+                                SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="Date de début" />
+            <CalendarDatePicker SelectedDate="{Binding FinEncaissements}" Watermark="Au" IsVisible="{Binding EstDatesEncaissements}"
+                                SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="Date de fin" />
+            <ComboBox ItemsSource="{Binding ModesEncaissements}" SelectedItem="{Binding ModeEncaissements}" MinWidth="150"
+                      AutomationProperties.Name="Mode de paiement" />
+            <TextBox Text="{Binding RechercheEncaissements}" MaxLength="50" Width="{DynamicResource SearchFieldW}"
+                     PlaceholderText="Élève ou n° de reçu…" AutomationProperties.Name="Rechercher un élève ou un numéro de reçu" />
+            <Button Classes="ghost sm" Command="{Binding InverserOrdreEncaissementsCommand}" Content="{Binding TexteOrdreEncaissements}"
+                    ToolTip.Tip="Inverser l'ordre" AutomationProperties.Name="{Binding TexteOrdreEncaissements, StringFormat='Ordre : {0}. Inverser'}" />
+          </WrapPanel>
+
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding TexteTotalEncaissements}"
+                     HorizontalAlignment="Right" TextWrapping="Wrap" />
+
+          <Border IsVisible="{Binding AMessageEncaissements}" Background="{DynamicResource HoneyTintBrush}" CornerRadius="{DynamicResource RadiusControl}" Padding="12,8">
+            <TextBlock Classes="small" Text="{Binding MessageEncaissements}" Foreground="{DynamicResource HoneyInkBrush}" TextWrapping="Wrap" />
+          </Border>
+
+          <TextBlock IsVisible="{Binding AucunEncaissement}" Classes="small" Foreground="{DynamicResource InkMutedBrush}"
+                     Text="Aucun encaissement sur cette période." HorizontalAlignment="Center" Margin="0,24" />
+
+          <ItemsControl ItemsSource="{Binding GroupesEncaissements}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GroupeEncaissements">
+                <StackPanel Spacing="2" Margin="0,0,0,16">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                    <TextBlock Classes="xs" Text="{Binding Titre}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                    <TextBlock Grid.Column="1" Classes="xs" Text="{Binding TexteSousTotal}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Grid>
+                  <Rectangle Height="1" Fill="{DynamicResource LineBrush}" />
+                  <ItemsControl ItemsSource="{Binding Lignes}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LigneEncaissement">
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,8" Height="NaN" MinHeight="52"
+                                Command="{Binding $parent[UserControl].((vm:FinancesViewModel)DataContext).OuvrirEncaissementCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="Ouvrir le reçu" AutomationProperties.Name="{Binding NomAccessible}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" MinWidth="44" VerticalAlignment="Top">
+                              <TextBlock Classes="small" Text="{Binding TexteJour}" Foreground="{DynamicResource InkMutedBrush}" />
+                              <TextBlock Classes="xs" Text="{Binding TexteHeure}" Foreground="{DynamicResource InkFaintBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                              <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding Eleve}" /><Run Text=" · " Foreground="{DynamicResource InkFaintBrush}" /><Run Text="{Binding Classe}" Foreground="{DynamicResource InkMutedBrush}" />
+                              </TextBlock>
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Classes="xs" Text="{Binding Numero}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                                <Ellipse Width="6" Height="6" Fill="{DynamicResource InfoBrush}" VerticalAlignment="Center" />
+                                <TextBlock Classes="xs" Text="{Binding Mode}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                                <Border IsVisible="{Binding Annule}" Background="{DynamicResource DangerTintBrush}" CornerRadius="{DynamicResource RadiusPill}" Padding="8,0">
+                                  <TextBlock Classes="xs" Text="Annulé" Foreground="{DynamicResource DangerBrush}" FontWeight="{DynamicResource WeightSemibold}" />
+                                </Border>
+                              </StackPanel>
+                            </StackPanel>
+                            <Panel Grid.Column="2" VerticalAlignment="Top">
+                              <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding TexteMontant}" IsVisible="{Binding !Annule}" />
+                              <TextBlock Classes="small" Text="{Binding TexteMontant}" IsVisible="{Binding Annule}" TextDecorations="Strikethrough"
+                                         Foreground="{DynamicResource InkFaintBrush}" />
+                            </Panel>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Classes="ghost sm" Content="Précédent" Command="{Binding PageEncaissementsPrecedenteCommand}" AutomationProperties.Name="Page précédente des encaissements" />
+            <TextBlock Classes="small" Text="{Binding TextePageEncaissements}" VerticalAlignment="Center" />
+            <Button Classes="ghost sm" Content="Suivant" Command="{Binding PageEncaissementsSuivanteCommand}" AutomationProperties.Name="Page suivante des encaissements" />
+          </StackPanel>
         </StackPanel>
 
         <!-- ================= Onglet Dépenses ================= -->

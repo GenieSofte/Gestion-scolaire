@@ -191,9 +191,9 @@ public class ReglesNoteEtEvaluationTests
     }
 
     [Theory]
-    [InlineData(null, "Le coefficient est obligatoire (ex. 1).")]
-    [InlineData(0, "Le coefficient doit être supérieur à 0 et ne peut pas dépasser 999,99.")]
-    [InlineData(-1, "Le coefficient doit être supérieur à 0 et ne peut pas dépasser 999,99.")]
+    [InlineData(null, "Le poids est obligatoire (ex. 1).")]
+    [InlineData(0, "Le poids doit être supérieur à 0 et ne peut pas dépasser 999,99.")]
+    [InlineData(-1, "Le poids doit être supérieur à 0 et ne peut pas dépasser 999,99.")]
     public void Un_coefficient_invalide_est_refuse(int? coefficient, string attendu)
     {
         Assert.Equal(attendu, ReglesEvaluation.Valider("Devoir", 20m, coefficient, Debut, Debut, Fin).Erreur(ReglesEvaluation.ChampCoefficient));

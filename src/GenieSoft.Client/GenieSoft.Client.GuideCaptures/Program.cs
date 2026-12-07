@@ -22,7 +22,9 @@ namespace GenieSoft.Client.GuideCaptures;
 /// GuideCaptures &lt;dossier-de-sortie&gt; [--inventaire] [capture...]. --inventaire liste les textes visibles (pour écrire les repères).</summary>
 public static class Program
 {
-    public const int Largeur = 1440, Hauteur = 900, Echelle = 2;
+    public const int Hauteur = 900, Echelle = 2;
+    // Vérification des petites largeurs et du thème sombre (pas pour le manuel) : GENIESOFT_CAPTURE_LARGEUR=900 GENIESOFT_CAPTURE_SOMBRE=1
+    public static readonly int Largeur = int.TryParse(Environment.GetEnvironmentVariable("GENIESOFT_CAPTURE_LARGEUR"), out var l) ? l : 1440;
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
@@ -50,6 +52,8 @@ public static class Program
         using var session = HeadlessUnitTestSession.StartNew(typeof(Program));
         var echecs = session.Dispatch(async () =>
         {
+            if (Environment.GetEnvironmentVariable("GENIESOFT_CAPTURE_SOMBRE") == "1")
+                Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
             OuvrirSessionAdministrateur();
             var liste = new List<string>();
             foreach (var capture in Scenarios.Tous.Where(c => seulement.Count == 0 || seulement.Contains(c.Fichier)))

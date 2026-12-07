@@ -86,4 +86,7 @@ public static class ActionsAudit
 
     /// <summary>Saisies en quarantaine remises dans la file d'envoi par un administrateur (Travail 7c), une entrée par geste.</summary>
     public const string RenvoiQuarantaine = "renvoi_quarantaine";
+
+    /// <summary>Bulletins générés alors que la classe n'était pas complète (Travail 22b) : l'utilisateur a choisi « Générer quand même ». Classe, période et ce qui manquait dans NouvellesValeurs.</summary>
+    public const string GenerationBulletinsIncomplete = "generation_bulletins_incomplete";
 }

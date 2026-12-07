@@ -129,4 +129,40 @@ public partial class NotesView : UserControl
         e.Handled = true;
         TopLevel.GetTopLevel(this)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
     }
+
+    /// <summary>Travail 21c : « Exporter en PDF / Excel » de la vue d'ensemble. Le fichier est construit, puis l'emplacement choisi.</summary>
+    private async void SurClicExporterVueEnsemble(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not NotesViewModel viewModel || TopLevel.GetTopLevel(this) is not { } topLevel) return;
+        var excel = (sender as Control)?.Tag as string == "xlsx";
+        try
+        {
+            var export = viewModel.ConstruireExportVueEnsemble();
+            using var flux = new System.IO.MemoryStream();
+            if (excel) export.EcrireExcel(flux); else export.EcrirePdf(flux);
+
+            var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+            {
+                Title = excel ? "Enregistrer la vue d'ensemble en Excel" : "Enregistrer la vue d'ensemble en PDF",
+                SuggestedFileName = export.NomFichier(excel ? "xlsx" : "pdf"),
+                ShowOverwritePrompt = true,
+                FileTypeChoices = [excel
+                    ? new Avalonia.Platform.Storage.FilePickerFileType("Classeur Excel") { Patterns = ["*.xlsx"] }
+                    : new Avalonia.Platform.Storage.FilePickerFileType("Document PDF") { Patterns = ["*.pdf"] }],
+            });
+            if (cible is null) return;
+
+            await using (var sortie = await cible.OpenWriteAsync())
+            {
+                if (sortie.CanSeek) sortie.SetLength(0);
+                await sortie.WriteAsync(flux.ToArray());
+            }
+
+            viewModel.SignalerExportVueEnsemble(true, cible.Name);
+        }
+        catch (Exception)
+        {
+            viewModel.SignalerExportVueEnsemble(false);
+        }
+    }
 }

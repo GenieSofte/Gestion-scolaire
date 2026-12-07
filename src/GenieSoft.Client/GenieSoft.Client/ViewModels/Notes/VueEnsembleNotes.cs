@@ -25,3 +25,13 @@ public static class ContexteSaisieNotes
 
     public static void Reinitialiser() => Dernier = null;
 }
+
+/// <summary>Ligne de synthèse sous la vue d'ensemble (Travail 21c), une par évaluation : moyenne, plus forte, plus faible (sur le barème de l'évaluation)
+/// et part des notes ≥ 10/20. Les absents comptent 0, les cellules vides et les notes qui ne comptent pas sont exclues.</summary>
+public sealed record StatistiqueEvaluation(string Moyenne, string PlusForte, string PlusFaible, string Reussite);
+
+/// <summary>Une note dans « Comment cette moyenne est calculée » (Travail 21b) : « Devoir 1 — 15/20 × 2 ».</summary>
+public sealed record NoteDetailAffichee(string Libelle, string Valeur, string Poids);
+
+/// <summary>Une composante dans « Comment cette moyenne est calculée » : son nom, son poids, sa moyenne, ses notes. Tout vient du moteur, rien n'est recalculé ici.</summary>
+public sealed record ComposanteDetailAffichee(string Libelle, string Poids, string Moyenne, bool Retenue, IReadOnlyList<NoteDetailAffichee> Notes);

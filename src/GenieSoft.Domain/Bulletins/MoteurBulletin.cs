@@ -53,7 +53,15 @@ public sealed record LigneMatiereCalculee(
     Rang? Rang,
     string Detail,
     int Ordre = 0,
-    string? Groupe = null);
+    string? Groupe = null,
+    IReadOnlyList<ComposanteDetaillee>? Decomposition = null);
+
+/// <summary>Une note dans le détail d'une moyenne : sur 20, avec le poids qu'elle a eu (Travail 21b : « Comment cette moyenne est calculée »).</summary>
+public sealed record NoteDetaillee(Guid EvaluationId, string Libelle, decimal? Valeur, decimal Bareme, bool Absent, decimal SurVingt, decimal Poids);
+
+/// <summary>Une composante telle que le moteur l'a calculée : ses notes, sa moyenne, son poids, et si elle entre dans la moyenne de la matière.
+/// Produit par le moteur lui-même : l'écran l'affiche sans rien recalculer.</summary>
+public sealed record ComposanteDetaillee(string Libelle, decimal Poids, decimal? Moyenne, bool Retenue, IReadOnlyList<NoteDetaillee> Notes);
 
 /// <summary><paramref name="Conduite"/> : la conduite automatique (note de conduite par défaut de l'école), hors de
 /// <paramref name="Lignes"/> mais comptée dans le total ; null quand l'école note la conduite par des évaluations.</summary>
@@ -292,21 +300,23 @@ public static class MoteurBulletin
         IReadOnlyList<ComposanteCalculee> composantes;
         decimal? moyenne;
         string detail;
+        IReadOnlyList<ComposanteDetaillee> decomposition;
 
         if (matiere.Nature == NatureMatiere.Conduite)
         {
             composantes = [];
-            var (m, d) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
+            var (m, d, n) = MoyenneEvaluations(regles.MoyenneComposante, evaluations, notesParEvaluation);
             moyenne = m;
             detail = d;
+            decomposition = [new ComposanteDetaillee("Toutes les notes", 1m, m, m.HasValue, n)];
         }
         else
         {
             var calculees = regles.Composantes.Select(c =>
             {
-                var (m, d) = MoyenneEvaluations(
+                var (m, d, n) = MoyenneEvaluations(
                     regles.MoyenneComposante, evaluations.Where(e => c.Categories.Contains(e.Categorie)).ToList(), notesParEvaluation);
-                return (Composante: new ComposanteCalculee(c.Code, c.Libelle, m), c.Poids, Detail: $"{c.Libelle} : {d}");
+                return (Composante: new ComposanteCalculee(c.Code, c.Libelle, m), c.Poids, Detail: $"{c.Libelle} : {d}", Notes: n);
             }).ToList();
             composantes = calculees.Select(c => c.Composante).ToList();
 
@@ -314,6 +324,8 @@ public static class MoteurBulletin
                 ? calculees.Where(c => c.Composante.Moyenne.HasValue).ToList()
                 : calculees;
             var poidsTotal = retenues.Sum(c => c.Poids);
+            decomposition = calculees.Select(c => new ComposanteDetaillee(
+                c.Composante.Libelle, c.Poids, c.Composante.Moyenne, retenues.Contains(c), c.Notes)).ToList();
             moyenne = calculees.Any(c => c.Composante.Moyenne.HasValue) && poidsTotal > 0
                 ? retenues.Sum(c => (c.Composante.Moyenne ?? 0m) * c.Poids) / poidsTotal
                 : null;
@@ -338,7 +350,7 @@ public static class MoteurBulletin
 
         return new LigneMatiereCalculee(
             matiere.Id, matiere.Nom, matiere.Nature, composantes, moyenne, nonClasse, coefficient, compte, points, null, detail,
-            matiere.Ordre, matiere.Groupe);
+            matiere.Ordre, matiere.Groupe, decomposition);
     }
 
     /// <summary>Conduite automatique de l'élève quand l'école a une note par défaut : celle du conseil (jamais au-dessus du défaut), sinon
@@ -359,12 +371,13 @@ public static class MoteurBulletin
     }
 
     /// <summary>Moyenne sur 20 d'un ensemble d'évaluations pour un élève, avec son détail (« 9,00 (Devoir 1 : 9/20) »).</summary>
-    private static (decimal? Moyenne, string Detail) MoyenneEvaluations(
+    private static (decimal? Moyenne, string Detail, IReadOnlyList<NoteDetaillee> Notes) MoyenneEvaluations(
         ModeMoyenneComposante mode, IReadOnlyList<EvaluationCalcul> evaluations, ILookup<Guid, NoteCalcul> notesParEvaluation)
     {
         var somme = 0m;
         var poids = 0m;
         var morceaux = new List<string>();
+        var detaillees = new List<NoteDetaillee>();
 
         foreach (var evaluation in evaluations)
         {
@@ -394,11 +407,12 @@ public static class MoteurBulletin
             var coefficient = mode == ModeMoyenneComposante.Ponderee ? evaluation.Coefficient ?? 1m : 1m;
             somme += surVingt * coefficient;
             poids += coefficient;
+            detaillees.Add(new NoteDetaillee(evaluation.Id, evaluation.Libelle, note.Absent ? null : note.Valeur, bareme, note.Absent, surVingt, coefficient));
         }
 
         return poids > 0
-            ? (somme / poids, $"{Format(somme / poids)} ({string.Join(", ", morceaux)})")
-            : (null, "aucune note");
+            ? (somme / poids, $"{Format(somme / poids)} ({string.Join(", ", morceaux)})", detaillees)
+            : (null, "aucune note", detaillees);
     }
 
     /// <summary>Total des points et des coefficients, conduite automatique comprise. Sans aucune note dans les matières, pas de moyenne :

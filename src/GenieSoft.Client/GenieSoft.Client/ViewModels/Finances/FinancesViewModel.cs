@@ -29,7 +29,7 @@ public sealed record FiltreActif(string Cle, string Libelle);
 /// (audit équipe pluridisciplinaire, RAPPORT.md) : jusqu'ici, ce module ne traçait que l'argent
 /// qui rentre, jamais celui qui sort. L'onglet « Assignations » est retiré (Travail 7a) :
 /// les frais obligatoires s'appliquent seuls et la frise du panneau élève montre chaque frais facturé.</summary>
-public enum OngletFinances { Paiements, Depenses, Salaires }
+public enum OngletFinances { Paiements, Encaissements, Depenses, Salaires }
 
 /// <summary>
 /// Alimente FinancesView : le tableau réel des élèves ayant des frais
@@ -168,12 +168,14 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstOngletPaiements))]
+    [NotifyPropertyChangedFor(nameof(EstOngletEncaissements))]
     [NotifyPropertyChangedFor(nameof(EstOngletDepenses))]
     [NotifyPropertyChangedFor(nameof(EstOngletSalaires))]
     public partial OngletFinances OngletActif { get; set; } = OngletFinances.Paiements;
 
     public bool EstOngletPaiements => OngletActif == OngletFinances.Paiements;
     public bool EstOngletDepenses => OngletActif == OngletFinances.Depenses;
+    public bool EstOngletEncaissements => OngletActif == OngletFinances.Encaissements;
     public bool EstOngletSalaires => OngletActif == OngletFinances.Salaires;
 
     [RelayCommand]
@@ -184,6 +186,208 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     [RelayCommand]
     private void AfficherOngletSalaires() => OngletActif = OngletFinances.Salaires;
+
+    // ---------- Travail 17b : onglet Encaissements (un reçu par ligne, du plus récent au plus ancien) ----------
+
+    public const string TousLesModes = "Tous les modes";
+    private const int LignesParPageEncaissements = 50;
+    private const int LongueurMaxRechercheEncaissements = 50;
+
+    /// <summary>Onglet à rouvrir au retour d'un reçu ouvert depuis Encaissements (la vue Finances est recréée à la navigation).</summary>
+    private static OngletFinances? _ongletAuRetour;
+
+    private IReadOnlyList<PaiementApiDto> _paiements = [];
+    private List<LigneEncaissement> _encaissements = [];
+    private DateTime _debutAnnee = new(DateTime.Today.Year, 1, 1);
+    private DateTime _finAnnee = new(DateTime.Today.Year, 12, 31);
+    private bool _moisEncaissementsInitialises;
+
+    public bool VoitEncaissements { get; } = GardeDroits.Autorise(CodesPermission.PaiementConsulter);
+
+    public IReadOnlyList<string> PeriodesEncaissements { get; } = ["Aujourd'hui", "Cette semaine", "Ce mois", "Mois précis", "Toute l'année", "Dates…"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstMoisPrecisEncaissements), nameof(EstDatesEncaissements))]
+    public partial int PeriodeEncaissementsIndex { get; set; } = (int)PeriodeEncaissements.Mois;
+
+    public bool EstMoisPrecisEncaissements => PeriodeEncaissementsIndex == (int)PeriodeEncaissements.MoisPrecis;
+    public bool EstDatesEncaissements => PeriodeEncaissementsIndex == (int)PeriodeEncaissements.Dates;
+
+    public ObservableCollection<string> MoisEncaissements { get; } = [];
+
+    [ObservableProperty]
+    public partial string? MoisEncaissementsChoisi { get; set; }
+
+    [ObservableProperty]
+    public partial DateTime? DebutEncaissements { get; set; }
+
+    [ObservableProperty]
+    public partial DateTime? FinEncaissements { get; set; }
+
+    public ObservableCollection<string> ModesEncaissements { get; } = [TousLesModes];
+
+    [ObservableProperty]
+    public partial string ModeEncaissements { get; set; } = TousLesModes;
+
+    [ObservableProperty]
+    public partial string RechercheEncaissements { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TexteOrdreEncaissements))]
+    public partial bool EncaissementsRecentsEnHaut { get; set; } = true;
+
+    public string TexteOrdreEncaissements => EncaissementsRecentsEnHaut ? "Plus récents en haut" : "Plus anciens en haut";
+
+    public ObservableCollection<GroupeEncaissements> GroupesEncaissements { get; } = [];
+
+    [ObservableProperty]
+    public partial string TexteTotalEncaissements { get; set; } = string.Empty;
+
+    /// <summary>Dates invalides ou affichage impossible : message clair, jamais d'erreur technique.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AMessageEncaissements))]
+    public partial string? MessageEncaissements { get; set; }
+
+    public bool AMessageEncaissements => MessageEncaissements is not null;
+
+    [ObservableProperty]
+    public partial bool AucunEncaissement { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageEncaissementsPrecedenteCommand), nameof(PageEncaissementsSuivanteCommand))]
+    public partial int PageEncaissements { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageEncaissementsSuivanteCommand))]
+    public partial int NombrePagesEncaissements { get; set; } = 1;
+
+    public string TextePageEncaissements => $"Page {PageEncaissements} sur {NombrePagesEncaissements}";
+
+    partial void OnPeriodeEncaissementsIndexChanged(int value) => RafraichirEncaissementsDepuisPage1();
+    partial void OnMoisEncaissementsChoisiChanged(string? value) => RafraichirEncaissementsDepuisPage1();
+    partial void OnDebutEncaissementsChanged(DateTime? value) => RafraichirEncaissementsDepuisPage1();
+    partial void OnFinEncaissementsChanged(DateTime? value) => RafraichirEncaissementsDepuisPage1();
+    partial void OnModeEncaissementsChanged(string value) => RafraichirEncaissementsDepuisPage1();
+    partial void OnEncaissementsRecentsEnHautChanged(bool value) => RafraichirEncaissements();
+    partial void OnPageEncaissementsChanged(int value) => OnPropertyChanged(nameof(TextePageEncaissements));
+    partial void OnNombrePagesEncaissementsChanged(int value) => OnPropertyChanged(nameof(TextePageEncaissements));
+
+    partial void OnRechercheEncaissementsChanged(string value)
+    {
+        if (value.Length > LongueurMaxRechercheEncaissements)
+        {
+            RechercheEncaissements = value[..LongueurMaxRechercheEncaissements];
+            return;
+        }
+        RafraichirEncaissementsDepuisPage1();
+    }
+
+    [RelayCommand]
+    private void InverserOrdreEncaissements() => EncaissementsRecentsEnHaut = !EncaissementsRecentsEnHaut;
+
+    [RelayCommand(CanExecute = nameof(PeutPageEncaissementsPrecedente))]
+    private void PageEncaissementsPrecedente() { PageEncaissements--; RafraichirEncaissements(); }
+
+    private bool PeutPageEncaissementsPrecedente() => PageEncaissements > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageEncaissementsSuivante))]
+    private void PageEncaissementsSuivante() { PageEncaissements++; RafraichirEncaissements(); }
+
+    private bool PeutPageEncaissementsSuivante() => PageEncaissements < NombrePagesEncaissements;
+
+    /// <summary>Ouvre le reçu (réimpression DUPLICATA, annulation selon le rôle) ; le retour rouvre cet onglet.</summary>
+    [RelayCommand]
+    private void OuvrirEncaissement(LigneEncaissement? ligne)
+    {
+        if (ligne is null) return;
+        ContexteRecu.Ouvrir(ligne.RecuId, new OrigineNavigation("finances", "Finances", () => _ongletAuRetour = OngletFinances.Encaissements));
+        NavigationDemandee?.Invoke(this, "recu");
+    }
+
+    private void ConstruireEncaissements()
+    {
+        var modes = _modesPaiement.ToDictionary(m => m.Id, m => m.Libelle);
+        var eleves = _eleves.ToDictionary(e => e.Id);
+        _encaissements = JournalEncaissements.Construire(_recus, _paiements.ToList(), modes, id =>
+        {
+            if (!eleves.TryGetValue(id, out var e)) return ("Élève supprimé", "—");
+            var inscription = _inscriptions.FirstOrDefault(i => i.EleveId == id);
+            var classe = inscription is not null ? _classesParId.GetValueOrDefault(inscription.ClasseId)?.Nom : null;
+            return ($"{e.Prenom} {e.Nom}", classe ?? "—");
+        });
+
+        var modeChoisi = ModeEncaissements;
+        ModesEncaissements.Clear();
+        ModesEncaissements.Add(TousLesModes);
+        foreach (var m in _encaissements.Select(l => l.Mode).Where(m => m != "—").Distinct().OrderBy(m => m, StringComparer.CurrentCultureIgnoreCase))
+            ModesEncaissements.Add(m);
+        ModeEncaissements = ModesEncaissements.Contains(modeChoisi) ? modeChoisi : TousLesModes;
+
+        var moisChoisi = MoisEncaissementsChoisi;
+        MoisEncaissements.Clear();
+        for (var m = new DateTime(_debutAnnee.Year, _debutAnnee.Month, 1); m <= _finAnnee; m = m.AddMonths(1))
+            MoisEncaissements.Add(LibelleMois(m));
+        if (!_moisEncaissementsInitialises || moisChoisi is null || !MoisEncaissements.Contains(moisChoisi))
+            moisChoisi = MoisEncaissements.Contains(LibelleMois(DateTime.Today)) ? LibelleMois(DateTime.Today) : MoisEncaissements.FirstOrDefault();
+        _moisEncaissementsInitialises = true;
+        MoisEncaissementsChoisi = moisChoisi;
+        RafraichirEncaissements();
+    }
+
+    private static string LibelleMois(DateTime mois)
+    {
+        var texte = mois.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+        return char.ToUpper(texte[0], System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + texte[1..];
+    }
+
+    private void RafraichirEncaissementsDepuisPage1()
+    {
+        PageEncaissements = 1;
+        RafraichirEncaissements();
+    }
+
+    private void RafraichirEncaissements()
+    {
+        try
+        {
+            GroupesEncaissements.Clear();
+            var periode = (PeriodeEncaissements)Math.Clamp(PeriodeEncaissementsIndex, 0, (int)PeriodeEncaissements.Dates);
+            if (periode == PeriodeEncaissements.Dates
+                && JournalEncaissements.VerifierDates(DebutEncaissements, FinEncaissements, _debutAnnee, _finAnnee) is { } erreur)
+            {
+                MessageEncaissements = erreur;
+                TexteTotalEncaissements = string.Empty;
+                AucunEncaissement = false;
+                NombrePagesEncaissements = 1;
+                return;
+            }
+
+            var mois = MoisEncaissements.IndexOf(MoisEncaissementsChoisi ?? "") is var i and >= 0
+                ? new DateTime(_debutAnnee.Year, _debutAnnee.Month, 1).AddMonths(i)
+                : DateTime.Today;
+            var (debut, fin) = JournalEncaissements.Bornes(periode, DateTime.Today, mois, _debutAnnee, _finAnnee, DebutEncaissements, FinEncaissements);
+            var lignes = JournalEncaissements.Filtrer(_encaissements, debut, fin,
+                ModeEncaissements == TousLesModes ? null : ModeEncaissements, RechercheEncaissements).ToList();
+
+            var valides = lignes.Count(l => !l.Annule);
+            TexteTotalEncaissements = $"Total des lignes affichées : {JournalEncaissements.Fcfa(JournalEncaissements.Total(lignes))} · {valides} reçu{(valides > 1 ? "s" : "")}";
+            NombrePagesEncaissements = Math.Max(1, (int)Math.Ceiling(lignes.Count / (double)LignesParPageEncaissements));
+            if (PageEncaissements > NombrePagesEncaissements) PageEncaissements = NombrePagesEncaissements;
+
+            var triees = EncaissementsRecentsEnHaut ? lignes.OrderByDescending(l => l.Date) : lignes.OrderBy(l => l.Date);
+            var page = triees.Skip((PageEncaissements - 1) * LignesParPageEncaissements).Take(LignesParPageEncaissements);
+            foreach (var groupe in JournalEncaissements.Grouper(page, DateTime.Today, EncaissementsRecentsEnHaut))
+                GroupesEncaissements.Add(groupe);
+            AucunEncaissement = lignes.Count == 0;
+            MessageEncaissements = null;
+        }
+        catch (Exception)
+        {
+            GroupesEncaissements.Clear();
+            AucunEncaissement = false;
+            MessageEncaissements = "Impossible d'afficher les encaissements. Réessayez ou relancez GénieSchool.";
+        }
+    }
 
     // ---------- Onglet Salaires (spec 2026-11-03) ----------
 
@@ -357,6 +561,31 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         RafraichirLignes();
     }
 
+    // ---------- Travail 17a : élèves aidés (réduction ou exonération), ouvert depuis la ligne « Accordé aux familles » ----------
+
+    public const string AccordReductions = "Avec réduction";
+    public const string AccordExonerations = "Exonérés";
+
+    [ObservableProperty]
+    public partial string? FiltreAccord { get; set; }
+
+    partial void OnFiltreAccordChanged(string? value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
+
+    [RelayCommand]
+    private void FiltrerAccord(string? accord) =>
+        FiltreAccord = accord is AccordReductions or AccordExonerations ? accord : null;
+
+    private HashSet<Guid> ElevesAccord() => _echeanciers
+        .Where(e => (_anneeActiveId is null || e.AnneeScolaireId is null || e.AnneeScolaireId == _anneeActiveId)
+            && (FiltreAccord == AccordExonerations
+                ? e.Etat == GenieSoft.Domain.Enums.EtatEcheancier.Exonere
+                : e.Etat == GenieSoft.Domain.Enums.EtatEcheancier.Actif && e.MontantReduction > 0))
+        .Select(e => e.EleveId).ToHashSet();
+
     /// <summary>Une pastille par filtre actif ; la croix appelle <see cref="RetirerFiltreCommand"/> avec <see cref="FiltreActif.Cle"/>.</summary>
     public ObservableCollection<FiltreActif> FiltresActifs { get; } = [];
 
@@ -382,6 +611,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             case "classe": ClasseFiltre = ToutesLesClasses; break;
             case "statut": FiltreStatut = FiltreStatutPaiement.Tous; break;
             case "recherche": TermeRecherche = string.Empty; break;
+            case "accord": FiltreAccord = null; break;
         }
     }
 
@@ -392,6 +622,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         FiltreStatut = FiltreStatutPaiement.Tous;
         ClasseFiltre = ToutesLesClasses;
         TypeFiltre = TousLesTypes;
+        FiltreAccord = null;
     }
 
     private void MettreAJourFiltresActifs()
@@ -406,6 +637,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
                 FiltreStatutPaiement.EnRetard => "En retard",
                 _ => "Impayé",
             }));
+        if (FiltreAccord is not null) FiltresActifs.Add(new FiltreActif("accord", FiltreAccord));
         if (!string.IsNullOrWhiteSpace(TermeRecherche)) FiltresActifs.Add(new FiltreActif("recherche", $"« {TermeRecherche.Trim()} »"));
 
         TotauxPour = "Totaux pour : " + (FiltresActifs.Count == 0 ? "tous les élèves" : string.Join(" · ", FiltresActifs.Select(f => f.Libelle)));
@@ -562,6 +794,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _serviceSalaires = serviceSalaires;
         _serviceEnseignants = serviceEnseignants;
         VoitSalaires = serviceSalaires is not null && serviceEnseignants is not null && GardeDroits.Autorise(CodesPermission.DepenseConsulter);
+        if (_ongletAuRetour is { } onglet) { OngletActif = onglet; _ongletAuRetour = null; }
         PeutPayerSalaire = VoitSalaires && GardeDroits.Autorise(CodesPermission.DepenseCreer);
 
         _classesParId = [];
@@ -640,11 +873,12 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             var tacheModesPaiement = _serviceModesPaiement.ObtenirModesPaiementAsync(ct);
             var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
             var tacheRecus = _serviceRecus.ObtenirRecusAsync(ct);
+            var tachePaiements = VoitEncaissements ? _servicePaiements.ObtenirPaiementsAsync(ct) : Task.FromResult<IReadOnlyList<PaiementApiDto>>([]);
             var tacheCategoriesDepense = _serviceCategoriesDepense.ObtenirCategoriesDepenseAsync(ct);
             var tacheDepenses = _serviceDepenses.ObtenirDepensesAsync(ct);
             await Task.WhenAll(
                 tacheEleves, tacheClasses, tacheInscriptions, tacheTypesFrais, tachePeriodesFrais,
-                tacheModesPaiement, tacheEcheanciers, tacheRecus, tacheCategoriesDepense, tacheDepenses);
+                tacheModesPaiement, tacheEcheanciers, tacheRecus, tachePaiements, tacheCategoriesDepense, tacheDepenses);
 
             _eleves = tacheEleves.Result;
             _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
@@ -660,6 +894,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             _modesPaiement = tacheModesPaiement.Result;
             _echeanciers = tacheEcheanciers.Result;
             _recus = tacheRecus.Result;
+            _paiements = tachePaiements.Result;
             _categoriesDepense = tacheCategoriesDepense.Result;
             _depenses = tacheDepenses.Result;
             await ChargerAnneeActiveAsync(ct);
@@ -667,6 +902,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             RafraichirLignes();
             RafraichirLignesDepenses();
             RecalculerStats();
+            ConstruireEncaissements();
             await ChargerSalairesAsync();
         }
         catch (AppelApiEchoueException ex)
@@ -753,6 +989,12 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
         if (ClasseFiltre != ToutesLesClasses)
             requete = requete.Where(l => l.Classe == ClasseFiltre);
+
+        if (FiltreAccord is not null)
+        {
+            var aides = ElevesAccord();
+            requete = requete.Where(l => aides.Contains(l.EleveId));
+        }
 
         if (!string.IsNullOrWhiteSpace(TermeRecherche))
         {
@@ -1004,6 +1246,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _anneeActiveId = active?.Id;
         if (active is not null)
         {
+            _debutAnnee = active.DateDebut.Date;
+            _finAnnee = active.DateFin.Date;
             TexteAnneesPrecedentes = $"Inclure les années avant {active.Libelle}";
             _titreBilanAnnee = TexteBilanAnnee = $"À encaisser cette année ({active.Libelle})";
         }
@@ -1014,10 +1258,12 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         var ct = CancellationToken.None;
         _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
         _recus = await _serviceRecus.ObtenirRecusAsync(ct);
+        if (VoitEncaissements) _paiements = await _servicePaiements.ObtenirPaiementsAsync(ct);
         _depenses = await _serviceDepenses.ObtenirDepensesAsync(ct);
         RafraichirLignes();
         RafraichirLignesDepenses();
         RecalculerStats();
+        ConstruireEncaissements();
         RafraichirLignesSalaires();
     }
 

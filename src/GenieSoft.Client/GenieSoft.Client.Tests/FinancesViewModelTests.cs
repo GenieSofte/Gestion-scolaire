@@ -744,6 +744,32 @@ public class FinancesViewModelTests
         Assert.Equal("115 000 FCFA", bilan.TexteGlobal);
     }
 
+    /// <summary>Travail 17a : l'exonération est comptée à part (accordé aux familles), l'annulation non ; le payé avant l'exonération reste du crédit.</summary>
+    [Fact]
+    public void Bilan_annee_compte_les_exonerations_a_part_sans_les_annulations()
+    {
+        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+        EcheancierApiDto[] frais =
+        [
+            Echeancier(a, 30000, 0, null) with { NetDuCalcule = 0, Etat = GenieSoft.Domain.Enums.EtatEcheancier.Exonere },
+            Echeancier(b, 20000, 5000, null) with { NetDuCalcule = 0, Etat = GenieSoft.Domain.Enums.EtatEcheancier.Exonere },
+            Echeancier(c, 10000, 0, null) with { NetDuCalcule = 0, Etat = GenieSoft.Domain.Enums.EtatEcheancier.Annule },
+            Echeancier(c, 40000, 0, null) with { MontantReduction = 4000 },
+        ];
+
+        var bilan = BilanAnnee.Calculer(frais, new DateTime(2026, 12, 3));
+
+        Assert.Equal(45000m, bilan.Exonerations);
+        Assert.Equal(2, bilan.ElevesExoneres);
+        Assert.Equal(4000m, bilan.Reductions);
+        Assert.Equal(1, bilan.ElevesReduits);
+        Assert.Equal(5000m, bilan.Credit);
+        Assert.Equal(36000m, bilan.Global);
+        Assert.Equal(bilan.Global, bilan.Encaisse + bilan.Reste);
+        Assert.Equal("49 000 FCFA", bilan.TexteAccorde);
+        Assert.Equal("45 000 FCFA · 2 élèves", bilan.TexteExonerationsDetail);
+    }
+
     [Fact]
     public async Task Le_bandeau_de_lannee_est_vide_en_cas_de_panne_et_rempli_apres_lecture()
     {

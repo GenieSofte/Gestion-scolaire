@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.ImportNotes"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.ImportNotes.ImporterNotesView"
+             x:DataType="vm:ImporterNotesViewModel">
+  <!-- Travail 20 : « Importer des notes » (Modèle, Vérification, Terminé). Rien n'est écrit avant « Enregistrer ». -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="880" Margin="16"
+          HorizontalAlignment="Center" VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+      <StackPanel Grid.Row="0" Spacing="2">
+        <TextBlock Text="Importer des notes" Classes="card-title" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Classes="small" Text="{Binding TexteEtape}" Foreground="{DynamicResource InkMutedBrush}" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Spacing="8">
+        <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding Message}"
+                         IsVisible="{Binding Message, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="2" MaxHeight="520">
+        <Panel>
+          <!-- ① Modèle -->
+          <StackPanel IsVisible="{Binding EstEtapeModele}" Spacing="12">
+            <TextBlock Text="{Binding TexteContexte}" FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" />
+            <CheckBox Content="Toutes les matières de la classe (une feuille par matière)" IsChecked="{Binding ToutesMatieres}" IsVisible="{Binding PeutToutesMatieres}" />
+            <TextBlock Classes="small" Text="{Binding InfoModele}" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="small" TextWrapping="Wrap"
+                       Text="1. Téléchargez le modèle : il contient les élèves de la classe et une colonne par évaluation, avec les notes déjà saisies. 2. Remplissez-le dans Excel (vous pouvez trier les lignes). 3. Déposez-le ici. Codes : un nombre (12,5 ou 12.5), ABS = absent (compte 0), NN ou DISP = non noté (ne compte pas), case vide = rien n'est enregistré." />
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <Button Classes="ghost" Click="SurClicTelechargerModele">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Télécharger le modèle" />
+                </StackPanel>
+              </Button>
+              <Button Classes="primary" Click="SurClicChoisirFichier">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Choisir le fichier rempli" />
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+          </StackPanel>
+
+          <!-- ② Vérification -->
+          <StackPanel IsVisible="{Binding EstEtapeVerification}" Spacing="8">
+            <TextBlock Text="{Binding TexteContexte}" FontWeight="{DynamicResource WeightSemibold}" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="16" LineSpacing="4">
+              <TextBlock Text="{Binding TexteCompteurs}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <CheckBox Content="Tout voir" IsChecked="{Binding ToutVoir}" />
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Ecartes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding ADifferentes}">
+              <TextBlock Classes="small" TextWrapping="Wrap" VerticalAlignment="Center"
+                         Text="Notes différentes : par défaut, l'ancienne note est gardée. Cochez « Remplacer » case par case, ou tout d'un coup :" />
+              <Button Classes="secondary" Content="Remplacer toutes les différences" Command="{Binding DemanderRemplacementTotalCommand}" />
+            </WrapPanel>
+            <Border IsVisible="{Binding ConfirmationRemplacement}" BorderBrush="{DynamicResource WarnBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+              <WrapPanel ItemSpacing="8" LineSpacing="6">
+                <TextBlock Text="{Binding TexteConfirmation}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBox Text="{Binding NombreTape}" Width="80" AutomationProperties.Name="Nombre de notes à remplacer" />
+                <Button Classes="primary" Content="Remplacer" Command="{Binding ConfirmerRemplacementTotalCommand}" />
+                <Button Classes="ghost" Content="Annuler" Command="{Binding AbandonnerRemplacementTotalCommand}" />
+              </WrapPanel>
+            </Border>
+            <TextBlock Classes="small" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap"
+                       Text="Seules les cases qui demandent une action sont affichées. Corrigez une erreur directement dans la case : elle est revérifiée aussitôt." />
+            <ItemsControl ItemsSource="{Binding CellulesVisibles}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:CelluleApercu">
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                    <WrapPanel ItemSpacing="10" LineSpacing="4">
+                      <controls:Icon Data="{DynamicResource IconCheck}" Foreground="{DynamicResource SuccessBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstNouvelle}" VerticalAlignment="Center" />
+                      <controls:Icon Data="{DynamicResource IconCheck}" Foreground="{DynamicResource InkMutedBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstIdentique}" VerticalAlignment="Center" />
+                      <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource WarnBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstDifferente}" VerticalAlignment="Center" />
+                      <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource DangerBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstErreur}" VerticalAlignment="Center" />
+                      <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource InkMutedBrush}" Size="{DynamicResource IconSm}" IsVisible="{Binding EstIgnoree}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Libelle}" Width="300" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Libelle}" />
+                      <TextBox Text="{Binding Brut}" Width="80" AutomationProperties.Name="{Binding Libelle}" ToolTip.Tip="{Binding Message}" />
+                      <TextBlock Text="{Binding TexteStatut}" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center" />
+                      <CheckBox Content="Remplacer" IsChecked="{Binding Remplacer}" IsVisible="{Binding EstDifferente}" />
+                      <TextBlock Classes="small" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="360" />
+                    </WrapPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- ③ Terminé -->
+          <StackPanel IsVisible="{Binding EstEtapeTermine}" Spacing="12">
+            <controls:Banner Classes="success" Icon="{DynamicResource IconCheck}" Text="{Binding MessageSucces}" />
+            <Button Classes="secondary" Content="Annuler cet import" Command="{Binding AnnulerImportCommand}" IsVisible="{Binding PeutAnnulerImport}" />
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+
+      <!-- Boutons toujours visibles en bas. -->
+      <WrapPanel Grid.Row="3" HorizontalAlignment="Right" ItemSpacing="12" LineSpacing="8">
+        <controls:Spinner IsVisible="{Binding EstOccupe}" VerticalAlignment="Center" />
+        <Button Content="Retour" Classes="secondary" Command="{Binding RetourCommand}" IsVisible="{Binding EstEtapeVerification}" />
+        <Button Content="Fermer" Classes="secondary" Command="{Binding FermerCommand}" IsVisible="{Binding !EstEtapeTermine}" IsCancel="True" />
+        <Button Content="{Binding TexteBoutonEnregistrer}" Classes="primary" Command="{Binding EnregistrerCommand}" IsEnabled="{Binding PeutEnregistrer}" IsVisible="{Binding EstEtapeVerification}" />
+        <Button Content="Terminer" Classes="primary" Command="{Binding FermerCommand}" IsVisible="{Binding EstEtapeTermine}" IsDefault="True" />
+      </WrapPanel>
+    </Grid>
+  </Border>
+</UserControl>

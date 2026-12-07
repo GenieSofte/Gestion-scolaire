@@ -98,7 +98,12 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
     /// Réserve le prochain matricule dans <paramref name="contexte"/>, sans l'enregistrer : l'appelant enregistre l'élève et la réserve
     /// dans la même transaction, donc un numéro n'est jamais consommé sans élève, ni attribué deux fois.
     /// </summary>
-    public static async Task<string> ReserverAsync(GenieSoftLocalDbContext contexte, Etablissement etablissement, CancellationToken ct)
+    public static async Task<string> ReserverAsync(GenieSoftLocalDbContext contexte, Etablissement etablissement, CancellationToken ct) =>
+        (await ReserverPlusieursAsync(contexte, etablissement, 1, ct))[0];
+
+    /// <summary>Réserve <paramref name="nombre"/> matricules d'un coup (import d'une classe, Travail 19c). Les plages ne sont relues
+    /// qu'une fois : réserver en boucle dans un même contexte non enregistré donnerait le même numéro à chaque fois.</summary>
+    public static async Task<IReadOnlyList<string>> ReserverPlusieursAsync(GenieSoftLocalDbContext contexte, Etablissement etablissement, int nombre, CancellationToken ct)
     {
         var annee = await AnneeDebutCouranteAsync(contexte, ct)
             ?? throw new DomainException("Aucune année scolaire en cours : créez-la dans Paramètres › Académique avant d'inscrire un élève.");
@@ -110,25 +115,23 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
             await contexte.Eleves.AsNoTracking().Where(e => e.EtablissementId == etablissement.Id).Select(e => e.NumeroMatricule.ToUpper()).ToListAsync(ct),
             StringComparer.OrdinalIgnoreCase);
 
-        for (var i = 0; i < plages.Count; i++)
+        var reserves = new List<string>(nombre);
+        for (var i = 0; i < plages.Count && reserves.Count < nombre; i++)
         {
             var plage = plages[i];
-            while (plage.Restants > 0)
+            while (plage.Restants > 0 && reserves.Count < nombre)
             {
                 var matricule = ReglesMatricule.Formater(format, annee, plage.Prochain);
                 plage = plage with { Prochain = plage.Prochain + 1 };
-                if (existants.Contains(matricule)) continue;
-
-                plages[i] = plage;
-                await EcrirePlagesAsync(contexte, plages, ct);
-                return matricule;
+                if (existants.Add(matricule)) reserves.Add(matricule);
             }
 
             plages[i] = plage;
         }
 
+        if (reserves.Count < nombre) throw new DomainException(MessageReserveVide);
         await EcrirePlagesAsync(contexte, plages, ct);
-        throw new DomainException(MessageReserveVide);
+        return reserves;
     }
 
     /// <summary>

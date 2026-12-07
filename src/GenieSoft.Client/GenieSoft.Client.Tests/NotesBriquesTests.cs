@@ -210,10 +210,10 @@ public class NotesBriquesTests
         var sansValeurs = new EvaluationPuce(new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             "Devoir", new DateTime(2026, 10, 14), null, null, StatutEvaluationApi.Brouillon));
 
-        Assert.Equal("sur 12,5 · coef. 2", complete.Detail);
+        Assert.Equal("sur 12,5 · poids 2", complete.Detail);
         Assert.Equal("14/10/2026", complete.DateAffichee);
-        Assert.Equal("Composition, sur 12,5 · coef. 2, 14/10/2026, Brouillon", complete.Description);
-        Assert.Equal("sur 20 · coef. 1", sansValeurs.Detail); // même défaut que le calcul des moyennes
+        Assert.Equal("Composition, sur 12,5 · poids 2, 14/10/2026, Brouillon", complete.Description);
+        Assert.Equal("sur 20 · poids 1", sansValeurs.Detail); // même défaut que le calcul des moyennes
     }
 
     // ----- Modales -----
