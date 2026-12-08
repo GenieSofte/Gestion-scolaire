@@ -7,6 +7,7 @@ namespace GenieSoft.Api.Services;
 /// <summary>Travail 13d : la base répond-elle ? Aucun détail technique dans la réponse publique.</summary>
 public sealed class SanteBaseDeDonnees(GenieSoftDbContext contexte) : IHealthCheck
 {
+    /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
@@ -25,11 +26,14 @@ public sealed class SanteBaseDeDonnees(GenieSoftDbContext contexte) : IHealthChe
 /// <summary>Travail 13d : alerte (Degraded) quand le disque du serveur est plein à 80 % ou plus, panne (Unhealthy) à 95 %.</summary>
 public sealed class SanteDisque : IHealthCheck
 {
+    /// <inheritdoc />
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var disque = new DriveInfo(Path.GetPathRoot(AppContext.BaseDirectory) ?? "/");
         return Task.FromResult(Evaluer(disque.TotalSize, disque.AvailableFreeSpace));
     }
+
+    /// <summary>Classe l'occupation du disque : sain, alerte à 80 %, panne à 95 %.</summary>
 
     public static HealthCheckResult Evaluer(long total, long libre)
     {

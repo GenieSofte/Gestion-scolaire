@@ -106,6 +106,8 @@
                   <StackPanel IsVisible="{Binding EstCloturee}" Spacing="6" Margin="8,4" MaxWidth="260">
                     <TextBox Text="{Binding MotifReouverture}" PlaceholderText="Motif de réouverture (obligatoire)" MaxLength="500"
                              TextWrapping="Wrap" AutomationProperties.Name="Motif de réouverture" />
+                    <TextBox Text="{Binding MotDePasseReouverture}" PasswordChar="●" PlaceholderText="Votre mot de passe (obligatoire)"
+                             AutomationProperties.Name="Mot de passe pour rouvrir" />
                     <Button Classes="secondary sm" HorizontalAlignment="Left"
                             Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).RouvrirAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
                       <TextBlock Text="Rouvrir l'année" />

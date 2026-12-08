@@ -449,7 +449,7 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
             _misEnPlace = true;
             Annees = tacheAnnees.Result.OrderByDescending(a => a.DateDebut).ToList();
             var classeDuContexte = _contexte?.ClasseId is { } id ? _toutesClasses.FirstOrDefault(c => c.Id == id) : null;
-            AnneeChoisie = classeDuContexte is null ? Annees.FirstOrDefault() : Annees.FirstOrDefault(a => a.Id == classeDuContexte.AnneeScolaireId);
+            AnneeChoisie = classeDuContexte is null ? AnneeActive.Pour(Annees, DateTime.Today) ?? Annees.FirstOrDefault() : Annees.FirstOrDefault(a => a.Id == classeDuContexte.AnneeScolaireId);
             PoserClasses(classeDuContexte?.Id);
             EstSelectionListe = _contexte?.Eleves is { Count: > 0 };
             _misEnPlace = false;

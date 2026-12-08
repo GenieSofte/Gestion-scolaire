@@ -26,14 +26,17 @@ namespace GenieSoft.Client.ViewModels.Auth;
 public partial class AmorcageViewModel : ViewModelBase
 {
     private readonly IAmorcageRepository _serviceAmorcage;
+    private readonly string? _dossierDonnees;
 
     public AmorcageViewModel() : this(new ServiceAmorcage())
     {
     }
 
-    public AmorcageViewModel(IAmorcageRepository serviceAmorcage)
+    /// <param name="dossierDonnees">Dossier où écrire « poste.json » ; null = le vrai dossier du poste (les tests en donnent un jetable).</param>
+    public AmorcageViewModel(IAmorcageRepository serviceAmorcage, string? dossierDonnees = null)
     {
         _serviceAmorcage = serviceAmorcage;
+        _dossierDonnees = dossierDonnees;
     }
 
     [ObservableProperty]
@@ -187,7 +190,7 @@ public partial class AmorcageViewModel : ViewModelBase
                 new AmorcerEtablissementApiRequest(pays.Code, NomEtablissement, secteur, NomUtilisateurAdmin, MotDePasseAdmin, NomCompletAdmin),
                 CancellationToken.None);
 
-            ConfigurationClient.EnregistrerRattachement(GenieSoft.Client.Data.DossierDonneesLocal.Resoudre(), resultat.EtablissementId);
+            ConfigurationClient.EnregistrerRattachement(_dossierDonnees ?? GenieSoft.Client.Data.DossierDonneesLocal.Resoudre(), resultat.EtablissementId);
             MessageSucces = $"Établissement « {NomEtablissement} » ({pays.Nom}) créé. Redémarrez l'application pour vous connecter.";
         }
         catch (AmorcageEchoueException ex)

@@ -26,9 +26,9 @@ public class SelectionMatieresEnseigneesTests
     private static readonly MatiereApiDto Francais = new(Guid.NewGuid(), "Français", null);
     private static readonly MatiereApiDto Anglais = new(Guid.NewGuid(), "Anglais", null);
     private static readonly MatiereApiDto Latin = new(Guid.NewGuid(), "Latin", null, EstSupprime: true);
-    private static readonly EnseignantApiDto Halima = new(Guid.NewGuid(), "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null);
-    private static readonly EnseignantApiDto Moussa = new(Guid.NewGuid(), "Moussa", "Abdou", Guid.NewGuid(), true, null, null, null, null, null);
-    private static readonly EnseignantApiDto Parti = new(Guid.NewGuid(), "Idrissa", "Garba", Guid.NewGuid(), false, null, null, null, null, null);
+    private static readonly EnseignantApiDto Halima = new(Guid.NewGuid(), "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null, MatiereIds: [Maths.Id, Francais.Id, Anglais.Id]);
+    private static readonly EnseignantApiDto Moussa = new(Guid.NewGuid(), "Moussa", "Abdou", Guid.NewGuid(), true, null, null, null, null, null, MatiereIds: [Maths.Id, Francais.Id, Anglais.Id]);
+    private static readonly EnseignantApiDto Parti = new(Guid.NewGuid(), "Idrissa", "Garba", Guid.NewGuid(), false, null, null, null, null, null, MatiereIds: [Maths.Id, Francais.Id, Anglais.Id]);
 
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
     {
@@ -85,7 +85,7 @@ public class SelectionMatieresEnseigneesTests
     }
 
     [Fact]
-    public void LesEnseignantsProposesSontLesEnseignantsActifs()
+    public void LesEnseignantsProposesSontLesEnseignantsActifsQuiOntLaMatiere() // Travail 23 : la fiche enseignant porte la matière
     {
         var s = Charger();
 

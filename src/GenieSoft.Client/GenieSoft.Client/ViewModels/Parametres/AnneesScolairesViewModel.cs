@@ -42,7 +42,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
     private readonly IPeriodeNotationRepository _periodes;
     private readonly IServiceDependants _dependants;
     private readonly IServiceModal _modal;
-    private readonly Func<Guid, string, string?, CancellationToken, Task> _changerStatut;
+    private readonly Func<Guid, string, string?, string?, CancellationToken, Task> _changerStatut;
     private readonly Func<Guid, string, DateTime, DateTime, CancellationToken, Task<BilanPassageAnnee>> _preparerSuivante;
 
     private List<PeriodeNotationApiDto> _toutesPeriodes = [];
@@ -53,7 +53,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
 
     public AnneesScolairesViewModel(
         IAnneeScolaireRepository annees, IPeriodeNotationRepository periodes, IServiceDependants? dependants = null, IServiceModal? modal = null,
-        Func<Guid, string, string?, CancellationToken, Task>? changerStatut = null,
+        Func<Guid, string, string?, string?, CancellationToken, Task>? changerStatut = null,
         Func<Guid, string, DateTime, DateTime, CancellationToken, Task<BilanPassageAnnee>>? preparerSuivante = null)
     {
         _preparerSuivante = preparerSuivante ?? new ServicePassageAnneeLocal().PreparerAsync;
@@ -449,6 +449,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
         }
 
         string? motif = null;
+        string? motDePasse = null;
         if (action == "rouvrir")
         {
             motif = ligne.MotifReouverture.Trim();
@@ -457,13 +458,19 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
                 Echouer("Indiquez pourquoi vous rouvrez cette année (entre 5 et 500 caractères).");
                 return;
             }
+            motDePasse = ligne.MotDePasseReouverture;
+            if (string.IsNullOrEmpty(motDePasse))
+            {
+                Echouer("Retapez votre mot de passe pour rouvrir cette année.");
+                return;
+            }
         }
 
         EffacerMessages();
         try
         {
             var confirme = await _modal.ConfirmerAsync(titre, string.Format(corps, ligne.Libelle),
-                ct => _changerStatut(ligne.Id, action, motif, ct), texteConfirmer: bouton, destructif: action == "cloturer");
+                ct => _changerStatut(ligne.Id, action, motif, motDePasse, ct), texteConfirmer: bouton, destructif: action == "cloturer");
             if (!confirme) return;
 
             await ChargerAsync();
@@ -476,7 +483,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
     }
 
     /// <summary>Appel réseau (le serveur décide du statut), puis synchronisation pour ramener le statut sur ce poste.</summary>
-    private static async Task ChangerStatutEnLigneAsync(Guid id, string action, string? motif, CancellationToken ct)
+    private static async Task ChangerStatutEnLigneAsync(Guid id, string action, string? motif, string? motDePasse, CancellationToken ct)
     {
         // Une année préparée sur ce poste n'existe sur le serveur qu'après l'envoi : on synchronise d'abord.
         try
@@ -489,7 +496,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
             // Hors ligne ou synchro en échec : l'appel ci-dessous dira clairement ce qui manque.
         }
 
-        await new ServiceAnneesScolaires().ChangerStatutAsync(id, action, motif, ct);
+        await new ServiceAnneesScolaires().ChangerStatutAsync(id, action, motif, ct, motDePasse);
         try
         {
             await GenieSoft.Client.Composition.ConteneurApplication.Fournisseur

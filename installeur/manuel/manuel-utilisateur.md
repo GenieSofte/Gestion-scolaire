@@ -549,6 +549,10 @@ bulletins.
 
 - *En saisie des notes : « Aucun enseignant n'est affecté à … pour … ».* → **Modifier** (1), puis choisissez l'enseignant de cette
   matière.
+- *« Aucun enseignant n'a cette matière dans sa fiche. »* → La liste ne propose que les enseignants qui enseignent la matière.
+  Ajoutez la matière dans la fiche de l'enseignant (Enseignants › Modifier), puis revenez.
+- *« … n'est pas affecté à « … » dans la classe « … ». »* (emploi du temps) → Un créneau ne peut réunir qu'une matière et un
+  enseignant affectés à cette classe. Faites d'abord l'affectation ici.
 :::
 
 ## Notes & bulletins
@@ -851,7 +855,7 @@ Voir d'un coup d'œil ce qui est encaissé et ce qui est en retard, et retrouver
 | 3 | Zone de recherche | Un élève ou une classe. |
 | 4 | Filtres **Tous / À jour / En retard / Impayé** | Ne montre que les élèves dans cette situation. |
 | 5 | Une ligne d'élève | Classe, **Payé** (avec une barre de progression et le montant dû en dessous), **Reste**, prochaine échéance et statut. Le menu de la ligne propose **Voir la situation** : le détail de l'élève s'ouvre à droite. |
-| 6 | **Ajouter un frais facultatif** | Facture un frais facultatif (cantine, transport…) à une classe ou à toute l'école. Les frais obligatoires, eux, sont facturés automatiquement. |
+| 6 | **Ajouter un frais facultatif** | Facture un frais facultatif (cantine, transport…) à une classe ou à toute l'école. Les frais obligatoires, eux, sont facturés automatiquement. Seules les classes qui ont un tarif pour ce frais sont proposées. |
 
 **Étapes pour trouver les retards**
 

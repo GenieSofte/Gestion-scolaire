@@ -81,7 +81,7 @@
             <!-- Travail 16 : le montant remis par le parent, réparti de la plus ancienne échéance à la plus récente. -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" IsVisible="{Binding PeutBasculerSelection}">
               <NumericUpDown Grid.Column="0" Value="{Binding MontantRecu}" Minimum="0" Maximum="9999999999" Increment="500"
-                             FormatString="N0" ShowButtonSpinner="False" Watermark="Montant remis par le parent (FCFA)"
+                             FormatString="N0" ShowButtonSpinner="False" PlaceholderText="Montant remis par le parent (FCFA)"
                              AutomationProperties.Name="Montant remis par le parent" />
               <Button Grid.Column="1" Classes="secondary sm" Content="Répartir" Command="{Binding RepartirMontantCommand}"
                       ToolTip.Tip="Remplit les échéances de la plus ancienne à la plus récente" />

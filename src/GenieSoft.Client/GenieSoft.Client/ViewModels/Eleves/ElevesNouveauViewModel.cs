@@ -115,6 +115,9 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     public ObservableCollection<StatutEleveApiDto> StatutsDisponibles { get; } = [];
     public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
 
+    /// <summary>Travail 23 : dit pourquoi la liste des classes est vide ; sinon rappelle que la classe est facultative.</summary>
+    public string AideClasse => ListeEnCascade.MessageAucuneClasse(ClassesDisponibles.Count) ?? "Facultatif — peut être ajoutée plus tard depuis « Nouvelle inscription ».";
+
     [ObservableProperty]
     public partial bool EstChargementStatuts { get; set; } = true;
 
@@ -570,7 +573,9 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
             var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             ClassesDisponibles.Clear();
-            foreach (var classe in classes) ClassesDisponibles.Add(classe);
+            // Travail 23 : seulement les classes de l'année affichée, pour ne jamais confondre deux « 3e A » d'années différentes.
+            foreach (var classe in ListeEnCascade.ClassesDeLAnneeAffichee(classes)) ClassesDisponibles.Add(classe);
+            OnPropertyChanged(nameof(AideClasse));
 
             await ChargerNumerotationAsync();
 

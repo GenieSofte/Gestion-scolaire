@@ -79,6 +79,12 @@
                   </ComboBox>
                 </Grid>
 
+                <!-- Travail 23 : liste vide expliquée, ancienne affectation signalée. -->
+                <TextBlock Text="{Binding MessageAucunEnseignant}" IsVisible="{Binding AucunEnseignantVisible}"
+                           FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding AvertissementEnseignant}" IsVisible="{Binding AAvertissementEnseignant}"
+                           FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" />
+
                 <!-- Même présentation que l'erreur d'un controls:Field (icône + texte qui passe à
                      la ligne), ici sous la ligne de la matière concernée. -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{Binding AErreur}">

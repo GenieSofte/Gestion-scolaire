@@ -44,6 +44,17 @@ public class FacturationAutomatiqueTests
     }
 
     [Fact]
+    public void Travail23_une_classe_est_concernee_par_un_frais_seulement_avec_un_tarif_de_son_niveau_et_sans_exclusion()
+    {
+        var tarifCantine = Tarif(_cantine, Trimestre1, 20_000m);
+
+        Assert.True(FacturationAutomatique.ClasseConcernee(_classe, Secteur.Prive, _cantine.Id, [tarifCantine], []));
+        Assert.False(FacturationAutomatique.ClasseConcernee(_classe, Secteur.Prive, _cantine.Id, [Tarif(_cantine, Trimestre1, 20_000m, niveau: Guid.NewGuid())], []));
+        Assert.False(FacturationAutomatique.ClasseConcernee(_classe, Secteur.Public, _cantine.Id, [tarifCantine], []));
+        Assert.False(FacturationAutomatique.ClasseConcernee(_classe, Secteur.Prive, _cantine.Id, [tarifCantine], [new ClasseExclueFrais(Ecole, _cantine.Id, _classe.Id)]));
+    }
+
+    [Fact]
     public void Une_classe_exclue_ne_recoit_pas_le_frais()
     {
         var exclusion = new ClasseExclueFrais(Ecole, _scolarite.Id, _classe.Id);

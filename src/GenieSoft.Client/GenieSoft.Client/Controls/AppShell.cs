@@ -426,6 +426,9 @@ public class AppShell : TemplatedControl
 
     public ICommand ChoisirAnneeCommand { get; }
 
+    /// <summary>Travail 24b : le lien « Revenir à l'année en cours » des bandeaux.</summary>
+    public ICommand RevenirAnneeEnCoursCommand { get; }
+
     /// <summary>Texte du badge selon le statut (aussi utilisé par les tests).</summary>
     public static string TexteStatutAnnee(string statut) => statut switch
     {
@@ -857,6 +860,10 @@ public class AppShell : TemplatedControl
             AfficherMessageAnnee(MessageChangementAnnee(choisie), erreur: false);
             if (!string.IsNullOrEmpty(NavActif)) NavigationDemandee?.Invoke(this, NavActif);
         });
+        RevenirAnneeEnCoursCommand = new RelayCommand(() =>
+        {
+            if (AnneeActive.ParDefaut(AnneeActive.Annees, DateTime.Today) is { } enCours) ChoisirAnneeCommand.Execute(enCours.Id);
+        });
         AnneeActive.Changee += SurAnneeActiveChangee;
         _ = ChargerAnneeActiveAsync();
 
@@ -1128,6 +1135,7 @@ public class AppShell : TemplatedControl
 
     private void AppliquerEtatSynchronisation()
     {
+        if (!CheckAccess()) return; // coquille d'un autre fil (tests successifs) : pas la nôtre à mettre à jour
         EstSynchroEnCours = EtatSynchronisation.EstEnCours;
         EstSynchroDisponible = !EtatSynchronisation.EstEnCours;
         EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);

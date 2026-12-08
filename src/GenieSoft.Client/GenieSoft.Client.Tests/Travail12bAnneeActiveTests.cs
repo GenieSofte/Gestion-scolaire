@@ -77,7 +77,7 @@ public class Travail12bAnneeActiveTests : IDisposable
         var modal = new FauxServiceModal { ReponseConfirmation = true };
         var appels = new List<(Guid, string, string?)>();
         var vm = new AnneesScolairesViewModel(annees, new FauxPeriodes(), new FauxDependants(), modal,
-            (id, action, motif, _) => { appels.Add((id, action, motif)); return echec is null ? Task.CompletedTask : Task.FromException(echec); });
+            (id, action, motif, _, _) => { appels.Add((id, action, motif)); return echec is null ? Task.CompletedTask : Task.FromException(echec); });
         await vm.ChargerAsync();
         return (vm, modal, appels);
     }
@@ -115,10 +115,24 @@ public class Travail12bAnneeActiveTests : IDisposable
         var (vm, _, appels) = await CreerAsync();
         var ligne = vm.Annees.Single(l => l.Id == Passee.Id);
         ligne.MotifReouverture = "  Correction d'une note oubliée ";
+        ligne.MotDePasseReouverture = "secret";
 
         await vm.RouvrirAnneeCommand.ExecuteAsync(ligne);
 
         Assert.Equal((Passee.Id, "rouvrir", (string?)"Correction d'une note oubliée"), appels.Single());
         Assert.NotNull(vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task Travail24_rouvrir_sans_mot_de_passe_est_refuse_sans_appeler_le_serveur()
+    {
+        var (vm, _, appels) = await CreerAsync();
+        var ligne = vm.Annees.Single(l => l.Id == Passee.Id);
+        ligne.MotifReouverture = "Correction d'une note oubliée";
+
+        await vm.RouvrirAnneeCommand.ExecuteAsync(ligne);
+
+        Assert.Empty(appels);
+        Assert.Equal("Retapez votre mot de passe pour rouvrir cette année.", vm.MessageErreur);
     }
 }

@@ -76,7 +76,7 @@ public class BulletinsControllerTests
         reponseStatutEnseignant.EnsureSuccessStatusCode();
         var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>();
 
-        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null));
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereId]));
         reponseEnseignant.EnsureSuccessStatusCode();
         var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>();
 
@@ -194,7 +194,8 @@ public class BulletinsControllerTests
         var periodeId = await reponsePeriode.Content.ReadFromJsonAsync<Guid>();
         var matiereId = await (await client.PostAsJsonAsync("/api/matieres", new CreerMatiereRequeteApi("Physique sans coef", null))).Content.ReadFromJsonAsync<Guid>();
         var statutEnseignantId = await (await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi("TITU-sans-coef", "Titulaire"))).Content.ReadFromJsonAsync<Guid>();
-        var enseignantId = await (await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Moussa", "Garba", statutEnseignantId, null, null, null, null, null))).Content.ReadFromJsonAsync<Guid>();
+        var enseignantId = await (await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Moussa", "Garba", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereId]))).Content.ReadFromJsonAsync<Guid>();
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereId, anneeScolaireId, null, null, false))).EnsureSuccessStatusCode(); // Travail 23 : évaluation et créneau exigent l'affectation
         var typeId = await (await client.PostAsJsonAsync("/api/types-evaluation", new CreerTypeEvaluationRequeteApi("DEVOIR-sans-coef", "Devoir"))).Content.ReadFromJsonAsync<Guid>();
         var evalId = await (await client.PostAsJsonAsync("/api/evaluations", new CreerEvaluationRequeteApi(
             periodeId, classeId, matiereId, enseignantId, typeId, "Devoir sans coef", new DateTime(2025, 10, 1, 0, 0, 0, DateTimeKind.Utc), 20, 1))).Content.ReadFromJsonAsync<Guid>();

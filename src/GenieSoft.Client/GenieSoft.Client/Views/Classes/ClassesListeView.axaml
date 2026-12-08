@@ -259,6 +259,9 @@
                   <TextBlock Text="{Binding TexteBoutonDupliquer}" />
                 </StackPanel>
               </Button>
+              <!-- Travail 24e : annule la dernière duplication tant qu'aucun élève n'est inscrit dans les classes créées. -->
+              <Button Classes="secondary" IsVisible="{Binding PeutAnnulerDuplication}" Command="{Binding AnnulerDuplicationCommand}"
+                      Content="Annuler cette duplication" />
               <!-- "Nouvelle classe" (:85) : navigation réelle vers
                    ClassesNouveauView (IDemandeNavigation), même contrat
                    qu'AppShell.NavigationDemandee. -->

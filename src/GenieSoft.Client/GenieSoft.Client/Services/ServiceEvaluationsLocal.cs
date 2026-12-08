@@ -42,6 +42,7 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         await PerimetreSession.ExigerCoursAsync(contexte, requete.ClasseId, requete.MatiereId, ct);
         var periode = await new LocalPeriodeNotationRepository(contexte).ObtenirParIdAsync(requete.PeriodeId, etablissementId, ct)
             ?? throw new DomainException("Période de notation introuvable.");
+        await CoherenceLocale.VerifierEvaluationAsync(contexte, requete.ClasseId, requete.MatiereId, requete.PeriodeId, ct);
 
         // Un barème ou un coefficient absent garde sa valeur par défaut (20 et 1), comme avant : seul un nombre fourni est borné.
         ReglesEvaluation.Valider(requete.Nom, requete.NoteMaximale ?? ReglesNote.BaremeParDefaut, requete.Coefficient ?? 1m, requete.DateEvaluation, periode.DateDebut, periode.DateFin).LeverSiInvalide();

@@ -12,8 +12,10 @@ namespace GenieSoft.Client.Services;
 /// <param name="AffectationsCopiees">Couples matière / enseignant recréés sur les classes copiées.</param>
 /// <param name="AffectationsNonReprises">Affectations laissées de côté : matière archivée ou enseignant inactif.</param>
 /// <param name="Echecs">Une phrase par classe ou affectation qui n'a pas pu être créée, sans détail technique.</param>
+/// <param name="ClassesCreees">Travail 24e : les classes créées, pour « Annuler cette duplication ».</param>
 public sealed record ResultatDuplicationAnnee(
-    int ClassesCopiees, int ClassesDejaPresentes, int AffectationsCopiees, int AffectationsNonReprises, IReadOnlyList<string> Echecs);
+    int ClassesCopiees, int ClassesDejaPresentes, int AffectationsCopiees, int AffectationsNonReprises, IReadOnlyList<string> Echecs,
+    IReadOnlyList<Guid>? ClassesCreees = null);
 
 /// <summary>
 /// Choisit les deux années de « Dupliquer {année} » (Point 7.4 de l'audit,
@@ -62,6 +64,25 @@ public static class AnneesDeDuplication
 /// </summary>
 public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffectationEnseignantRepository affectations)
 {
+    /// <summary>Travail 24e : l'aperçu, avant d'écrire quoi que ce soit, avec les mêmes règles que <see cref="DupliquerAsync"/>.</summary>
+    public static ResultatDuplicationAnnee Apercu(
+        AnneeScolaireApiDto source, AnneeScolaireApiDto cible, IReadOnlyList<ClasseApiDto> toutesLesClasses,
+        IReadOnlyList<AffectationEnseignantApiDto> toutesLesAffectations, IReadOnlyList<EnseignantApiDto> enseignants, IReadOnlyList<MatiereApiDto> matieres)
+    {
+        var noms = toutesLesClasses.Where(c => c.AnneeScolaireId == cible.Id).Select(c => Normaliser(c.Nom)).ToHashSet();
+        var enseignantsActifs = enseignants.Where(e => e.Actif).Select(e => e.Id).ToHashSet();
+        var matieresUtilisables = matieres.Where(m => !m.EstSupprime).Select(m => m.Id).ToHashSet();
+        int copiees = 0, deja = 0, aff = 0, nonReprises = 0;
+        foreach (var classe in toutesLesClasses.Where(c => c.AnneeScolaireId == source.Id && !c.EstSupprime))
+        {
+            if (!noms.Add(Normaliser(classe.Nom))) { deja++; continue; }
+            copiees++;
+            foreach (var a in toutesLesAffectations.Where(a => a.ClasseId == classe.Id))
+                if (enseignantsActifs.Contains(a.EnseignantId) && matieresUtilisables.Contains(a.MatiereId)) aff++; else nonReprises++;
+        }
+        return new ResultatDuplicationAnnee(copiees, deja, aff, nonReprises, []);
+    }
+
     public async Task<ResultatDuplicationAnnee> DupliquerAsync(
         AnneeScolaireApiDto source,
         AnneeScolaireApiDto cible,
@@ -84,6 +105,7 @@ public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffect
         var affectationsCopiees = 0;
         var affectationsNonReprises = 0;
         var echecs = new List<string>();
+        var creees = new List<Guid>();
 
         var aDupliquer = toutesLesClasses
             .Where(c => c.AnneeScolaireId == source.Id && !c.EstSupprime)
@@ -115,6 +137,7 @@ public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffect
             }
 
             copiees++;
+            creees.Add(nouvelleClasseId);
 
             foreach (var affectation in toutesLesAffectations.Where(a => a.ClasseId == classe.Id))
             {
@@ -141,7 +164,7 @@ public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffect
             }
         }
 
-        return new ResultatDuplicationAnnee(copiees, dejaPresentes, affectationsCopiees, affectationsNonReprises, echecs);
+        return new ResultatDuplicationAnnee(copiees, dejaPresentes, affectationsCopiees, affectationsNonReprises, echecs, creees);
     }
 
     private static string Normaliser(string nom) => nom.Trim().ToUpperInvariant();

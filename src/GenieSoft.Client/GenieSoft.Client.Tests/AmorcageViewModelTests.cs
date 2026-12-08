@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -19,6 +20,9 @@ namespace GenieSoft.Client.Tests;
 /// </summary>
 public class AmorcageViewModelTests
 {
+    // Jamais le vrai dossier du poste : une réussite y écrirait une école inventée dans « poste.json ».
+    private static readonly string Dossier = Directory.CreateTempSubdirectory("amorcage-tests-").FullName;
+
     private static readonly PaysAmorcageApiDto Niger = new("NE", "Niger");
     private static readonly PaysAmorcageApiDto Mali = new("ML", "Mali");
 
@@ -52,7 +56,7 @@ public class AmorcageViewModelTests
     private static async Task<AmorcageViewModel> CreerViewModelValideAsync(FakeAmorcageRepository repo)
     {
         ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
-        var vm = new AmorcageViewModel(repo)
+        var vm = new AmorcageViewModel(repo, Dossier)
         {
             CleAmorcage = "cle-secrete-test",
             NomEtablissement = "Complexe Scolaire Le Sahel",
@@ -71,7 +75,7 @@ public class AmorcageViewModelTests
     {
         ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
         var repo = new FakeAmorcageRepository();
-        var vm = new AmorcageViewModel(repo);
+        var vm = new AmorcageViewModel(repo, Dossier);
 
         await vm.AmorcerCommand.ExecuteAsync(null);
 
@@ -168,7 +172,7 @@ public class AmorcageViewModelTests
     public async Task ChargerPays_exige_la_cle_d_amorcage_sans_appeler_le_serveur()
     {
         var repo = new FakeAmorcageRepository();
-        var vm = new AmorcageViewModel(repo);
+        var vm = new AmorcageViewModel(repo, Dossier);
 
         await vm.ChargerPaysCommand.ExecuteAsync(null);
 
@@ -181,7 +185,7 @@ public class AmorcageViewModelTests
     public async Task ChargerPays_propose_la_liste_sans_choisir_a_la_place_de_l_operateur()
     {
         var repo = new FakeAmorcageRepository();
-        var vm = new AmorcageViewModel(repo) { CleAmorcage = "cle-secrete-test" };
+        var vm = new AmorcageViewModel(repo, Dossier) { CleAmorcage = "cle-secrete-test" };
 
         await vm.ChargerPaysCommand.ExecuteAsync(null);
 
@@ -196,7 +200,7 @@ public class AmorcageViewModelTests
     public async Task ChargerPays_choisit_d_office_le_seul_pays_du_referentiel()
     {
         var repo = new FakeAmorcageRepository { PaysRetournes = [Niger] };
-        var vm = new AmorcageViewModel(repo) { CleAmorcage = "cle-secrete-test" };
+        var vm = new AmorcageViewModel(repo, Dossier) { CleAmorcage = "cle-secrete-test" };
 
         await vm.ChargerPaysCommand.ExecuteAsync(null);
 
@@ -208,7 +212,7 @@ public class AmorcageViewModelTests
     public async Task ChargerPays_garde_le_pays_deja_choisi_quand_on_recharge_la_liste()
     {
         var repo = new FakeAmorcageRepository();
-        var vm = new AmorcageViewModel(repo) { CleAmorcage = "cle-secrete-test" };
+        var vm = new AmorcageViewModel(repo, Dossier) { CleAmorcage = "cle-secrete-test" };
         await vm.ChargerPaysCommand.ExecuteAsync(null);
         vm.PaysSelectionne = Mali;
         repo.PaysRetournes = [Niger, new PaysAmorcageApiDto("ML", "Mali"), new PaysAmorcageApiDto("BF", "Burkina Faso")];
@@ -222,7 +226,7 @@ public class AmorcageViewModelTests
     public async Task ChargerPays_signale_un_referentiel_vide()
     {
         var repo = new FakeAmorcageRepository { PaysRetournes = [] };
-        var vm = new AmorcageViewModel(repo) { CleAmorcage = "cle-secrete-test" };
+        var vm = new AmorcageViewModel(repo, Dossier) { CleAmorcage = "cle-secrete-test" };
 
         await vm.ChargerPaysCommand.ExecuteAsync(null);
 
@@ -239,7 +243,7 @@ public class AmorcageViewModelTests
         {
             EchecPays = new AmorcageEchoueException("Clé d'amorçage incorrecte : la liste des pays ne peut pas être affichée."),
         };
-        var vm = new AmorcageViewModel(repo) { CleAmorcage = "mauvaise-cle" };
+        var vm = new AmorcageViewModel(repo, Dossier) { CleAmorcage = "mauvaise-cle" };
 
         await vm.ChargerPaysCommand.ExecuteAsync(null);
 

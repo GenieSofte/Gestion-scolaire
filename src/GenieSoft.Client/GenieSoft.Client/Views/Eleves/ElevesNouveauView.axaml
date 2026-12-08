@@ -278,7 +278,7 @@
                      transferts, hors périmètre d'ici). Help (pas Error) :
                      laisser vide est un choix légitime, jamais une erreur. -->
                 <controls:Field Grid.Column="2" Grid.Row="3" Label="Classe"
-                                 Help="Facultatif — peut être ajoutée plus tard depuis &quot;Nouvelle inscription&quot;.">
+                                 Help="{Binding AideClasse}">
                   <ComboBox ItemsSource="{Binding ClassesDisponibles}"
                             SelectedItem="{Binding ClasseSelectionnee}"
                             PlaceholderText="Facultatif — sélectionner…"

@@ -102,11 +102,11 @@
                         <TextBlock Classes="small" Text="{Binding Raison}" TextWrapping="Wrap" VerticalAlignment="Center" />
                       </WrapPanel>
                       <WrapPanel ItemSpacing="8" LineSpacing="6">
-                        <TextBox Text="{Binding Nom}" Width="150" Watermark="Nom" AutomationProperties.Name="Nom" />
-                        <TextBox Text="{Binding Prenom}" Width="150" Watermark="Prénom" AutomationProperties.Name="Prénom" />
-                        <TextBox Text="{Binding Sexe}" Width="60" Watermark="M/F" AutomationProperties.Name="Sexe" />
-                        <TextBox Text="{Binding DateNaissance}" Width="120" Watermark="JJ/MM/AAAA" AutomationProperties.Name="Date de naissance" />
-                        <TextBox Text="{Binding Matricule}" Width="140" Watermark="Matricule" AutomationProperties.Name="Matricule" />
+                        <TextBox Text="{Binding Nom}" Width="150" PlaceholderText="Nom" AutomationProperties.Name="Nom" />
+                        <TextBox Text="{Binding Prenom}" Width="150" PlaceholderText="Prénom" AutomationProperties.Name="Prénom" />
+                        <TextBox Text="{Binding Sexe}" Width="60" PlaceholderText="M/F" AutomationProperties.Name="Sexe" />
+                        <TextBox Text="{Binding DateNaissance}" Width="120" PlaceholderText="JJ/MM/AAAA" AutomationProperties.Name="Date de naissance" />
+                        <TextBox Text="{Binding Matricule}" Width="140" PlaceholderText="Matricule" AutomationProperties.Name="Matricule" />
                         <CheckBox Content="Créer quand même" IsChecked="{Binding ACreer}" IsVisible="{Binding EstAVerifier}" />
                       </WrapPanel>
                     </StackPanel>

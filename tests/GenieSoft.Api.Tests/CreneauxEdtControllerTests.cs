@@ -65,9 +65,10 @@ public class CreneauxEdtControllerTests
         var statutEnseignantId = await reponseStatut.Content.ReadFromJsonAsync<Guid>();
 
         var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi(
-            "Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null));
+            "Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereId]));
         reponseEnseignant.EnsureSuccessStatusCode();
         var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>();
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereId, anneeScolaireId, null, null, false))).EnsureSuccessStatusCode(); // Travail 23 : un créneau exige l'affectation
 
         return (classeId, matiereId, enseignantId, anneeScolaireId);
     }

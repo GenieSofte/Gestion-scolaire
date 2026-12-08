@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,9 @@ public interface IServiceFraisFacultatifs
     Task<ApercuFraisFacultatif> ApercuAsync(Guid typeId, IReadOnlyCollection<Guid>? eleveIds, Guid? classeId, CancellationToken ct);
 
     Task<ApercuFraisFacultatif> AppliquerAsync(Guid typeId, IReadOnlyCollection<Guid>? eleveIds, Guid? classeId, CancellationToken ct);
+
+    /// <summary>Travail 23 : les classes qui ont un tarif pour ce frais et n'en sont pas exclues.</summary>
+    Task<IReadOnlySet<Guid>> ClassesConcerneesAsync(Guid typeId, CancellationToken ct);
 }
 
 public sealed class ServiceFraisFacultatifsLocal : IServiceFraisFacultatifs
@@ -58,11 +62,36 @@ public sealed class ServiceFraisFacultatifsLocal : IServiceFraisFacultatifs
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        if (classeId is { } classe && !(await ClassesConcerneesAsync(contexte, etablissementId, typeId, ct)).Contains(classe))
+            throw new DomainException(await MotifClasseNonConcerneeAsync(contexte, classe, typeId, ct));
         var inscriptions = await CibleAsync(contexte, etablissementId, eleveIds, classeId, ct);
         // Un seul SaveChanges : tout le lot passe, ou rien ne passe.
         var crees = await FacturationAutomatiqueLocale.AppliquerAsync(contexte, etablissementId, inscriptions, "frais facultatif", ct, typeId);
         await contexte.SaveChangesAsync(ct);
         return Resumer(inscriptions, crees);
+    }
+
+    public async Task<IReadOnlySet<Guid>> ClassesConcerneesAsync(Guid typeId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        return await ClassesConcerneesAsync(contexte, ConfigurationClient.Actuelle.EtablissementId, typeId, ct);
+    }
+
+    private static async Task<IReadOnlySet<Guid>> ClassesConcerneesAsync(GenieSoftLocalDbContext contexte, Guid etablissementId, Guid typeId, CancellationToken ct)
+    {
+        var etablissement = await contexte.Etablissements.AsNoTracking().FirstOrDefaultAsync(e => e.Id == etablissementId, ct);
+        if (etablissement is null) return new HashSet<Guid>();
+        var grilles = await contexte.GrillesTarifaires.AsNoTracking().Where(g => g.EtablissementId == etablissementId && g.TypeFraisId == typeId && !g.EstSupprime).ToListAsync(ct);
+        var exclusions = await contexte.ClassesExcluesFrais.AsNoTracking().Where(x => x.EtablissementId == etablissementId && x.TypeFraisId == typeId && !x.EstSupprime).ToListAsync(ct);
+        var classes = await contexte.Classes.AsNoTracking().Where(c => c.EtablissementId == etablissementId && !c.EstSupprime).ToListAsync(ct);
+        return classes.Where(c => FacturationAutomatique.ClasseConcernee(c, etablissement.Secteur, typeId, grilles, exclusions)).Select(c => c.Id).ToHashSet();
+    }
+
+    private static async Task<string> MotifClasseNonConcerneeAsync(GenieSoftLocalDbContext contexte, Guid classeId, Guid typeId, CancellationToken ct)
+    {
+        var classe = await contexte.Classes.AsNoTracking().Where(c => c.Id == classeId).Select(c => c.Nom).FirstOrDefaultAsync(ct) ?? "Cette classe";
+        var frais = await contexte.TypesFrais.AsNoTracking().Where(t => t.Id == typeId).Select(t => t.Nom).FirstOrDefaultAsync(ct) ?? "ce frais";
+        return $"La classe « {classe} » n'a pas de tarif pour « {frais} », ou en est exclue. Ajoutez le tarif dans Finances › Tarifs.";
     }
 
     private static async Task<IReadOnlyList<Inscription>> CibleAsync(

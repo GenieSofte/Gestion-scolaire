@@ -61,6 +61,8 @@ public class ServicesNotesLocalTests : IDisposable
         contexte.Classes.Add(classe);
         var matiere = new Matiere(etablissement.Id, "Mathématiques");
         contexte.Matieres.Add(matiere);
+        contexte.Add(new EnseignantMatiere(etablissement.Id, enseignant.Id, matiere.Id));
+        contexte.Add(new AffectationEnseignant(etablissement.Id, enseignant.Id, classe.Id, matiere.Id, annee.Id, null, null, false));
         var type = new TypeEvaluation($"D{Guid.NewGuid():N}"[..8], "Devoir", false, etablissement.Id);
         contexte.TypesEvaluation.Add(type);
 

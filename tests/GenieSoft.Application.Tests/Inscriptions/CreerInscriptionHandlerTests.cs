@@ -37,7 +37,7 @@ public class CreerInscriptionHandlerTests
         var classes = new Mock<IClasseRepository>();
         classes.Setup(r => r.ObtenirParIdAsync(classeId, etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(classeTrouvee
-                ? new Classe(etablissementId, "6ème A", Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General)
+                ? new Classe(etablissementId, "6ème A", Guid.NewGuid(), anneeScolaireId, Cycle.College, TypeEnseignement.General)
                 : null);
 
         var uow = new Mock<IUnitOfWork>();

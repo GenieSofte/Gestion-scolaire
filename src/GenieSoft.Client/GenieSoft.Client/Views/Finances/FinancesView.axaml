@@ -686,9 +686,9 @@
                       AutomationProperties.Name="Période" />
             <ComboBox ItemsSource="{Binding MoisEncaissements}" SelectedItem="{Binding MoisEncaissementsChoisi}" MinWidth="160"
                       IsVisible="{Binding EstMoisPrecisEncaissements}" AutomationProperties.Name="Mois" />
-            <CalendarDatePicker SelectedDate="{Binding DebutEncaissements}" Watermark="Du" IsVisible="{Binding EstDatesEncaissements}"
+            <CalendarDatePicker SelectedDate="{Binding DebutEncaissements}" PlaceholderText="Du" IsVisible="{Binding EstDatesEncaissements}"
                                 SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="Date de début" />
-            <CalendarDatePicker SelectedDate="{Binding FinEncaissements}" Watermark="Au" IsVisible="{Binding EstDatesEncaissements}"
+            <CalendarDatePicker SelectedDate="{Binding FinEncaissements}" PlaceholderText="Au" IsVisible="{Binding EstDatesEncaissements}"
                                 SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="Date de fin" />
             <ComboBox ItemsSource="{Binding ModesEncaissements}" SelectedItem="{Binding ModeEncaissements}" MinWidth="150"
                       AutomationProperties.Name="Mode de paiement" />

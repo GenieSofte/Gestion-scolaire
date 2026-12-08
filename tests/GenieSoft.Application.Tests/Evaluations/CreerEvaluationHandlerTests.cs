@@ -20,17 +20,18 @@ public class CreerEvaluationHandlerTests
         bool matiereArchivee = false)
     {
         var evaluations = new Mock<IEvaluationRepository>();
+        var anneeId = Guid.NewGuid(); // Travail 23 : la période et la classe sont de la même année
 
         var periodes = new Mock<IPeriodeNotationRepository>();
         periodes.Setup(r => r.ObtenirParIdAsync(periodeId, etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(periodeTrouvee
-                ? new PeriodeNotation(etablissementId, Guid.NewGuid(), "1er trimestre", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc))
+                ? new PeriodeNotation(etablissementId, anneeId, "1er trimestre", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc))
                 : null);
 
         var classes = new Mock<IClasseRepository>();
         classes.Setup(r => r.ObtenirParIdAsync(classeId, etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(classeTrouvee
-                ? new Classe(etablissementId, "6ème A", Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General)
+                ? new Classe(etablissementId, "6ème A", Guid.NewGuid(), anneeId, Cycle.College, TypeEnseignement.General)
                 : null);
 
         var matieres = new Mock<IMatiereRepository>();

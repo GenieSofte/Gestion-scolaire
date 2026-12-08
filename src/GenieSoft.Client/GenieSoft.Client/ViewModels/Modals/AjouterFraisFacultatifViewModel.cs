@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -67,7 +68,38 @@ public sealed partial class AjouterFraisFacultatifViewModel : ModalViewModelBase
 
     public bool SansType => Types.Count == 0;
 
-    partial void OnTypeChoisiChanged(ChoixFrais? value) => _ = CalculerApercuAsync();
+    partial void OnTypeChoisiChanged(ChoixFrais? value) => _ = ChangerTypeAsync(value);
+
+    private List<ChoixFrais> _toutesClasses = [];
+
+    /// <summary>Travail 23 : dit pourquoi aucune classe n'est proposée pour ce frais.</summary>
+    [ObservableProperty]
+    public partial string? AideClasse { get; set; }
+
+    /// <summary>Travail 23 : type de frais → classe. Seules les classes qui ont un tarif pour ce frais (et n'en sont pas exclues) restent ;
+    /// « Toute l'école » reste en tête et ne facture que celles-là. Une classe devenue incompatible est remise sur « Toute l'école ».</summary>
+    private async Task ChangerTypeAsync(ChoixFrais? type)
+    {
+        if (type is not null && ChoixClasseVisible)
+        {
+            try
+            {
+                var concernees = await _service.ClassesConcerneesAsync(type.Id, CancellationToken.None);
+                if (TypeChoisi != type) return; // un autre frais a été choisi entre-temps
+                var options = new List<ChoixFrais> { TouteEcole };
+                options.AddRange(_toutesClasses.Where(c => concernees.Contains(c.Id)));
+                var garde = ClasseChoisie?.Id;
+                ClasseChoisie = ListeEnCascade.Remplir(Classes, options, c => c.Id == garde) ?? TouteEcole;
+                AideClasse = options.Count == 1 ? $"Aucune classe n'a de tarif pour « {type.Nom} ». Ajoutez-le dans Finances › Tarifs." : null;
+            }
+            catch (Exception)
+            {
+                AideClasse = null; // la liste reste complète : l'aperçu et l'enregistrement disent ce qui sera facturé
+            }
+        }
+
+        await CalculerApercuAsync();
+    }
 
     partial void OnClasseChoisieChanged(ChoixFrais? value) => _ = CalculerApercuAsync();
 
@@ -78,6 +110,7 @@ public sealed partial class AjouterFraisFacultatifViewModel : ModalViewModelBase
             var (types, classes) = await _service.ChargerAsync(CancellationToken.None);
             foreach (var t in types) Types.Add(t);
             Classes.Add(TouteEcole);
+            _toutesClasses = classes.ToList();
             foreach (var c in classes) Classes.Add(c);
             ClasseChoisie = TouteEcole;
             if (Types.Count == 1) TypeChoisi = Types[0];

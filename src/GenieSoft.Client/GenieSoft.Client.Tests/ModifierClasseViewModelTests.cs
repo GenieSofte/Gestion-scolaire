@@ -82,8 +82,8 @@ public class ModifierClasseViewModelTests
         IReadOnlyList<AffectationEnseignantApiDto>? existantes = null) => new(
         carte ?? CreerCarte(),
         [
-            new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null),
-            new EnseignantApiDto(IdAutreEnseignant, "Moussa", "Abdou", Guid.NewGuid(), true, null, null, null, null, null),
+            new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null, MatiereIds: [IdMatiere, IdMatiereFrancais]),
+            new EnseignantApiDto(IdAutreEnseignant, "Moussa", "Abdou", Guid.NewGuid(), true, null, null, null, null, null, MatiereIds: [IdMatiere, IdMatiereFrancais]),
         ],
         [new MatiereApiDto(IdMatiere, "Mathématiques", null), new MatiereApiDto(IdMatiereFrancais, "Français", null)],
         existantes ?? [],

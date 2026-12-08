@@ -398,9 +398,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     /// confort pour présélectionner le formulaire d'ajout, jamais imposée.</summary>
     private static AnneeScolaireApiDto? ChoisirAnneeParDefaut(IReadOnlyList<AnneeScolaireApiDto> annees)
     {
-        var aujourdHui = DateTime.Today;
-        return annees.FirstOrDefault(a => a.DateDebut <= aujourdHui && aujourdHui <= a.DateFin)
-            ?? annees.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+        return AnneeActive.Pour(annees, DateTime.Today) ?? annees.OrderByDescending(a => a.DateDebut).FirstOrDefault(); // Travail 24c
     }
 
     private static string CalculerInitiales(string prenom, string nom)

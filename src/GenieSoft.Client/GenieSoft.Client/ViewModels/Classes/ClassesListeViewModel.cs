@@ -339,14 +339,22 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         var cible = _anneeCible;
         if (source is null || cible is null) return;
 
-        var nombreClasses = _classesApi.Count(c => c.AnneeScolaireId == source.Id && !c.EstSupprime);
         ResultatDuplicationAnnee? resultat = null;
+        // Travail 24e : l'aperçu exact avant d'écrire.
+        var apercu = DuplicationStructureAnnee.Apercu(source, cible, _classesApi, _affectationsApi, _enseignantsDisponibles, _matieresDisponibles);
+        if (apercu.ClassesCopiees == 0)
+        {
+            MessageConfirmation = $"Rien à dupliquer : toutes les classes de {source.Libelle} existent déjà en {cible.Libelle}.";
+            return;
+        }
 
         var confirme = await ServiceModal.Instance.ConfirmerAsync(
             $"Dupliquer {source.Libelle} vers {cible.Libelle} ?",
-            $"{Nombre(nombreClasses, "classe active", "classes actives")} de {source.Libelle} " +
-            $"{(nombreClasses == 1 ? "sera copiée" : "seront copiées")} dans {cible.Libelle}, avec leurs matières et leurs enseignants. " +
-            $"Les élèves ne sont pas copiés. Une classe qui existe déjà en {cible.Libelle} est ignorée.",
+            $"Aperçu : {Nombre(apercu.ClassesCopiees, "classe à créer", "classes à créer")}"
+            + (apercu.ClassesDejaPresentes > 0 ? $" · {Nombre(apercu.ClassesDejaPresentes, "déjà présente, ignorée", "déjà présentes, ignorées")}" : "")
+            + $" · {Nombre(apercu.AffectationsCopiees, "affectation", "affectations")}"
+            + (apercu.AffectationsNonReprises > 0 ? $" · {Nombre(apercu.AffectationsNonReprises, "non reprise", "non reprises")} (enseignant inactif ou matière archivée)" : "")
+            + $". Les élèves, les notes et les paiements ne sont jamais copiés. Vous pourrez annuler tant que rien n'y est saisi.",
             async ct =>
             {
                 resultat = await _duplication.DupliquerAsync(
@@ -360,9 +368,53 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
         if (confirme && resultat is not null)
         {
+            _derniereDuplication = (cible, resultat.ClassesCreees ?? []);
+            PeutAnnulerDuplication = _derniereDuplication.Value.Classes.Count > 0;
             await ChargerClassesAsync();
             MessageConfirmation = RedigerBilanDuplication(resultat, source, cible);
+            // Travail 24e : éviter de préparer la nouvelle année en regardant l'ancienne.
+            if (AnneeActive.Selectionnee?.Id != cible.Id && await ServiceModal.Instance.ConfirmerAsync(
+                    $"Passer à {cible.Libelle} ?", $"Pour la préparer, la barre latérale affichera {cible.Libelle}. Vous pourrez revenir à tout moment.",
+                    _ => Task.CompletedTask, texteConfirmer: $"Passer à {cible.Libelle}"))
+            {
+                AnneeActive.Choisir(cible.Id);
+                await ChargerClassesAsync();
+            }
         }
+    }
+
+    private (AnneeScolaireApiDto Cible, IReadOnlyList<Guid> Classes)? _derniereDuplication;
+
+    /// <summary>Travail 24e : « Annuler cette duplication » disponible juste après une duplication de ce poste.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AnnulerDuplicationCommand))]
+    public partial bool PeutAnnulerDuplication { get; set; }
+
+    /// <summary>Archive exactement les classes créées par la dernière duplication, tant qu'aucun élève n'y est inscrit.</summary>
+    [RelayCommand(CanExecute = nameof(PeutAnnulerDuplication))]
+    private async Task AnnulerDuplicationAsync()
+    {
+        if (_derniereDuplication is not { } derniere) return;
+        var inscrits = (await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None))
+            .Count(i => derniere.Classes.Contains(i.ClasseId));
+        if (inscrits > 0)
+        {
+            PeutAnnulerDuplication = false;
+            MessageConfirmation = $"La duplication ne peut plus être annulée : {Nombre(inscrits, "élève est déjà inscrit", "élèves sont déjà inscrits")} dans ces classes.";
+            return;
+        }
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Annuler cette duplication ?",
+            $"Les {Nombre(derniere.Classes.Count, "classe créée", "classes créées")} en {derniere.Cible.Libelle} seront archivées. Rien d'autre ne change.",
+            async ct => { foreach (var id in derniere.Classes) await _serviceClasses.ArchiverClasseAsync(id, ct); },
+            texteConfirmer: "Annuler la duplication", destructif: true);
+        if (!confirme) return;
+
+        _derniereDuplication = null;
+        PeutAnnulerDuplication = false;
+        await ChargerClassesAsync();
+        MessageConfirmation = $"Duplication annulée : les classes créées en {derniere.Cible.Libelle} sont archivées.";
     }
 
     private static string RedigerBilanDuplication(ResultatDuplicationAnnee r, AnneeScolaireApiDto source, AnneeScolaireApiDto cible)
@@ -510,8 +562,9 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants, tacheAnnees);
 
-            var classes = tacheClasses.Result;
-            _classesApi = classes;
+            _classesApi = tacheClasses.Result; // la duplication a besoin de toutes les années
+            // Travail 24c : la liste ne montre que l'année choisie dans la barre latérale (sinon « 3e A » une fois par année).
+            var classes = tacheClasses.Result.Where(c => AnneeActive.Selectionnee is not { } annee || c.AnneeScolaireId == annee.Id).ToList();
             _affectationsApi = tacheAffectations.Result;
             PreparerDuplication(tacheAnnees.Result);
             _enseignantsDisponibles = tacheEnseignants.Result;

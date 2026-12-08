@@ -47,6 +47,7 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         GardeDroits.Exiger(CodesPermission.CreneauEdtCreer, GardeDroits.MessageRefus("créer un créneau"));
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        await CoherenceLocale.VerifierCreneauAsync(contexte, requete.ClasseId, requete.MatiereId, requete.EnseignantId, requete.AnneeScolaireId, ct);
         var repository = new LocalCreneauEdtRepository(contexte);
         var periodeEdtId = requete.PeriodeEdtId ?? await PeriodeAnneeEntiereSiAucuneAsync(contexte, requete.ClasseId, requete.AnneeScolaireId, ct);
         var creneau = new CreneauEdt(
@@ -90,6 +91,10 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         var repository = new LocalCreneauEdtRepository(contexte);
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Créneau introuvable.");
+
+        // Travail 23 : seul un changement de matière ou d'enseignant est contrôlé ; un créneau ancien garde ses valeurs.
+        if (requete.MatiereId != creneau.MatiereId || requete.EnseignantId != creneau.EnseignantId)
+            await CoherenceLocale.VerifierCreneauAsync(contexte, creneau.ClasseId, requete.MatiereId, requete.EnseignantId, creneau.AnneeScolaireId, ct);
 
         await VerifierDisponibiliteAsync(contexte, repository, creneau.ClasseId, requete.EnseignantId, requete.Salle,
             creneau.AnneeScolaireId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, creneau.Id, creneau.PeriodeEdtId, ct);

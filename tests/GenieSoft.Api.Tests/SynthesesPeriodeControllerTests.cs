@@ -207,9 +207,11 @@ public class SynthesesPeriodeControllerTests
         reponseStatutEnseignant.EnsureSuccessStatusCode();
         var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>();
 
-        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null));
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Amadou", "Ibrahim", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereAId, matiereBId]));
         reponseEnseignant.EnsureSuccessStatusCode();
         var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>();
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereAId, anneeScolaireId, null, null, false))).EnsureSuccessStatusCode(); // Travail 23 : évaluation et créneau exigent l'affectation
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereBId, anneeScolaireId, null, null, false))).EnsureSuccessStatusCode(); // Travail 23 : évaluation et créneau exigent l'affectation
 
         var reponseTypeEvaluation = await client.PostAsJsonAsync("/api/types-evaluation", new CreerTypeEvaluationRequeteApi($"DEVOIR-{suffixe}", "Devoir"));
         reponseTypeEvaluation.EnsureSuccessStatusCode();

@@ -95,11 +95,11 @@ public sealed class AnneesScolairesController : ControllerBase
     [HttpPost("{id:guid}/rouvrir")]
     [RequierPermission("annee_scolaire.archiver")]
     public Task<IActionResult> Rouvrir(Guid id, RouvrirAnneeScolaireRequeteApi requete, CancellationToken ct) =>
-        ChangerStatut(id, ActionAnneeScolaire.Rouvrir, requete.Motif, ct);
+        ChangerStatut(id, ActionAnneeScolaire.Rouvrir, requete.Motif, ct, requete.MotDePasse);
 
-    private async Task<IActionResult> ChangerStatut(Guid id, ActionAnneeScolaire action, string? motif, CancellationToken ct)
+    private async Task<IActionResult> ChangerStatut(Guid id, ActionAnneeScolaire action, string? motif, CancellationToken ct, string? motDePasse = null)
     {
-        await _mediateur.Send(new ChangerStatutAnneeScolaireCommand(_utilisateurCourant.EtablissementId!.Value, id, action, motif, _utilisateurCourant.UtilisateurId), ct);
+        await _mediateur.Send(new ChangerStatutAnneeScolaireCommand(_utilisateurCourant.EtablissementId!.Value, id, action, motif, _utilisateurCourant.UtilisateurId, motDePasse), ct);
         return NoContent();
     }
 }
@@ -118,4 +118,5 @@ public sealed record ModifierAnneeScolaireRequeteApi(string Libelle, DateTime Da
 
 /// <summary>Corps de la requête pour rouvrir une année clôturée.</summary>
 /// <param name="Motif">Pourquoi l'année est rouverte (5 à 500 caractères).</param>
-public sealed record RouvrirAnneeScolaireRequeteApi(string Motif);
+/// <param name="MotDePasse">Le mot de passe du compte, retapé (Travail 24).</param>
+public sealed record RouvrirAnneeScolaireRequeteApi(string Motif, string? MotDePasse = null);

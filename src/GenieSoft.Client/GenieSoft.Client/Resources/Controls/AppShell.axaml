@@ -174,7 +174,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                           <Panel VerticalAlignment="Center">
                             <Ellipse Width="9" Height="9" Fill="{DynamicResource SuccessBrush}" IsVisible="{TemplateBinding AnneeEstEnCours}" />
-                            <Ellipse Width="9" Height="9" Fill="{DynamicResource WarnBrush}" IsVisible="{TemplateBinding AnneeLectureSeule}" />
+                            <Ellipse Width="9" Height="9" Fill="{DynamicResource InkMutedBrush}" IsVisible="{TemplateBinding AnneeLectureSeule}" />
                             <Ellipse Width="9" Height="9" Fill="#5B8DEF" IsVisible="{TemplateBinding AnneeEnPreparation}" />
                           </Panel>
                           <StackPanel Grid.Column="1" Spacing="0">
@@ -604,10 +604,28 @@
             <Border Grid.Row="0" Padding="16,8" Background="{DynamicResource WarnTintBrush}"
                     BorderBrush="{DynamicResource WarnBrush}" BorderThickness="0,0,0,1"
                     IsVisible="{TemplateBinding AnneeLectureSeule}">
+              <StackPanel>
               <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}">
                 <Run Text="{TemplateBinding AnneeAffichee}" FontWeight="SemiBold" />
                 <Run Text=" est clôturée : vous consultez ses données en lecture seule. Seuls les paiements du reste dû restent possibles." />
               </TextBlock>
+              <Button Classes="secondary sm" Content="Revenir à l'année en cours" Margin="0,6,0,0" HorizontalAlignment="Left"
+                      Command="{Binding RevenirAnneeEnCoursCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+              </StackPanel>
+            </Border>
+            <!-- Travail 24b : bandeau bleu quand l'année affichée est en préparation. -->
+            <Border Grid.Row="0" Padding="16,8" Background="{DynamicResource InfoTintBrush}"
+                    BorderBrush="{DynamicResource InfoBrush}" BorderThickness="0,0,0,1"
+                    IsVisible="{TemplateBinding AnneeEnPreparation}">
+              <StackPanel>
+              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}">
+                <Run Text="Vous préparez " />
+                <Run Text="{TemplateBinding AnneeAffichee}" FontWeight="SemiBold" />
+                <Run Text=". Les paiements, les notes et les présences ouvriront quand elle sera en cours." />
+              </TextBlock>
+              <Button Classes="secondary sm" Content="Revenir à l'année en cours" Margin="0,6,0,0" HorizontalAlignment="Left"
+                      Command="{Binding RevenirAnneeEnCoursCommand, RelativeSource={RelativeSource TemplatedParent}}" />
+              </StackPanel>
             </Border>
             <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}" />
             <!-- Travail 14b : nouvelle version prête (bleu) et « à jour » après une mise à jour (vert), en bas, jamais bloquants. -->

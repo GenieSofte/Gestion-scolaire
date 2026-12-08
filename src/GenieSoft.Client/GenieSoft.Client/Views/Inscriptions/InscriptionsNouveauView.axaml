@@ -131,7 +131,7 @@
                      (une classe n'appartient pourtant qu'à une seule année),
                      ce n'était pas qu'un défaut de validation, mais un champ
                      qui n'aurait jamais dû exister séparément. -->
-                <controls:Field Grid.Column="1" Grid.Row="0" Label="Classe" Error="{Binding ClasseErreur}" IsRequired="True">
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Classe" Error="{Binding ClasseErreur}" Help="{Binding AideClasse}" IsRequired="True">
                   <ComboBox ItemsSource="{Binding ClassesDisponibles}"
                             SelectedItem="{Binding ClasseSelectionnee}"
                             PlaceholderText="Sélectionner…"

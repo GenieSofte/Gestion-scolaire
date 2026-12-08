@@ -10,6 +10,7 @@ namespace GenieSoft.Api.Controllers;
 [Route("api/version-poste")]
 public sealed class VersionPosteController(IConfiguration configuration) : ControllerBase
 {
+    /// <summary>Dernière version du poste et version minimale exigée.</summary>
     [HttpGet]
     [AllowAnonymous]
     public ActionResult<VersionPosteDto> Obtenir()

@@ -71,7 +71,7 @@ public class ClassesNouveauViewModelTests
     {
         public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EnseignantApiDto>>(
-                [new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null)]);
+                [new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null, MatiereIds: [IdMatiere, IdMatiereFrancais])]);
         public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
@@ -206,7 +206,7 @@ public class ClassesNouveauViewModelTests
     {
         var ligne = vm.Matieres.Lignes.Single(l => l.Matiere.Id == matiereId);
         ligne.EstCochee = true;
-        if (avecEnseignant) ligne.Enseignant = ligne.Enseignants[0];
+        ligne.Enseignant = avecEnseignant ? ligne.Enseignants[0] : null; // seul enseignant de la matière : présélectionné
     }
 
     [Fact]

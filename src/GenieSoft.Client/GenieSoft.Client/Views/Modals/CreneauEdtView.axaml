@@ -63,8 +63,8 @@
             <TextBlock Text="{Binding ClasseNomAffiche}" VerticalAlignment="Center" Classes="body" />
           </controls:Field>
 
-          <controls:Field Grid.Column="1" Grid.Row="0" Label="Matière" IsRequired="True">
-            <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}"
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Matière" IsRequired="True" Help="{Binding AideMatiere}">
+            <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}" IsEnabled="{Binding MatiereActive}"
                       PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
               <ComboBox.ItemTemplate>
                 <DataTemplate DataType="vmEdt:SujetEdtOption">
@@ -74,8 +74,8 @@
             </ComboBox>
           </controls:Field>
 
-          <controls:Field Grid.Column="0" Grid.Row="1" Label="Enseignant" IsRequired="True">
-            <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding EnseignantSelectionne}"
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Enseignant" IsRequired="True" Help="{Binding AideEnseignant}">
+            <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding EnseignantSelectionne}" IsEnabled="{Binding EnseignantActif}"
                       PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
               <ComboBox.ItemTemplate>
                 <DataTemplate DataType="vmEdt:SujetEdtOption">

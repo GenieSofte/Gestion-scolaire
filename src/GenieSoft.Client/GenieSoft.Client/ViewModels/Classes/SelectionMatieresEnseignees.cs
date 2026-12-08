@@ -79,9 +79,9 @@ public sealed partial class SelectionMatieresEnseignees : ObservableObject
                 .OrderByDescending(a => a.ProfesseurPrincipal)
                 .FirstOrDefault();
             var enseignantOrigine = origine is null ? null : tousLesEnseignants.FirstOrDefault(e => e.Id == origine.EnseignantId);
-            IReadOnlyList<EnseignantApiDto> proposes = enseignantOrigine is { Actif: false }
-                ? new List<EnseignantApiDto>(actifs) { enseignantOrigine }
-                : actifs;
+            // Travail 23 : seuls ceux qui ont la matière dans leur fiche ; l'enseignant déjà affecté reste, même inactif ou sans la matière.
+            var proposes = actifs.Where(e => e.MatiereIds.Contains(matiere.Id)).ToList();
+            if (enseignantOrigine is not null && !proposes.Contains(enseignantOrigine)) proposes.Add(enseignantOrigine);
 
             var ligne = new LigneMatiereEnseignee(matiere, proposes, origine)
             {

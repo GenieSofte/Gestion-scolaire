@@ -71,13 +71,13 @@ public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepos
     /// <summary>Travail 12b : ouvrir, clôturer ou rouvrir une année. Le statut est décidé par le SERVEUR seul (§178) : l'action
     /// exige donc le réseau, puis la synchronisation ramène le nouveau statut sur le poste.</summary>
     /// <param name="action">"ouvrir", "cloturer" ou "rouvrir".</param>
-    public async Task ChangerStatutAsync(Guid anneeScolaireId, string action, string? motif, CancellationToken ct)
+    public async Task ChangerStatutAsync(Guid anneeScolaireId, string action, string? motif, CancellationToken ct, string? motDePasse = null)
     {
         if (action is not ("ouvrir" or "cloturer" or "rouvrir"))
             throw new ArgumentOutOfRangeException(nameof(action));
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/annees-scolaires/{anneeScolaireId}/{action}");
         if (action == "rouvrir")
-            httpRequete.Content = JsonContent.Create(new { Motif = motif });
+            httpRequete.Content = JsonContent.Create(new { Motif = motif, MotDePasse = motDePasse });
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (reponse.StatusCode == System.Net.HttpStatusCode.NotFound)

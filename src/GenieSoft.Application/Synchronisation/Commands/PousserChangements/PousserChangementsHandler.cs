@@ -116,6 +116,8 @@ public sealed class PousserChangementsHandler
     private readonly IRoleRepository? _roles;
     private readonly IEnseignantRepository? _enseignants;
     private readonly IAffectationEnseignantRepository? _affectations;
+    private readonly IEnseignantMatiereRepository? _enseignantsMatieres;
+    private readonly List<EntiteBase> _creesDansCetteRequete = [];
     private readonly IInscriptionRepository? _inscriptions;
     private readonly IControleReferencesEtablissement? _references;
     private readonly IEtablissementRepository? _etablissements;
@@ -155,8 +157,10 @@ public sealed class PousserChangementsHandler
         IEcheancierRepository? echeanciers = null,
         IPaiementRepository? paiements = null,
         IGrilleTarifaireRepository? grilles = null,
-        IEtablissementTypeEnseignementActifRepository? typesEnseignement = null)
+        IEtablissementTypeEnseignementActifRepository? typesEnseignement = null,
+        IEnseignantMatiereRepository? enseignantsMatieres = null)
     {
+        _enseignantsMatieres = enseignantsMatieres;
         _typesEnseignement = typesEnseignement;
         _grilles = grilles;
         _paiements = paiements;
@@ -493,28 +497,21 @@ public sealed class PousserChangementsHandler
             throw new DomainException("Ce frais a déjà reçu un paiement : son montant ne peut plus être modifié.");
     }
 
-    /// <summary>Travail 12a : les encaissements restent possibles sur une année clôturée (le reste dû d'une année passée se paie encore).</summary>
-    private static readonly HashSet<string> TablesHorsVerrouAnnee = ["paiement", "recu", "remboursement", "echeancier", "crediteleve"];
-
-    /// <summary>Lien vers l'année, direct ou par la ligne parente : propriété → table de la ligne parente (null = l'année elle-même).</summary>
-    private static readonly (string Propriete, string? TableParente)[] LiensAnnee =
-    [
-        ("AnneeScolaireId", null), ("ClasseId", "classe"), ("PeriodeId", "periodenotation"),
-        ("InscriptionId", "inscription"), ("EvaluationId", "evaluation"),
-    ];
-
-    /// <summary>Travail 12a : refuse tout changement d'une ligne rattachée à une année clôturée.</summary>
-    private async Task VerifierAnneeOuverteAsync(string nomTable, EntiteBase entite, CancellationToken ct)
+    /// <summary>Travail 12a et 24d : refuse ce que le statut de l'année interdit (ReglesStatutAnnee, la même règle que le poste).</summary>
+    private async Task VerifierAnneeOuverteAsync(string nomTable, EntiteBase entite, bool creation, CancellationToken ct)
     {
-        if (TablesHorsVerrouAnnee.Contains(nomTable)) return;
         var annee = entite as AnneeScolaire ?? await AnneeDeAsync(entite, profondeur: 0, ct);
-        if (annee is { EstCloturee: true }) throw new DomainException(AnneeScolaire.MessageAnneeCloturee);
+        if (annee is null) return;
+        var autreEnCours = annee.Statut == StatutAnneeScolaire.EnPreparation && creation && _anneesScolaires is not null
+            && (await _anneesScolaires.ObtenirToutesAsync(annee.EtablissementId, ct))
+                .Any(a => a.Id != annee.Id && !a.EstSupprime && a.Statut == StatutAnneeScolaire.EnCours);
+        if (ReglesStatutAnnee.Refus(annee.Statut, nomTable, creation, autreEnCours) is { } refus) throw new DomainException(refus);
     }
 
     private async Task<AnneeScolaire?> AnneeDeAsync(object entite, int profondeur, CancellationToken ct)
     {
         if (profondeur > 3) return null;
-        foreach (var (propriete, tableParente) in LiensAnnee)
+        foreach (var (propriete, tableParente) in ReglesStatutAnnee.LiensAnnee)
         {
             if (entite.GetType().GetProperty(propriete)?.GetValue(entite) is not Guid id || id == Guid.Empty) continue;
             if (tableParente is null) return await _registre.ObtenirParIdAsync("anneescolaire", id, ct) as AnneeScolaire;
@@ -523,6 +520,56 @@ public sealed class PousserChangementsHandler
         }
         return null;
     }
+
+    /// <summary>Travail 23 : à la création seulement (une ligne ancienne n'est jamais rejetée), les mêmes règles que l'écran et que l'Api
+    /// (CoherenceLiens). Une affectation ou une matière d'enseignant créée plus tôt dans la même requête compte, même pas encore enregistrée.</summary>
+    private async Task VerifierCoherenceLiensAsync(EntiteBase entite, Guid etablissementId, CancellationToken ct)
+    {
+        string? refus = null;
+        switch (entite)
+        {
+            case AffectationEnseignant { EstSupprime: false } a when _enseignantsMatieres is not null:
+                if (await _registre.ObtenirParIdAsync("classe", a.ClasseId, ct) is not Classe classeA) return;
+                var enseigne = (await _enseignantsMatieres.ObtenirParEnseignantAsync(a.EnseignantId, etablissementId, ct)).Concat(_creesDansCetteRequete.OfType<EnseignantMatiere>())
+                    .Any(m => !m.EstSupprime && m.EnseignantId == a.EnseignantId && m.MatiereId == a.MatiereId);
+                refus = CoherenceLiens.Affectation(classeA.AnneeScolaireId, a.AnneeScolaireId, classeA.Nom, enseigne,
+                    await NomEnseignantAsync(a.EnseignantId, ct), await NomMatiereAsync(a.MatiereId, ct));
+                break;
+            case CreneauEdt { EstSupprime: false } c when _affectations is not null:
+                var classeC = await _registre.ObtenirParIdAsync("classe", c.ClasseId, ct) as Classe;
+                refus = CoherenceLiens.Creneau(await AffecteAsync(etablissementId, c.ClasseId, c.MatiereId, c.EnseignantId, c.AnneeScolaireId, ct),
+                    classeC is null ? "cette classe" : $"la classe « {classeC.Nom} »", await NomMatiereAsync(c.MatiereId, ct), await NomEnseignantAsync(c.EnseignantId, ct));
+                break;
+            case Evaluation { EstSupprime: false } e when _affectations is not null:
+                if (await _registre.ObtenirParIdAsync("classe", e.ClasseId, ct) is not Classe classeE
+                    || await _registre.ObtenirParIdAsync("periodenotation", e.PeriodeId, ct) is not PeriodeNotation periode) return;
+                refus = CoherenceLiens.Evaluation(classeE.AnneeScolaireId, periode.AnneeScolaireId, classeE.Nom,
+                    await AffecteAsync(etablissementId, e.ClasseId, e.MatiereId, null, classeE.AnneeScolaireId, ct), await NomMatiereAsync(e.MatiereId, ct));
+                break;
+            case Inscription { EstSupprime: false } i:
+                if (await _registre.ObtenirParIdAsync("classe", i.ClasseId, ct) is Classe classeI)
+                    refus = CoherenceLiens.Inscription(classeI.AnneeScolaireId, i.AnneeScolaireId, classeI.Nom);
+                break;
+        }
+
+        if (refus is not null) throw new DomainException(refus); // son texte remonte tel quel au poste (MotifCourt)
+        _creesDansCetteRequete.Add(entite);
+    }
+
+    private List<AffectationEnseignant>? _affectationsEtablissement;
+
+    private async Task<bool> AffecteAsync(Guid etablissementId, Guid classeId, Guid matiereId, Guid? enseignantId, Guid anneeId, CancellationToken ct)
+    {
+        _affectationsEtablissement ??= (await _affectations!.ObtenirToutesAsync(etablissementId, ct)).ToList();
+        return _affectationsEtablissement.Concat(_creesDansCetteRequete.OfType<AffectationEnseignant>())
+            .Any(a => !a.EstSupprime && a.ClasseId == classeId && a.MatiereId == matiereId && a.AnneeScolaireId == anneeId && (enseignantId is null || a.EnseignantId == enseignantId));
+    }
+
+    private async Task<string> NomMatiereAsync(Guid id, CancellationToken ct) =>
+        await _registre.ObtenirParIdAsync("matiere", id, ct) is Matiere m ? m.Nom : "cette matière";
+
+    private async Task<string> NomEnseignantAsync(Guid id, CancellationToken ct) =>
+        await _registre.ObtenirParIdAsync("enseignant", id, ct) is Enseignant e ? $"{e.Prenom} {e.Nom}" : "Cet enseignant";
 
     private async Task VerifierEmploiDuTempsAsync(EntiteBase entite, CancellationToken ct)
     {
@@ -693,7 +740,8 @@ public sealed class PousserChangementsHandler
                     RecalculerEtHorodater(echeancierCree, 0m, maintenant); // le solde poussé est écarté : la ligne naît à son net
                 }
                 await VerifierEmploiDuTempsAsync(nouvelleEntite, ct);
-                await VerifierAnneeOuverteAsync(changement.NomTable, nouvelleEntite, ct);
+                await VerifierCoherenceLiensAsync(nouvelleEntite, request.EtablissementId, ct);
+                await VerifierAnneeOuverteAsync(changement.NomTable, nouvelleEntite, creation: true, ct);
                 await VerifierAuteurDansLEcoleAsync(request, nouvelleEntite, ct);
                 await VerifierPerimetreEnseignantAsync(request, nouvelleEntite, ct);
                 await VerifierLiensDansLEcoleAsync(request, changement.NomTable, nouvelleEntite, ct);
@@ -761,7 +809,7 @@ public sealed class PousserChangementsHandler
                 request.Permissions, changement.NomTable, champsModification, horodatagesModification);
 
             // Travail 12a : ni avant (on ne sort pas une ligne d'une année clôturée), ni après (on n'en fait pas entrer).
-            await VerifierAnneeOuverteAsync(changement.NomTable, entite, ct);
+            await VerifierAnneeOuverteAsync(changement.NomTable, entite, creation: false, ct);
             // Périmètre vérifié avant la fusion (la ligne existante) et après (la ligne obtenue) : on ne déplace pas une note vers sa classe.
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             if (entite is Note noteAvant) await VerifierNoteModifiableAsync(request.Permissions, noteAvant, ct);
@@ -802,7 +850,7 @@ public sealed class PousserChangementsHandler
             }
             if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
-            await VerifierAnneeOuverteAsync(changement.NomTable, entite, ct);
+            await VerifierAnneeOuverteAsync(changement.NomTable, entite, creation: false, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             await VerifierLiensDansLEcoleAsync(request, changement.NomTable, entite, ct);

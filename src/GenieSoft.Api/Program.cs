@@ -283,7 +283,7 @@ app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
 // AUDIT Z16 : HSTS hors développement (le navigateur n'essaie plus jamais l'API en HTTP).
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection(); // en local l'API n'écoute qu'en http
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

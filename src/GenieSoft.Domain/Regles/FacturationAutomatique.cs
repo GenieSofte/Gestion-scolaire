@@ -19,10 +19,7 @@ public static class FacturationAutomatique
         var existants = existantsEleve.ToList();
         var exclus = exclusions.Where(x => !x.EstSupprime && x.ClasseId == classe.Id).Select(x => x.TypeFraisId).ToHashSet();
         var dates = echeances.Where(e => !e.EstSupprime && e.AnneeScolaireId == anneeScolaireId).ToList();
-        var tarifs = grilles.Where(g => !g.EstSupprime && g.NiveauClasseId == classe.NiveauClasseId && g.Secteur == secteur
-                                        && g.TypeEnseignement == classe.TypeEnseignement
-                                        // shortcut: un ancien tarif avec centimes n'est pas facturé (la reprise du Travail 6 le signale).
-                                        && g.Montant == decimal.Truncate(g.Montant)).ToList();
+        var tarifs = grilles.Where(g => TarifApplicable(g, classe, secteur)).ToList();
         var resultat = new List<Echeancier>();
 
         // Sans type choisi : les obligatoires (inscription, rattrapage). Avec : ce seul type, facultatif compris (Travail 3c).
@@ -49,6 +46,16 @@ public static class FacturationAutomatique
 
         return resultat;
     }
+
+    /// <summary>Travail 23 : la classe est-elle concernée par ce frais ? Elle a un tarif (même règle que <see cref="FraisManquants"/>) et n'en est pas exclue.</summary>
+    public static bool ClasseConcernee(Classe classe, Secteur secteur, Guid typeId, IEnumerable<GrilleTarifaire> grilles, IEnumerable<ClasseExclueFrais> exclusions) =>
+        !exclusions.Any(x => !x.EstSupprime && x.ClasseId == classe.Id && x.TypeFraisId == typeId)
+        && grilles.Any(g => g.TypeFraisId == typeId && TarifApplicable(g, classe, secteur));
+
+    private static bool TarifApplicable(GrilleTarifaire g, Classe classe, Secteur secteur) =>
+        !g.EstSupprime && g.NiveauClasseId == classe.NiveauClasseId && g.Secteur == secteur && g.TypeEnseignement == classe.TypeEnseignement
+        // shortcut: un ancien tarif avec centimes n'est pas facturé (la reprise du Travail 6 le signale).
+        && g.Montant == decimal.Truncate(g.Montant);
 
     /// <summary>Un frais obligatoire garde au moins un tarif (Travail 2, §3.1) : sinon il ne s'appliquerait à personne sans que personne
     /// ne le voie. Renvoie le motif du refus, ou null.</summary>

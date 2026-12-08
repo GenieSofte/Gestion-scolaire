@@ -9,6 +9,7 @@ namespace GenieSoft.Api.Services;
 /// un test vérifie qu'elles correspondent toujours au fichier de développement.</summary>
 public static partial class GardeClesDeveloppement
 {
+    /// <summary>Empreintes SHA-256 des secrets de développement connus.</summary>
     public static readonly IReadOnlySet<string> EmpreintesConnues = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "4169BB849B1429781A8BE7D9CCF3387C72903F97467AA8A61ED76B1CD6EEE325",
@@ -27,6 +28,8 @@ public static partial class GardeClesDeveloppement
 
     [GeneratedRegex("(?:^|;)\\s*Password\\s*=\\s*([^;]*)", RegexOptions.IgnoreCase)]
     private static partial Regex MotDePasseConnexion();
+
+    /// <summary>Empreinte SHA-256 (hexadécimal) d'une valeur.</summary>
 
     public static string Empreinte(string valeur) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(valeur)));
 

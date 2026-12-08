@@ -74,6 +74,11 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IClasseRepository _serviceClasses;
     private readonly IAnneeScolaireRepository _serviceAnnees;
+    private readonly IAffectationEnseignantRepository? _serviceAffectations;
+    private List<SujetEdtOption> _toutesMatieres = [];
+    private List<SujetEdtOption> _tousEnseignants = [];
+    private List<AffectationEnseignantApiDto>? _affectations;
+    private Dictionary<Guid, Guid> _anneeParClasse = [];
 
     private readonly IReadOnlyList<CreneauEdtApiDto> _creneauxExistants;
     private readonly CreneauEdtApiDto? _creneauAModifier;
@@ -162,7 +167,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>())
     {
     }
 
@@ -173,8 +179,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     public CreneauEdtViewModel(
         IReadOnlyList<CreneauEdtApiDto> creneauxExistants, SujetEdtOption? classePreselectionnee, SujetEdtOption? enseignantPreselectionne,
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres, IEnseignantRepository serviceEnseignants,
-        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees)
-        : this(serviceCreneaux, serviceMatieres, serviceEnseignants, serviceClasses, serviceAnnees)
+        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees, IAffectationEnseignantRepository? serviceAffectations = null)
+        : this(serviceCreneaux, serviceMatieres, serviceEnseignants, serviceClasses, serviceAnnees, serviceAffectations)
     {
         EstCreation = true;
         _creneauxExistants = creneauxExistants;
@@ -195,7 +201,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>())
     {
     }
 
@@ -205,8 +212,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     public CreneauEdtViewModel(
         IReadOnlyList<CreneauEdtApiDto> creneauxExistants, CreneauEdtApiDto creneauAModifier, string classeNomAffiche,
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres, IEnseignantRepository serviceEnseignants,
-        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees)
-        : this(serviceCreneaux, serviceMatieres, serviceEnseignants, serviceClasses, serviceAnnees)
+        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees, IAffectationEnseignantRepository? serviceAffectations = null)
+        : this(serviceCreneaux, serviceMatieres, serviceEnseignants, serviceClasses, serviceAnnees, serviceAffectations)
     {
         EstCreation = false;
         _creneauxExistants = creneauxExistants;
@@ -218,8 +225,9 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
 
     private CreneauEdtViewModel(
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres, IEnseignantRepository serviceEnseignants,
-        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees)
+        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnnees, IAffectationEnseignantRepository? serviceAffectations)
     {
+        _serviceAffectations = serviceAffectations;
         _serviceCreneaux = serviceCreneaux;
         _serviceMatieres = serviceMatieres;
         _serviceEnseignants = serviceEnseignants;
@@ -258,39 +266,51 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             var tacheAnnees = _serviceAnnees.ObtenirAnneesScolairesAsync(ct);
             await Task.WhenAll(tacheClasses, tacheMatieres, tacheEnseignants, tacheAnnees);
 
-            ClassesDisponibles.Clear();
-            foreach (var classe in tacheClasses.Result.OrderBy(c => c.Nom))
-                ClassesDisponibles.Add(new SujetEdtOption(classe.Id, classe.Nom));
-
             // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : une matière archivée ne doit
             // plus être proposable pour un NOUVEAU créneau (même garde déjà posée côté serveur,
             // CreerCreneauHandler/ModifierCreneauHandler).
-            MatieresDisponibles.Clear();
-            foreach (var matiere in tacheMatieres.Result.Where(m => !m.EstSupprime).OrderBy(m => m.Nom))
-                MatieresDisponibles.Add(new SujetEdtOption(matiere.Id, matiere.Nom));
+            _toutesMatieres = tacheMatieres.Result.Where(m => !m.EstSupprime).OrderBy(m => m.Nom).Select(m => new SujetEdtOption(m.Id, m.Nom)).ToList();
+            _tousEnseignants = tacheEnseignants.Result.Where(e => e.Actif).OrderBy(e => e.Nom).Select(e => new SujetEdtOption(e.Id, $"{e.Prenom} {e.Nom}")).ToList();
+            _anneeParClasse = tacheClasses.Result.ToDictionary(c => c.Id, c => c.AnneeScolaireId);
+            _affectations = _serviceAffectations is null ? null : (await _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct)).ToList();
+            _anneeScolaireActiveId = AnneeActive.Pour(tacheAnnees.Result, DateTime.Today)?.Id ?? Guid.Empty; // Travail 24c
 
-            EnseignantsDisponibles.Clear();
-            foreach (var enseignant in tacheEnseignants.Result.Where(e => e.Actif).OrderBy(e => e.Nom))
-                EnseignantsDisponibles.Add(new SujetEdtOption(enseignant.Id, $"{enseignant.Prenom} {enseignant.Nom}"));
+            // Travail 23 : ouvert depuis la vue d'un enseignant, seules les classes où il enseigne.
+            var classes = tacheClasses.Result.OrderBy(c => c.Nom).AsEnumerable();
+            if (EstCreation && _enseignantIdPreselectionne is { } prof && _affectations is not null)
+                classes = classes.Where(c => _affectations.Any(a => a.ClasseId == c.Id && a.EnseignantId == prof && a.AnneeScolaireId == c.AnneeScolaireId));
+            ClassesDisponibles.Clear();
+            foreach (var classe in classes)
+                ClassesDisponibles.Add(new SujetEdtOption(classe.Id, classe.Nom));
 
-            _anneeScolaireActiveId = tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault()?.Id ?? Guid.Empty;
+            if (!EnCascade)
+            {
+                // Sans les affectations (tests anciens) : toutes les matières et tous les enseignants, comme avant.
+                foreach (var m in _toutesMatieres) MatieresDisponibles.Add(m);
+                foreach (var e in _tousEnseignants) EnseignantsDisponibles.Add(e);
+            }
 
             if (EstCreation)
             {
                 ClasseSelectionnee = _classeIdPreselectionnee is { } classeId ? ClassesDisponibles.FirstOrDefault(o => o.Id == classeId) : null;
-                EnseignantSelectionne = _enseignantIdPreselectionne is { } enseignantId ? EnseignantsDisponibles.FirstOrDefault(o => o.Id == enseignantId) : null;
+                if (!EnCascade)
+                    EnseignantSelectionne = _enseignantIdPreselectionne is { } enseignantId ? EnseignantsDisponibles.FirstOrDefault(o => o.Id == enseignantId) : null;
             }
             else if (_creneauAModifier is { } creneau)
             {
                 ClasseSelectionnee = ClassesDisponibles.FirstOrDefault(o => o.Id == creneau.ClasseId);
-                MatiereSelectionnee = MatieresDisponibles.FirstOrDefault(o => o.Id == creneau.MatiereId);
-                EnseignantSelectionne = EnseignantsDisponibles.FirstOrDefault(o => o.Id == creneau.EnseignantId);
+                if (!EnCascade)
+                {
+                    MatiereSelectionnee = MatieresDisponibles.FirstOrDefault(o => o.Id == creneau.MatiereId);
+                    EnseignantSelectionne = EnseignantsDisponibles.FirstOrDefault(o => o.Id == creneau.EnseignantId);
+                }
                 JourIndex = creneau.JourSemaine - 1;
                 HeureDebutSelectionnee = HorairesDisponibles.FirstOrDefault(h => h.Valeur == creneau.HeureDebut);
                 HeureFinSelectionnee = HorairesDisponibles.FirstOrDefault(h => h.Valeur == creneau.HeureFin);
                 Salle = creneau.Salle;
             }
 
+            RecalculerMatieres();
             RecalculerConflit();
         }
         catch (AppelApiEchoueException ex)
@@ -304,14 +324,90 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         finally
         {
             EstChargement = false;
+            OnPropertyChanged(nameof(AideMatiere));
+            OnPropertyChanged(nameof(AideEnseignant));
         }
     }
 
     partial void OnJourIndexChanged(int value) => RecalculerConflit();
     partial void OnHeureDebutSelectionneeChanged(CreneauHoraireOption? value) => RecalculerConflit();
     partial void OnHeureFinSelectionneeChanged(CreneauHoraireOption? value) => RecalculerConflit();
-    partial void OnClasseSelectionneeChanged(SujetEdtOption? value) => RecalculerConflit();
-    partial void OnEnseignantSelectionneChanged(SujetEdtOption? value) => RecalculerConflit();
+    partial void OnClasseSelectionneeChanged(SujetEdtOption? value)
+    {
+        RecalculerMatieres();
+        RecalculerConflit();
+    }
+
+    partial void OnMatiereSelectionneeChanged(SujetEdtOption? value) => RecalculerEnseignants();
+    partial void OnEnseignantSelectionneChanged(SujetEdtOption? value)
+    {
+        OnPropertyChanged(nameof(AideEnseignant));
+        RecalculerConflit();
+    }
+
+    // ── Travail 23 : classe → matière → enseignant, d'après les affectations de la classe sur son année ──
+
+    /// <summary>Faux seulement sans service d'affectations (anciens tests) : les listes restent complètes.</summary>
+    private bool EnCascade => _affectations is not null;
+
+    private HashSet<Guid> _matieresCompatibles = [];
+    private HashSet<Guid> _enseignantsCompatibles = [];
+
+    public bool MatiereActive => !EnCascade || ClasseSelectionnee is not null;
+    public bool EnseignantActif => !EnCascade || MatiereSelectionnee is not null;
+
+    public string? AideMatiere => !EnCascade || EstChargement ? null
+        : ClasseSelectionnee is null ? "Choisissez d'abord une classe."
+        : MatieresDisponibles.Count == 0 ? $"Aucune matière n'est affectée à {ClasseSelectionnee.Nom}{(_enseignantIdPreselectionne is null ? "" : " pour cet enseignant")}. Faites l'affectation dans la fiche de la classe."
+        : MatiereSelectionnee is { } m && !_matieresCompatibles.Contains(m.Id) ? "Cette matière n'est plus affectée à la classe : choisissez-en une autre."
+        : null;
+
+    public string? AideEnseignant => !EnCascade || EstChargement ? null
+        : MatiereSelectionnee is null ? "Choisissez d'abord une matière."
+        : EnseignantsDisponibles.Count == 0 ? $"Aucun enseignant n'est affecté à « {MatiereSelectionnee.Nom} » dans cette classe. Faites l'affectation dans la fiche de la classe."
+        : EnseignantSelectionne is { } e && !_enseignantsCompatibles.Contains(e.Id) ? "Cet enseignant n'est plus affecté à cette matière dans la classe : choisissez-en un autre."
+        : null;
+
+    private IEnumerable<AffectationEnseignantApiDto> AffectationsDeLaClasse() =>
+        ClasseSelectionnee is { } c && _affectations is not null && _anneeParClasse.TryGetValue(c.Id, out var annee)
+            ? _affectations.Where(a => a.ClasseId == c.Id && a.AnneeScolaireId == annee)
+            : [];
+
+    /// <summary>Les options compatibles, plus la valeur d'origine d'un créneau modifié (signalée, jamais retirée en silence).</summary>
+    private static List<SujetEdtOption> AvecOrigine(List<SujetEdtOption> options, IEnumerable<SujetEdtOption> toutes, Guid? origine)
+    {
+        if (origine is { } id && options.All(o => o.Id != id) && toutes.FirstOrDefault(o => o.Id == id) is { } o) options.Add(o);
+        return options;
+    }
+
+    private void RecalculerMatieres()
+    {
+        if (!EnCascade) return;
+        var affectations = AffectationsDeLaClasse().Where(a => !EstCreation || _enseignantIdPreselectionne is null || a.EnseignantId == _enseignantIdPreselectionne);
+        _matieresCompatibles = affectations.Select(a => a.MatiereId).ToHashSet();
+        var origine = ClasseSelectionnee?.Id == _creneauAModifier?.ClasseId ? _creneauAModifier?.MatiereId : null;
+        var options = AvecOrigine(_toutesMatieres.Where(m => _matieresCompatibles.Contains(m.Id)).ToList(), _toutesMatieres, origine);
+        var voulue = MatiereSelectionnee?.Id ?? origine;
+        MatiereSelectionnee = ListeEnCascade.Remplir(MatieresDisponibles, options, o => o.Id == voulue);
+        RecalculerEnseignants();
+        OnPropertyChanged(nameof(MatiereActive));
+        OnPropertyChanged(nameof(AideMatiere));
+    }
+
+    private void RecalculerEnseignants()
+    {
+        if (!EnCascade) return;
+        _enseignantsCompatibles = MatiereSelectionnee is { } m
+            ? AffectationsDeLaClasse().Where(a => a.MatiereId == m.Id).Select(a => a.EnseignantId).ToHashSet()
+            : [];
+        var origine = MatiereSelectionnee is not null && MatiereSelectionnee.Id == _creneauAModifier?.MatiereId ? _creneauAModifier?.EnseignantId : null;
+        var options = MatiereSelectionnee is null ? [] : AvecOrigine(_tousEnseignants.Where(e => _enseignantsCompatibles.Contains(e.Id)).ToList(), _tousEnseignants, origine);
+        var voulu = EnseignantSelectionne?.Id ?? origine ?? _enseignantIdPreselectionne;
+        EnseignantSelectionne = ListeEnCascade.Remplir(EnseignantsDisponibles, options, o => o.Id == voulu);
+        OnPropertyChanged(nameof(EnseignantActif));
+        OnPropertyChanged(nameof(AideEnseignant));
+        OnPropertyChanged(nameof(AideMatiere));
+    }
     partial void OnSalleChanged(string? value) => RecalculerConflit();
 
     /// <summary>Point 8.1 de l'audit : la classe, l'enseignant et la salle sont tous vérifiés (la

@@ -261,4 +261,28 @@ public class DuplicationStructureAnneeTests
         Assert.Equal(1, resultat.AffectationsCopiees);
         Assert.Equal("6ème A (Français) : Cette matière ne peut pas être affectée.", Assert.Single(resultat.Echecs));
     }
+
+    // ---------- Travail 24e : aperçu avant d'écrire, et classes créées gardées pour l'annulation ----------
+
+    [Fact]
+    public async Task Travail24_l_apercu_annonce_exactement_ce_que_la_duplication_fera_et_n_ecrit_rien()
+    {
+        var classeA = Classe(Guid.NewGuid(), "6e A", Annee2526.Id);
+        var classeB = Classe(Guid.NewGuid(), "6e B", Annee2526.Id);
+        IReadOnlyList<ClasseApiDto> classes = [classeA, classeB, Classe(Guid.NewGuid(), "6E B ", Annee2627.Id)];
+        IReadOnlyList<AffectationEnseignantApiDto> affectations =
+            [Affectation(classeA.Id, IdMatiereMaths, IdEnseignantActif), Affectation(classeA.Id, IdMatiereFrancais, IdEnseignantInactif)];
+        var depotClasses = new FakeClasseRepository();
+        var depotAffectations = new FakeAffectationRepository();
+
+        var apercu = DuplicationStructureAnnee.Apercu(Annee2526, Annee2627, classes, affectations, Enseignants, Matieres);
+        Assert.Empty(depotClasses.Creations);
+        var reel = await new DuplicationStructureAnnee(depotClasses, depotAffectations)
+            .DupliquerAsync(Annee2526, Annee2627, classes, affectations, Enseignants, Matieres, Ct);
+
+        Assert.Equal((1, 1, 1, 1), (apercu.ClassesCopiees, apercu.ClassesDejaPresentes, apercu.AffectationsCopiees, apercu.AffectationsNonReprises));
+        Assert.Equal((reel.ClassesCopiees, reel.ClassesDejaPresentes, reel.AffectationsCopiees, reel.AffectationsNonReprises),
+            (apercu.ClassesCopiees, apercu.ClassesDejaPresentes, apercu.AffectationsCopiees, apercu.AffectationsNonReprises));
+        Assert.Single(reel.ClassesCreees!);
+    }
 }

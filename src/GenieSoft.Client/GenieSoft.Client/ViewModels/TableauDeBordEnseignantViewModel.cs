@@ -254,7 +254,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             }
 
             // L'année en cours si elle existe, sinon la plus récente (la liste est triée de la plus récente à la plus ancienne).
-            AnneeSelectionnee = Annees.FirstOrDefault(a => a.EstEnCours) ?? Annees.FirstOrDefault();
+            AnneeSelectionnee = Annees.FirstOrDefault(a => a.Id == AnneeActive.Selectionnee?.Id) ?? Annees.FirstOrDefault(a => a.EstEnCours) ?? Annees.FirstOrDefault(); // Travail 24c
         }
         catch (Exception)
         {

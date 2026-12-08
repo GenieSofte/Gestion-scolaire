@@ -43,6 +43,10 @@ public sealed partial class LigneAnnee : ObservableObject
     /// <summary>Motif obligatoire pour rouvrir une année clôturée (5 à 500 caractères, contrôlé aussi par le serveur).</summary>
     [ObservableProperty]
     public partial string MotifReouverture { get; set; } = string.Empty;
+
+    /// <summary>Travail 24 : mot de passe retapé pour rouvrir (vérifié par le serveur, échec compté comme à la connexion).</summary>
+    [ObservableProperty]
+    public partial string MotDePasseReouverture { get; set; } = string.Empty;
 }
 
 public sealed class LignePeriode

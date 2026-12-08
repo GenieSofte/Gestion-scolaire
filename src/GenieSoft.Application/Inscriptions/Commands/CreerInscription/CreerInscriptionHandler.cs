@@ -1,4 +1,5 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -40,6 +41,10 @@ public sealed class CreerInscriptionHandler : IRequestHandler<CreerInscriptionCo
         var classe = await _classes.ObtenirParIdAsync(request.ClasseId, request.EtablissementId, ct);
         if (classe is null)
             throw new RessourceReferenceeIntrouvableException("classe");
+
+        // Travail 23 : la classe est de l'année de l'inscription.
+        if (CoherenceLiens.Inscription(classe.AnneeScolaireId, request.AnneeScolaireId, classe.Nom) is { } refus)
+            throw new ErreurValidationException([refus]);
 
         if (await _inscriptions.ExisteInscriptionPourAnneeAsync(request.EleveId, request.AnneeScolaireId, request.EtablissementId, ct))
             throw new InscriptionDejaExistanteException();

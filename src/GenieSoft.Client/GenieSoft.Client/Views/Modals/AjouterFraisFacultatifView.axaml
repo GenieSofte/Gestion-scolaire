@@ -56,6 +56,8 @@
                 <DataTemplate x:DataType="svc:ChoixFrais"><TextBlock Text="{Binding Nom}" /></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
+            <TextBlock Classes="xs" Text="{Binding AideClasse}" IsVisible="{Binding AideClasse, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
           </StackPanel>
 
           <Border Padding="12" IsVisible="{Binding ApercuTexte, Converter={x:Static ObjectConverters.IsNotNull}}"

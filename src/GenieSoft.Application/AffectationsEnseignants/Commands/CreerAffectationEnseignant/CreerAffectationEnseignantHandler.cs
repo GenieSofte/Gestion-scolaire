@@ -1,4 +1,5 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -13,6 +14,7 @@ public sealed class CreerAffectationEnseignantHandler : IRequestHandler<CreerAff
     private readonly IMatiereRepository _matieres;
     private readonly IAnneeScolaireRepository _anneesScolaires;
     private readonly IUnitOfWork _uow;
+    private readonly IEnseignantMatiereRepository? _enseignantsMatieres;
 
     public CreerAffectationEnseignantHandler(
         IAffectationEnseignantRepository affectations,
@@ -20,8 +22,10 @@ public sealed class CreerAffectationEnseignantHandler : IRequestHandler<CreerAff
         IClasseRepository classes,
         IMatiereRepository matieres,
         IAnneeScolaireRepository anneesScolaires,
-        IUnitOfWork uow)
+        IUnitOfWork uow,
+        IEnseignantMatiereRepository? enseignantsMatieres = null)
     {
+        _enseignantsMatieres = enseignantsMatieres;
         _affectations = affectations;
         _enseignants = enseignants;
         _classes = classes;
@@ -49,6 +53,12 @@ public sealed class CreerAffectationEnseignantHandler : IRequestHandler<CreerAff
         var anneeScolaire = await _anneesScolaires.ObtenirParIdAsync(request.AnneeScolaireId, request.EtablissementId, ct);
         if (anneeScolaire is null)
             throw new RessourceReferenceeIntrouvableException("année scolaire");
+
+        // Travail 23 : la classe est de cette année et l'enseignant a la matière dans sa fiche.
+        var enseigne = _enseignantsMatieres is null
+            || (await _enseignantsMatieres.ObtenirParEnseignantAsync(enseignant.Id, request.EtablissementId, ct)).Any(m => m.MatiereId == matiere.Id && !m.EstSupprime);
+        if (CoherenceLiens.Affectation(classe.AnneeScolaireId, request.AnneeScolaireId, classe.Nom, enseigne, $"{enseignant.Prenom} {enseignant.Nom}", matiere.Nom) is { } refus)
+            throw new ErreurValidationException([refus]);
 
         var affectation = new AffectationEnseignant(
             request.EtablissementId,

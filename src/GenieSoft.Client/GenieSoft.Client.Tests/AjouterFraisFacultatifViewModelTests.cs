@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -17,11 +18,13 @@ public class AjouterFraisFacultatifViewModelTests : IDisposable
 
     public void Dispose() => SessionUtilisateur.Fermer();
 
-    private sealed class Faux(ApercuFraisFacultatif apercu) : IServiceFraisFacultatifs
+    private sealed class Faux(ApercuFraisFacultatif apercu, IReadOnlyList<ChoixFrais>? classes = null, IReadOnlySet<Guid>? concernees = null) : IServiceFraisFacultatifs
     {
         public int Applications;
         public Task<(IReadOnlyList<ChoixFrais> Types, IReadOnlyList<ChoixFrais> Classes)> ChargerAsync(CancellationToken ct) =>
-            Task.FromResult<(IReadOnlyList<ChoixFrais>, IReadOnlyList<ChoixFrais>)>(([new ChoixFrais(Guid.NewGuid(), "Cantine")], []));
+            Task.FromResult<(IReadOnlyList<ChoixFrais>, IReadOnlyList<ChoixFrais>)>(([new ChoixFrais(Guid.NewGuid(), "Cantine")], classes ?? []));
+        public Task<IReadOnlySet<Guid>> ClassesConcerneesAsync(Guid t, CancellationToken ct) =>
+            Task.FromResult(concernees ?? (IReadOnlySet<Guid>)(classes ?? []).Select(c => c.Id).ToHashSet());
         public Task<ApercuFraisFacultatif> ApercuAsync(Guid t, IReadOnlyCollection<Guid>? e, Guid? c, CancellationToken ct) => Task.FromResult(apercu);
         public Task<ApercuFraisFacultatif> AppliquerAsync(Guid t, IReadOnlyCollection<Guid>? e, Guid? c, CancellationToken ct)
         {

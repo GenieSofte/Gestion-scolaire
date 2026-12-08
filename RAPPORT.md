@@ -13024,3 +13024,32 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - **Tests** : `AvancementPeriodeTests` (5) ; deux tests de génération adaptés à la fenêtre unique. Suite du poste compilée dans un dossier séparé (le client tournait) : 19 échecs, dont 3 réels corrigés et revérifiés ; les 16 autres ne trouvent pas `client.settings.json` ni les sources hors du dossier habituel — **à relancer normalement une fois le client fermé**.
 - **Vérifié en capture** : 1440 px clair et sombre (pipeline, grille, tableau) ; à 760 px la grille devient une liste (légende masquée, voulu). PDF du manuel régénéré.
 - **Non fait / non vérifié** : l'application réelle (clics, menu ⋯, panneau de détail) n'a pas été manipulée ; largeur 1200 px non capturée ; « Conseil » = bulletins générés non publiés (on ne lit pas si le conseil a eu lieu).
+
+## §196 — Avertissements de compilation et école du poste écrasée par les tests (2026-12-07)
+
+- Avertissements supprimés : `Watermark` → `PlaceholderText` (8 champs, AVLN5001) ; commentaires XML manquants (6, CS1591) ; redirection HTTPS désactivée en Development (l'API locale n'écoute qu'en http). Client et API recompilés : 0 erreur, plus aucun AVLN5001 ni CS1591.
+- Cause de « Identifiants invalides » : `AmorcageViewModelTests` suivait le vrai chemin de réussite et écrivait une école inventée dans le vrai `~/.local/share/GenieSoft/poste.json` à chaque lancement de la suite. `AmorcageViewModel` reçoit maintenant un dossier optionnel ; les tests passent un dossier temporaire. Vérifié : 15 tests OK, `poste.json` inchangé (même empreinte avant/après).
+- `poste.json` remis sur l'école de démo `d516df5c…` (ancien fichier : `poste.json.avant-20261207`).
+- Non vérifié : connexion dans l'application réelle après redémarrage.
+
+## §197 — Travail 23 : listes en cascade et cohérence des liens (2026-12-07)
+
+- Règle commune `ListeEnCascade` (client) : champ dépendant grisé tant que le parent est vide, remis à zéro quand le parent change, option unique choisie d'office, message clair si la liste est vide, recherche dans la liste filtrée.
+- Écrans : affectations de la classe (matière → enseignants qui ont la matière dans leur fiche ; un enseignant déjà affecté reste, signalé) ; créneau d'emploi du temps (classe → matières affectées → enseignant affecté) ; nouvelle inscription et nouvel élève (classes de l'année de la barre latérale) ; frais facultatif (classes ayant un tarif pour ce frais, « Toute l'école » gardé).
+- Mêmes règles au serveur (`CoherenceLiens`, Domain) et hors ligne (`CoherenceLocale`, client) : affectation, créneau, évaluation, inscription. Synchro : refus à la création seulement ; données anciennes tolérées (modification fusionnée).
+- Tests : Domain 1 351 OK, Application 921 OK, tests Travail 23 client OK. Restent à lancer (bloqués par `dotnet run` en cours) : Api.Tests, Infrastructure, suite client complète.
+- Risque : 242 enseignants sur 429 n'ont aucune matière dans leur fiche ; ils n'apparaissent plus dans le choix matière → enseignant tant que leur fiche n'est pas complétée.
+- Manuel : messages d'erreur ajoutés ; PDF et captures non régénérés.
+
+## §198 — Travail 24 : l'année de la barre latérale partout, règles par statut (2026-12-07/08)
+
+- Décisions validées : préinscriptions oui et paiements non sur une année en préparation ; réouverture d'une année avec motif + mot de passe retapé, journalisée.
+- 24a audit : aucun vrai doublon de classe en base (0 groupe même nom/même année) → 24f (nettoyage) inutile, non fait. Les doublons vus venaient de la liste des classes qui mélangeait les années.
+- 24b : bandeau bleu « année en préparation », bouton « Revenir à l'année en cours » dans les deux bandeaux, pastille grise pour une année clôturée.
+- 24c : liste des classes filtrée sur l'année choisie ; créneau, examens, fiche matière, cartes de classe, tableau de bord enseignant partent de `AnneeActive.Pour`. Non faits : élèves, présences, documents, certificats, portails, stages, fiches élève/enseignant.
+- 24d : `ReglesStatutAnnee` (Domain), une règle pour le serveur (`PousserChangementsHandler.VerifierAnneeOuverteAsync`) et le poste (`VerrouAnneeSaveChangesInterceptor`, nouveau : refus avant d'écrire). Clôturée : tout refusé sauf le reste dû (12a). En préparation : pas de nouveau paiement, évaluation, note, présence — seulement si une autre année de l'école est en cours (une école neuve dont la seule année n'a jamais été ouverte n'est pas bloquée). Lignes anciennes tolérées.
+- Réouverture : `ChangerStatutAnneeScolaireHandler` vérifie le mot de passe (échec compté, blocage comme à la connexion) ; champ mot de passe dans Paramètres › Années.
+- 24e : aperçu exact avant la duplication (`DuplicationStructureAnnee.Apercu`, mêmes règles, n'écrit rien) ; « Rien à dupliquer » sans modale si tout existe ; après succès, « Passer à {cible} ? » ; bouton « Annuler cette duplication » (archive les classes créées, refusé si un élève y est inscrit).
+- Corrections faites pendant les tests : motif vérifié avant le mot de passe ; `CoherenceLocale.VerifierCreneauAsync` ne juge plus une classe absente du poste (comme les autres contrôles, le serveur refait le contrôle) ; `AppShell.AppliquerEtatSynchronisation` ignore une coquille d'un autre fil (bug ancien : une coquille d'un test précédent faisait planter puis bloquer la suite client) ; fixtures mises aux règles du Travail 23 (matières dans la fiche, affectations) dans ClassesNouveau, ModifierClasse, ServicesNotesLocal, SynchronisationBoutEnBout, et aux questions du 24e dans la duplication.
+- Tests : Domain 1 363 OK ; Application 921 OK ; Api 145/146 (GardeCles : chemin hors dépôt, `--artifacts-path`) ; Infrastructure 65 OK ; Client.Data 234 OK (blocage à l'arrêt de l'hôte après la fin, déjà là avant) ; Client 3 302 OK, 14 échecs tous dus à `--artifacts-path` (MarqueGenieSchool, ColonnesTableau, EnregistrementServices cherchent des fichiers du dépôt / client.settings.json).
+- Non fait : 24c pour élèves, présences, documents, certificats, portails, stages, fiches élève/enseignant ; mémoriser l'année choisie entre deux lancements ; test Application du mot de passe de réouverture ; manuel et captures du Travail 24.

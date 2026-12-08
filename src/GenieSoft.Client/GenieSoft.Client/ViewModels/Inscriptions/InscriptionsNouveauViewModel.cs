@@ -92,6 +92,9 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
     public ObservableCollection<EleveApiDto> ElevesDisponibles { get; } = [];
     public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
 
+    /// <summary>Travail 23 : dit pourquoi la liste des classes est vide.</summary>
+    public string? AideClasse => ListeEnCascade.MessageAucuneClasse(ClassesDisponibles.Count);
+
     /// <summary>Vue filtrée d'<see cref="ElevesDisponibles"/>, recalculée
     /// depuis elle à chaque frappe dans <see cref="TermeRechercheEleve"/> —
     /// jamais l'inverse. C'est elle, pas ElevesDisponibles, que le ComboBox
@@ -224,7 +227,9 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
 
             var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             ClassesDisponibles.Clear();
-            foreach (var classe in classes) ClassesDisponibles.Add(classe);
+            // Travail 23 : seulement les classes de l'année affichée, pour ne jamais confondre deux « 3e A » d'années différentes.
+            foreach (var classe in ListeEnCascade.ClassesDeLAnneeAffichee(classes)) ClassesDisponibles.Add(classe);
+            OnPropertyChanged(nameof(AideClasse));
 
             // Avertissement non bloquant de double inscription (RAPPORT.md
             // §39.14) — voir InscriptionAvertissement. Chargé une seule fois

@@ -655,7 +655,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         // HorodatageChampsInterceptor DOIT être enregistré avant
         // OutboxSaveChangesInterceptor : celui-ci lit les horodatages que
         // celui-là vient de mettre à jour, dans le même SavingChanges.
-        optionsBuilder.AddInterceptors(new HorodatageChampsInterceptor(), new OutboxSaveChangesInterceptor());
+        optionsBuilder.AddInterceptors(new VerrouAnneeSaveChangesInterceptor(), new HorodatageChampsInterceptor(), new OutboxSaveChangesInterceptor());
         base.OnConfiguring(optionsBuilder);
     }
 

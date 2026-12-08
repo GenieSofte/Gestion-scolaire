@@ -16,6 +16,7 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
     private readonly IAnneeScolaireRepository _anneesScolaires;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IAffectationEnseignantRepository? _affectations;
 
     public CreerCreneauHandler(
         ICreneauEdtRepository creneaux,
@@ -24,8 +25,10 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
         IEnseignantRepository enseignants,
         IAnneeScolaireRepository anneesScolaires,
         IJournalAuditRepository journalAudit,
-        IUnitOfWork uow)
+        IUnitOfWork uow,
+        IAffectationEnseignantRepository? affectations = null)
     {
+        _affectations = affectations;
         _creneaux = creneaux;
         _classes = classes;
         _matieres = matieres;
@@ -54,6 +57,13 @@ public sealed class CreerCreneauHandler : IRequestHandler<CreerCreneauCommand, G
         var anneeScolaire = await _anneesScolaires.ObtenirParIdAsync(request.AnneeScolaireId, request.EtablissementId, ct);
         if (anneeScolaire is null)
             throw new RessourceReferenceeIntrouvableException("année scolaire");
+
+        // Travail 23 : la matière et l'enseignant sont affectés à cette classe.
+        if (_affectations is not null
+            && CoherenceLiens.Creneau(
+                (await _affectations.ObtenirToutesAsync(request.EtablissementId, ct)).Any(a => !a.EstSupprime && a.ClasseId == classe.Id && a.MatiereId == matiere.Id && a.EnseignantId == enseignant.Id && a.AnneeScolaireId == anneeScolaire.Id),
+                $"la classe « {classe.Nom} »", matiere.Nom, $"{enseignant.Prenom} {enseignant.Nom}") is { } refus)
+            throw new ErreurValidationException([refus]);
 
         var creneauxExistants = await _creneaux.ObtenirTousAsync(request.EtablissementId, ct);
         CreneauEdtValidateur.VerifierAbsenceDeConflit(

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Services;
 
@@ -15,8 +16,8 @@ public sealed partial class LigneMatiereEnseignee : ObservableObject
 {
     public MatiereApiDto Matiere { get; }
 
-    /// <summary>Enseignants proposables pour cette matière : les enseignants actifs, plus l'enseignant
-    /// déjà affecté même s'il est devenu inactif — sans lui, l'affectation existante disparaîtrait
+    /// <summary>Enseignants proposables pour cette matière (Travail 23) : les enseignants actifs qui l'ont dans leur fiche, plus l'enseignant
+    /// déjà affecté même s'il est devenu inactif ou n'a plus la matière — sans lui, l'affectation existante disparaîtrait
     /// de l'écran puis du dossier à l'enregistrement.</summary>
     public IReadOnlyList<EnseignantApiDto> Enseignants { get; }
 
@@ -44,6 +45,20 @@ public sealed partial class LigneMatiereEnseignee : ObservableObject
 
     public bool AErreur => !string.IsNullOrEmpty(Erreur);
 
+    /// <summary>Travail 23 : aucun enseignant n'a cette matière dans sa fiche ; dit quoi faire au lieu d'une liste vide.</summary>
+    public string? MessageAucunEnseignant => Enseignants.Count == 0
+        ? $"Aucun enseignant n'enseigne « {Matiere.Nom} ». Ajoutez la matière dans la fiche d'un enseignant (Enseignants)."
+        : null;
+
+    public bool AucunEnseignantVisible => EstCochee && Enseignants.Count == 0;
+
+    /// <summary>L'enseignant gardé d'une ancienne affectation qui n'a plus la matière dans sa fiche : signalé, jamais retiré en silence.</summary>
+    public string? AvertissementEnseignant => Enseignant is { } e && !e.MatiereIds.Contains(Matiere.Id)
+        ? $"{e.Prenom} {e.Nom} n'a plus « {Matiere.Nom} » dans sa fiche enseignant."
+        : null;
+
+    public bool AAvertissementEnseignant => AvertissementEnseignant is not null;
+
     /// <summary>Cochée et dotée d'un enseignant : seule une ligne complète produit une affectation
     /// et peut être choisie comme titulaire.</summary>
     public bool EstComplete => EstCochee && Enseignant is not null;
@@ -63,9 +78,20 @@ public sealed partial class LigneMatiereEnseignee : ObservableObject
         HeuresParSemaine = origine?.HeuresParSemaine;
     }
 
-    partial void OnEstCocheeChanged(bool value) => Erreur = null;
+    partial void OnEstCocheeChanged(bool value)
+    {
+        Erreur = null;
+        // Une seule personne possible : elle est choisie d'office.
+        if (value && Enseignant is null && Enseignants.Count == 1) Enseignant = Enseignants[0];
+        OnPropertyChanged(nameof(AucunEnseignantVisible));
+    }
 
-    partial void OnEnseignantChanged(EnseignantApiDto? value) => Erreur = null;
+    partial void OnEnseignantChanged(EnseignantApiDto? value)
+    {
+        Erreur = null;
+        OnPropertyChanged(nameof(AvertissementEnseignant));
+        OnPropertyChanged(nameof(AAvertissementEnseignant));
+    }
 
     internal void DefinirOrigine(AffectationEnseignantApiDto? origine) => Origine = origine;
 }

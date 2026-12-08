@@ -15,11 +15,14 @@ public sealed class ModifierCreneauHandler : IRequestHandler<ModifierCreneauComm
     private readonly IDateTimeProvider _horloge;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
+    private readonly IAffectationEnseignantRepository? _affectations;
 
     public ModifierCreneauHandler(
         ICreneauEdtRepository creneaux, IMatiereRepository matieres, IEnseignantRepository enseignants,
-        IDateTimeProvider horloge, IJournalAuditRepository journalAudit, IUnitOfWork uow)
+        IDateTimeProvider horloge, IJournalAuditRepository journalAudit, IUnitOfWork uow,
+        IAffectationEnseignantRepository? affectations = null)
     {
+        _affectations = affectations;
         _creneaux = creneaux;
         _matieres = matieres;
         _enseignants = enseignants;
@@ -43,6 +46,13 @@ public sealed class ModifierCreneauHandler : IRequestHandler<ModifierCreneauComm
         var enseignant = await _enseignants.ObtenirParIdAsync(request.EnseignantId, request.EtablissementId, ct);
         if (enseignant is null)
             throw new RessourceReferenceeIntrouvableException("enseignant");
+
+        // Travail 23 : seul un changement de matière ou d'enseignant est contrôlé ; un créneau ancien garde ses valeurs.
+        if (_affectations is not null && (matiere.Id != creneau.MatiereId || enseignant.Id != creneau.EnseignantId)
+            && CoherenceLiens.Creneau(
+                (await _affectations.ObtenirToutesAsync(request.EtablissementId, ct)).Any(a => !a.EstSupprime && a.ClasseId == creneau.ClasseId && a.MatiereId == matiere.Id && a.EnseignantId == enseignant.Id && a.AnneeScolaireId == creneau.AnneeScolaireId),
+                "cette classe", matiere.Nom, $"{enseignant.Prenom} {enseignant.Nom}") is { } refus)
+            throw new ErreurValidationException([refus]);
 
         var creneauxExistants = await _creneaux.ObtenirTousAsync(request.EtablissementId, ct);
         CreneauEdtValidateur.VerifierAbsenceDeConflit(

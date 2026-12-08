@@ -1,4 +1,5 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using GenieSoft.Domain.Regles;
@@ -15,6 +16,7 @@ public sealed class CreerEvaluationHandler : IRequestHandler<CreerEvaluationComm
     private readonly IEnseignantRepository _enseignants;
     private readonly ITypeEvaluationRepository _typesEvaluation;
     private readonly IUnitOfWork _uow;
+    private readonly IAffectationEnseignantRepository? _affectations;
 
     public CreerEvaluationHandler(
         IEvaluationRepository evaluations,
@@ -23,8 +25,10 @@ public sealed class CreerEvaluationHandler : IRequestHandler<CreerEvaluationComm
         IMatiereRepository matieres,
         IEnseignantRepository enseignants,
         ITypeEvaluationRepository typesEvaluation,
-        IUnitOfWork uow)
+        IUnitOfWork uow,
+        IAffectationEnseignantRepository? affectations = null)
     {
+        _affectations = affectations;
         _evaluations = evaluations;
         _periodes = periodes;
         _classes = classes;
@@ -53,6 +57,12 @@ public sealed class CreerEvaluationHandler : IRequestHandler<CreerEvaluationComm
         var enseignant = await _enseignants.ObtenirParIdAsync(request.EnseignantId, request.EtablissementId, ct);
         if (enseignant is null)
             throw new RessourceReferenceeIntrouvableException("enseignant");
+
+        // Travail 23 : la période est de l'année de la classe, et la matière y est enseignée.
+        var enseignee = _affectations is null
+            || (await _affectations.ObtenirToutesAsync(request.EtablissementId, ct)).Any(a => !a.EstSupprime && a.ClasseId == classe.Id && a.MatiereId == matiere.Id && a.AnneeScolaireId == classe.AnneeScolaireId);
+        if (CoherenceLiens.Evaluation(classe.AnneeScolaireId, periode.AnneeScolaireId, classe.Nom, enseignee, matiere.Nom) is { } refus)
+            throw new ErreurValidationException([refus]);
 
         var typeEvaluation = await _typesEvaluation.ObtenirParIdAsync(request.TypeEvaluationId, ct);
         if (typeEvaluation is null || (!typeEvaluation.Systeme && typeEvaluation.EtablissementId != request.EtablissementId))

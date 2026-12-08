@@ -112,7 +112,7 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
             _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
             var niveauxParId = tacheNiveaux.Result.ToDictionary(n => n.Id);
 
-            var anneeActive = tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+            var anneeActive = AnneeActive.Pour(tacheAnnees.Result, DateTime.Today); // Travail 24c : l'année de la barre latérale
             if (anneeActive is null)
             {
                 Erreur = "Aucune année scolaire n'est configurée.";

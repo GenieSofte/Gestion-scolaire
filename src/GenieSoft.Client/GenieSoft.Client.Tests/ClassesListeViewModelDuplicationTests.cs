@@ -190,6 +190,9 @@ public class ClassesListeViewModelDuplicationTests
             var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
             Assert.Equal("Dupliquer 2025-2026 vers 2026-2027 ?", modal.Titre);
             await modal.ConfirmerCommand.ExecuteAsync(null);
+            var passer = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif); // Travail 24e
+            Assert.Equal("Passer à 2026-2027 ?", passer.Titre);
+            passer.AnnulerCommand.Execute(null);
             await tache;
 
             var creation = Assert.Single(classes.Creations);
@@ -232,13 +235,11 @@ public class ClassesListeViewModelDuplicationTests
                 Classe(Guid.NewGuid(), "6ème A", AnneeSuivante.Id),
             ]);
 
-            var tache = vm.DupliquerAnneeCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            await modal.ConfirmerCommand.ExecuteAsync(null);
-            await tache;
+            await vm.DupliquerAnneeCommand.ExecuteAsync(null);
 
+            Assert.Null(ServiceModal.Instance.ModalActif); // Travail 24e : l'aperçu dit tout de suite qu'il n'y a rien à faire
             Assert.Empty(classes.Creations);
-            Assert.Equal("Aucune classe n'a été copiée vers 2026-2027. 1 classe ignorée : elle existe déjà en 2026-2027.", vm.MessageConfirmation);
+            Assert.Equal("Rien à dupliquer : toutes les classes de 2025-2026 existent déjà en 2026-2027.", vm.MessageConfirmation);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

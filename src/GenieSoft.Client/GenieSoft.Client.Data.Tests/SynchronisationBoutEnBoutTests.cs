@@ -728,9 +728,11 @@ public class SynchronisationBoutEnBoutTests
         reponseStatutEnseignant.EnsureSuccessStatusCode();
         var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null), TestContext.Current.CancellationToken);
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereId]), TestContext.Current.CancellationToken);
         reponseEnseignant.EnsureSuccessStatusCode();
         var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+        // Travail 23 : une évaluation ou un créneau exige l'affectation de l'enseignant à cette matière dans la classe.
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereId, anneeScolaireId, null, null, false), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         var reponsePeriode = await client.PostAsJsonAsync("/api/periodes-notation", new CreerPeriodeNotationRequeteApi(anneeScolaireId, $"Periode-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2025, 12, 20)), TestContext.Current.CancellationToken);
         reponsePeriode.EnsureSuccessStatusCode();
@@ -1021,9 +1023,11 @@ public class SynchronisationBoutEnBoutTests
         reponseStatutEnseignant.EnsureSuccessStatusCode();
         var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null), TestContext.Current.CancellationToken);
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null, MatiereIds: [matiereId]), TestContext.Current.CancellationToken);
         reponseEnseignant.EnsureSuccessStatusCode();
         var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+        // Travail 23 : une évaluation ou un créneau exige l'affectation de l'enseignant à cette matière dans la classe.
+        (await client.PostAsJsonAsync("/api/affectations-enseignants", new CreerAffectationEnseignantRequeteApi(enseignantId, classeId, matiereId, anneeScolaireId, null, null, false), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         var appareilAId = Guid.NewGuid();
         var contexteA = CreerBaseLocale(out var cheminA);

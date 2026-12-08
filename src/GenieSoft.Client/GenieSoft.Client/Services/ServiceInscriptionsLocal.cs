@@ -39,6 +39,7 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
         if (await repository.ExisteInscriptionPourAnneeAsync(requete.EleveId, requete.AnneeScolaireId, ConfigurationClient.Actuelle.EtablissementId, ct))
             throw new DomainException("Cet élève a déjà une inscription pour cette année scolaire.");
 
+        await CoherenceLocale.VerifierInscriptionAsync(contexte, requete.ClasseId, requete.AnneeScolaireId, ct);
         var depassement = await VerifierCapaciteAsync(contexte, requete, ct);
 
         var inscription = new Inscription(
