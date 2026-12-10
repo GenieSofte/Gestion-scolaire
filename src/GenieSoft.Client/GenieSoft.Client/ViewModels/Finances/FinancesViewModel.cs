@@ -473,7 +473,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     {
         if (!PeutPayerSalaire) return;
         var vm = new PayerSalaireViewModel(ligne.Ligne, MoisSalaires, _modesPaiement, _serviceSalaires!);
-        if (await ServiceModal.Instance.OuvrirAsync(vm) == true) await RechargerDonneesAsync();
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true)
+        {
+            ServiceNotifications.Instance.Succes($"Le salaire de {ligne.Nom} a été enregistré.");
+            await RechargerDonneesAsync();
+        }
     }
 
     public ObservableCollection<PaiementLigne> Lignes { get; } = [];
@@ -1292,7 +1296,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         // modale), alors que _modesPaiement doit rester complet — même correctif que celui déjà
         // appliqué à _typesFrais/_periodesFrais le 2026-10-06.
         _modesPaiement = await _serviceModesPaiement.ObtenirModesPaiementAsync(CancellationToken.None);
-        if (enregistre == true) await RechargerDonneesAsync();
+        if (enregistre == true)
+        {
+            ServiceNotifications.Instance.Succes(vm.MessageSucces ?? "Le paiement a été enregistré.");
+            await RechargerDonneesAsync();
+        }
     }
 
     /// <summary>Bouton d'en-tête "Enregistrer une dépense" (2026-10-07, audit dédié) — même
@@ -1306,7 +1314,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         // ci-dessus) : _categoriesDepense doit rester complet pour résoudre le nom des dépenses
         // existantes, y compris celles créées avec une catégorie depuis archivée.
         _categoriesDepense = await _serviceCategoriesDepense.ObtenirCategoriesDepenseAsync(CancellationToken.None);
-        if (enregistre == true) await RechargerDonneesAsync();
+        if (enregistre == true)
+        {
+            ServiceNotifications.Instance.Succes("La dépense a été enregistrée.");
+            await RechargerDonneesAsync();
+        }
     }
 
     /// <summary>"Annuler" du menu d'une ligne de dépense (2026-10-07, audit dédié) : motif
@@ -1318,7 +1330,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         var recapitulatif = $"{ligne.Fournisseur} — {ligne.MontantAffiche} — {ligne.DateAffichee}";
         var vm = new AnnulerDepenseViewModel(ligne.Id, recapitulatif, _serviceDepenses);
         var annulee = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (annulee == true) await RechargerDonneesAsync();
+        if (annulee == true)
+        {
+            ServiceNotifications.Instance.Succes($"La dépense « {ligne.Fournisseur} » a été annulée.");
+            await RechargerDonneesAsync();
+        }
     }
 
     /// <summary>"Assigner des frais" du menu d'une ligne : élève déjà connu,
@@ -1346,7 +1362,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         var vm = new AjouterFraisFacultatifViewModel(new ServiceFraisFacultatifsLocal(),
             eleveInitial is null ? null : [eleveInitial.Id], eleveInitial is null ? null : $"{eleveInitial.Prenom} {eleveInitial.Nom}");
         await vm.ChargerAsync();
-        if (await ServiceModal.Instance.OuvrirAsync(vm) == true) await RechargerDonneesAsync();
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true)
+        {
+            ServiceNotifications.Instance.Succes(vm.Resultat ?? "Le frais a été ajouté.");
+            await RechargerDonneesAsync();
+        }
     }
 
     // ====================================================================================================

@@ -162,24 +162,8 @@
              réussi dans la modale "Modifier" (2026-10-04, RAPPORT.md §42) —
              même contrôle qu'AmorcageView, jamais utilisé sur cet écran
              jusqu'ici. -->
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheckCircle}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <!-- Échec d'une action (archivage, réactivation, droit refusé), en français et sans détail technique (RAPPORT.md §108). -->
-        <controls:Banner Classes="danger"
-                          IsVisible="{Binding MessageEchec, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconAlertCircle}"
-                          Text="{Binding MessageEchec}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <!-- Chargement : affiché pendant l'appel GET /api/enseignants. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"

@@ -129,6 +129,9 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
+    // Chaque message part aussi en notification flottante (RAPPORT §204) ; les propriétés restent pour les tests.
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+
     /// <summary>Point 7.5 de l'audit (2026-10-19, mécanisme transverse Archiver/
     /// Réactiver) — le bouton "Archiver la classe" du menu "…" était jusqu'ici
     /// entièrement inerte (aucune Command).</summary>

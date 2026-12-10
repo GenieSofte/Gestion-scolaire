@@ -65,10 +65,12 @@ public sealed class ServiceNotifications
 
     public void Retirer(Notification notification) => SurFilInterface(() => Actives.Remove(notification));
 
-    /// <summary>La liste est affichée : on ne la touche que depuis le fil de l'interface (les écrans chargent aussi en arrière-plan).</summary>
-    private static void SurFilInterface(Action action)
+    /// <summary>La liste est affichée : on ne la touche que depuis le fil de l'interface (les écrans chargent aussi en arrière-plan).
+    /// Sans application Avalonia (tests de ViewModels), on ne touche pas au Dispatcher : y accéder le lierait au mauvais fil.</summary>
+    private void SurFilInterface(Action action)
     {
-        if (Dispatcher.UIThread.CheckAccess()) action();
+        if (Avalonia.Application.Current is null) { lock (Actives) action(); }
+        else if (Dispatcher.UIThread.CheckAccess()) action();
         else Dispatcher.UIThread.Post(action);
     }
 

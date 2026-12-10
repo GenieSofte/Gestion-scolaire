@@ -337,14 +337,6 @@
         <!-- Confirmation : affichée après un "Enregistrer les modifications"
              réussi dans la modale "Modifier" (2026-10-04, RAPPORT.md §43) —
              même mécanisme qu'EnseignantsListeView (§42). -->
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheckCircle}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <!-- Chargement : affiché pendant l'appel GET /api/classes. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"

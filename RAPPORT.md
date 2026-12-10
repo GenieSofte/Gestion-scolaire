@@ -13087,3 +13087,11 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - Élèves (fiche et liste) : `MessageConfirmation` / `MessageEchec` partent en notification (méthodes partielles) ; les bandeaux dans la page sont retirés. Les propriétés restent : aucun test existant modifié.
 - Limite : sur Élèves, aucun « Réessayer » n'est encore fourni (les échecs passent par une propriété, pas par l'action).
 - Tests : `ServiceNotificationsTests` (7) ; Élèves 159/161 — les 2 échecs `ElevesListeViewModelOperationsTests` (export) existaient avant ce changement (vérifié sans le changement), ils passent seuls.
+
+## §204 — Notifications sur Classes, Enseignants et Finances (2026-12-10)
+
+- Classes (liste, fiche) et Enseignants (liste, fiche) : `MessageConfirmation` / `MessageEchec` partent en notification flottante ; bandeaux retirés des pages.
+- Finances n'avait aucun retour après une action en modale : succès affiché après paiement (message du reçu), dépense, annulation de dépense, frais facultatif, salaire.
+- Correctif du service (§203) : sans application Avalonia (tests de ViewModels), il ne touche plus au Dispatcher — y accéder depuis un autre fil bloquait des tests Avalonia (26 échecs mesurés en lot).
+- Tests : lot Classes/Enseignants/Finances/Notifications 244/252, contre 243/252 sans ce changement (mêmes échecs : `ClassesNouveauViewModelTests` instables en lot, verts seuls ; `ColonnesTableauTests` dépend du chemin de compilation). Élèves/Finances/Notifications 197/200 (2 échecs export Élèves préexistants).
+- Pas fait : « Réessayer » branché sur une action précise (les échecs passent par une propriété) ; les autres écrans (Notes, Paramètres, etc.).

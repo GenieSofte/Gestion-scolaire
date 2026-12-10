@@ -222,6 +222,10 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     [ObservableProperty]
     public partial string? MessageEchec { get; set; }
 
+    // Chaque message part aussi en notification flottante (RAPPORT §204) ; les propriétés restent pour les tests.
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+    partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
+
     // Les ACTIONS sont gardées par leur permission (la consultation reste ouverte à tous les rôles) : sans le droit, l'entrée du menu n'est pas proposée.
     /// <summary>« Nouvel enseignant » : droit <c>enseignant.creer</c> (2026-10-28).</summary>
 

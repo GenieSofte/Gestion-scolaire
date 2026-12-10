@@ -172,16 +172,6 @@
              recharge jamais en place, le message invite donc explicitement à
              revenir à la liste pour voir le résultat — voir le commentaire de
              tête de ClassesFicheViewModel.ModifierAsync. -->
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheckCircle}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <!-- .fiche-columns (design-system.css:644 : 2fr 1fr, gap:space-4).
              PAS de TabControl ici (voir le commentaire de tête du fichier) :
