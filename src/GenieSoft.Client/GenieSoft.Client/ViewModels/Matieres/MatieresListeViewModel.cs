@@ -429,6 +429,12 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
             var nom = ligne.Nom;
             await ChargerMatieresAsync();
             MessageConfirmation = $"La matière {nom} a été archivée.";
+            ServiceNotifications.Instance.Succes(MessageConfirmation, async () =>
+            {
+                await _serviceMatieres.ReactiverMatiereAsync(ligne.Id, CancellationToken.None);
+                await ChargerMatieresAsync();
+                MessageConfirmation = $"La matière {nom} est de nouveau active.";
+            });
         }
     }
 

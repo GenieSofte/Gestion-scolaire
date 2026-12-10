@@ -271,6 +271,12 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             var nom = carte.Nom;
             await ChargerClassesAsync();
             MessageConfirmation = $"La classe {nom} a été archivée.";
+            ServiceNotifications.Instance.Succes(MessageConfirmation, async () =>
+            {
+                await _serviceClasses.ReactiverClasseAsync(carte.Id, CancellationToken.None);
+                await ChargerClassesAsync();
+                MessageConfirmation = $"La classe {nom} est de nouveau active.";
+            });
         }
     }
 

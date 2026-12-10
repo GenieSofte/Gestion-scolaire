@@ -109,3 +109,4 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-10 : notifications flottantes communes (succès 4 s, erreur avec Réessayer), appliquées à Élèves, RAPPORT §203.
 - 2026-12-10 : notifications sur Classes, Enseignants et Finances (retour après chaque action en modale), RAPPORT §204.
 - 2026-12-10 : notifications sur Matières, Notes, Stages, Examens, Emploi du temps, Documents, Signature, RAPPORT §205.
+- 2026-12-10 : « Annuler » 8 s après archivage (Élèves, Classes, Matières, Stages), RAPPORT §206.

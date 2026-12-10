@@ -934,6 +934,8 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         MessageEchec = null;
         var resultat = await ChangementStatut.ArchiverAsync(ligne);
         await AppliquerResultatAsync(resultat, ligne.Id);
+        if (resultat.Issue == IssueChangementStatut.Reussi && resultat.Message is not null)
+            ServiceNotifications.Instance.Succes(resultat.Message, async () => await AppliquerResultatAsync(await ChangementStatut.ReactiverAsync(ligne), ligne.Id));
     }
 
     /// <summary>Réactive un élève : sans confirmation (n'est pas destructif), mais avec un message de succès et un message d'échec PROPRE — l'échec ne passe plus par

@@ -98,6 +98,8 @@
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" />
                 <Button Classes="ghost sm" Content="Réessayer" HorizontalAlignment="Left"
                         IsVisible="{Binding PeutReessayer}" Command="{Binding ReessayerCommand}" />
+                <Button Classes="ghost sm" Content="Annuler" HorizontalAlignment="Left"
+                        IsVisible="{Binding PeutAnnuler}" Command="{Binding AnnulerCommand}" />
               </StackPanel>
               <Button Grid.Column="2" Classes="ghost icon" VerticalAlignment="Top" Command="{Binding FermerCommand}"
                       ToolTip.Tip="Fermer le message" AutomationProperties.Name="Fermer le message">

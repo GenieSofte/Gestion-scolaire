@@ -13101,3 +13101,12 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - Matières (liste, fiche), Notes, Stages, Examens, Emploi du temps, Documents (accueil, reçu, bulletin, certificat, carte scolaire, cartes de classe), Signature, Tableau de bord enseignant : messages en notification flottante, bandeaux retirés des pages.
 - Laissés tels quels : les modales (le conseil de classe garde son message dans la modale) ; Statistiques, Utilisateurs, Présences (messages construits autrement, à reprendre) ; les erreurs de chargement restent dans la page (état « erreur » de l'écran).
 - Tests : 845/845 sur ces écrans.
+
+## §206 — « Annuler » 8 s après un archivage (2026-12-10)
+
+- `ServiceNotifications.Succes(message, annuler)` : bouton « Annuler », la notification reste 8 s. Un échec du retour en arrière s'affiche en notification d'erreur (message humain).
+- Branché sur l'archivage depuis les listes : Élèves (réactivation par `ChangementStatutEleve`), Classes, Matières, Stages. Annuler réactive directement, sans nouvelle confirmation.
+- Gardés avec confirmation et sans Annuler : argent, reçus, clôture d'année ; suppression d'un document (physique, non réversible).
+- Pas fait : Annuler depuis les fiches (Élève, Classe, Matière, Enseignant) et depuis la liste Enseignants ; archivages dans Paramètres.
+- Correctif de test : le test de rendu des notifications détache la pile de la liste partagée en fin de test ; il polluait les tests suivants (« different thread owns it »). Avec ce correctif, les 2 échecs d'export d'Élèves ont aussi disparu.
+- Tests : lot Notifications/Archivage/Stages/Élèves liste/Réactivation/Enseignants 215/215. Suite Client complète : lancée, arrêtée avant la fin (code 143), pas de résultat.

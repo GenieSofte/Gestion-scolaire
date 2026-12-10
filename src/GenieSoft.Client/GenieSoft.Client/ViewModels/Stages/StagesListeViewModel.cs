@@ -411,6 +411,12 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             var nomEleve = ligne.EleveNom;
             await ChargerAsync();
             MessageConfirmation = $"Le stage de {nomEleve} a été archivé.";
+            ServiceNotifications.Instance.Succes(MessageConfirmation, async () =>
+            {
+                await _serviceStages.ReactiverStageAsync(ligne.Id, CancellationToken.None);
+                await ChargerAsync();
+                MessageConfirmation = $"Le stage de {nomEleve} est de nouveau actif.";
+            });
         }
     }
 

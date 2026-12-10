@@ -125,6 +125,27 @@ public class MatieresListeViewModelArchivageTests
     }
 
     [Fact]
+    public async Task Annuler_dans_la_notification_reactive_la_matiere_sans_nouvelle_confirmation()
+    {
+        try
+        {
+            var (vm, repo) = CreerViewModelConnecte();
+            var ligne = vm.LignesAffichees.First(l => l.Nom == "Mathématiques");
+            var tache = vm.ArchiverCommand.ExecuteAsync(ligne);
+            await Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif).ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            var notification = ServiceNotifications.Instance.Actives.Last(n => n.PeutAnnuler);
+            await notification.AnnulerCommand.ExecuteAsync(null);
+
+            Assert.Equal(IdMatiereActive, Assert.Single(repo.MatieresReactivees));
+            Assert.Null(ServiceModal.Instance.ModalActif);
+            Assert.Equal("La matière Mathématiques est de nouveau active.", vm.MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); ServiceNotifications.Instance.Actives.Clear(); }
+    }
+
+    [Fact]
     public async Task ArchiverAsyncAppelleLeRepositoryPuisRechargeEtAfficheUnMessage()
     {
         try

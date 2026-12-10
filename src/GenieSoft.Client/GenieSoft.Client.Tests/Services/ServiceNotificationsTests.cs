@@ -48,6 +48,22 @@ public class ServiceNotificationsTests
     }
 
     [AvaloniaFact]
+    public async Task Annuler_reste_8_secondes_et_un_echec_du_retour_en_arriere_s_affiche()
+    {
+        var service = Neuf();
+        service.DureeSucces = TimeSpan.FromMilliseconds(20);
+        var archivage = service.Succes("La classe 6e A a été archivée.", () => throw new InvalidOperationException("SQLite"));
+        await Task.Delay(200);
+        Assert.Contains(archivage, service.Actives); // pas retirée après la durée d'un succès simple
+
+        await archivage.AnnulerCommand.ExecuteAsync(null);
+
+        var erreur = Assert.Single(service.Actives);
+        Assert.True(erreur.EstErreur);
+        Assert.DoesNotContain("SQLite", erreur.Message);
+    }
+
+    [AvaloniaFact]
     public void Un_message_metier_est_garde_et_la_pile_reste_courte()
     {
         var service = Neuf();
@@ -93,6 +109,8 @@ public class ServiceNotificationsTests
         }
         finally
         {
+            // La pile reste abonnée à la liste partagée après Close : sans ce détachement, les tests suivants la modifient hors fil.
+            foreach (var pile in fenetre.GetVisualDescendants().OfType<ItemsControl>().Where(i => i.Name == "Notifications").ToList()) pile.ItemsSource = null;
             fenetre.Close();
             service.Actives.Clear();
         }

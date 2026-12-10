@@ -12,9 +12,11 @@ public sealed partial class Notification : ObservableObject
 {
     private readonly ServiceNotifications _service;
     private readonly Func<Task>? _reessayer;
+    private readonly Func<Task>? _annuler;
 
-    internal Notification(ServiceNotifications service, string message, bool estErreur, Func<Task>? reessayer)
+    internal Notification(ServiceNotifications service, string message, bool estErreur, Func<Task>? reessayer, Func<Task>? annuler = null)
     {
+        _annuler = annuler;
         _service = service;
         Message = message;
         EstErreur = estErreur;
@@ -25,6 +27,17 @@ public sealed partial class Notification : ObservableObject
     public bool EstErreur { get; }
     public bool EstSucces => !EstErreur;
     public bool PeutReessayer => _reessayer is not null;
+    public bool PeutAnnuler => _annuler is not null;
+
+    /// <summary>« Annuler » d'un archivage : un échec du retour en arrière s'affiche à son tour, jamais en silence.</summary>
+    [RelayCommand]
+    private async Task AnnulerAsync()
+    {
+        _service.Retirer(this);
+        if (_annuler is null) return;
+        try { await _annuler(); }
+        catch (Exception ex) { _service.Echec(ex); }
+    }
 
     [RelayCommand]
     private void Fermer() => _service.Retirer(this);
@@ -49,10 +62,13 @@ public sealed class ServiceNotifications
 
     public ObservableCollection<Notification> Actives { get; } = [];
 
-    public Notification Succes(string message)
+    public TimeSpan DureeAnnulation { get; set; } = TimeSpan.FromSeconds(8);
+
+    /// <summary>Succès avec « Annuler » (archivage) : reste 8 s pour laisser le temps de revenir en arrière.</summary>
+    public Notification Succes(string message, Func<Task>? annuler = null)
     {
-        var notification = Ajouter(new Notification(this, message, false, null));
-        _ = Task.Delay(DureeSucces).ContinueWith(_ => Retirer(notification), TaskScheduler.Default);
+        var notification = Ajouter(new Notification(this, message, false, null, annuler));
+        _ = Task.Delay(annuler is null ? DureeSucces : DureeAnnulation).ContinueWith(_ => Retirer(notification), TaskScheduler.Default);
         return notification;
     }
 
