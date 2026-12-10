@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Auth.VerrouillageView"
              x:DataType="vm:VerrouillageViewModel">
   <UserControl.KeyBindings>
@@ -14,7 +16,41 @@
                  Text="Ce poste est resté inactif. Votre travail en cours est conservé." />
       <TextBlock Classes="small" HorizontalAlignment="Center" Text="{Binding NomComplet}" />
       <controls:Field Label="Mot de passe" Error="{Binding Erreur}">
-        <TextBox x:Name="ChampMotDePasse" Text="{Binding MotDePasse}" PasswordChar="•" />
+        <!-- Même champ que la connexion : cadenas à gauche, œil à droite (masqué au bout de 10 s et après chaque essai). -->
+        <Grid>
+          <TextBox x:Name="ChampMotDePasse" Text="{Binding MotDePasse}"
+                   PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
+            <TextBox.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                       ConverterParameter="Space8,Space8" />
+            </TextBox.Padding>
+          </TextBox>
+          <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                         IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <controls:Icon.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                       ConverterParameter="Space3" />
+            </controls:Icon.Margin>
+          </controls:Icon>
+          <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                  ToolTip.Tip="Afficher ou masquer le mot de passe"
+                  AutomationProperties.Name="Afficher ou masquer le mot de passe">
+            <Button.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                       ConverterParameter="Space1" />
+            </Button.Margin>
+            <Panel>
+              <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                             IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+              <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                             IsVisible="{Binding MotDePasseVisible}" />
+            </Panel>
+          </Button>
+        </Grid>
       </controls:Field>
       <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
               Content="Déverrouiller" Command="{Binding DeverrouillerCommand}" />

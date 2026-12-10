@@ -27,6 +27,25 @@ public sealed partial class VerrouillageViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? Erreur { get; set; }
 
+    /// <summary>Œil du champ : masqué à chaque verrouillage (nouvel écran), après chaque essai et au bout de <see cref="DelaiMasquage"/>,
+    /// pour qu'un mot de passe ne reste jamais affiché sur un poste laissé seul.</summary>
+    [ObservableProperty]
+    public partial bool MotDePasseVisible { get; set; }
+
+    public TimeSpan DelaiMasquage { get; init; } = TimeSpan.FromSeconds(10);
+
+    private CancellationTokenSource? _masquage;
+
+    [RelayCommand]
+    private void BasculerVisibiliteMotDePasse()
+    {
+        _masquage?.Cancel();
+        MotDePasseVisible = !MotDePasseVisible;
+        if (!MotDePasseVisible) return;
+        var jeton = (_masquage = new CancellationTokenSource()).Token;
+        _ = Task.Delay(DelaiMasquage, jeton).ContinueWith(_ => MotDePasseVisible = false, jeton, TaskContinuationOptions.OnlyOnRanToCompletion, SynchronizationContext.Current is null ? TaskScheduler.Default : TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     public event EventHandler? Deverrouille;
 
     public event EventHandler? DeconnexionDemandee;
@@ -36,6 +55,8 @@ public sealed partial class VerrouillageViewModel : ViewModelBase
     {
         var resultat = await _reverification.VerifierAsync(MotDePasse, CancellationToken.None);
         MotDePasse = string.Empty;
+        _masquage?.Cancel();
+        MotDePasseVisible = false;
 
         if (resultat.Statut == StatutReverification.Valide)
         {

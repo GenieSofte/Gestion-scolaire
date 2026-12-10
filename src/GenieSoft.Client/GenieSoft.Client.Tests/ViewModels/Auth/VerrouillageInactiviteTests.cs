@@ -198,6 +198,32 @@ public class VerrouillageInactiviteTests : IDisposable
     }
 
     [Fact]
+    public async Task L_oeil_affiche_le_mot_de_passe_puis_le_remasque_apres_un_essai()
+    {
+        var vm = new VerrouillageViewModel(new ReverificationFactice(new ResultatReverification(StatutReverification.MotDePasseIncorrect, 2)), "Awa Test");
+        Assert.False(vm.MotDePasseVisible); // masqué à chaque verrouillage
+
+        vm.BasculerVisibiliteMotDePasseCommand.Execute(null);
+        Assert.True(vm.MotDePasseVisible);
+
+        vm.MotDePasse = "faux";
+        await vm.DeverrouillerCommand.ExecuteAsync(null);
+        Assert.False(vm.MotDePasseVisible);
+    }
+
+    [Fact]
+    public async Task L_oeil_se_remasque_tout_seul_apres_le_delai()
+    {
+        var vm = new VerrouillageViewModel(new ReverificationFactice(new ResultatReverification(StatutReverification.Valide)), "Awa Test") { DelaiMasquage = TimeSpan.FromMilliseconds(50) };
+
+        vm.BasculerVisibiliteMotDePasseCommand.Execute(null);
+        Assert.True(vm.MotDePasseVisible);
+
+        for (var i = 0; i < 100 && vm.MotDePasseVisible; i++) await Task.Delay(20);
+        Assert.False(vm.MotDePasseVisible);
+    }
+
+    [Fact]
     public async Task Un_compte_verrouille_ou_une_verification_impossible_ne_deverrouillent_pas()
     {
         foreach (var resultat in new[]
