@@ -13073,3 +13073,9 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - Faille GHSA-47j5-f64q-w7xc (déni de service ASP.NET Core, versions < 10.0.16) : tous les paquets Microsoft 10.0.15 passés en 10.0.16 (client, serveur, dashboard). À faire au déploiement : runtime ASP.NET Core 10.0.16 sur le serveur (10.0.14 installé sur ce poste de développement).
 - Tests : verrouillage + connexion 59/59 ; rendu `VerrouillageRenduTests` 4/4 (1100, 1280, 1500 et 390 px ; l'œil reste dans le champ) ; captures vues, hors dépôt.
 - Les échecs « client.settings.json introuvable » sous `--artifacts-path` viennent du dossier de sortie temporaire (fichier non copié), pas du code.
+
+## §202 — Faille Microsoft.Bcl.Cryptography corrigée côté serveur (2026-12-10)
+
+- `Microsoft.Bcl.Cryptography` 10.0.2 (amené par Microsoft.IdentityModel.Tokens 8.23.0, jetons de connexion) touché par GHSA-jhxf-6qff-p2jg : le serveur ne compilait plus (NU1903).
+- Version 10.0.16 imposée dans `GenieSoft.Infrastructure.csproj` ; projets `tests/` alignés sur 10.0.16.
+- Tests : Domain, Application, Infrastructure, Persistence.Commun verts ; Api : seul échec connu `GardeClesDeveloppementTests` (lié au dossier `--artifacts-path`, pas au code).
