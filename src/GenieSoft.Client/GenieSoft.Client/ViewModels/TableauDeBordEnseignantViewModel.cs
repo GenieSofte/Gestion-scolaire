@@ -82,6 +82,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AUnEchec))]
     public partial string? MessageEchec { get; set; }
+    partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); } // notification flottante (RAPPORT §205)
 
     public bool AUnEchec => MessageEchec is not null;
 

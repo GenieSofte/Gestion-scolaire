@@ -13095,3 +13095,9 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - Correctif du service (§203) : sans application Avalonia (tests de ViewModels), il ne touche plus au Dispatcher — y accéder depuis un autre fil bloquait des tests Avalonia (26 échecs mesurés en lot).
 - Tests : lot Classes/Enseignants/Finances/Notifications 244/252, contre 243/252 sans ce changement (mêmes échecs : `ClassesNouveauViewModelTests` instables en lot, verts seuls ; `ColonnesTableauTests` dépend du chemin de compilation). Élèves/Finances/Notifications 197/200 (2 échecs export Élèves préexistants).
 - Pas fait : « Réessayer » branché sur une action précise (les échecs passent par une propriété) ; les autres écrans (Notes, Paramètres, etc.).
+
+## §205 — Notifications sur les autres écrans (2026-12-10)
+
+- Matières (liste, fiche), Notes, Stages, Examens, Emploi du temps, Documents (accueil, reçu, bulletin, certificat, carte scolaire, cartes de classe), Signature, Tableau de bord enseignant : messages en notification flottante, bandeaux retirés des pages.
+- Laissés tels quels : les modales (le conseil de classe garde son message dans la modale) ; Statistiques, Utilisateurs, Présences (messages construits autrement, à reprendre) ; les erreurs de chargement restent dans la page (état « erreur » de l'écran).
+- Tests : 845/845 sur ces écrans.

@@ -338,18 +338,6 @@
           </controls:PageHeader>
 
           <!-- Messages des actions : succès (vert) et échec (rouge), en français, jamais techniques. Un succès disparaît à la prochaine modification ; la croix ferme l'un ou l'autre. -->
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AConfirmation}" ColumnSpacing="{DynamicResource Space2}">
-            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
-            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
-              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-            </Button>
-          </Grid>
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AUnEchec}" ColumnSpacing="{DynamicResource Space2}">
-            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchec}" />
-            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
-              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-            </Button>
-          </Grid>
 
           <!-- Les référentiels n'ont pas pu être lus : un message clair et « Réessayer ». -->
           <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding ErreurReferentiels, Converter={x:Static ObjectConverters.IsNotNull}}">

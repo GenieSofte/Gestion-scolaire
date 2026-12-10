@@ -273,6 +273,7 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
 
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     public bool PeutExporter => AfficherCorps && PeutEtablir && Cochees().Count > 0 && !EstExportEnCours && !EstOperationEnCours;
 

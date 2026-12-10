@@ -152,6 +152,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     /// (NomAffiche/Code ne peuvent pas être rafraîchis en place ici).</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     /// <summary>Point 10.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
     /// jusqu'ici aucune réactivation n'existait pour Matière (voir ReactiverAsync ci-dessous).</summary>

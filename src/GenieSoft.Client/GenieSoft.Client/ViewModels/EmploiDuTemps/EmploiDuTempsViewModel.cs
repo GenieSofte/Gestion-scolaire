@@ -155,6 +155,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     /// un rechargement réussi suite à une action.</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     /// <summary>Ce qu'une action n'a pas pu faire (Point 8.4) : les cours que « Dupliquer ce jour vers… »
     /// n'a pas copiés, chacun avec sa raison. Posé et effacé comme <see cref="MessageConfirmation"/>.</summary>

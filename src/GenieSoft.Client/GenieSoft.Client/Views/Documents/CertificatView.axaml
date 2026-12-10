@@ -84,13 +84,6 @@
         </controls:PageHeader>
 
         <StackPanel Spacing="{DynamicResource Space3}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
-                IsVisible="{Binding MessageConfirmation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
-            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
-              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-            </Button>
-          </Grid>
 
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}"
                 IsVisible="{Binding MessageErreurExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

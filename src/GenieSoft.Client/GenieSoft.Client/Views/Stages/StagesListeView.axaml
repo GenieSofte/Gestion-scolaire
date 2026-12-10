@@ -136,14 +136,6 @@
           <!-- Confirmation après "Nouveau stage"/"Modifier"/"Archiver"
                (2026-10-05, §47) — même mécanisme qu'EnseignantsListeView/
                ClassesListeView (§42/§43). -->
-          <controls:Banner Classes="success"
-                            IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Icon="{DynamicResource IconCheckCircle}"
-                            Text="{Binding MessageConfirmation}">
-            <controls:Banner.Margin>
-              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-            </controls:Banner.Margin>
-          </controls:Banner>
 
           <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                       Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">

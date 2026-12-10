@@ -266,6 +266,7 @@ public sealed partial class ParametresSignatureViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }

@@ -123,6 +123,7 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
 
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     public BulletinViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(),

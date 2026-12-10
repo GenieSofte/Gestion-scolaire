@@ -254,6 +254,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     /// StagesListeViewModel. Remise à null au rechargement suivant.</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]

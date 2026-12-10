@@ -129,6 +129,7 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation, ISu
     /// suivant.</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     /// <summary>Message d'échec d'une action de téléchargement (ligne ou sélection groupée) — posé par le
     /// code-behind (StorageProvider), jamais par le ViewModel lui-même (audit 2026-10-07 : ces deux actions

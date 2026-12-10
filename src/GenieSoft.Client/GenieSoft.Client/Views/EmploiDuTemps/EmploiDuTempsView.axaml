@@ -172,14 +172,6 @@
         <!-- Confirmation après "Nouveau créneau"/"Modifier"/"Archiver"
              (revue d'équipe du 2026-10-05) — même mécanisme que
              MatieresListeView/EnseignantsListeView/StagesListeView. -->
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheckCircle}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <!-- Cours que « Dupliquer ce jour vers… » n'a pas pu copier, avec la raison de chacun
              (Point 8.4). -->

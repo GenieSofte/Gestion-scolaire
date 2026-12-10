@@ -108,6 +108,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     /// (§42/§43). Remise à null au rechargement suivant.</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     /// <summary>Recherche (2026-10-05, §47) : filtre sur élève/entreprise/
     /// thème, insensible à la casse, combinée à <see cref="FiltreStatut"/>

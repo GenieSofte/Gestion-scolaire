@@ -124,12 +124,6 @@
           </WrapPanel>
 
           <!-- Échec d'une navigation (la classe n'a pas pu s'ouvrir), en français et sans détail technique. -->
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AUnEchec}" ColumnSpacing="{DynamicResource Space2}">
-            <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchec}" />
-            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessageCommand}" VerticalAlignment="Top">
-              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-            </Button>
-          </Grid>
 
           <!-- Chiffres clés : chacun suit l'état de son panneau (valeur, « 0 », ou « — » si la lecture a échoué). -->
           <UniformGrid Classes="chiffres" Classes.moyen="{Binding EstMoyen}" Classes.etroit="{Binding EstTresEtroit}">

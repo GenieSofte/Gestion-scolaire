@@ -177,6 +177,7 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
 
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); } // notification flottante (RAPPORT §205)
 
     public bool PeutExporter => AfficherDocument && PeutEtablir && !EstExportEnCours && !EstOperationEnCours;
 

@@ -136,14 +136,6 @@
          tête du fichier. -->
     <DataTemplate x:Key="GabaritPanneauExamen" DataType="vm:SessionExamenPanneauViewModel">
       <StackPanel>
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheck}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <controls:Banner Classes="danger"
                           IsVisible="{Binding Erreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"

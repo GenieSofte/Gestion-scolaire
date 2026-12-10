@@ -120,14 +120,6 @@
 
         <!-- Confirmation après "Générer"/"Supprimer" et échec de téléchargement (audit 2026-10-07) —
              même mécanisme que MatieresListeView/EnseignantsListeView. -->
-        <controls:Banner Classes="success"
-                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconCheckCircle}"
-                          Text="{Binding MessageConfirmation}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
 
         <controls:Banner Classes="danger"
                           IsVisible="{Binding MessageErreurAction, Converter={x:Static ObjectConverters.IsNotNull}}"
