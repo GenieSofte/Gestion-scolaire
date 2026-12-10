@@ -137,6 +137,10 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     public bool AUnEchec => MessageEchec is not null;
 
+    // Chaque message part aussi en notification flottante (RAPPORT §203) ; les propriétés restent pour les tests.
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+    partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
+
     [ObservableProperty]
     public partial int OngletIndex { get; set; }
 

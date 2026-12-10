@@ -443,6 +443,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(AUnEchec))]
     public partial string? MessageEchec { get; set; }
 
+    // Chaque message part aussi en notification flottante (RAPPORT §203) ; les propriétés restent pour les tests.
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+    partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
+
     public bool AConfirmation => MessageConfirmation is not null;
 
     public bool AUnEchec => MessageEchec is not null;

@@ -13079,3 +13079,11 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - `Microsoft.Bcl.Cryptography` 10.0.2 (amené par Microsoft.IdentityModel.Tokens 8.23.0, jetons de connexion) touché par GHSA-jhxf-6qff-p2jg : le serveur ne compilait plus (NU1903).
 - Version 10.0.16 imposée dans `GenieSoft.Infrastructure.csproj` ; projets `tests/` alignés sur 10.0.16.
 - Tests : Domain, Application, Infrastructure, Persistence.Commun verts ; Api : seul échec connu `GardeClesDeveloppementTests` (lié au dossier `--artifacts-path`, pas au code).
+
+## §203 — Notifications flottantes communes, appliquées à Élèves (2026-12-10)
+
+- `Services/ServiceNotifications` (singleton statique, comme `ServiceModal`) : `Succes` (disparaît après 4 s), `Echec(message | exception, reessayer)` (reste ; « Réessayer » si une action est fournie ; exception → `TraducteurErreurs.VersMessageHumain`, jamais de détail technique). Pile de 3 au plus, pas de doublon, modifiée seulement sur le fil de l'interface.
+- Affichage dans `MainView` : en haut à droite, au-dessus des modales, cachée pendant le verrouillage ; largeur `ToastW` (340), `ShadowFloat`, icône + texte + croix. Apparition instantanée (pas d'animation).
+- Élèves (fiche et liste) : `MessageConfirmation` / `MessageEchec` partent en notification (méthodes partielles) ; les bandeaux dans la page sont retirés. Les propriétés restent : aucun test existant modifié.
+- Limite : sur Élèves, aucun « Réessayer » n'est encore fourni (les échecs passent par une propriété, pas par l'action).
+- Tests : `ServiceNotificationsTests` (7) ; Élèves 159/161 — les 2 échecs `ElevesListeViewModelOperationsTests` (export) existaient avant ce changement (vérifié sans le changement), ils passent seuls.

@@ -106,3 +106,4 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-08 : onglets lents — base du poste en mode WAL (une lecture n'attend plus la synchronisation) et lectures de la base hors du fil de l'interface (`HorsFilInterface`), RAPPORT §200. À vérifier dans l'application réelle ; index, purge et calculs mis en cache seulement si des écrans restent lents.
 - 2026-12-10 : œil sur l'écran de verrouillage (remasqué après 10 s et après chaque essai) ; paquets Microsoft passés en 10.0.16 (faille GHSA-47j5-f64q-w7xc), RAPPORT §201.
 - 2026-12-10 : faille Microsoft.Bcl.Cryptography (GHSA-jhxf-6qff-p2jg) corrigée côté serveur, RAPPORT §202.
+- 2026-12-10 : notifications flottantes communes (succès 4 s, erreur avec Réessayer), appliquées à Élèves, RAPPORT §203.

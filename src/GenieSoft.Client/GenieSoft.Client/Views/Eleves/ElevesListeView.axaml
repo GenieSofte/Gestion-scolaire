@@ -342,25 +342,7 @@
           </controls:Banner>
         </StackPanel>
 
-        <!-- Résultat d'Archiver / Réactiver (RAPPORT.md §106) : un message de succès et un message d'échec en français, jamais l'écran « Impossible de charger les élèves ». -->
-        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AConfirmation}" ColumnSpacing="{DynamicResource Space2}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-          </Grid.Margin>
-          <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
-          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
-            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-          </Button>
-        </Grid>
-        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AUnEchec}" ColumnSpacing="{DynamicResource Space2}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-          </Grid.Margin>
-          <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchec}" />
-          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
-            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
-          </Button>
-        </Grid>
+        <!-- Résultat d'Archiver / Réactiver : affiché en notification flottante (RAPPORT §203). -->
 
         <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
