@@ -242,4 +242,98 @@ public class ChiffrementBaseLocaleTests
             Directory.Delete(dossier, recursive: true);
         }
     }
+
+    /// <summary>Panne du 2026-12-08 : une écriture coupée laisse un « -journal » ; sur le poste, avec la clé, SQLite n'a pas pu le
+    /// rejouer (776, « attempt to write a readonly database ») et l'application ne démarrait plus. Ce test ne recrée pas le 776
+    /// (ici la connexion avec clé rejoue seule) ; il garantit que le rejeu sans clé rend une base chiffrée intacte et lisible.</summary>
+    [Fact]
+    public void Une_ecriture_coupee_est_annulee_et_la_base_chiffree_se_rouvre()
+    {
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var source = Path.Combine(dossier, "source.db");
+            var plantee = Path.Combine(dossier, "plantee.db");
+            string Chaine(string chemin) => new SqliteConnectionStringBuilder { DataSource = chemin, Password = "cle-de-test", Pooling = false }.ConnectionString;
+            using (var c = new SqliteConnection(Chaine(source)))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "CREATE TABLE t(v TEXT, p BLOB); INSERT INTO t VALUES ('avant', NULL);"
+                    + " WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO t SELECT 'remplissage', randomblob(2000) FROM n;";
+                cmd.ExecuteNonQuery();
+                cmd.CommandText = "PRAGMA cache_size = 2; BEGIN; UPDATE t SET v = 'coupee', p = randomblob(2000);"; // petit cache : pages écrites en cours de transaction, journal scellé comme lors d'un vrai plantage
+                cmd.ExecuteNonQuery();
+                // « plantage » au milieu de la transaction : base et journal figés tels quels
+                File.Copy(source, plantee);
+                File.Copy(source + "-journal", plantee + "-journal");
+                cmd.CommandText = "ROLLBACK;";
+                cmd.ExecuteNonQuery();
+            }
+
+            GenieSoftLocalDbContext.AnnulerEcritureInterrompue(plantee);
+
+            Assert.False(File.Exists(plantee + "-journal"));
+            using var relue = new SqliteConnection(Chaine(plantee));
+            relue.Open();
+            using var lecture = relue.CreateCommand();
+            lecture.CommandText = "SELECT v FROM t WHERE rowid = 1";
+            Assert.Equal("avant", lecture.ExecuteScalar());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Un_ecran_lit_la_base_pendant_que_la_synchronisation_ecrit()
+    {
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var chemin = Path.Combine(dossier, "base.db");
+            string Chaine(int attente) => new SqliteConnectionStringBuilder { DataSource = chemin, Password = "cle-de-test", Pooling = false, DefaultTimeout = attente }.ConnectionString;
+            using (var c = new SqliteConnection(Chaine(30)))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "CREATE TABLE t(v TEXT, p BLOB);"
+                    + " WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO t SELECT 'avant', randomblob(2000) FROM n;";
+                cmd.ExecuteNonQuery();
+            }
+
+            GenieSoftLocalDbContext.ActiverLecturesSimultanees(chemin, "cle-de-test");
+            using (var c = new SqliteConnection(Chaine(30)))
+            {
+                c.Open();
+                using var mode = c.CreateCommand();
+                mode.CommandText = "PRAGMA journal_mode";
+                Assert.Equal("wal", mode.ExecuteScalar());
+            }
+
+            using var ecriture = new SqliteConnection(Chaine(30));
+            ecriture.Open();
+            using var longue = ecriture.CreateCommand();
+            longue.CommandText = "PRAGMA cache_size = 2; BEGIN; UPDATE t SET v = 'pendant', p = randomblob(2000);"; // pages déjà écrites, transaction non finie
+            longue.ExecuteNonQuery();
+
+            using var lecteur = new SqliteConnection(Chaine(5));
+            lecteur.Open();
+            using var lecture = lecteur.CreateCommand();
+            lecture.CommandText = "SELECT v FROM t WHERE rowid = 1";
+            var chrono = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal("avant", lecture.ExecuteScalar());
+            Assert.True(chrono.ElapsedMilliseconds < 500, $"lecture bloquée {chrono.ElapsedMilliseconds} ms");
+
+            longue.CommandText = "COMMIT;";
+            longue.ExecuteNonQuery();
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
 }

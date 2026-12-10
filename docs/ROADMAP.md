@@ -13,7 +13,8 @@
 2. **Installateur Windows** : compiler `GenieSchool.iss`, installer et désinstaller sur un vrai Windows, vérifier la connexion, la synchronisation et l'impression.
 3. **Photos et fichiers des élèves** : les chiffrer avec la clé de la base locale, puis les synchroniser ; corriger la politique de confidentialité en attendant.
 4. **Fin de la sécurité utile avant le pilote** : Y8 (auteur = compte connecté, maintenant possible grâce à Y11), Z11 (changement de mot de passe imposé côté serveur, après avoir réordonné le démarrage du poste), Z12 (re-hachage à la connexion).
-5. **Textes juridiques** : compléter, faire relire par un juriste nigérien, contrat établissement et convention de pilote.
+5. **Retours visuels et navigation (validé le 2026-12-10)** : œil sur l'écran de verrouillage, notifications de succès et d'échec communes (`TraducteurErreurs`), « Annuler » après une suppression, flèche ← avec historique et fil d'Ariane complété.
+6. **Textes juridiques** : compléter, faire relire par un juriste nigérien, contrat établissement et convention de pilote.
 
 ## Découpage en versions
 **V1 (MVP — pilote)**

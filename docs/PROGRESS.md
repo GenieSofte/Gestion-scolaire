@@ -102,3 +102,5 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-11-19 : tableaux de Finances alignés colonne par colonne, montants à droite, colonne Payé avec barre (RAPPORT §157).
 - 2026-12-02 : Finances, Travail 2 — facturation automatique des frais obligatoires, droit `frais.parametrer`, grille « + », types obligatoire/facultatif, classes exclues, dates limites, retard/impayé à 30 jours (RAPPORT §167, non commité).
 - 2026-12-03 : Finances, Travail 3 — rattrapage après synchronisation, ajout d'un frais facultatif par le moteur avec aperçu, « Assigner des frais » supprimé (RAPPORT §168, non commité).
+- 2026-12-08 : plantage au démarrage « attempt to write a readonly database » corrigé (journal d'une écriture coupée rejoué sans clé, RAPPORT §199).
+- 2026-12-08 : onglets lents — base du poste en mode WAL (une lecture n'attend plus la synchronisation) et lectures de la base hors du fil de l'interface (`HorsFilInterface`), RAPPORT §200. À vérifier dans l'application réelle ; index, purge et calculs mis en cache seulement si des écrans restent lents.

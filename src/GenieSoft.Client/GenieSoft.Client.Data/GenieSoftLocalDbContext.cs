@@ -217,10 +217,54 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     /// ne peut changer que par ce code lui-même, jamais pendant la durée de vie du processus.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<bool>> _verificationsParChemin = new();
 
+    /// <summary>Une écriture coupée (plantage, arrêt forcé) laisse un journal « -journal » que SQLite doit rejouer à l'ouverture.
+    /// Avec la clé SQLCipher, ce rejeu échoue (SQLITE_READONLY_ROLLBACK, 776 : « attempt to write a readonly database ») et le
+    /// poste ne démarre plus. Le rejeu ne fait que recopier les pages d'origine, déjà chiffrées : une connexion sans clé le fait.
+    /// La lecture qui suit échoue ensuite (« file is not a database ») ; c'est attendu, seul le rejeu compte.</summary>
+    public static void AnnulerEcritureInterrompue(string chemin)
+    {
+        if (!File.Exists(chemin) || !File.Exists(chemin + "-journal")) return;
+        using (var brute = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = chemin }.ConnectionString))
+        {
+            brute.Open();
+            try
+            {
+                using var commande = brute.CreateCommand();
+                commande.CommandText = "PRAGMA schema_version";
+                commande.ExecuteScalar();
+            }
+            catch (SqliteException)
+            {
+                // attendu : base chiffrée lue sans clé
+            }
+        }
+        SqliteConnection.ClearPool(new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = chemin }.ConnectionString));
+    }
+
+    /// <summary>Mode WAL : un écran lit pendant que la synchronisation écrit. En mode DELETE (défaut du fichier chiffré),
+    /// la moindre écriture bloquait toutes les lectures jusqu'à 30 s : c'était la cause des onglets figés. Réglage gardé
+    /// dans le fichier ; si la base est occupée, on réessaiera au prochain lancement.</summary>
+    public static void ActiverLecturesSimultanees(string chemin, string cle)
+    {
+        try
+        {
+            using var connexion = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = chemin, Password = cle, Pooling = false }.ConnectionString);
+            connexion.Open();
+            using var commande = connexion.CreateCommand();
+            commande.CommandText = "PRAGMA journal_mode=WAL";
+            commande.ExecuteScalar();
+        }
+        catch (SqliteException)
+        {
+            // base occupée : sans gravité, l'ancien mode reste valide
+        }
+    }
+
     private static void VerifierUneSeuleFoisParProcessus(string chemin, string cle)
     {
         _ = _verificationsParChemin.GetOrAdd(chemin, _ => new Lazy<bool>(() =>
         {
+            AnnulerEcritureInterrompue(chemin);
             ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
 
             // Travaux 13a / 14a : copie avant tout changement de format, remise si la mise à jour échoue.
@@ -257,6 +301,8 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                 throw new MigrationLocaleEchoueeException(ex);
             }
 
+            contexteVerification.Dispose();
+            ActiverLecturesSimultanees(chemin, cle);
             return true;
         }, LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }

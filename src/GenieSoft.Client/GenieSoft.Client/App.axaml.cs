@@ -21,7 +21,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         ConteneurApplication.Initialiser(
-            new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider());
+            new ServiceCollection().AjouterServicesGenieSoft().ExecuterServicesLocauxHorsFilInterface().BuildServiceProvider());
 
         AppliquerThemePersiste();
 
