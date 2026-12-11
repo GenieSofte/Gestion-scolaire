@@ -99,6 +99,7 @@
         <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding TableauAffichable}">
 
           <!-- En-tête : de QUI est ce tableau (vue d'administration, pas l'espace de l'enseignant), l'établissement et l'année choisie, le retour à la fiche et le sélecteur d'année. -->
+          <controls:Breadcrumb Items="{Binding FilAriane}" Commande="{Binding MaillonFilArianeCommand}" />
           <controls:PageHeader Title="{Binding Titre}">
             <controls:PageHeader.Eyebrow>
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

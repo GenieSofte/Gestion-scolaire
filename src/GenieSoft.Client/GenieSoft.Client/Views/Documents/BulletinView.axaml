@@ -38,7 +38,7 @@
         </Border.Padding>
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <controls:Breadcrumb Items="{Binding FilAriane}" Commande="{Binding RetourCommand}" />
 
           <controls:PageHeader Title="{Binding TitrePage}">
             <controls:PageHeader.Eyebrow>

@@ -32,7 +32,17 @@ public class Breadcrumb : TemplatedControl
     public static readonly StyledProperty<IEnumerable<BreadcrumbItem>?> ItemsProperty =
         AvaloniaProperty.Register<Breadcrumb, IEnumerable<BreadcrumbItem>?>(nameof(Items));
 
+    /// <summary>Exécutée au clic d'un maillon non courant, avec ce maillon en paramètre : relie le fil à la commande Retour de l'écran sans code-behind.</summary>
+    public static readonly StyledProperty<System.Windows.Input.ICommand?> CommandeProperty =
+        AvaloniaProperty.Register<Breadcrumb, System.Windows.Input.ICommand?>(nameof(Commande));
+
     private StackPanel? _hote;
+
+    public System.Windows.Input.ICommand? Commande
+    {
+        get => GetValue(CommandeProperty);
+        set => SetValue(CommandeProperty, value);
+    }
 
     public IEnumerable<BreadcrumbItem>? Items
     {
@@ -99,7 +109,14 @@ public class Breadcrumb : TemplatedControl
 
         if (!maillon.EstCourant)
         {
-            enveloppe.PointerPressed += (_, _) => proprietaire.MaillonClique?.Invoke(proprietaire, maillon);
+            enveloppe.PointerPressed += (_, _) =>
+            {
+                proprietaire.MaillonClique?.Invoke(proprietaire, maillon);
+                if (proprietaire.Commande is { } commande && commande.CanExecute(maillon))
+                {
+                    commande.Execute(maillon);
+                }
+            };
         }
 
         return enveloppe;

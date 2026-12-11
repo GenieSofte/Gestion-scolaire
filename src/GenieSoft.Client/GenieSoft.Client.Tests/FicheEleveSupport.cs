@@ -184,6 +184,8 @@ internal static class FicheEleveFabrique
     public static async Task<(ElevesFicheViewModel Vm, FauxServiceFicheEleve Service, FauxEleveRepositoryFiche Eleves, EleveApiDto Dto)> CreerAsync(
         Action<FauxServiceFicheEleve>? preparer = null, bool actif = true, StatutEleveApiDto[]? statuts = null, string[]? permissions = null)
     {
+        // La fiche crée un service API qui lit la configuration du poste : sans elle, un test lancé seul échoue.
+        GenieSoft.Client.Tests.Services.ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
         SessionUtilisateur.Fermer();
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", permissions ?? PermissionsConsultation);
         var dto = Eleve(actif: actif);

@@ -35,7 +35,7 @@
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
       <StackPanel Spacing="{DynamicResource Space4}">
-        <controls:Breadcrumb Items="{Binding FilAriane}" />
+        <controls:Breadcrumb Items="{Binding FilAriane}" Commande="{Binding RetourElevesCommand}" />
 
         <controls:PageHeader Title="Vérifier une carte scolaire">
           <controls:PageHeader.Eyebrow>

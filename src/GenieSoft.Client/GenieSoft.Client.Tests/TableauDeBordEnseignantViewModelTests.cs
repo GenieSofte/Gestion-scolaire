@@ -368,6 +368,24 @@ public class TableauDeBordEnseignantViewModelTests
     }
 
     [Fact]
+    public async Task Fil_d_Ariane_Enseignants_ramene_a_la_liste_et_le_nom_a_la_fiche()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync();
+            var demandes = new List<string>();
+            vm.NavigationDemandee += (_, cle) => demandes.Add(cle);
+
+            Assert.Equal(["Enseignants", "Zeinabou Moussa", "Tableau de bord"], vm.FilAriane.Select(m => m.Texte).ToArray());
+            vm.MaillonFilArianeCommand.Execute(vm.FilAriane[0]);
+            vm.MaillonFilArianeCommand.Execute(vm.FilAriane[1]);
+
+            Assert.Equal(["enseignants", "enseignants-fiche"], demandes);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
     public async Task Les_actions_de_l_attention_et_les_acces_rapides_ouvrent_presences_et_notes()
     {
         try

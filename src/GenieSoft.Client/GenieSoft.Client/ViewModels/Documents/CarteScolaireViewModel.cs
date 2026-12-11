@@ -140,6 +140,20 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 
+    /// <summary>Fil d'Ariane : « Élèves » ramène à la liste, le nom de l'élève à sa fiche.</summary>
+    [RelayCommand]
+    private void MaillonFilAriane(Controls.BreadcrumbItem? maillon)
+    {
+        if (maillon?.Texte == "Élèves")
+        {
+            NavigationDemandee?.Invoke(this, "eleves");
+        }
+        else
+        {
+            RetourFiche();
+        }
+    }
+
     /// <summary>« Cartes de toute la classe » (lot 3) : l'écran des cartes de la classe de l'élève.</summary>
     [RelayCommand]
     private void OuvrirCartesClasse()

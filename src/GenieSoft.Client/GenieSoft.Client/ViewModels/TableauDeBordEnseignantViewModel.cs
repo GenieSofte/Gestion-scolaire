@@ -48,6 +48,23 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     /// <summary>« Tableau de bord · Awa Kader » : l'écran dit de QUI il s'agit.</summary>
     public string Titre => $"Tableau de bord · {NomAffiche}";
 
+    /// <summary>« Enseignants › nom › Tableau de bord » : « Enseignants » ramène à la liste, le nom à la fiche.</summary>
+    public IReadOnlyList<Controls.BreadcrumbItem> FilAriane =>
+        [new("Enseignants", false), new(NomAffiche, false), new("Tableau de bord", true)];
+
+    [RelayCommand]
+    private void MaillonFilAriane(Controls.BreadcrumbItem? maillon)
+    {
+        if (maillon?.Texte == "Enseignants" || _enseignantId == Guid.Empty)
+        {
+            RetourListe();
+        }
+        else
+        {
+            VoirFicheEnseignant();
+        }
+    }
+
     // ---------- État global ----------
 
     [ObservableProperty]

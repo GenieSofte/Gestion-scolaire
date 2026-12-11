@@ -13160,3 +13160,24 @@ Pas fait : captures de la carte vues, pas validées par l'utilisateur.
 - Tests : retour à l'écran précédent, Alt+← sans historique, historique vidé à la connexion ; rendu à 1100, 1280, 1500 et 900 px (flèche dans la barre, sans chevaucher le nom, masquée repliée).
 - Suite Client complète : 3376 réussis, 0 échec, 1 ignoré.
 - Pas fait : fil d'Ariane « complété » — les fiches et formulaires en ont déjà un (Enseignants, Matières, Utilisateurs…), je n'ai pas fait l'inventaire écran par écran de ceux qui manquent.
+
+## §211 — Fils d'Ariane cliquables partout (2026-12-11)
+
+Inventaire : 8 écrans avaient un fil d'Ariane cliquable (fiches élève et enseignant, 6 formulaires « Nouveau »). 9 l'affichaient sans réagir au clic : fiches classe, matière et utilisateur ; Bulletin ; Reçu ; Certificat ; Carte scolaire ; Cartes de la classe ; Vérifier une carte.
+
+Fait :
+- `Breadcrumb.Commande` (ICommand, paramètre = le maillon cliqué), exécutée au clic d'un maillon non courant ; `MaillonClique` reste inchangé.
+- Les 9 écrans relient leur fil à la commande Retour existante (même destination que le bouton Retour). Certificat et Carte scolaire : « Élèves » ramène à la liste, le nom de l'élève à sa fiche (`MaillonFilArianeCommand`).
+- Tests : `BreadcrumbCommandeTests` (clic réel, maillon courant inerte) et `CertificatViewModelTests.Fil_d_Ariane_Eleves_ramene_a_la_liste_et_le_nom_a_la_fiche`.
+- Suite Client complète : 3378 réussis, 0 échec, 1 ignoré.
+
+Pas fait :
+- Pas de test par écran que le XAML relie bien la commande (vérifié à la lecture, pas par un test).
+- Anomalies de synchronisation : maillon « Système » sans écran, laissé tel quel.
+- Aperçu des bulletins de classe, import de classe, import de notes : fenêtres (ServiceModal), fermées par la croix ou « Annuler » : pas de fil d'Ariane, voulu.
+
+Suite (même jour) :
+- Tableau de bord enseignant (page pleine) : fil « Enseignants › nom › Tableau de bord » ; « Enseignants » → liste, nom → fiche. Test `Fil_d_Ariane_Enseignants_ramene_a_la_liste_et_le_nom_a_la_fiche`.
+- `FicheEleveFabrique.CreerAsync` pose la configuration du poste : les tests de la fiche élève passent aussi lancés seuls.
+- Pas de capture du tableau de bord avec son fil (l'écran a besoin de données ; fil court, une ligne).
+- Suite Client complète : 3379 réussis, 0 échec, 1 ignoré.

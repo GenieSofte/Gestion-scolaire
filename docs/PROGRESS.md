@@ -114,3 +114,5 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-11 : carte scolaire refaite (couleur libre, logo filigrane/en-tête, SVG, numéro à tirets, contact parent) et tests instables réparés, RAPPORT §208.
 - 2026-12-11 : Réessayer branché (inscriptions, utilisateurs, appel, identité), Annuler sur la liste Enseignants, Statistiques, animation des notifications, suite Client stable (3370/3370), RAPPORT §209.
 - 2026-12-11 : Tâche 5 — flèche ← et Alt+← avec historique des écrans du menu, RAPPORT §210.
+- 2026-12-11 : fils d'Ariane cliquables sur les 9 écrans où ils étaient inertes, RAPPORT §211.
+- 2026-12-11 : fil d'Ariane du tableau de bord enseignant, tests de la fiche élève indépendants de l'ordre, RAPPORT §211.

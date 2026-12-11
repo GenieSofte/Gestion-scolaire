@@ -69,6 +69,20 @@ public sealed partial class CertificatViewModel : ViewModelBase, IDemandeNavigat
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 
+    /// <summary>Fil d'Ariane : « Élèves » ramène à la liste, le nom de l'élève à sa fiche.</summary>
+    [RelayCommand]
+    private void MaillonFilAriane(Controls.BreadcrumbItem? maillon)
+    {
+        if (maillon?.Texte == "Élèves")
+        {
+            NavigationDemandee?.Invoke(this, "eleves");
+        }
+        else
+        {
+            RetourFiche();
+        }
+    }
+
     // =====================================================================================================
     // Exporter et imprimer (RAPPORT.md §124) : même mécanisme que l'écran Bulletin (§117, §122)
     // =====================================================================================================

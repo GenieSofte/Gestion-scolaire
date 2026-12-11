@@ -44,7 +44,7 @@
       </Border.Padding>
       <StackPanel>
 
-        <controls:Breadcrumb Items="{Binding FilAriane}">
+        <controls:Breadcrumb Items="{Binding FilAriane}" Commande="{Binding RetourElevesCommand}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
           </controls:Breadcrumb.Margin>

@@ -195,6 +195,21 @@ public class CertificatViewModelTests
         ContexteFicheEleve.Prochain = null;
     });
 
+    [Fact]
+    public Task Fil_d_Ariane_Eleves_ramene_a_la_liste_et_le_nom_a_la_fiche() => AvecSessionAsync(async () =>
+    {
+        var vm = await OuvrirAsync();
+        string? destination = null;
+        vm.NavigationDemandee += (_, cible) => destination = cible;
+
+        vm.MaillonFilArianeCommand.Execute(vm.FilAriane[0]);
+        Assert.Equal("eleves", destination);
+
+        vm.MaillonFilArianeCommand.Execute(vm.FilAriane[1]);
+        Assert.Equal("eleves-fiche", destination);
+        ContexteFicheEleve.Prochain = null;
+    });
+
     [AvaloniaFact]
     public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
     {

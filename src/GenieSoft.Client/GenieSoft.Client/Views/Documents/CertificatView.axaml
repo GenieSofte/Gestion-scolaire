@@ -27,7 +27,7 @@
       </Border.Padding>
       <StackPanel>
 
-        <controls:Breadcrumb Items="{Binding FilAriane}">
+        <controls:Breadcrumb Items="{Binding FilAriane}" Commande="{Binding MaillonFilArianeCommand}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
