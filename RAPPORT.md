@@ -13149,3 +13149,14 @@ Pas fait : captures de la carte vues, pas validées par l'utilisateur.
 - Tests stables avec l'application partagée : notifications modifiées directement quand l'application n'a pas de cycle de vie de bureau (tests) ; thème appliqué seulement depuis le fil d'interface ; ParametresViewModelTests définit lui-même la configuration du poste.
 - Nouveaux tests : Réessayer relance l'enregistrement de l'identité ; Annuler réactive l'enseignant.
 - Suite Client complète : 3370 réussis, 0 échec, 1 ignoré. Api : 146/146 (GardeClesDeveloppementTests cherchait son fichier depuis le dossier de compilation : chemin pris depuis la source).
+
+## §210 — Tâche 5 : flèche ← et historique de navigation (2026-12-11)
+
+- Flèche ← dans la ligne du logo de la barre latérale (à droite de « GénieSchool »), et raccourci Alt+← : revient à l'écran du menu précédent. Affichée seulement s'il y a un écran précédent ; masquée barre repliée (Alt+← reste actif).
+- Historique : les 16 écrans du menu seulement, 20 au plus. Les fiches n'y entrent pas : une fiche lit son contexte une seule fois à l'ouverture, la rouvrir montrerait une fiche vide ou celle d'un autre élève ; elles gardent leur propre « Retour ».
+- Le retour passe par l'alerte « modifications non enregistrées » déjà en place ; si l'utilisateur reste, l'écran reste dans l'historique.
+- L'historique est vidé dès qu'on quitte l'application proprement dite (connexion, verrouillage, blocage).
+- Première version rejetée sur capture : flèche à côté de « Rechercher… », qui coupait le texte et tronquait l'icône barre repliée.
+- Tests : retour à l'écran précédent, Alt+← sans historique, historique vidé à la connexion ; rendu à 1100, 1280, 1500 et 900 px (flèche dans la barre, sans chevaucher le nom, masquée repliée).
+- Suite Client complète : 3376 réussis, 0 échec, 1 ignoré.
+- Pas fait : fil d'Ariane « complété » — les fiches et formulaires en ont déjà un (Enseignants, Matières, Utilisateurs…), je n'ai pas fait l'inventaire écran par écran de ceux qui manquent.

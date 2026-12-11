@@ -138,6 +138,19 @@
                       BorderBrush="#1FFBFAF7"
                       BorderThickness="0,0,0,1">
                 <Grid>
+                  <!-- Flèche ← (Tâche 5) : écran du menu précédent ; aussi Alt+← (MainWindow.axaml). Masquée barre repliée. -->
+                  <Button Classes="ghost icon" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,8,0"
+                          Foreground="{DynamicResource InkMutedBrush}"
+                          Command="{Binding RevenirCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                          ToolTip.Tip="Écran précédent (Alt+←)" AutomationProperties.Name="Revenir à l'écran précédent">
+                    <Button.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="PeutRevenir" RelativeSource="{RelativeSource TemplatedParent}" />
+                        <Binding Path="EstReplie" RelativeSource="{RelativeSource TemplatedParent}" Converter="{x:Static convBase:BoolConverters.Not}" />
+                      </MultiBinding>
+                    </Button.IsVisible>
+                    <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+                  </Button>
                   <StackPanel Orientation="Horizontal"
                               Spacing="4"
                               Margin="31,0,12,0"

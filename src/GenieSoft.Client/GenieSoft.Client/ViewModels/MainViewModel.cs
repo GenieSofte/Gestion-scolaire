@@ -501,6 +501,8 @@ public partial class MainViewModel : ViewModelBase
     partial void OnEcranSelectionneChanged(EntreeEcran? value)
     {
         if (value is not null) ChronoPerformance.MesurerEcran(value.Nom);
+        // Écrans ouverts sans passer par NaviguerAsync (après connexion, par exemple) : leur clé sert de point de départ.
+        if (value is not null && _ecranParCleNav.FirstOrDefault(p => ReferenceEquals(p.Value, value) && ClesHistorique.Contains(p.Key)).Key is { } cle) _cleCourante = cle;
         EcranActuel = value?.Fabrique();
     }
 
@@ -518,6 +520,7 @@ public partial class MainViewModel : ViewModelBase
         {
             _appShellAbonne.NavigationDemandee -= SurNavigationDemandee;
             _appShellAbonne.RechercheDemandee -= SurRechercheDemandee;
+            _appShellAbonne.RetourDemande -= SurRetourDemande;
         }
 
         _appShellAbonne = value as AppShell;
@@ -526,6 +529,14 @@ public partial class MainViewModel : ViewModelBase
         {
             _appShellAbonne.NavigationDemandee += SurNavigationDemandee;
             _appShellAbonne.RechercheDemandee += SurRechercheDemandee;
+            _appShellAbonne.RetourDemande += SurRetourDemande;
+            _appShellAbonne.PeutRevenir = PeutRevenir;
+        }
+        else
+        {
+            // Connexion, verrouillage, blocage : une nouvelle session repart sans historique.
+            _historique.Clear();
+            _cleCourante = null;
         }
 
         if (_connexionAbonnee is not null)
@@ -767,11 +778,41 @@ public partial class MainViewModel : ViewModelBase
     /// exception sur un simple clic utilisateur.</summary>
     private void SurNavigationDemandee(object? sender, string cle) => _ = NaviguerAsync(cle);
 
+    /// <summary>Écrans du menu : les seuls gardés dans l'historique de la flèche ←. Une fiche lit son contexte une seule fois
+    /// à l'ouverture : la rouvrir depuis l'historique montrerait une fiche vide ou celle d'un autre élève.</summary>
+    private static readonly HashSet<string> ClesHistorique =
+    [
+        "tableau-de-bord", "eleves", "enseignants", "classes", "emploi-du-temps", "stages", "matieres", "notes", "presences",
+        "examens", "finances", "documents", "statistiques", "utilisateurs", "parametres", "anomalies-synchronisation",
+    ];
+
+    private const int TailleHistorique = 20;
+    private readonly List<string> _historique = [];
+    private string? _cleCourante;
+
+    public bool PeutRevenir => _historique.Count > 0;
+
+    private void SurRetourDemande(object? sender, EventArgs e) => _ = RevenirAsync();
+
+    /// <summary>Flèche ← et Alt+← : l'écran du menu précédent, en passant par l'alerte « modifications non enregistrées ».</summary>
+    [RelayCommand]
+    private async Task RevenirAsync()
+    {
+        while (_historique.Count > 0)
+        {
+            var cle = _historique[^1];
+            _historique.RemoveAt(_historique.Count - 1);
+            if (cle == _cleCourante) continue;
+            if (!await NaviguerAsync(cle, memoriser: false)) _historique.Add(cle); // l'utilisateur est resté : rien n'est perdu
+            return;
+        }
+    }
+
     /// <summary>Navigue vers <paramref name="cle"/>, sauf si l'écran affiché porte des modifications non enregistrées
     /// (<see cref="IChangementsNonEnregistres"/>) que l'utilisateur choisit de conserver (RAPPORT.md §93, F5).
     /// SANS modification en attente, aucune attente n'a lieu : la méthode va jusqu'au bout de façon synchrone, donc
     /// <see cref="EcranSelectionne"/> est déjà à jour quand l'événement de navigation rend la main.</summary>
-    private async Task NaviguerAsync(string cle)
+    private async Task<bool> NaviguerAsync(string cle, bool memoriser = true)
     {
         // Compte Enseignant (RAPPORT.md §145) : uniquement ses écrans, et son propre tableau de bord ou emploi du temps.
         if (SessionUtilisateur.EstEnseignant)
@@ -779,27 +820,35 @@ public partial class MainViewModel : ViewModelBase
             cle = AccesEcransEnseignant.Rediriger(cle);
             if (!AccesEcransEnseignant.EstAutorisee(cle) || !await PreparerEcranEnseignantAsync(cle))
             {
-                return;
+                return false;
             }
         }
         else if (!AccesEcrans.EstAutorisee(cle))
         {
             // Lien ancien, recherche ou raccourci vers un écran hors des droits (RAPPORT.md §148) : un message clair, jamais l'écran.
             await ServiceModal.Instance.ConfirmerAsync("Accès non autorisé", AccesEcrans.MessageRefus, _ => Task.CompletedTask, "Compris", "Fermer");
-            return;
+            return false;
         }
 
         if (!_ecranParCleNav.TryGetValue(cle, out var entree))
         {
-            return;
+            return false;
         }
 
         if (!await GardeChangementsNonEnregistres.PeutQuitterAsync(_contenuAbonne, ServiceModal.Instance))
         {
-            return;
+            return false;
         }
 
+        if (memoriser && _cleCourante is { } precedente && precedente != cle && ClesHistorique.Contains(precedente))
+        {
+            _historique.Add(precedente);
+            if (_historique.Count > TailleHistorique) _historique.RemoveAt(0);
+        }
+
+        _cleCourante = cle;
         EcranSelectionne = entree;
+        return true;
     }
 
     /// <summary>Déclenché par le clic sur le bouton "sidebar-search" de l'AppShell affichée

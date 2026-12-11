@@ -791,6 +791,20 @@ public class AppShell : TemplatedControl
     /// OuvrirRechercheCommand porte la même logique une seule fois, appelée des deux côtés.</summary>
     public event EventHandler? RechercheDemandee;
 
+    /// <summary>Flèche ← (Tâche 5) : comme <see cref="RechercheDemandee"/>, l'hôte (MainViewModel) tient l'historique et décide.</summary>
+    public event EventHandler? RetourDemande;
+
+    public ICommand RevenirCommand { get; }
+
+    public static readonly StyledProperty<bool> PeutRevenirProperty = AvaloniaProperty.Register<AppShell, bool>(nameof(PeutRevenir));
+
+    /// <summary>Vrai s'il existe un écran précédent : la flèche n'est affichée que dans ce cas.</summary>
+    public bool PeutRevenir
+    {
+        get => GetValue(PeutRevenirProperty);
+        set => SetValue(PeutRevenirProperty, value);
+    }
+
     /// <summary>Commande du bouton "sidebar-search" (Resources/Controls/AppShell.axaml) — ne fait
     /// que lever <see cref="RechercheDemandee"/>, comme <see cref="NaviguerCommand"/> le fait pour
     /// NavigationDemandee.</summary>
@@ -810,6 +824,7 @@ public class AppShell : TemplatedControl
         });
 
         OuvrirRechercheCommand = new RelayCommand(() => RechercheDemandee?.Invoke(this, EventArgs.Empty));
+        RevenirCommand = new RelayCommand(() => RetourDemande?.Invoke(this, EventArgs.Empty));
 
         // "Voir le détail" du Flyout de synchro (Resources/Controls/
         // AppShell.axaml) réutilise NaviguerCommand plutôt qu'une 2e

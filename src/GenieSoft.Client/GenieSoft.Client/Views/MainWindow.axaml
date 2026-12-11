@@ -19,6 +19,7 @@
         <Window.KeyBindings>
                 <KeyBinding Gesture="Ctrl+K" Command="{Binding OuvrirRechercheCommand}" />
                 <KeyBinding Gesture="Meta+K" Command="{Binding OuvrirRechercheCommand}" />
+                <KeyBinding Gesture="Alt+Left" Command="{Binding RevenirCommand}" />
         </Window.KeyBindings>
         <views:MainView />
 </Window>
