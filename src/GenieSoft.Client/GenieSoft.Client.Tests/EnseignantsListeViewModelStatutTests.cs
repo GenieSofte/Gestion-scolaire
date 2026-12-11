@@ -104,6 +104,29 @@ public class EnseignantsListeViewModelStatutTests
     }
 
     [Fact]
+    public async Task Annuler_dans_la_notification_reactive_l_enseignant_sans_nouvelle_confirmation()
+    {
+        try
+        {
+            var (vm, depot, _, ligne) = Creer(DroitsStatut);
+            ServiceNotifications.Instance.Actives.Clear();
+
+            var tache = vm.BasculerActifCommand.ExecuteAsync(ligne);
+            await Assert.IsType<ArchiverEnseignantViewModel>(ServiceModal.Instance.ModalActif).ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            var notification = Assert.Single(ServiceNotifications.Instance.Actives);
+            Assert.True(notification.PeutAnnuler);
+            await notification.AnnulerCommand.ExecuteAsync(null);
+
+            Assert.Null(ServiceModal.Instance.ModalActif);
+            Assert.Equal((ligne.Id, true), depot.Changements.Last());
+            Assert.True(vm.LignesAffichees.Single().Actif);
+        }
+        finally { FermerModalesRestantes(); ServiceNotifications.Instance.Actives.Clear(); SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
     public async Task Annuler_ne_change_rien_et_n_annonce_rien()
     {
         try

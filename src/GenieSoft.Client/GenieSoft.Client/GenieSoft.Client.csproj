@@ -32,6 +32,7 @@
          (DrawingContextHelper, SKDocument). Skia est déjà le moteur de rendu de toutes les têtes (Desktop, iOS, Android,
          Browser) ; la référence directe ne fait que donner accès à ces deux API. -->
     <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Svg.Skia" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>

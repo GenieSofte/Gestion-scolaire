@@ -219,10 +219,10 @@ public class CarteScolaireViewModelTests
         Assert.True(vm.AfficherDocument);
         Assert.True(vm.PeutExporter);
         var carte = vm.Document!;
-        Assert.Equal("N° CSB-0142 · 26 · 1", carte.Numero);
+        Assert.Equal("N° CSB-0142-26-1", carte.Numero);
         Assert.Equal("COMPLEXE SCOLAIRE BABARI", carte.NomEcole);
         Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette == "Contact d'urgence" || l.Second?.Etiquette == "Contact d'urgence");
-        Assert.Equal("Pas encore établie : la carte n° CSB-0142 · 26 · 1 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
+        Assert.Equal("Pas encore établie : la carte n° CSB-0142-26-1 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
         Assert.True(vm.RegistreVide);
         Assert.Equal(["Élèves", Nom, "Carte scolaire"], vm.FilAriane.Select(m => m.Texte));
     });
@@ -361,13 +361,13 @@ public class CarteScolaireViewModelTests
 
         Assert.NotNull(export);
         Assert.Equal(1, cartes.Emissions);
-        Assert.Equal("N° CSB-0142 · 26 · 1", export.Document.Numero);
+        Assert.Equal("N° CSB-0142-26-1", export.Document.Numero);
         Assert.Equal("carte-scolaire-mahamadou-ibrahim-aichatou-2026-2027.pdf", export.NomFichier);
         vm.ConfirmerExport(export.MessageConfirmation(export.NomFichier));
-        Assert.Equal($"La carte de {Nom} est enregistrée : carte-scolaire-mahamadou-ibrahim-aichatou-2026-2027.pdf. La carte n° CSB-0142 · 26 · 1 "
+        Assert.Equal($"La carte de {Nom} est enregistrée : carte-scolaire-mahamadou-ibrahim-aichatou-2026-2027.pdf. La carte n° CSB-0142-26-1 "
                      + "est établie. Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation.", vm.MessageConfirmation);
         Assert.Empty(cartes.Reimpressions);
-        Assert.Equal("Carte n° CSB-0142 · 26 · 1, établie le 26 octobre 2026 par Moussa Garba.", vm.EtatCarte);
+        Assert.Equal("Carte n° CSB-0142-26-1, établie le 26 octobre 2026 par Moussa Garba.", vm.EtatCarte);
         Assert.Equal("Valable", Assert.Single(vm.Registre).Statut);
     });
 
@@ -401,7 +401,7 @@ public class CarteScolaireViewModelTests
     {
         var (vm, cartes, _, _) = await OuvrirAsync(registre: c => c.Ajouter(Annee.Id));
 
-        Assert.Equal("N° CSB-0142 · 26 · 1", vm.Document!.Numero);
+        Assert.Equal("N° CSB-0142-26-1", vm.Document!.Numero);
         await ExporterAsync(vm);
 
         Assert.Equal(1, cartes.Emissions);
@@ -419,7 +419,7 @@ public class CarteScolaireViewModelTests
         var message = await ExporterAsync(vm);
 
         Assert.Equal(1, cartes.Emissions);
-        Assert.Contains("La carte n° CSB-0142 · 26 · 1 est établie.", message);
+        Assert.Contains("La carte n° CSB-0142-26-1 est établie.", message);
         Assert.Empty(cartes.Reimpressions);
     });
 
@@ -432,7 +432,7 @@ public class CarteScolaireViewModelTests
         vm.SignalerEchecExport("Ce dossier est protégé en écriture : choisissez un autre emplacement (Documents, Bureau…) et réessayez.");
 
         Assert.Equal("Ce dossier est protégé en écriture : choisissez un autre emplacement (Documents, Bureau…) et réessayez. "
-                     + "La carte n° CSB-0142 · 26 · 1 est établie : elle gardera ce numéro à votre prochain essai.", vm.MessageErreur);
+                     + "La carte n° CSB-0142-26-1 est établie : elle gardera ce numéro à votre prochain essai.", vm.MessageErreur);
         Assert.Null(vm.MessageConfirmation);
     });
 
@@ -476,15 +476,15 @@ public class CarteScolaireViewModelTests
 
         await vm.ConfirmerSaisieCommand.ExecuteAsync(null);
 
-        Assert.Equal("La carte n° CSB-0142 · 26 · 2 remplace la n° CSB-0142 · 26 · 1, qui n'est plus valable. "
+        Assert.Equal("La carte n° CSB-0142-26-2 remplace la n° CSB-0142-26-1, qui n'est plus valable. "
                      + "Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation.", vm.MessageConfirmation);
         Assert.False(vm.EstSaisieOuverte);
-        Assert.Equal("N° CSB-0142 · 26 · 2", vm.Document!.Numero);
+        Assert.Equal("N° CSB-0142-26-2", vm.Document!.Numero);
         Assert.Equal(["Valable", "Remplacée"], vm.Registre.Select(r => r.Statut));
         Assert.Equal("Remplacée le 27 octobre 2026 : Carte abîmée", vm.Registre[1].FinValidite);
 
         // La nouvelle carte n'est pas encore sortie : son premier export n'est pas une réimpression.
-        Assert.Contains("La carte n° CSB-0142 · 26 · 2 est établie.", await ExporterAsync(vm));
+        Assert.Contains("La carte n° CSB-0142-26-2 est établie.", await ExporterAsync(vm));
         Assert.Empty(cartes.Reimpressions);
     });
 
@@ -497,11 +497,11 @@ public class CarteScolaireViewModelTests
 
         await vm.ConfirmerSaisieCommand.ExecuteAsync(null);
 
-        Assert.Equal("La carte n° CSB-0142 · 26 · 1 est déclarée perdue : elle n'est plus valable. La suivante sera établie à son premier export "
+        Assert.Equal("La carte n° CSB-0142-26-1 est déclarée perdue : elle n'est plus valable. La suivante sera établie à son premier export "
                      + "ou à sa première impression. Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation.", vm.MessageConfirmation);
         Assert.False(vm.ACarteValable);
         Assert.False(vm.AfficherRemplacement);
-        Assert.Equal("Pas encore établie : la carte n° CSB-0142 · 26 · 2 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
+        Assert.Equal("Pas encore établie : la carte n° CSB-0142-26-2 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
         Assert.Equal("Perdue", Assert.Single(vm.Registre).Statut);
     });
 

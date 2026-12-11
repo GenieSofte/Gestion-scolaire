@@ -85,7 +85,18 @@
                       IsEnabled="{Binding EstFormulaireModifiable}" />
             </WrapPanel>
             <TextBlock Classes="xs" TextWrapping="Wrap"
-                       Text="PNG, JPG ou WEBP · 2 Mo maximum · ramené automatiquement à 512 pixels de côté au plus." />
+                       Text="PNG, JPG, WEBP ou SVG · 2 Mo maximum · ramené automatiquement à 512 pixels de côté au plus." />
+            <!-- Place du logo sur la carte scolaire (RAPPORT.md §208) : filigrane très léger par défaut, ou petit logo à gauche de l'en-tête. -->
+            <StackPanel x:Name="PositionLogoCarte" Spacing="{DynamicResource Space1}"
+                        IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="xs" FontWeight="SemiBold" Text="Sur la carte scolaire" />
+              <WrapPanel ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space1}">
+                <RadioButton GroupName="PositionLogoCarte" Content="En filigrane (recommandé)" IsChecked="{Binding LogoCarteEnFiligrane}"
+                             IsEnabled="{Binding EstFormulaireModifiable}" />
+                <RadioButton GroupName="PositionLogoCarte" Content="Dans l'en-tête" IsChecked="{Binding LogoCarteEnTete}"
+                             IsEnabled="{Binding EstFormulaireModifiable}" />
+              </WrapPanel>
+            </StackPanel>
             <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource Sage700Brush}"
                        Text="Ce logo sera enregistré avec les autres informations (bouton « Enregistrer »)."
                        IsVisible="{Binding LogoEnAttente}" />
@@ -253,10 +264,11 @@
                      AutomationProperties.Name="Direction régionale" />
           </controls:Field>
 
-          <!-- Couleur de la carte scolaire (RAPPORT.md §127.6-B) : six teintes au contraste vérifié avec le blanc, pas de nuancier libre.
-               Pastilles de 44 px (cible tactile), la teinte choisie cerclée et cochée. -->
-          <controls:Field Grid.Column="1" Grid.Row="4" Label="Couleur de la carte scolaire"
+          <!-- Couleur de la carte scolaire (RAPPORT.md §127.6-B, §208) : six teintes proposées ou un code libre ; le texte du bandeau (blanc ou
+               foncé) et l'accent des petits textes s'en déduisent pour rester lisibles. Pastilles de 44 px (cible tactile). -->
+          <controls:Field Grid.Column="1" Grid.Row="4" Label="Couleur de la carte scolaire" Error="{Binding CouleurLibreErreur}"
                           Help="{Binding TeinteCarteLibelle, StringFormat='{}{0} : le bandeau, la pastille et la direction régionale de la carte.'}">
+            <StackPanel Spacing="{DynamicResource Space2}">
             <ItemsControl x:Name="ChoixTeintes" ItemsSource="{Binding ChoixTeintes}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -290,6 +302,31 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <TextBox x:Name="CouleurLibre" Text="{Binding CouleurLibre}" Width="120" MaxLength="7" PlaceholderText="#1F4D3A"
+                       IsReadOnly="{Binding !EstFormulaireModifiable}" AutomationProperties.Name="Code de la couleur de la carte" />
+              <Button Classes="secondary sm" Content="Rétablir la couleur par défaut" Command="{Binding RetablirCouleurParDefautCommand}"
+                      IsEnabled="{Binding EstFormulaireModifiable}" IsVisible="{Binding !EstCouleurParDefaut}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <!-- Aperçu en direct : le bandeau et la direction régionale tels qu'ils seront imprimés. -->
+            <Border x:Name="ApercuCouleurCarte" CornerRadius="6" ClipToBounds="True" BorderThickness="1" MaxWidth="360" HorizontalAlignment="Left"
+                    BorderBrush="{Binding SecondaireCarte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" Background="White">
+              <StackPanel>
+                <TextBlock Text="D.R.E.S / Maradi" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6"
+                           Foreground="{Binding AccentTexteCarte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                <Border Padding="10,6" Background="{Binding AccentCarte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="CARTE D'IDENTITÉ SCOLAIRE" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding TexteSurAccentCarte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                    <TextBlock Grid.Column="1" Text="2026 – 2027" Margin="8,0,0,0"
+                               Foreground="{Binding TexteSurAccentCarte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding MessageAjustementCouleur}" TextWrapping="Wrap" Classes="help"
+                       IsVisible="{Binding MessageAjustementCouleur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
           </controls:Field>
         </Grid>
       </StackPanel>

@@ -9,9 +9,10 @@ namespace GenieSoft.Api.Tests;
 /// <summary>Audit S3 : un serveur de production ne démarre jamais avec une clé publiée dans appsettings.Development.json.</summary>
 public class GardeClesDeveloppementTests
 {
-    private static string FichierDev()
+    // Depuis ce fichier source et non le dossier de compilation, qui peut se trouver hors du dépôt (--artifacts-path).
+    private static string FichierDev([System.Runtime.CompilerServices.CallerFilePath] string source = "")
     {
-        var dossier = new DirectoryInfo(AppContext.BaseDirectory);
+        var dossier = new DirectoryInfo(Path.GetDirectoryName(source)!);
         while (dossier is not null && !File.Exists(Path.Combine(dossier.FullName, "src", "GenieSoft.Api", "appsettings.Development.json")))
             dossier = dossier.Parent;
         Assert.NotNull(dossier);

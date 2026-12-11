@@ -19,6 +19,9 @@ public static class ProfilEnseignement
     /// <summary>À appeler après un changement du type (Paramètres) : la lecture suivante relit la base.</summary>
     public static void Oublier() => _lecture = null;
 
+    /// <summary>Fixe le type sans lire la base (tests d'écran : la base réelle ne doit pas être touchée).</summary>
+    public static void Definir(TypeEnseignementApi? type) => _lecture = Task.FromResult(type);
+
     /// <summary>Le type unique, ou null s'il n'y en a pas exactement un.</summary>
     public static TypeEnseignementApi? Deduire(IEnumerable<TypeEnseignementApi> actifs)
     {

@@ -51,10 +51,10 @@ public static class CodeVerificationCarte
         }
     }
 
-    /// <summary>Le numéro tel qu'on peut le taper à la main : sans espaces ni séparateurs (« · », « . »), en majuscules — « CSB-0142 · 26 · 1 » et
-    /// « csb-0142.26.1 » désignent la même carte.</summary>
+    /// <summary>Le numéro tel qu'on peut le taper à la main : sans espaces ni séparateurs (« · », « . », « - »), en majuscules — « CSB-0142-26-1 »,
+    /// « CSB-0142 · 26 · 1 » (cartes d'avant le §208) et « csb0142261 » désignent la même carte. Le code de contrôle départage toujours.</summary>
     public static string NormaliserNumero(string numero) =>
-        new(numero.Where(c => !char.IsWhiteSpace(c) && c is not '·' and not '.' and not '•').Select(char.ToUpperInvariant).ToArray());
+        new(numero.Where(c => !char.IsWhiteSpace(c) && c is not '·' and not '.' and not '•' and not '-').Select(char.ToUpperInvariant).ToArray());
 
     private static string EncoderBase32(byte[] octets)
     {

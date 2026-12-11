@@ -111,7 +111,7 @@ public class PousserChangementsCarteScolaireTests
         var resultats = await c.Handler.Handle(Commande(changement, "carte_scolaire.remplacer"), CancellationToken.None);
 
         Assert.Equal("Rejete", resultats[0].Statut);
-        Assert.Equal("La carte n° CSB-0142 · 26 · 1 n'est plus valable : elle ne peut plus changer de statut.", resultats[0].Motif);
+        Assert.Equal("La carte n° CSB-0142-26-1 n'est plus valable : elle ne peut plus changer de statut.", resultats[0].Motif);
     }
 
     [Fact]

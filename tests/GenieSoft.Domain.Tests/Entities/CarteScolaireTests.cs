@@ -24,7 +24,7 @@ public class CarteScolaireTests
     {
         var carte = Emettre();
 
-        Assert.Equal("CSB-0142 · 26 · 1", carte.Numero);
+        Assert.Equal("CSB-0142-26-1", carte.Numero);
         Assert.Equal(1, carte.Rang);
         Assert.Equal(StatutCarteScolaire.Valable, carte.Statut);
         Assert.Equal(Maintenant, carte.EmiseLe);
@@ -38,9 +38,9 @@ public class CarteScolaireTests
     }
 
     [Theory]
-    [InlineData(2026, 3, "LTD-0587 · 26 · 3")]
-    [InlineData(2100, 1, "LTD-0587 · 00 · 1")]
-    [InlineData(2009, 2, "LTD-0587 · 09 · 2")]
+    [InlineData(2026, 3, "LTD-0587-26-3")]
+    [InlineData(2100, 1, "LTD-0587-00-1")]
+    [InlineData(2009, 2, "LTD-0587-09-2")]
     public void Le_numero_garde_deux_chiffres_pour_l_annee(int anneeDebut, int rang, string attendu)
     {
         Assert.Equal(attendu, CarteScolaire.ComposerNumero(" LTD-0587 ", anneeDebut, rang));
@@ -116,12 +116,12 @@ public class CarteScolaireTests
         carte.DeclarerPerdue("Perdue en récréation", Maintenant);
 
         var erreur = Assert.Throws<DomainException>(() => carte.Remplacer("Erreur", Maintenant));
-        Assert.Equal("La carte n° CSB-0142 · 26 · 1 n'est plus valable (déclarée perdue) : elle ne peut plus changer de statut.", erreur.Message);
+        Assert.Equal("La carte n° CSB-0142-26-1 n'est plus valable (déclarée perdue) : elle ne peut plus changer de statut.", erreur.Message);
 
         var remplacee = Emettre();
         remplacee.Remplacer("Erreur de nom", Maintenant);
         var erreur2 = Assert.Throws<DomainException>(() => remplacee.DeclarerPerdue(null, Maintenant));
-        Assert.Equal("La carte n° CSB-0142 · 26 · 1 n'est plus valable (remplacée) : elle ne peut plus changer de statut.", erreur2.Message);
+        Assert.Equal("La carte n° CSB-0142-26-1 n'est plus valable (remplacée) : elle ne peut plus changer de statut.", erreur2.Message);
     }
 
     [Fact]

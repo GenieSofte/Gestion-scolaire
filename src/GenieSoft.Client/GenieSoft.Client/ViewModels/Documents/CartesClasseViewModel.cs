@@ -75,6 +75,10 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
     /// <summary>L'export en cours : ses cartes, les élèves écartés (carte incomplète), le nombre de cartes sans photo.</summary>
     private (IReadOnlyList<Guid> Cartes, IReadOnlyList<string> Ecartes, int SansPhoto)? _enSortie;
 
+    private readonly ITuteurRepository? _serviceTuteurs;
+    private readonly IEleveTuteurRepository? _serviceLiensTuteurs;
+    private IReadOnlyDictionary<Guid, string> _contacts = new Dictionary<Guid, string>();
+
     public CartesClasseViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -83,7 +87,9 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
-               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
+               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
+               ConteneurApplication.Fournisseur.GetService<ITuteurRepository>(),
+               ConteneurApplication.Fournisseur.GetService<IEleveTuteurRepository>())
     {
     }
 
@@ -91,8 +97,11 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
         IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
         IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
-        IServiceVisuelsOfficiels? serviceVisuels = null)
+        IServiceVisuelsOfficiels? serviceVisuels = null, ITuteurRepository? serviceTuteurs = null,
+        IEleveTuteurRepository? serviceLiensTuteurs = null)
     {
+        _serviceTuteurs = serviceTuteurs;
+        _serviceLiensTuteurs = serviceLiensTuteurs;
         _serviceEleves = serviceEleves;
         _serviceInscriptions = serviceInscriptions;
         _serviceClasses = serviceClasses;
@@ -441,11 +450,13 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
             await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheCartes,
                 tacheVisuels);
 
+            _contacts = await ContactParentCarte.ChargerAsync(_serviceTuteurs, _serviceLiensTuteurs, ct);
             _eleves = tacheEleves.Result;
             _inscriptions = tacheInscriptions.Result;
             _toutesClasses = tacheClasses.Result.Where(c => !c.EstSupprime).ToList();
             _donnees = new DonneesCartesScolaires(_toutesClasses, tacheAnnees.Result, tacheEtablissement.Result,
-                tacheCartes.Result, e => _photos.GetValueOrDefault(e.Id), PreparationCartesScolaires.Visuels(tacheVisuels.Result));
+                tacheCartes.Result, e => _photos.GetValueOrDefault(e.Id), PreparationCartesScolaires.Visuels(tacheVisuels.Result),
+                e => _contacts.GetValueOrDefault(e.Id));
 
             _misEnPlace = true;
             Annees = tacheAnnees.Result.OrderByDescending(a => a.DateDebut).ToList();

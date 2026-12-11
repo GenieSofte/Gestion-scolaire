@@ -84,6 +84,10 @@ public sealed class Etablissement : EntiteBase
     /// RAPPORT.md §127.5, lot 4). Sans image enregistrée, la zone vide s'impose d'elle-même.</summary>
     public bool SignatureNumeriqueCarte { get; private set; }
 
+    /// <summary>Logo de l'école sur la carte scolaire : petit, en haut à gauche de l'en-tête (vrai), ou en filigrane très léger au centre (faux, par
+    /// défaut ; RAPPORT.md §208). Sans logo, rien ne s'affiche.</summary>
+    public bool LogoCarteEnTete { get; private set; }
+
     /// <summary>Clé secrète du code de contrôle des cartes (RAPPORT.md §127.7, lot 6), 32 octets en hexadécimal. Créée par le serveur, synchronisée vers
     /// les postes, jamais modifiable depuis un poste ni affichée. Null sur un poste qui ne l'a pas encore reçue.</summary>
     public string? CleVerificationCarte { get; private set; }
@@ -215,12 +219,19 @@ public sealed class Etablissement : EntiteBase
         MarquerModifie(maintenant);
     }
 
-    /// <summary>Choisit la teinte de la carte scolaire parmi les six ; sans valeur, la carte redevient verte.</summary>
+    public void ModifierLogoCarteEnTete(bool enTete, DateTime maintenant)
+    {
+        if (LogoCarteEnTete == enTete) return;
+        LogoCarteEnTete = enTete;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Choisit la teinte de la carte scolaire : une des six, ou une couleur libre « #RRGGBB » ; sans valeur, la carte redevient verte.</summary>
     public void ModifierCouleurCarte(string? couleur, DateTime maintenant)
     {
         var code = string.IsNullOrWhiteSpace(couleur) ? CouleursCarteScolaire.ParDefaut : CouleursCarteScolaire.Reconnaitre(couleur)
-            ?? throw new DomainException(
-                "La couleur de la carte doit être l'une des six teintes proposées (vert, bleu nuit, bordeaux, terre, ardoise, indigo).");
+            ?? throw new DomainException(CouleursCarteScolaire.MessageInvalide);
 
         CouleurCarte = code;
         Version++;

@@ -137,4 +137,44 @@ public class PreparateurLogoTests
     {
         Assert.Equal(attendu, PreparateurLogo.ContenuComplet(contenu));
     }
+
+    // ---------- Logo SVG (RAPPORT.md §208) ----------
+
+    private static byte[] Svg(string corps) => System.Text.Encoding.UTF8.GetBytes(
+        $"<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\">{corps}</svg>");
+
+    [AvaloniaFact]
+    public void Un_logo_SVG_simple_est_converti_en_PNG_redimensionne()
+    {
+        var png = PreparateurLogo.Preparer(Svg("<rect width=\"100\" height=\"50\" fill=\"#1F4D3A\"/>"), out var erreur);
+
+        Assert.Null(erreur);
+        Assert.Equal("image/png", ParametresGeneralViewModel.DetecterTypeImage(png));
+        using var image = new Bitmap(new MemoryStream(png!));
+        Assert.Equal(new PixelSize(512, 256), image.PixelSize); // proportions gardées, plus grand côté à 512
+    }
+
+    [Theory]
+    [InlineData("<script>alert(1)</script><rect width=\"10\" height=\"10\"/>")]
+    [InlineData("<image href=\"http://exemple.org/x.png\" width=\"10\" height=\"10\"/>")]
+    [InlineData("<image xlink:href=\"file:///etc/passwd\" width=\"10\" height=\"10\"/>")]
+    [InlineData("<rect onload=\"x()\" width=\"10\" height=\"10\"/>")]
+    [InlineData("<style>@import url(http://exemple.org/a.css);</style>")]
+    [InlineData("<rect style=\"fill:url(http://exemple.org/#g)\" width=\"10\" height=\"10\"/>")]
+    [InlineData("<foreignObject><p>x</p></foreignObject>")]
+    public void Un_SVG_avec_script_ou_lien_externe_est_refuse_avec_un_message_clair(string corps)
+    {
+        Assert.Null(PreparateurLogo.Preparer(Svg(corps), out var erreur));
+        Assert.Equal(PreparateurLogo.MessageSvgRefuse, erreur);
+    }
+
+    [Fact]
+    public void Un_SVG_avec_entite_XML_est_refuse()
+    {
+        var contenu = System.Text.Encoding.UTF8.GetBytes(
+            "<?xml version=\"1.0\"?><!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><svg xmlns=\"http://www.w3.org/2000/svg\">&x;</svg>");
+
+        Assert.Null(PreparateurLogo.Preparer(contenu, out var erreur));
+        Assert.Equal(PreparateurLogo.MessageSvgRefuse, erreur);
+    }
 }

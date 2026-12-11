@@ -95,6 +95,7 @@ public class ModifierIdentiteEtablissementHandlerTests
     [Theory]
     [InlineData(" Bordeaux ", "bordeaux")]
     [InlineData(null, "vert")]
+    [InlineData("#c0392b", "#C0392B")]
     public async Task Handle_change_la_couleur_de_la_carte_seulement_quand_elle_est_fournie(string? couleur, string attendue)
     {
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);

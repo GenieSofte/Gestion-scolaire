@@ -253,6 +253,26 @@ public class ParametresGeneralViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Reessayer_depuis_la_notification_relance_l_enregistrement()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
+        etab.EchecEcriture = new InvalidOperationException("SQLite Error 5: 'database is locked'");
+        ServiceNotifications.Instance.Actives.Clear();
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        var notification = Assert.Single(ServiceNotifications.Instance.Actives, n => n.EstErreur);
+        Assert.True(notification.PeutReessayer);
+
+        etab.EchecEcriture = null;
+        await notification.ReessayerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.MessageSuccesIdentite);
+        Assert.False(vm.AChangementsNonEnregistres);
+        ServiceNotifications.Instance.Actives.Clear();
+    }
+
+    [Fact]
     public async Task Un_refus_du_domaine_est_explique_avec_son_motif_en_langage_clair()
     {
         var (vm, etab) = await CreerChargeAsync();
@@ -619,5 +639,54 @@ public class ParametresGeneralViewModelTests : IDisposable
         vm.ChoisirTeinteCommand.Execute("terre");
 
         Assert.Equal("vert", vm.CouleurCarte);
+    }
+
+    [Fact]
+    public async Task Une_couleur_libre_saisie_s_applique_avec_apercu_et_s_enregistre()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        Assert.Equal("#1F4D3A", vm.CouleurLibre);
+
+        vm.CouleurLibre = "#C0392";
+        Assert.NotNull(vm.CouleurLibreErreur); // incomplet : rien n'est appliqué
+        Assert.Equal("vert", vm.CouleurCarte);
+
+        vm.CouleurLibre = "#c0392b";
+        Assert.Null(vm.CouleurLibreErreur);
+        Assert.Equal("#C0392B", vm.CouleurCarte);
+        Assert.Equal("Personnalisée (#C0392B)", vm.TeinteCarteLibelle);
+        Assert.Equal("#FFFFFF", vm.TexteSurAccentCarte);
+        Assert.Null(vm.ChoixTeintes.FirstOrDefault(t => t.EstChoisie));
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.Equal("#C0392B", etab.DerniereModification!.CouleurCarte);
+    }
+
+    [Fact]
+    public async Task Une_couleur_tres_claire_est_signalee_et_retablir_revient_au_vert()
+    {
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.CouleurLibre = "#FFF59D";
+        Assert.NotNull(vm.MessageAjustementCouleur);
+        Assert.Equal("#181F1C", vm.TexteSurAccentCarte);
+        Assert.False(vm.EstCouleurParDefaut);
+
+        vm.RetablirCouleurParDefautCommand.Execute(null);
+        Assert.Equal("vert", vm.CouleurCarte);
+        Assert.Equal("#1F4D3A", vm.CouleurLibre);
+        Assert.Null(vm.MessageAjustementCouleur);
+    }
+
+    [Fact]
+    public async Task Sans_le_droit_la_couleur_libre_est_refusee_avec_un_message()
+    {
+        ConnecterAvec(CodesPermission.EtablissementConsulter);
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.CouleurLibre = "#C0392B";
+
+        Assert.Equal("vert", vm.CouleurCarte);
+        Assert.NotNull(vm.CouleurLibreErreur);
     }
 }

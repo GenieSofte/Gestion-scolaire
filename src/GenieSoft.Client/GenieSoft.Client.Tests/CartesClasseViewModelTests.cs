@@ -197,7 +197,7 @@ public class CartesClasseViewModelTests
         Assert.Equal("1 carte prête · 1 sans photo · 1 incomplète", vm.Resume);
         Assert.Equal("3 élèves cochés sur 3", vm.TexteCompteur);
         Assert.Equal("Adam ABDOU", vm.LigneChoisie!.Carte.NomEleve);
-        Assert.Equal("N° CSB-0001 · 26 · 1", vm.DocumentApercu!.Numero);
+        Assert.Equal("N° CSB-0001-26-1", vm.DocumentApercu!.Numero);
     });
 
     [Fact]
@@ -327,7 +327,7 @@ public class CartesClasseViewModelTests
         vm.ConfirmerExport(export!.MessageConfirmation(export.NomFichier));
 
         Assert.Equal(existante!.Id, vm.Lignes[0].Carte.CarteValable!.Id);
-        Assert.Equal("N° CSB-0001 · 26 · 1", export.Cartes[0].Numero);
+        Assert.Equal("N° CSB-0001-26-1", export.Cartes[0].Numero);
         Assert.Single(cartes.Cartes);
         Assert.Equal([existante.Id], cartes.Reimpressions);
         Assert.Equal("La carte de Adam ABDOU est enregistrée : planche-cartes-scolaires-4e-b-2026-2027.pdf.", vm.MessageConfirmation);

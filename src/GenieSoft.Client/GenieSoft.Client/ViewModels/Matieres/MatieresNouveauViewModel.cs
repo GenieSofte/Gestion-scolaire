@@ -123,19 +123,19 @@ public partial class MatieresNouveauViewModel : ViewModelBase, IDemandeNavigatio
 
             Nom = string.Empty;
             Code = string.Empty;
-            StatutFormulaire = "Matière créée avec succès.";
+            StatutFormulaire = "Matière créée avec succès."; ServiceNotifications.Instance.Succes(StatutFormulaire);
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = ex.Message; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = ex.Message; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex); ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         finally
         {

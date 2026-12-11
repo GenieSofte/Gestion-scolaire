@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -103,6 +104,58 @@ public class PageCarteScolaireTests
         Assert.NotEmpty(echelles);
         Assert.All(echelles, e => Assert.True(e.Echelle >= 0.999,
             $"« {e.Texte} » est réduit (échelle {e.Echelle:0.000}) : l'estimation de sa largeur est trop juste."));
+        fenetre.Close();
+    }
+
+    // ---------- Cas limites de la nouvelle maquette (RAPPORT.md §208) ----------
+
+    private const string LogoPng =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    /// <summary>Nom de 40 caractères, en-tête très long, sans photo, avec contact : dans une couleur très claire et une très foncée, logo absent, en
+    /// filigrane ou dans l'en-tête. Rien ne sort de la carte et l'en-tête reste centré. Les rendus vont dans CAPTURES_CARTE si la variable est posée.</summary>
+    [AvaloniaTheory]
+    [InlineData("#FFF59D", null, "claire-sans-logo")]
+    [InlineData("#0B1A2E", "filigrane", "foncee-filigrane")]
+    [InlineData("#1F4D3A", "en-tete", "vert-logo-en-tete")]
+    public async Task Une_carte_extreme_reste_entiere_et_centree(string couleur, string? logo, string nom)
+    {
+        var (hote, fenetre) = Hote();
+        var ecole = ConstructeurCarteScolaireTests.Babari(couleur: couleur) with
+        {
+            Nom = "Complexe Scolaire Privé Bilingue Excellence et Réussite de Maradi",
+            MinistereGeneral = "Ministère de l'Éducation Nationale, de l'Alphabétisation, de l'Enseignement Professionnel et de la Promotion des Langues Nationales",
+            LogoUrl = logo is null ? null : LogoPng,
+            LogoCarteEnTete = logo == "en-tete",
+        };
+        var eleve = ConstructeurCarteScolaireTests.Aichatou(nom: "Abdourahamane Mahamadou Ibrahim Boubacar", lieu: "Madarounfa");
+        Assert.Equal(40, eleve.Nom.Length);
+        var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(eleve, ConstructeurCarteScolaireTests.Classe(),
+            ConstructeurCarteScolaireTests.Annee, ecole, "CSB-0142-26-1", null, null, "+227 90 12 34 56")).Document!;
+
+        var (debordements, centreEntete, png) = await RenduPageBulletin.AvecPageAsync(hote, Page(carte), (page, dessin) =>
+        {
+            var hors = page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text ?? t.Inlines?.Text))
+                .Select(t => (Texte: t.Text ?? t.Inlines!.Text, Haut: t.TranslatePoint(new Avalonia.Point(0, 0), page)!.Value,
+                    Bas: t.TranslatePoint(new Avalonia.Point(t.Bounds.Width, t.Bounds.Height), page)!.Value))
+                .Where(t => t.Haut.X < -0.5 || t.Haut.Y < -0.5 || t.Bas.X > page.Bounds.Width + 0.5 || t.Bas.Y > page.Bounds.Height + 0.5)
+                .Select(t => t.Texte).ToList();
+            // Le centre du texte lui-même (le bloc réduit en dernier recours compris), pas celui de son cadre.
+            var bloc = page.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "Entete").Child!;
+            var centre = bloc.TranslatePoint(new Avalonia.Point(bloc.Bounds.Width / 2, 0), page)!.Value.X;
+            return (hors, centre, RenduPageBulletin.PageEnPng(page, dessin));
+        });
+
+        Assert.Empty(debordements);
+        Assert.Equal(323.53 / 2, centreEntete, 0); // en-tête centré sur la carte, au pixel près
+        Assert.Contains(carte.Lignes, l => l.Premier.Etiquette == "Contact parent");
+        var dossier = Environment.GetEnvironmentVariable("CAPTURES_CARTE");
+        if (!string.IsNullOrEmpty(dossier))
+        {
+            Directory.CreateDirectory(dossier);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"carte-{nom}.png"), png);
+        }
+
         fenetre.Close();
     }
 }

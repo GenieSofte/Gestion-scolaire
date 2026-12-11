@@ -26,9 +26,17 @@ namespace GenieSoft.Client.Tests;
 [Collection("État applicatif statique séquentiel")]
 public class ParametresIdentiteVuesTests : IDisposable
 {
-    public ParametresIdentiteVuesTests() => SessionUtilisateur.Fermer();
+    public ParametresIdentiteVuesTests()
+    {
+        SessionUtilisateur.Fermer();
+        GenieSoft.Client.Services.ProfilEnseignement.Definir(null); // sinon lecture de la base réelle, jamais terminée ici
+    }
 
-    public void Dispose() => SessionUtilisateur.Fermer();
+    public void Dispose()
+    {
+        SessionUtilisateur.Fermer();
+        GenieSoft.Client.Services.ProfilEnseignement.Oublier();
+    }
 
     private static Window Realiser(Control vue, double largeur = 900, double hauteur = 1200)
     {
@@ -83,6 +91,50 @@ public class ParametresIdentiteVuesTests : IDisposable
 
             // Les choix irréversibles ne sont plus des cases à cocher dans cette vue.
             Assert.Empty(vue.GetVisualDescendants().OfType<CheckBox>());
+        }
+        finally { fenetre.Close(); }
+    }
+
+    /// <summary>§208 : couleur libre, aperçu, « Rétablir » et place du logo, aux trois largeurs de référence et sur un écran étroit. Saisir un code
+    /// dans le champ change l'aperçu ; rien ne déborde à droite. Captures dans CAPTURES_PARAMETRES si la variable est posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1100, 900)]
+    [InlineData(1280, 900)]
+    [InlineData(1500, 900)]
+    [InlineData(700, 1400)]
+    public async Task La_couleur_libre_et_la_place_du_logo_s_affichent_et_tiennent_dans_la_largeur(double largeur, double hauteur)
+    {
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Admin", [CodesPermission.EtablissementConsulter, CodesPermission.EtablissementModifier]);
+        var etab = new FauxEtablissement();
+        var vm = new ParametresGeneralViewModel(etab);
+        await AttendreAsync(() => !vm.EstEnCoursChargementIdentite);
+        var vue = new ParametresIdentiteView { DataContext = vm };
+        var fenetre = Realiser(vue, largeur, hauteur);
+        try
+        {
+            vm.LogoUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+            var champ = vue.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "CouleurLibre");
+            champ.Text = "#FFF59D";
+            Remesurer(fenetre);
+
+            Assert.Equal("#FFF59D", vm.CouleurCarte);
+            var apercu = vue.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ApercuCouleurCarte");
+            Assert.True(apercu.IsEffectivelyVisible);
+            Assert.Contains(vue.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Rétablir la couleur par défaut") && b.IsEffectivelyVisible);
+            Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == vm.MessageAjustementCouleur && t.IsEffectivelyVisible);
+            Assert.True(vue.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "PositionLogoCarte").IsEffectivelyVisible);
+            foreach (var controle in new Control[] { apercu, champ })
+            {
+                var droite = controle.TranslatePoint(new Point(controle.Bounds.Width, 0), fenetre)!.Value.X;
+                Assert.True(droite <= largeur + 0.5, $"{controle.Name} déborde à droite ({droite:0} px pour {largeur:0}).");
+            }
+
+            var dossier = Environment.GetEnvironmentVariable("CAPTURES_PARAMETRES");
+            if (!string.IsNullOrEmpty(dossier))
+            {
+                System.IO.Directory.CreateDirectory(dossier);
+                fenetre.CaptureRenderedFrame()!.Save(System.IO.Path.Combine(dossier, $"identite-couleur-{largeur:0}.png"));
+            }
         }
         finally { fenetre.Close(); }
     }

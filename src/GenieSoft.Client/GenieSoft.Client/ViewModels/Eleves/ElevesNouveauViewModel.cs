@@ -421,6 +421,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
+    // Seul le résultat de l'inscription part en notification ; les états du formulaire restent dans la page.
+    partial void OnStatutFormulaireChanged(string value)
+    {
+        if (value.StartsWith("Inscription de ", StringComparison.Ordinal)) ServiceNotifications.Instance.Succes(value);
+        else if (value.StartsWith("Impossible d'inscrire", StringComparison.Ordinal)) ServiceNotifications.Instance.Echec(value);
+    }
+
     private void ApresChangementChamp()
     {
         MarquerModifie();

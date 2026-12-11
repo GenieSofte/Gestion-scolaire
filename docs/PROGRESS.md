@@ -110,3 +110,6 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-10 : notifications sur Classes, Enseignants et Finances (retour après chaque action en modale), RAPPORT §204.
 - 2026-12-10 : notifications sur Matières, Notes, Stages, Examens, Emploi du temps, Documents, Signature, RAPPORT §205.
 - 2026-12-10 : « Annuler » 8 s après archivage (Élèves, Classes, Matières, Stages), RAPPORT §206.
+- 2026-12-10 : notifications sur toutes les créations, modifications et suppressions (formulaires Nouveau, Paramètres, Notes, Utilisateurs, Présences), RAPPORT §207.
+- 2026-12-11 : carte scolaire refaite (couleur libre, logo filigrane/en-tête, SVG, numéro à tirets, contact parent) et tests instables réparés, RAPPORT §208.
+- 2026-12-11 : Réessayer branché (inscriptions, utilisateurs, appel, identité), Annuler sur la liste Enseignants, Statistiques, animation des notifications, suite Client stable (3370/3370), RAPPORT §209.

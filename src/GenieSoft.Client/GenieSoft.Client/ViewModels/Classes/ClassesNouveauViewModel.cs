@@ -344,19 +344,19 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 ? $"{nom} a été créée, mais certaines matières n'ont pas pu être affectées : {SelectionMatieresEnseignees.ResumerEchecs(echecs)} Ouvrez « Modifier » pour les compléter."
                 : nombreMatieres == 0
                     ? $"{nom} créée avec succès."
-                    : $"{nom} créée avec succès, avec {nombreMatieres} {(nombreMatieres == 1 ? "matière" : "matières")}.";
+                    : $"{nom} créée avec succès, avec {nombreMatieres} {(nombreMatieres == 1 ? "matière" : "matières")}."; ServiceNotifications.Instance.Succes(StatutFormulaire);
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = $"Impossible de créer la classe : {ex.Message}";
+            StatutFormulaire = $"Impossible de créer la classe : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = $"Impossible de créer la classe : {ex.Message}";
+            StatutFormulaire = $"Impossible de créer la classe : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = $"Impossible de créer la classe : {TraducteurErreurs.VersMessageHumain(ex)}";
+            StatutFormulaire = $"Impossible de créer la classe : {TraducteurErreurs.VersMessageHumain(ex)}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         finally
         {

@@ -198,6 +198,10 @@ public partial class StatistiquesViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? MessageConfirmationExport { get; set; }
 
+    partial void OnMessageErreurExportChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
+
+    partial void OnMessageConfirmationExportChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+
     // ---------- Listes à barres ----------
 
     public ObservableCollection<EffectifBarLigne> EffectifParAge { get; } = [];

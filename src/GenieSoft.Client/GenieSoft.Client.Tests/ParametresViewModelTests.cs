@@ -373,6 +373,7 @@ public class ParametresViewModelTests
         var appareils = new FakeAppareilRepository();
         var statuts = new FakeStatutEleveRepository();
         var statutsEns = new FakeStatutEnseignantRepository();
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid()); // ServiceCodesSecours lit la configuration du poste
 
         var vm = new ParametresViewModel(
             etab, typesEns, cycles, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles,

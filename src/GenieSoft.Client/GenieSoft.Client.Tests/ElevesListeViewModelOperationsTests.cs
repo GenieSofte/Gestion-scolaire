@@ -185,13 +185,20 @@ public class ElevesListeViewModelOperationsTests
             serviceFiche: new FauxServiceFicheEleve(), serviceClasses: new FakeClasseRepository(sixieme, cinquieme));
     }
 
+    // Le chargement démarre dans le constructeur : sous charge (suite complète), il peut finir après le retour.
+    private static async Task AttendreLignesAsync(ElevesListeViewModel vm, int attendu)
+    {
+        for (var i = 0; i < 500 && vm.Lignes.Count < attendu; i++) await Task.Delay(10);
+    }
+
     [Fact]
-    public void Filtree_sur_une_classe_tout_selectionner_et_l_export_ne_prennent_que_les_eleves_de_cette_classe()
+    public async Task Filtree_sur_une_classe_tout_selectionner_et_l_export_ne_prennent_que_les_eleves_de_cette_classe()
     {
         SessionUtilisateur.Fermer();
         try
         {
             var vm = CreerAvecClasses(filtreSixieme: true, out _);
+            await AttendreLignesAsync(vm, 2);
 
             vm.ToutSelectionne = true;
 
@@ -208,12 +215,13 @@ public class ElevesListeViewModelOperationsTests
     }
 
     [Fact]
-    public void Sans_selection_l_export_prend_la_liste_affichee_avec_la_classe_de_chaque_eleve_triee_par_classe()
+    public async Task Sans_selection_l_export_prend_la_liste_affichee_avec_la_classe_de_chaque_eleve_triee_par_classe()
     {
         SessionUtilisateur.Fermer();
         try
         {
             var vm = CreerAvecClasses(filtreSixieme: false, out _);
+            await AttendreLignesAsync(vm, 3);
             Assert.Equal("Exporter 3 élèves", vm.TexteExport);
 
             var export = vm.ConstruireExport("Complexe Le Sahel", null, new DateTime(2026, 11, 20));

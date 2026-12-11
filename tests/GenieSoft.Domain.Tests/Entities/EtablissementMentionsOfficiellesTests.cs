@@ -212,8 +212,20 @@ public class EtablissementMentionsOfficiellesTests
 
         var erreur = Assert.Throws<DomainException>(() => etablissement.ModifierCouleurCarte("rose", Maintenant));
 
-        Assert.Equal("La couleur de la carte doit être l'une des six teintes proposées (vert, bleu nuit, bordeaux, terre, ardoise, indigo).", erreur.Message);
+        Assert.Equal("La couleur de la carte doit être une des teintes proposées ou un code couleur à 6 chiffres, par exemple #1F4D3A.", erreur.Message);
         Assert.Equal(CouleursCarteScolaire.Vert, etablissement.CouleurCarte);
+    }
+
+    [Theory]
+    [InlineData("#c0392b", "#C0392B")]
+    [InlineData(" fa0 ", "#FFAA00")]
+    public void ModifierCouleurCarte_accepte_une_couleur_libre_normalisee(string saisie, string attendue)
+    {
+        var etablissement = EtablissementDe(Niger());
+
+        etablissement.ModifierCouleurCarte(saisie, Maintenant);
+
+        Assert.Equal(attendue, etablissement.CouleurCarte);
     }
 
     [Fact]

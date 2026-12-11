@@ -29,7 +29,7 @@ public class ConstructeurCarteScolaireTests
     internal static ClasseApiDto Classe(string nom = "4e B", TypeEnseignementApi type = TypeEnseignementApi.General) => new(
         Guid.NewGuid(), nom, Guid.NewGuid(), null, IdAnnee, 40, CycleApi.College, type, null);
 
-    private static readonly AnneeScolaireApiDto Annee = new(IdAnnee, "2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 1));
+    internal static readonly AnneeScolaireApiDto Annee = new(IdAnnee, "2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 1));
 
     private static ResultatCarteScolaire Construire(
         EleveApiDto? eleve = null, ClasseApiDto? classe = null, EtablissementApiDto? etablissement = null,
@@ -61,7 +61,7 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("Ministère de l'Éducation nationale", carte.Ministere);
         Assert.Equal("D.R.E.S / Tahoua", carte.DirectionRegionale);
         Assert.Equal("COMPLEXE SCOLAIRE BABARI", carte.NomEcole);
-        Assert.Equal("Tahoua  ·  Tél. 96 69 22 36", carte.Coordonnees);
+        Assert.Equal("Tahoua | Tél. 96 69 22 36", carte.Coordonnees);
         Assert.Equal("CARTE D'IDENTITÉ SCOLAIRE", carte.Titre);
         Assert.Equal("2026 – 2027", carte.AnneeScolaire);
         Assert.Equal("N° CSB-0142 · 26 · 1", carte.Numero);
@@ -69,14 +69,16 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("Moussa Garba", carte.NomSignataire);
         Assert.Equal("Aïchatou MAHAMADOU IBRAHIM", carte.NomEleve);
 
-        // RAPPORT.md §150 : aucun contact d'urgence (numéro de parent) sur la carte.
-        Assert.Equal(["Nom", "Prénoms", "Née le", "Classe", "Matricule"],
+        // §208 : les paires de la maquette ; sans tuteur, pas de ligne « Contact parent ».
+        Assert.Equal(["Nom", "Prénom(s)", "Date de naissance", "Lieu de naissance", "Classe", "Matricule"],
             carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Where(c => c is not null).Select(c => c!.Etiquette));
+        // « MAHAMADOU IBRAHIM » est trop large pour partager sa ligne : nom et prénoms prennent chacun la leur.
         Assert.Equal("MAHAMADOU IBRAHIM", Texte(carte.Lignes[0].Premier.Valeur));
         Assert.True(carte.Lignes[0].Premier.Gras);
+        Assert.Null(carte.Lignes[0].Second);
         Assert.Equal("Aïchatou", Texte(carte.Lignes[1].Premier.Valeur));
-        Assert.Equal("14 mars 2011 à Tahoua", Texte(carte.Lignes[2].Premier.Valeur));
-        // « Classe » et « Matricule » tiennent côte à côte.
+        Assert.Equal("14/03/2011", Texte(carte.Lignes[2].Premier.Valeur));
+        Assert.Equal("Tahoua", Texte(carte.Lignes[2].Second!.Valeur));
         Assert.Equal(new TexteExposant("", "4", "e", " B"), carte.Lignes[3].Premier.Valeur);
         Assert.Equal("CSB-0142", Texte(carte.Lignes[3].Second!.Valeur));
         Assert.Equal(4, carte.Lignes.Count);
@@ -100,27 +102,65 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("LTD", carte.Initiales);
         Assert.Equal("Ministère de l'Enseignement professionnel et technique", carte.Ministere);
         Assert.Equal("LYCÉE TECHNIQUE DAN KASSAWA", carte.NomEcole);
-        Assert.Equal("Maradi  ·  Tél. 20 41 00 00", carte.Coordonnees);
+        Assert.Equal("Maradi | Tél. 20 41 00 00", carte.Coordonnees);
         Assert.Equal("Le Proviseur", carte.Fonction);
-        Assert.Equal("Né le", carte.Lignes[2].Premier.Etiquette);
-        Assert.Equal("2 novembre 2008 à Madarounfa", Texte(carte.Lignes[2].Premier.Valeur));
-        // Comme sur la maquette : la date de naissance s'arrête avant le cachet, au corps de 6,55 pt.
-        Assert.Equal(6.55, carte.Lignes[2].Premier.Corps);
+        // Nom et prénoms tiennent côte à côte, comme date et lieu.
+        Assert.Equal("SOULEY", Texte(carte.Lignes[0].Premier.Valeur));
+        Assert.Equal("Abdoulaye Moctar", Texte(carte.Lignes[0].Second!.Valeur));
+        Assert.Equal("02/11/2008", Texte(carte.Lignes[1].Premier.Valeur));
+        Assert.Equal("Madarounfa", Texte(carte.Lignes[1].Second!.Valeur));
         // La section est trop longue pour partager sa ligne : le matricule prend la suivante.
-        Assert.Equal("Section", carte.Lignes[3].Premier.Etiquette);
-        Assert.Equal("BEP Électricité — 2e année", Texte(carte.Lignes[3].Premier.Valeur));
+        Assert.Equal("Section", carte.Lignes[2].Premier.Etiquette);
+        Assert.Equal("BEP Électricité — 2e année", Texte(carte.Lignes[2].Premier.Valeur));
+        Assert.Null(carte.Lignes[2].Second);
+        Assert.Equal("Matricule", carte.Lignes[3].Premier.Etiquette);
         Assert.Null(carte.Lignes[3].Second);
-        Assert.Equal("Matricule", carte.Lignes[4].Premier.Etiquette);
-        Assert.Null(carte.Lignes[4].Second);
     }
 
     [Theory]
-    [InlineData("F", "Née le")]
-    [InlineData("M", "Né le")]
-    [InlineData(null, "Né(e) le")]
-    public void L_etiquette_de_naissance_s_accorde_au_sexe(string? sexe, string attendue)
+    [InlineData(2011, 3, 14, "14/03/2011")]
+    [InlineData(2008, 11, 2, "02/11/2008")]
+    [InlineData(2010, 1, 1, "01/01/2010")]
+    public void La_date_de_naissance_s_ecrit_toujours_en_JJ_MM_AAAA(int annee, int mois, int jour, string attendue)
     {
-        Assert.Equal(attendue, Carte(Aichatou(sexe: sexe)).Lignes[2].Premier.Etiquette);
+        var carte = Carte(Aichatou() with { DateNaissance = new DateTime(annee, mois, jour) });
+
+        Assert.Equal(attendue, Texte(carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Single(c => c?.Etiquette == "Date de naissance")!.Valeur));
+    }
+
+    [Fact]
+    public void Le_contact_du_parent_s_ajoute_en_derniere_ligne_et_disparait_sans_tuteur()
+    {
+        var avec = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
+            Aichatou(), Classe(), Annee, Babari(), "CSB-0142-26-1", null, null, "+227 90 12 34 56")).Document!;
+
+        Assert.Equal("Contact parent", avec.Lignes[^1].Premier.Etiquette);
+        Assert.Equal("+227 90 12 34 56", Texte(avec.Lignes[^1].Premier.Valeur));
+        Assert.DoesNotContain(Carte().Lignes, l => l.Premier.Etiquette == "Contact parent");
+    }
+
+    [Fact]
+    public void Le_contact_retenu_est_le_tuteur_d_urgence_puis_l_ordre_de_priorite()
+    {
+        var eleve = Guid.NewGuid();
+        Guid pere = Guid.NewGuid(), mere = Guid.NewGuid(), oncle = Guid.NewGuid();
+        var tuteurs = new[]
+        {
+            new TuteurApiDto(pere, "Ali", "Issa", "Père", "90 00 00 01", null, true),
+            new TuteurApiDto(mere, "Awa", "Issa", "Mère", "90 00 00 02", null, false),
+            new TuteurApiDto(oncle, "Moussa", "Issa", "Oncle", " ", null, false),
+        };
+        var liens = new[]
+        {
+            new EleveTuteurApiDto(Guid.NewGuid(), eleve, pere, false, 1),
+            new EleveTuteurApiDto(Guid.NewGuid(), eleve, mere, true, 2),
+            new EleveTuteurApiDto(Guid.NewGuid(), Guid.NewGuid(), oncle, true, 1), // sans téléphone : ignoré
+        };
+
+        var contacts = ContactParentCarte.ParEleve(liens, tuteurs);
+
+        Assert.Equal("90 00 00 02", contacts[eleve]); // la mère est le contact d'urgence
+        Assert.Single(contacts);
     }
 
     [Theory]
@@ -131,7 +171,8 @@ public class ConstructeurCarteScolaireTests
     [InlineData("Terminale D", "Terminale D", "", "", "")]
     public void Le_numero_de_la_classe_porte_son_exposant(string classe, string avant, string nombre, string exposant, string apres)
     {
-        Assert.Equal(new TexteExposant(avant, nombre, exposant, apres), Carte(classe: Classe(classe)).Lignes[3].Premier.Valeur);
+        var champ = Carte(classe: Classe(classe)).Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Single(c => c?.Etiquette == "Classe")!;
+        Assert.Equal(new TexteExposant(avant, nombre, exposant, apres), champ.Valeur);
     }
 
     [Fact]
@@ -140,7 +181,9 @@ public class ConstructeurCarteScolaireTests
         var carte = Carte(Aichatou(lieu: null),
             etablissement: Babari(direction: null) with { Telephone = null, NomSignataire = null });
 
-        Assert.Equal("14 mars 2011", Texte(carte.Lignes[2].Premier.Valeur));
+        // Sans lieu de naissance, la date reste seule sur sa ligne (pas de case vide).
+        Assert.Equal("14/03/2011", Texte(carte.Lignes[2].Premier.Valeur));
+        Assert.Null(carte.Lignes[2].Second);
         Assert.Equal(4, carte.Lignes.Count);
         Assert.Equal("Matricule", carte.Lignes[3].Second!.Etiquette);
         Assert.Null(carte.DirectionRegionale);
@@ -174,8 +217,8 @@ public class ConstructeurCarteScolaireTests
     {
         var carte = Carte(Aichatou(matricule: "NE-LSA-2026-0107"));
 
-        Assert.Equal(["Classe", "Matricule"], carte.Lignes.Skip(3).Select(l => l.Premier.Etiquette));
-        Assert.All(carte.Lignes.Skip(3), l => Assert.Null(l.Second));
+        Assert.Equal(["Classe", "Matricule"], carte.Lignes.TakeLast(2).Select(l => l.Premier.Etiquette));
+        Assert.All(carte.Lignes.TakeLast(2), l => Assert.Null(l.Second));
     }
 
     [Fact]
@@ -295,5 +338,79 @@ public class ConstructeurCarteScolaireTests
 
         Assert.False(carte.AUnQr);
         Assert.Null(carte.CodeVerification);
+    }
+
+    // ---------- Couleur libre et contraste (RAPPORT.md §208) ----------
+
+    [Theory]
+    [InlineData("#FFF59D")] // jaune très clair
+    [InlineData("#FFFFFF")] // blanc
+    [InlineData("#E0F7FA")]
+    public void Une_couleur_tres_claire_garde_un_bandeau_lisible_et_des_petits_textes_fonces(string couleur)
+    {
+        Assert.Equal(ContrasteCarte.Encre, ContrasteCarte.TexteSur(couleur)); // texte foncé sur bandeau clair
+        Assert.True(ContrasteCarte.Contraste(ContrasteCarte.TexteSur(couleur), couleur) >= 4.5);
+        Assert.True(ContrasteCarte.Contraste(ContrasteCarte.Blanc, ContrasteCarte.AccentLisible(couleur)) >= 4.5);
+        Assert.True(ContrasteCarte.EstAjuste(couleur));
+    }
+
+    [Theory]
+    [InlineData("#000000")]
+    [InlineData("#0B1A2E")]
+    [InlineData("#1F4D3A")]
+    public void Une_couleur_tres_foncee_prend_un_texte_blanc_et_reste_telle_quelle(string couleur)
+    {
+        Assert.Equal(ContrasteCarte.Blanc, ContrasteCarte.TexteSur(couleur));
+        Assert.Equal(couleur, ContrasteCarte.AccentLisible(couleur));
+        Assert.False(ContrasteCarte.EstAjuste(couleur));
+    }
+
+    [Fact]
+    public void La_carte_utilise_la_couleur_libre_de_l_ecole_et_ses_couleurs_derivees()
+    {
+        Assert.Equal("#C0392B", TeintesCarteScolaire.Depuis("#c0392b").Couleur);
+        Assert.Equal("Personnalisée", TeintesCarteScolaire.Depuis("c0392b").Libelle);
+        Assert.Equal("#1F4D3A", TeintesCarteScolaire.Depuis("pas-une-couleur").Couleur); // inconnue : le vert
+        Assert.Equal("#FFFFFF", ContrasteCarte.Secondaire("#FFFFFF"));
+        Assert.Equal("#E4EAE7", ContrasteCarte.Secondaire("#1F4D3A"));
+    }
+
+    // ---------- Logo et en-tête (RAPPORT.md §208) ----------
+
+    [Fact]
+    public void Le_logo_est_en_filigrane_par_defaut_dans_l_en_tete_sur_choix_et_sans_logo_la_pastille_reste()
+    {
+        const string logo = "data:image/png;base64,iVBORw0KGgo=";
+        var filigrane = Carte(etablissement: Babari() with { LogoUrl = logo });
+        var enTete = Carte(etablissement: Babari() with { LogoUrl = logo, LogoCarteEnTete = true });
+        var sans = Carte();
+
+        Assert.True(filigrane.AUnFiligrane);
+        Assert.False(filigrane.AUnLogoEnTete);
+        Assert.True(filigrane.AUnePastille);
+        Assert.True(enTete.AUnLogoEnTete);
+        Assert.False(enTete.AUnFiligrane);
+        Assert.False(enTete.AUnePastille);
+        Assert.False(sans.AUnFiligrane);
+        Assert.False(sans.AUnLogoEnTete);
+        Assert.True(sans.AUnePastille); // jamais de case vide
+    }
+
+    [Fact]
+    public void Un_en_tete_tres_long_est_reduit_sans_descendre_sous_le_minimum_lisible()
+    {
+        var long_ = Babari() with
+        {
+            Nom = "Complexe Scolaire Privé Bilingue Excellence et Réussite de Maradi",
+            MinistereGeneral = "Ministère de l'Éducation Nationale, de l'Alphabétisation, de l'Enseignement Professionnel et de la Promotion des Langues Nationales",
+        };
+
+        var carte = Carte(etablissement: long_);
+        var nominales = TaillesEnteteCarte.Nominales;
+
+        Assert.True(carte.TaillesEntete.Ecole < nominales.Ecole);
+        Assert.True(carte.TaillesEntete.Ecole >= nominales.Ecole * 0.8 - 0.01);
+        Assert.True(carte.TaillesEntete.Ministere >= Math.Max(nominales.Ministere * 0.8, 4 * 96 / 72.0) - 0.01);
+        Assert.Equal(nominales.Intitule, Carte().TaillesEntete.Intitule); // un en-tête court garde ses corps
     }
 }

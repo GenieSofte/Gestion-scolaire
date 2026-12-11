@@ -368,24 +368,25 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
             IdentifiantCopie = false;
             StatutFormulaire = EstRoleEnseignant && EnseignantSelectionne is { } lie
                 ? $"Accès créé pour {lie.Prenom} {lie.Nom} : il verra uniquement ses classes et ses matières."
-                : "Utilisateur créé avec succès.";
+                : "Utilisateur créé avec succès."; ServiceNotifications.Instance.Succes(StatutFormulaire);
             if (EstRoleEnseignant && EnseignantSelectionne is { } retire) EnseignantsSansCompte.Remove(retire);
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}";
+            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}";
+            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             StatutFormulaire = $"Impossible de créer l'utilisateur : {TraducteurErreurs.VersMessageHumain(ex)}";
+            ServiceNotifications.Instance.Echec(StatutFormulaire, () => CreerCommand.ExecuteAsync(null)); // nom unique côté serveur : pas de doublon
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            StatutFormulaire = "Impossible de créer l'utilisateur : ce nom d'utilisateur est déjà utilisé.";
+            StatutFormulaire = "Impossible de créer l'utilisateur : ce nom d'utilisateur est déjà utilisé."; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         finally
         {

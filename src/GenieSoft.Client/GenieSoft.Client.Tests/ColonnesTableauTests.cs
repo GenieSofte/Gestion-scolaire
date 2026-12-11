@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using GenieSoft.Client.Controls;
@@ -8,6 +9,9 @@ namespace GenieSoft.Client.Tests;
 /// <summary>RAPPORT.md §157 : colonnes des tableaux de Finances.</summary>
 public class ColonnesTableauTests
 {
+    // Chemin du source, pas du dossier de compilation : les tests compilés ailleurs (--artifacts-path) trouvent toujours la vue.
+    private static string DossierSource([CallerFilePath] string chemin = "") => Path.GetDirectoryName(chemin)!;
+
     [Fact]
     public void Lire_comprend_fixe_elastique_minimum_et_auto()
     {
@@ -22,7 +26,7 @@ public class ColonnesTableauTests
     [Fact]
     public void Chaque_tableau_de_Finances_a_une_seule_colonne_elastique_partagee_par_en_tete_et_lignes()
     {
-        var vue = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../GenieSoft.Client/Views/Finances/FinancesView.axaml"));
+        var vue = File.ReadAllText(Path.Combine(DossierSource(), "../GenieSoft.Client/Views/Finances/FinancesView.axaml"));
         foreach (var cle in new[] { "ColonnesPaiements", "ColonnesDepenses", "ColonnesSalaires" })
         {
             var definition = Regex.Match(vue, $"<x:String x:Key=\"{cle}\">([^<]+)</x:String>").Groups[1].Value;

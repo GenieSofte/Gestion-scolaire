@@ -322,25 +322,26 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
 
             StatutFormulaire = forcerDepassementCapacite
                 ? $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée au-delà de la capacité de la classe. Le dépassement est noté au journal d'audit."
-                : $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès.";
+                : $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès."; ServiceNotifications.Instance.Succes(StatutFormulaire);
         }
         catch (ClasseCompleteException ex)
         {
-            StatutFormulaire = $"Impossible d'inscrire {eleveNom} : {ex.Message}";
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
             if (ex.PeutForcer)
                 DepassementAConfirmer = $"La classe {ex.ClasseNom} est complète ({ex.Effectif}/{ex.Capacite} élèves). En tant qu'administrateur, vous pouvez inscrire {eleveNom} quand même : la classe comptera {ex.Effectif + 1} élèves, et le dépassement sera noté au journal d'audit.";
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}";
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}";
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}"; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {TraducteurErreurs.VersMessageHumain(ex)}";
+            ServiceNotifications.Instance.Echec(StatutFormulaire, () => CreerAsync(forcerDepassementCapacite)); // double inscription refusée côté serveur
         }
         finally
         {

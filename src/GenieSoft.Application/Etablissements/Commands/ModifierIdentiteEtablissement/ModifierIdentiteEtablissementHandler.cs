@@ -35,6 +35,9 @@ public sealed class ModifierIdentiteEtablissementHandler : IRequestHandler<Modif
         if (request.CouleurCarte is { } couleur)
             etablissement.ModifierCouleurCarte(couleur, _horloge.Maintenant);
 
+        if (request.LogoCarteEnTete is { } enTete)
+            etablissement.ModifierLogoCarteEnTete(enTete, _horloge.Maintenant);
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

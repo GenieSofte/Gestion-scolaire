@@ -79,7 +79,7 @@ public class ServiceCartesScolairesLocalTests : IDisposable
 
         var carte = await EmettreAsync(service, e);
 
-        Assert.Equal("CSB-0142 · 26 · 1", carte.Numero);
+        Assert.Equal("CSB-0142-26-1", carte.Numero);
         Assert.Equal(StatutCarteScolaire.Valable, carte.Statut);
         Assert.Equal("Moussa Garba", carte.EmisePar);
         Assert.Equal(carte, Assert.Single(await service.ObtenirCartesEleveAsync(e.EleveId, TestContext.Current.CancellationToken)));
@@ -107,7 +107,7 @@ public class ServiceCartesScolairesLocalTests : IDisposable
 
         var nouvelle = await service.RemplacerAsync(ancienne.Id, "Carte abîmée", TestContext.Current.CancellationToken);
 
-        Assert.Equal("CSB-0142 · 26 · 2", nouvelle.Numero);
+        Assert.Equal("CSB-0142-26-2", nouvelle.Numero);
         var cartes = await service.ObtenirCartesEleveAsync(e.EleveId, TestContext.Current.CancellationToken);
         var remplacee = cartes.Single(c => c.Id == ancienne.Id);
         Assert.Equal(StatutCarteScolaire.Remplacee, remplacee.Statut);
@@ -165,7 +165,7 @@ public class ServiceCartesScolairesLocalTests : IDisposable
 
         var cartes = await service.ObtenirCartesEleveAsync(e.EleveId, TestContext.Current.CancellationToken);
         Assert.Equal(StatutCarteScolaire.Perdue, cartes.Single(c => c.Id == carte.Id).Statut);
-        Assert.Equal("CSB-0142 · 26 · 2", suivante.Numero);
+        Assert.Equal("CSB-0142-26-2", suivante.Numero);
     }
 
     [Fact]
@@ -183,6 +183,6 @@ public class ServiceCartesScolairesLocalTests : IDisposable
         Assert.Equal(ActionsAudit.Reimpression, audit.Action);
         Assert.Equal(ModulesAudit.Eleve, audit.Module);
         Assert.Equal(carte.Id, audit.EntiteId);
-        Assert.Equal("CSB-0142 · 26 · 1", System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(audit.NouvellesValeurs!)!["Numero"]);
+        Assert.Equal("CSB-0142-26-1", System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(audit.NouvellesValeurs!)!["Numero"]);
     }
 }

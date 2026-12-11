@@ -87,6 +87,8 @@ public sealed class ServiceNotifications
     {
         if (Avalonia.Application.Current is null) { lock (Actives) action(); }
         else if (Dispatcher.UIThread.CheckAccess()) action();
+        // Application de test partagée (sans cycle de vie de bureau) : aucune boucle d'affichage n'attend ce message.
+        else if (Avalonia.Application.Current.ApplicationLifetime is null) { lock (Actives) action(); }
         else Dispatcher.UIThread.Post(action);
     }
 

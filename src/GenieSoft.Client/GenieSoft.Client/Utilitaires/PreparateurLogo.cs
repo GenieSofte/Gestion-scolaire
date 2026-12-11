@@ -1,7 +1,11 @@
 using System;
 using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using SkiaSharp;
+using Svg.Skia;
 
 namespace GenieSoft.Client.Utilitaires;
 
@@ -19,7 +23,7 @@ namespace GenieSoft.Client.Utilitaires;
 /// Vit dans le projet Client (et non dans le ViewModel) parce que le décodage d'image est une dépendance de plateforme :
 /// le ViewModel, lui, ne reçoit jamais de type Avalonia.
 /// </summary>
-public static class PreparateurLogo
+public static partial class PreparateurLogo
 {
     /// <summary>Plus grand côté admis, en pixels.</summary>
     public const int DimensionMax = 512;
@@ -31,7 +35,10 @@ public static class PreparateurLogo
 
     /// <summary>Message affiché quand le fichier n'est pas une image lisible.</summary>
     public const string MessageImageIllisible =
-        "Ce fichier n'est pas une image lisible. Choisissez une image PNG, JPG ou WEBP valide.";
+        "Ce fichier n'est pas une image lisible. Choisissez une image PNG, JPG, WEBP ou SVG valide.";
+
+    public const string MessageSvgRefuse =
+        "Ce fichier SVG contient des éléments non autorisés (script, lien externe). Enregistrez votre logo en PNG ou dans un SVG simple.";
 
     /// <summary>Renvoie les octets à utiliser comme logo, ou null (avec <paramref name="erreur"/>) si le fichier n'est pas une image.</summary>
     public static byte[]? Preparer(byte[] contenu, out string? erreur)
@@ -42,6 +49,8 @@ public static class PreparateurLogo
             erreur = MessageTropLourd;
             return null;
         }
+
+        if (EstSvg(contenu)) return DepuisSvg(contenu, out erreur);
 
         if (!ContenuComplet(contenu))
         {
@@ -76,6 +85,67 @@ public static class PreparateurLogo
             return null;
         }
     }
+
+    /// <summary>Un SVG est du texte qui commence (après un éventuel BOM et des blancs) par « &lt;?xml » ou « &lt;svg ».</summary>
+    public static bool EstSvg(ReadOnlySpan<byte> contenu)
+    {
+        var debut = Encoding.UTF8.GetString(contenu[..Math.Min(contenu.Length, 512)]).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        return debut.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase) && debut.Contains("<svg", StringComparison.OrdinalIgnoreCase)
+               || debut.StartsWith("<svg", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Un SVG peut porter du script, des entités XML ou des liens vers d'autres fichiers ou le réseau : refusés d'emblée. Le reste est
+    /// dessiné puis enregistré en PNG (au plus <see cref="DimensionMax"/> px de côté) : le logo stocké n'est jamais du SVG.</summary>
+    private static byte[]? DepuisSvg(byte[] contenu, out string? erreur)
+    {
+        erreur = null;
+        var texte = Encoding.UTF8.GetString(contenu);
+        if (SvgDangereux().IsMatch(texte) || LienExterne().IsMatch(texte))
+        {
+            erreur = MessageSvgRefuse;
+            return null;
+        }
+
+        try
+        {
+            using var svg = new SKSvg();
+            using var flux = new MemoryStream(contenu);
+            var image = svg.Load(flux);
+            var cadre = image?.CullRect ?? SKRect.Empty;
+            if (image is null || cadre.Width <= 0 || cadre.Height <= 0)
+            {
+                erreur = MessageImageIllisible;
+                return null;
+            }
+
+            var echelle = DimensionMax / Math.Max(cadre.Width, cadre.Height);
+            var largeur = Math.Max(1, (int)Math.Round(cadre.Width * echelle));
+            var hauteur = Math.Max(1, (int)Math.Round(cadre.Height * echelle));
+            using var bitmap = new SKBitmap(new SKImageInfo(largeur, hauteur, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using (var toile = new SKCanvas(bitmap))
+            {
+                toile.Clear(SKColors.Transparent);
+                toile.Scale(echelle);
+                toile.Translate(-cadre.Left, -cadre.Top);
+                toile.DrawPicture(image);
+            }
+
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
+        catch (Exception)
+        {
+            erreur = MessageImageIllisible;
+            return null;
+        }
+    }
+
+    [GeneratedRegex(@"<\s*(script|foreignObject|iframe|embed|object)\b|<!ENTITY|<!DOCTYPE|javascript:|\bon[a-z]+\s*=|@import|url\(\s*[""']?\s*(?!#)", RegexOptions.IgnoreCase)]
+    private static partial Regex SvgDangereux();
+
+    // Seuls les liens internes (« #id ») et les images incluses (« data:image/… ») sont admis.
+    [GeneratedRegex(@"\bhref\s*=\s*[""'](?!#|data:image/)", RegexOptions.IgnoreCase)]
+    private static partial Regex LienExterne();
 
     /// <summary>Faux si le fichier est reconnaissable comme PNG, JPEG ou WEBP mais se termine trop tôt (téléchargement
     /// interrompu, copie abîmée). Vrai pour tout autre contenu : c'est alors au décodeur de trancher.</summary>

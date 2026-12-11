@@ -180,23 +180,10 @@ public class MarqueGenieSchoolTests
         Assert.Equal(512, image.Height);
     }
 
-    /// <summary>Dossier GenieSoft.Client (celui qui porte Views/ et Resources/), retrouvé en remontant depuis le binaire de test.</summary>
-    private static string DossierClient()
-    {
-        var dossier = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dossier is not null)
-        {
-            var candidat = Path.Combine(dossier.FullName, "GenieSoft.Client", "Views", "Auth");
-            if (Directory.Exists(candidat))
-            {
-                return Path.Combine(dossier.FullName, "GenieSoft.Client");
-            }
-
-            dossier = dossier.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Dossier GenieSoft.Client introuvable depuis " + AppContext.BaseDirectory);
-    }
+    /// <summary>Dossier GenieSoft.Client (celui qui porte Views/ et Resources/), d'après le chemin de ce fichier source : juste aussi quand les tests
+    /// sont compilés hors du dépôt (--artifacts-path).</summary>
+    private static string DossierClient([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "GenieSoft.Client"));
 
     [Theory]
     [InlineData("Views/Auth/ConnexionView.axaml")]

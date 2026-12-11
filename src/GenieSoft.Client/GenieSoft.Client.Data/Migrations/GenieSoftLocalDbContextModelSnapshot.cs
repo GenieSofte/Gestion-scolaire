@@ -15,7 +15,7 @@ namespace GenieSoft.Client.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("GenieSoft.Client.Data.ChangementSortant", b =>
                 {
@@ -2457,6 +2457,12 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("TEXT")
                         .HasColumnName("libelle_direction_regionale_pays");
+
+                    b.Property<bool>("LogoCarteEnTete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false)
+                        .HasColumnName("logo_carte_en_tete");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("TEXT")

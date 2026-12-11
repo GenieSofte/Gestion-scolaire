@@ -124,9 +124,11 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
 
     [ObservableProperty]
     public partial string? MessageErreurExport { get; set; }
+    partial void OnMessageErreurExportChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     [ObservableProperty]
     public partial string? MessageConfirmationExport { get; set; }
+    partial void OnMessageConfirmationExportChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
 
     /// <summary>Message distinct de l'export (2026-10-06, audit dédié) :
     /// chaque famille d'action a sa propre bannière, jamais un message
@@ -134,9 +136,11 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
     /// "Désactiver/Réactiver".</summary>
     [ObservableProperty]
     public partial string? MessageConfirmationAction { get; set; }
+    partial void OnMessageConfirmationActionChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
 
     [ObservableProperty]
     public partial string? MessageErreurAction { get; set; }
+    partial void OnMessageErreurActionChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     /// <summary>Mot de passe temporaire révélé une seule fois après
     /// "Réinitialiser le mot de passe" depuis cette liste — même panneau et

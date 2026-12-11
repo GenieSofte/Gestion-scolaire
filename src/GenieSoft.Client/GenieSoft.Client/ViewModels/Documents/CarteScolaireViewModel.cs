@@ -384,6 +384,10 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
     // Chargement
     // =====================================================================================================
 
+    private readonly ITuteurRepository? _serviceTuteurs;
+    private readonly IEleveTuteurRepository? _serviceLiensTuteurs;
+    private IReadOnlyDictionary<Guid, string> _contacts = new Dictionary<Guid, string>();
+
     public CarteScolaireViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -392,7 +396,9 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
-               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
+               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
+               ConteneurApplication.Fournisseur.GetService<ITuteurRepository>(),
+               ConteneurApplication.Fournisseur.GetService<IEleveTuteurRepository>())
     {
     }
 
@@ -400,8 +406,11 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
         IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
         IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
-        IServiceVisuelsOfficiels? serviceVisuels = null)
+        IServiceVisuelsOfficiels? serviceVisuels = null, ITuteurRepository? serviceTuteurs = null,
+        IEleveTuteurRepository? serviceLiensTuteurs = null)
     {
+        _serviceTuteurs = serviceTuteurs;
+        _serviceLiensTuteurs = serviceLiensTuteurs;
         _serviceEleves = serviceEleves;
         _serviceInscriptions = serviceInscriptions;
         _serviceClasses = serviceClasses;
@@ -484,6 +493,7 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             _annee = annee;
             _etablissement = tacheEtablissement.Result;
             _visuels = PreparationCartesScolaires.Visuels(tacheVisuels.Result);
+            _contacts = await ContactParentCarte.ChargerAsync(_serviceTuteurs, _serviceLiensTuteurs, ct);
             _inscriptionId = inscription.Id;
             _cheminPhoto = await _servicePhotos.ObtenirAsync(eleve.Id, CancellationToken.None);
             AvertissementPhoto = _cheminPhoto is null
@@ -525,7 +535,8 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             : $"Carte n° {valable.Numero}, établie le {Date(valable.EmiseLe)}" + (valable.EmisePar is { } par ? $" par {par}." : ".");
 
         var resultat = ConstructeurCarteScolaire.Construire(
-            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _cheminPhoto, _visuels));
+            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _cheminPhoto, _visuels,
+                _contacts.GetValueOrDefault(_eleve.Id)));
         Document = resultat.Document;
         RefusCarte = resultat.Refus;
         RefusVersParametres = resultat.RefusParametres;

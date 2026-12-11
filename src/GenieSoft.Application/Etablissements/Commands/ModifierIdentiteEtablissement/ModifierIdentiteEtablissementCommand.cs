@@ -7,7 +7,7 @@ namespace GenieSoft.Application.Etablissements.Commands.ModifierIdentiteEtabliss
 public sealed record ModifierIdentiteEtablissementCommand(
     Guid EtablissementId, string Nom, string? Ville, string? Region, string? Telephone, string? Email,
     string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement,
-    MentionsOfficiellesEtablissement? Mentions = null, string? CouleurCarte = null) : IRequest<Unit>;
+    MentionsOfficiellesEtablissement? Mentions = null, string? CouleurCarte = null, bool? LogoCarteEnTete = null) : IRequest<Unit>;
 
 /// <summary>En-tête officiel des documents de l'école (RAPPORT.md §127.10) : préremplies depuis la fiche du pays, puis
 /// modifiables par l'école.</summary>

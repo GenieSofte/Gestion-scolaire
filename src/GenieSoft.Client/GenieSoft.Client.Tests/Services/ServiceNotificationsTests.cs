@@ -109,8 +109,6 @@ public class ServiceNotificationsTests
         }
         finally
         {
-            // La pile reste abonnée à la liste partagée après Close : sans ce détachement, les tests suivants la modifient hors fil.
-            foreach (var pile in fenetre.GetVisualDescendants().OfType<ItemsControl>().Where(i => i.Name == "Notifications").ToList()) pile.ItemsSource = null;
             fenetre.Close();
             service.Actives.Clear();
         }

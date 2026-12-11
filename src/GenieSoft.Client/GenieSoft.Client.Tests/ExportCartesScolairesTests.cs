@@ -175,4 +175,42 @@ public class ExportCartesScolairesTests
         Assert.Equal("Création des images : 3 sur 3…", avancements[^1]);
         fenetre.Close();
     }
+
+    /// <summary>§208 : une classe de 50 élèves sort en entier, chaque carte au même format exact (CR80 par page, 10 par planche A4) ; les images
+    /// restent à 300 ppp (1 011 × 638 px) : nettes à l'impression.</summary>
+    [AvaloniaFact]
+    public async Task Une_classe_de_50_eleves_sort_en_entier_au_meme_format()
+    {
+        var (hote, fenetre) = Hote();
+        var cartes = Cartes(50);
+
+        var parPage = PlanExport.Depuis(ExportsCartesScolaires.Pour(FormatExportBulletin.Pdf, DispositionCartes.UneParPage, cartes, "4e B"));
+        using var pdf1 = new MemoryStream();
+        await GenerateurPdfBulletins.EcrirePagesAsync(hote, parPage.Pages, pdf1, parPage.Titre, format: parPage.FormatPage);
+        var texte1 = Encoding.Latin1.GetString(pdf1.ToArray());
+        Assert.Equal(50, Regex.Matches(texte1, @"/Type\s*/Page\b").Count);
+        Assert.Equal(50, Regex.Matches(texte1, @"/MediaBox\s*\[0 0 243 153\]").Count); // toutes identiques
+
+        var planches = PlanExport.Depuis(ExportsCartesScolaires.Pour(FormatExportBulletin.Pdf, DispositionCartes.PlancheA4, cartes, "4e B"));
+        using var pdf2 = new MemoryStream();
+        await GenerateurPdfBulletins.EcrirePagesAsync(hote, planches.Pages, pdf2, planches.Titre, format: planches.FormatPage);
+        Assert.Equal(5, Regex.Matches(Encoding.Latin1.GetString(pdf2.ToArray()), @"/MediaBox\s*\[0 0 595 842\]").Count);
+
+        var images = PlanExport.Depuis(ExportsCartesScolaires.Pour(FormatExportBulletin.Archive, DispositionCartes.UneParPage, cartes, "4e B"));
+        using var zip = new MemoryStream();
+        await images.EcrireImage!(hote, zip, _ => { });
+        zip.Position = 0;
+        using var archive = new ZipArchive(zip, ZipArchiveMode.Read);
+        Assert.Equal(50, archive.Entries.Count);
+        foreach (var entree in archive.Entries)
+        {
+            await using var flux = entree.Open();
+            using var copie = new MemoryStream();
+            await flux.CopyToAsync(copie);
+            using var image = SKBitmap.Decode(copie.ToArray());
+            Assert.Equal((1011, 638), (image.Width, image.Height));
+        }
+
+        fenetre.Close();
+    }
 }

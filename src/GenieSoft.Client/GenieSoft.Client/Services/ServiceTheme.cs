@@ -33,7 +33,7 @@ public static class ServiceTheme
     {
         ThemeSelectionne = valeur;
 
-        if (Application.Current is { } app)
+        if (Application.Current is { } app && app.CheckAccess())
         {
             app.RequestedThemeVariant = valeur switch
             {
@@ -56,7 +56,7 @@ public static class ServiceTheme
     {
         "dark" => true,
         "light" => false,
-        _ => Application.Current?.ActualThemeVariant == ThemeVariant.Dark,
+        _ => Application.Current is { } app && app.CheckAccess() && app.ActualThemeVariant == ThemeVariant.Dark,
     };
 
     /// <summary>Bascule rapide clair/sombre (badge du pied de sidebar) :

@@ -52,7 +52,7 @@ public sealed class EtablissementController : ControllerBase
         var commande = new ModifierIdentiteEtablissementCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.Nom, requete.Ville, requete.Region, requete.Telephone,
             requete.Email, requete.LogoUrl, requete.NomSignataire, requete.FonctionSignataire, requete.NumeroAgrement,
-            requete.Mentions, requete.CouleurCarte);
+            requete.Mentions, requete.CouleurCarte, requete.LogoCarteEnTete);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -78,7 +78,7 @@ public sealed class EtablissementController : ControllerBase
 public sealed record ModifierIdentiteEtablissementRequeteApi(
     string Nom, string? Ville, string? Region, string? Telephone, string? Email,
     string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement,
-    MentionsOfficiellesEtablissement? Mentions = null, string? CouleurCarte = null);
+    MentionsOfficiellesEtablissement? Mentions = null, string? CouleurCarte = null, bool? LogoCarteEnTete = null);
 
 /// <summary>Corps de la requête pour modifier les paramètres académiques de l'établissement.</summary>
 public sealed record ModifierParametresAcademiquesEtablissementRequeteApi(

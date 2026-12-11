@@ -201,9 +201,11 @@ public sealed partial class ParametresStructureViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string? MessageSucces { get; set; }
+    partial void OnMessageSuccesChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
+    partial void OnMessageErreurChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     // ---------- Assistant ----------
 

@@ -66,6 +66,8 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
             .HasDefaultValue(CouleursCarteScolaire.ParDefaut).IsRequired();
         // Signature et cachet numériques sur les cartes, ou zone vide à signer à la main (RAPPORT.md §127.5, lot 4) : zone vide par défaut.
         builder.Property(e => e.SignatureNumeriqueCarte).HasColumnName("signature_numerique_carte").HasDefaultValue(false).IsRequired();
+        // Logo de la carte : en filigrane par défaut, ou dans l'en-tête (RAPPORT.md §208).
+        builder.Property(e => e.LogoCarteEnTete).HasColumnName("logo_carte_en_tete").HasDefaultValue(false).IsRequired();
         builder.Property(e => e.CleVerificationCarte).HasColumnName("cle_verification_carte").HasMaxLength(64);
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");

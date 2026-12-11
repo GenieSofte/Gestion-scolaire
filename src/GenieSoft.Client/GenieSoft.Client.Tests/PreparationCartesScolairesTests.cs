@@ -39,10 +39,10 @@ public class PreparationCartesScolairesTests
         Assert.Equal(EtatCartePreparee.Prete, carte.Etat);
         Assert.Equal("Prête", carte.LibelleEtat);
         Assert.True(carte.EstExportable);
-        Assert.Equal("CSB-0142 · 26 · 1", carte.Numero);
+        Assert.Equal("CSB-0142-26-1", carte.Numero);
         Assert.Null(carte.CarteValable);
-        Assert.Equal("Nouvelle carte : n° CSB-0142 · 26 · 1", carte.TexteNumero);
-        Assert.Equal("N° CSB-0142 · 26 · 1", carte.Document!.Numero);
+        Assert.Equal("Nouvelle carte : n° CSB-0142-26-1", carte.TexteNumero);
+        Assert.Equal("N° CSB-0142-26-1", carte.Document!.Numero);
         Assert.Equal("Aïchatou MAHAMADOU IBRAHIM", carte.NomEleve);
         Assert.Equal("4e B", carte.Classe);
         Assert.Equal(Annee.Id, carte.AnneeScolaireId);
@@ -57,6 +57,7 @@ public class PreparationCartesScolairesTests
 
         var carte = Assert.Single(PreparationCartesScolaires.Preparer([new(eleve, Inscrire(eleve, classe))], Donnees(classe, cartes)));
 
+        // Carte imprimée avant le §208 : elle garde son numéro exact (son QR et son code de contrôle en dépendent).
         Assert.Equal("CSB-0142 · 26 · 2", carte.Numero);
         Assert.Equal(cartes[1].Id, carte.CarteValable!.Id);
         Assert.Equal("Carte n° CSB-0142 · 26 · 2", carte.TexteNumero);
@@ -75,7 +76,7 @@ public class PreparationCartesScolairesTests
 
         var carte = Assert.Single(PreparationCartesScolaires.Preparer([new(eleve, Inscrire(eleve, classe))], Donnees(classe, cartes)));
 
-        Assert.Equal("CSB-0142 · 26 · 2", carte.Numero);
+        Assert.Equal("CSB-0142-26-2", carte.Numero);
         Assert.Null(carte.CarteValable);
     }
 

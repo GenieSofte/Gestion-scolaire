@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using GenieSoft.Client;
 
 [assembly: AvaloniaTestApplication(typeof(GenieSoft.Client.Tests.TestAppBuilder))]
+[assembly: Avalonia.Headless.AvaloniaTestIsolation(Avalonia.Headless.AvaloniaTestIsolationLevel.PerAssembly)]
 
 namespace GenieSoft.Client.Tests;
 

@@ -66,8 +66,23 @@ public sealed record DocumentCarteScolaire(
     string? Signature = null,
     string? Cachet = null,
     string? Qr = null,
-    string? CodeVerification = null)
+    string? CodeVerification = null,
+    bool LogoEnFiligrane = true,
+    TaillesEnteteCarte? Entete = null)
 {
+    /// <summary>Corps (px) de chaque ligne de l'en-tête, déjà réduits pour tenir dans la colonne centrale (§208).</summary>
+    public TaillesEnteteCarte TaillesEntete => Entete ?? TaillesEnteteCarte.Nominales;
+
+    /// <summary>Logo dans l'en-tête (à gauche) ou en filigrane au centre ; sans logo, la pastille aux initiales tient la place à gauche.</summary>
+    public bool AUnLogoEnTete => Logo is not null && !LogoEnFiligrane;
+    public bool AUnFiligrane => Logo is not null && LogoEnFiligrane;
+    public bool AUnePastille => !AUnLogoEnTete;
+
+    /// <summary>Le texte du bandeau et de la pastille (blanc ou encre), l'accent des petits textes sur le blanc, et les filets clairs.</summary>
+    public string TexteSurAccent => ContrasteCarte.TexteSur(Accent);
+    public string AccentTexte => ContrasteCarte.AccentLisible(Accent);
+    public string Secondaire => ContrasteCarte.Secondaire(Accent);
+
     public bool AUnLogo => Logo is not null;
     public bool AUnePhoto => Photo is not null;
 
@@ -80,6 +95,12 @@ public sealed record DocumentCarteScolaire(
     public bool AUnQr => Qr is not null;
 }
 
+/// <summary>Corps en pixels des six lignes de l'en-tête : État, devise, ministère, direction régionale, école, coordonnées.</summary>
+public sealed record TaillesEnteteCarte(double Intitule, double Devise, double Ministere, double Direction, double Ecole, double Coordonnees)
+{
+    public static readonly TaillesEnteteCarte Nominales = new(9.2, 5.6, 6.97, 7.07, 8.84, 6);
+}
+
 /// <summary>La carte, ou le motif clair pour lequel elle ne peut pas être établie (donnée obligatoire manquante, nom trop long).
 /// <see cref="RefusParametres"/> : le refus se corrige dans Paramètres › Identité (mentions officielles), et non dans la fiche de l'élève.</summary>
 public sealed record ResultatCarteScolaire(DocumentCarteScolaire? Document, string? Refus, bool RefusParametres = false)
@@ -90,7 +111,8 @@ public sealed record ResultatCarteScolaire(DocumentCarteScolaire? Document, stri
 }
 
 /// <summary>Ce qu'il faut pour écrire une carte : l'élève, la classe et l'année de son inscription, l'établissement, le numéro de la carte
-/// (« CSB-0142 · 26 · 1 ») et la photo du poste, si elle existe. Aucun numéro de parent : la carte se perd et se montre (RAPPORT.md §150).</summary>
+/// (« CSB-0142-26-1 ») et la photo du poste, si elle existe. <paramref name="ContactParent"/> : le téléphone du tuteur à joindre, ajouté à la
+/// demande de l'école le 2026-12-11 (RAPPORT.md §208, revient sur le §150) ; null : la ligne disparaît.</summary>
 public sealed record EntreeCarteScolaire(
     EleveApiDto Eleve,
     ClasseApiDto Classe,
@@ -98,7 +120,37 @@ public sealed record EntreeCarteScolaire(
     EtablissementApiDto Etablissement,
     string NumeroCarte,
     string? CheminPhoto,
-    VisuelsCarte? Visuels = null);
+    VisuelsCarte? Visuels = null,
+    string? ContactParent = null);
+
+/// <summary>Le téléphone du parent à imprimer sur la carte (§208) : le tuteur « contact d'urgence » d'abord, puis l'ordre de priorité.</summary>
+public static class ContactParentCarte
+{
+    public static IReadOnlyDictionary<Guid, string> ParEleve(IReadOnlyList<EleveTuteurApiDto> liens, IReadOnlyList<TuteurApiDto> tuteurs)
+    {
+        var parId = tuteurs.Where(t => !string.IsNullOrWhiteSpace(t.TelephonePrincipal)).ToDictionary(t => t.Id);
+        return liens.Where(l => parId.ContainsKey(l.TuteurId))
+            .GroupBy(l => l.EleveId)
+            .ToDictionary(g => g.Key, g => parId[g.OrderByDescending(l => l.ContactUrgence).ThenBy(l => l.OrdrePriorite ?? int.MaxValue).First().TuteurId]
+                .TelephonePrincipal.Trim());
+    }
+
+    /// <summary>Lit les tuteurs du poste ; sans service ou en cas d'échec de lecture, aucune carte ne porte de contact (la ligne disparaît, la carte
+    /// reste établie : le contact est facultatif).</summary>
+    public static async System.Threading.Tasks.Task<IReadOnlyDictionary<Guid, string>> ChargerAsync(
+        ITuteurRepository? tuteurs, IEleveTuteurRepository? liens, System.Threading.CancellationToken ct)
+    {
+        if (tuteurs is null || liens is null) return new Dictionary<Guid, string>();
+        try
+        {
+            return ParEleve(await liens.ObtenirElevesTuteursAsync(ct), await tuteurs.ObtenirTuteursAsync(ct));
+        }
+        catch (Exception)
+        {
+            return new Dictionary<Guid, string>();
+        }
+    }
+}
 
 /// <summary>La signature et le cachet de l'établissement (RAPPORT.md §127.5, lot 4), en data URI PNG ; chacun null s'il n'est pas déposé.</summary>
 public sealed record VisuelsCarte(string? Signature, string? Cachet)
@@ -125,9 +177,67 @@ public static class TeintesCarteScolaire
         new(CouleursCarteScolaire.Indigo, "Indigo", "#3B3B8C"),
     ];
 
-    /// <summary>La teinte d'un code ; le vert pour un code absent ou inconnu.</summary>
+    /// <summary>La teinte d'un code : une des six, une couleur libre « #RRGGBB » (« Personnalisée »), ou le vert pour un code absent ou inconnu.</summary>
     public static TeinteCarte Depuis(string? code) =>
-        Toutes.FirstOrDefault(t => t.Code == CouleursCarteScolaire.Reconnaitre(code)) ?? Toutes[0];
+        CouleursCarteScolaire.Reconnaitre(code) is { } reconnu
+            ? Toutes.FirstOrDefault(t => t.Code == reconnu) ?? new TeinteCarte(reconnu, "Personnalisée", reconnu)
+            : Toutes[0];
+}
+
+/// <summary>Les couleurs dérivées de la teinte de l'école (contraste WCAG) : le texte posé sur le bandeau (blanc ou encre, le plus lisible), l'accent
+/// des petits textes sur fond blanc (foncé jusqu'à 4,5:1 si la teinte est trop claire) et une teinte secondaire très claire pour les filets.</summary>
+public static class ContrasteCarte
+{
+    public const string Blanc = "#FFFFFF";
+    public const string Encre = "#181F1C";
+    private const double ContrasteTexte = 4.5;
+
+    public static string TexteSur(string fond) => Contraste(Blanc, fond) >= Contraste(Encre, fond) ? Blanc : Encre;
+
+    /// <summary>La teinte elle-même si elle se lit sur le blanc, sinon la même teinte assombrie juste assez (jamais du noir pur d'emblée).</summary>
+    public static string AccentLisible(string couleur)
+    {
+        var (r, g, b) = Lire(couleur);
+        for (var i = 0; i < 100 && Contraste(Blanc, Ecrire(r, g, b)) < ContrasteTexte; i++) (r, g, b) = (r * 0.95, g * 0.95, b * 0.95);
+        return Ecrire(r, g, b);
+    }
+
+    public static bool EstAjuste(string couleur) => !string.Equals(AccentLisible(couleur), Normaliser(couleur), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>La teinte mêlée à 88 % de blanc : filets et cadres, jamais du texte.</summary>
+    public static string Secondaire(string couleur)
+    {
+        var (r, g, b) = Lire(couleur);
+        return Ecrire(r + (255 - r) * 0.88, g + (255 - g) * 0.88, b + (255 - b) * 0.88);
+    }
+
+    public static double Contraste(string a, string b)
+    {
+        var (la, lb) = (Luminance(a), Luminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static double Luminance(string couleur)
+    {
+        var (r, g, b) = Lire(couleur);
+        static double Canal(double c) => (c /= 255) <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        return 0.2126 * Canal(r) + 0.7152 * Canal(g) + 0.0722 * Canal(b);
+    }
+
+    private static string Normaliser(string couleur)
+    {
+        var (r, g, b) = Lire(couleur);
+        return Ecrire(r, g, b);
+    }
+
+    private static (double R, double G, double B) Lire(string couleur)
+    {
+        var hex = couleur.TrimStart('#');
+        return (Convert.ToInt32(hex[..2], 16), Convert.ToInt32(hex[2..4], 16), Convert.ToInt32(hex[4..6], 16));
+    }
+
+    private static string Ecrire(double r, double g, double b) =>
+        $"#{(int)Math.Round(r):X2}{(int)Math.Round(g):X2}{(int)Math.Round(b):X2}";
 }
 
 /// <summary>
@@ -178,56 +288,59 @@ public static partial class ConstructeurCarteScolaire
             return ResultatCarteScolaire.Refusee("Les mentions officielles (État, ministère, direction régionale) ne sont pas renseignées : "
                                                  + "complétez-les dans Paramètres › Identité.", parametres: true);
 
-        var dateNaissance = naissance.ToString("d MMMM yyyy", Francais);
+        // §208 : la date toujours en JJ/MM/AAAA ; le lieu, le contact du parent : chacun sa case, absente s'il est vide.
+        var dateNaissance = naissance.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var lieu = EnteteEtablissementDocument.Texte(eleve.LieuNaissance);
-        var feminin = string.Equals(eleve.Sexe?.Trim(), "F", StringComparison.OrdinalIgnoreCase);
-        var masculin = string.Equals(eleve.Sexe?.Trim(), "M", StringComparison.OrdinalIgnoreCase);
-        var etiquetteNaissance = feminin ? "Née le" : masculin ? "Né le" : "Né(e) le";
+        var contact = EnteteEtablissementDocument.Texte(entree.ContactParent);
 
         string TropLong(string quoi) => $"{quoi} est trop long pour tenir sur la carte, même en petits caractères : abrégez-le dans sa fiche.";
 
-        var champNom = ChampAjuste("Nom", nom, LargeurHaut, gras: true);
-        if (champNom is null) return ResultatCarteScolaire.Refusee(TropLong($"Le nom de {nomEleve}"));
-
-        var champPrenoms = ChampAjuste("Prénoms", prenoms, LargeurHaut);
-        if (champPrenoms is null) return ResultatCarteScolaire.Refusee(TropLong($"Le prénom de {nomEleve}"));
-
-        var champNaissance = ChampAjuste(etiquetteNaissance, lieu is null ? dateNaissance : $"{dateNaissance} à {lieu}", LargeurBas);
-        if (champNaissance is null) return ResultatCarteScolaire.Refusee(TropLong($"Le lieu de naissance de {nomEleve}"));
-
         var etiquetteClasse = professionnel ? "Section" : "Classe";
         var nomClasse = entree.Classe.Nom.Trim();
-        var bas = new List<(string Etiquette, string Valeur, bool Ordinal, string Refus)>
+        (string Etiquette, string Valeur, bool Gras, bool Ordinal, string Refus)? Donnee(string etiquette, string? valeur, string refus,
+            bool gras = false, bool ordinal = false) => valeur is null ? null : (etiquette, valeur, gras, ordinal, refus);
+
+        // Les paires de la maquette (§208) : nom et prénoms, date et lieu de naissance, classe et matricule, puis le contact du parent. Une paire
+        // partage sa ligne si les deux valeurs y tiennent, sinon chacune prend la sienne ; une donnée absente disparaît.
+        var paires = new[]
         {
-            (etiquetteClasse, nomClasse, true,
-                $"Le nom de la classe « {nomClasse} » est trop long pour tenir sur la carte, même en petits caractères : raccourcissez-le dans la fiche de la classe."),
-            ("Matricule", matricule, false, TropLong($"Le matricule de {nomEleve}")),
+            (Donnee("Nom", nom, TropLong($"Le nom de {nomEleve}"), gras: true), Donnee("Prénom(s)", prenoms, TropLong($"Le prénom de {nomEleve}"))),
+            (Donnee("Date de naissance", dateNaissance, TropLong($"La date de naissance de {nomEleve}")),
+                Donnee("Lieu de naissance", lieu, TropLong($"Le lieu de naissance de {nomEleve}"))),
+            (Donnee(etiquetteClasse, nomClasse,
+                $"Le nom de la classe « {nomClasse} » est trop long pour tenir sur la carte, même en petits caractères : raccourcissez-le dans la fiche de la classe.",
+                ordinal: true), Donnee("Matricule", matricule, TropLong($"Le matricule de {nomEleve}"))),
+            (Donnee("Contact parent", contact, TropLong($"Le téléphone du parent de {nomEleve}")), null),
         };
 
-        var lignes = new List<LigneCarte>
+        // Les deux premières lignes vont jusqu'au code de vérification, les suivantes s'arrêtent au cachet.
+        var lignes = new List<LigneCarte>();
+        foreach (var (premier, second) in paires)
         {
-            new(champNom, LargeurMm: LargeurHaut), new(champPrenoms, LargeurMm: LargeurHaut), new(champNaissance, LargeurMm: LargeurBas),
-        };
-        for (var i = 0; i < bas.Count; i++)
-        {
-            var (etiquette, valeur, ordinal, refus) = bas[i];
-            if (i + 1 < bas.Count && Tient(valeur, LargeurColonne) && Tient(bas[i + 1].Valeur, LargeurColonne))
+            if (premier is { } a && second is { } b)
             {
-                var suivant = bas[i + 1];
-                lignes.Add(new LigneCarte(Champ(etiquette, valeur, ordinal: ordinal), Champ(suivant.Etiquette, suivant.Valeur, ordinal: suivant.Ordinal),
-                    LargeurBas));
-                i++;
-                continue;
+                var largeur = lignes.Count < 2 ? LargeurHaut : LargeurBas;
+                if (TientEn(a.Valeur, LargeurColonne, a.Gras) && TientEn(b.Valeur, largeur - LargeurColonne - 1, b.Gras))
+                {
+                    lignes.Add(new LigneCarte(Champ(a.Etiquette, a.Valeur, gras: a.Gras, ordinal: a.Ordinal),
+                        Champ(b.Etiquette, b.Valeur, gras: b.Gras, ordinal: b.Ordinal), largeur));
+                    continue;
+                }
             }
 
-            if (ChampAjuste(etiquette, valeur, LargeurBas, ordinal: ordinal) is not { } seul) return ResultatCarteScolaire.Refusee(refus);
-            lignes.Add(new LigneCarte(seul, LargeurMm: LargeurBas));
+            foreach (var seule in new[] { premier, second })
+            {
+                if (seule is not { } d) continue;
+                var largeur = lignes.Count < 2 ? LargeurHaut : LargeurBas;
+                if (ChampAjuste(d.Etiquette, d.Valeur, largeur, d.Gras, d.Ordinal) is not { } champ) return ResultatCarteScolaire.Refusee(d.Refus);
+                lignes.Add(new LigneCarte(champ, LargeurMm: largeur));
+            }
         }
 
         var accent = TeintesCarteScolaire.Depuis(etablissement.CouleurCarte).Couleur;
         var ville = EnteteEtablissementDocument.Texte(etablissement.Ville);
         var telephone = EnteteEtablissementDocument.Texte(etablissement.Telephone) is { } tel ? $"Tél. {tel}" : null;
-        var coordonnees = string.Join("  ·  ", new[] { ville, telephone }.Where(t => t is not null));
+        var coordonnees = string.Join(" | ", new[] { ville, telephone }.Where(t => t is not null));
 
         return ResultatCarteScolaire.Etablie(new DocumentCarteScolaire(
             accent,
@@ -254,7 +367,35 @@ public static partial class ConstructeurCarteScolaire
             QrCarteScolaire.DataUri(etablissement.CleVerificationCarte, entree.NumeroCarte),
             string.IsNullOrEmpty(etablissement.CleVerificationCarte)
                 ? null
-                : CodeVerificationCarte.Afficher(CodeVerificationCarte.Calculer(etablissement.CleVerificationCarte, entree.NumeroCarte))));
+                : CodeVerificationCarte.Afficher(CodeVerificationCarte.Calculer(etablissement.CleVerificationCarte, entree.NumeroCarte)),
+            !etablissement.LogoCarteEnTete,
+            TaillesEntete(intitule.ToUpper(Francais), EnteteEtablissementDocument.Texte(etablissement.DeviseNationale), ministere,
+                EnteteEtablissementDocument.Texte(etablissement.DirectionRegionale), etablissement.Nom.Trim().ToUpper(Francais),
+                coordonnees.Length > 0 ? coordonnees : null)));
+    }
+
+    /// <summary>Largeur de la colonne centrale de l'en-tête (px) : la carte moins deux colonnes égales de 52 px (logo à gauche, vide à droite), pour
+    /// un en-tête toujours centré sur la carte (§208).</summary>
+    public const double LargeurEntete = 219.5;
+
+    /// <summary>Chaque ligne de l'en-tête à son corps nominal, réduit jusqu'à 80 % (jamais sous 4 pt) pour tenir sur une ligne ; au-delà, la vue la
+    /// fait passer à la ligne à ce corps minimal.</summary>
+    private static TaillesEnteteCarte TaillesEntete(string intitule, string? devise, string ministere, string? direction, string ecole, string? coordonnees)
+    {
+        var n = TaillesEnteteCarte.Nominales;
+        return new TaillesEnteteCarte(
+            Ajuster(intitule, n.Intitule, gras: true), Ajuster(devise, n.Devise, gras: false), Ajuster(ministere, n.Ministere, gras: false),
+            Ajuster(direction, n.Direction, gras: false), Ajuster(ecole, n.Ecole, gras: true), Ajuster(coordonnees, n.Coordonnees, gras: false));
+
+        // 3 % de marge : espacement des lettres de l'État et du nom de l'école.
+        static double Ajuster(string? texte, double nominal, bool gras)
+        {
+            if (texte is null) return nominal;
+            var minimum = Math.Max(nominal * 0.8, 4 * 96 / 72.0);
+            for (var taille = nominal; taille > minimum; taille -= 0.05)
+                if (ChassePublicSans.LargeurEm(texte, gras) * taille * 1.03 <= LargeurEntete) return Math.Round(taille, 2);
+            return Math.Round(minimum, 2);
+        }
     }
 
     /// <summary>« Aïchatou MAHAMADOU IBRAHIM » : le nom de l'élève tel que la carte et ses messages l'écrivent.</summary>
@@ -288,7 +429,7 @@ public static partial class ConstructeurCarteScolaire
         return null;
     }
 
-    private static bool Tient(string valeur, double largeur) => LargeurMm(valeur, CorpsValeur, gras: false) <= largeur;
+    private static bool TientEn(string valeur, double largeur, bool gras) => !valeur.Contains('\n') && LargeurMm(valeur, CorpsValeur, gras) <= largeur;
 
     /// <summary>Largeur de la plus longue ligne, en millimètres : exacte, puisque la carte est dessinée sans crénage (<see cref="ChassePublicSans"/>) ;
     /// les valeurs sont en demi-gras, le nom en gras. La vue réduit encore le texte, sans jamais le couper, s'il dépassait malgré tout.</summary>

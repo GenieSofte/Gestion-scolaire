@@ -63,6 +63,21 @@ public class VerificationCarteScolaireTests
         Assert.Equal(EtatVerification.Valable, verdict.Etat);
     }
 
+    /// <summary>§208 : une carte au nouveau format se retrouve avec ou sans tirets ; une ancienne carte (« · ») reste vérifiable, tapée avec des tirets.</summary>
+    [Theory]
+    [InlineData("CSB-0142-26-1", "CSB-0142-26-1")]
+    [InlineData("CSB-0142-26-1", "csb0142261")]
+    [InlineData("CSB-0142 · 26 · 1", "CSB-0142-26-1")]
+    [InlineData("CSB-0142 · 26 · 1", "CSB0142 26 1")]
+    public void La_saisie_retrouve_la_carte_avec_ou_sans_tirets(string numeroImprime, string saisie)
+    {
+        var code = CodeVerificationCarte.Calculer(Cle, numeroImprime);
+
+        var verdict = VerificationCarteScolaire.DepuisSaisie(saisie, code, Donnees(cartes: Carte(numeroImprime)));
+
+        Assert.Equal(EtatVerification.Valable, verdict.Etat);
+    }
+
     [Fact]
     public void Un_code_faux_saisi_a_la_main_est_une_carte_fausse() =>
         Assert.Equal(EtatVerification.Fausse, VerificationCarteScolaire.DepuisSaisie(Numero, "ABCD-EFGH", Donnees(cartes: Carte())).Etat);

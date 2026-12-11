@@ -173,9 +173,16 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     /// unique StatutEnregistrementAppel qui ne distinguait pas succès/échec).</summary>
     [ObservableProperty]
     public partial string? MessageConfirmationAppel { get; set; }
+    partial void OnMessageConfirmationAppelChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
 
     [ObservableProperty]
     public partial string? ErreurEnregistrementAppel { get; set; }
+    private bool _erreurAppelReessayable;
+
+    partial void OnErreurEnregistrementAppelChanged(string? value)
+    {
+        if (value is not null) ServiceNotifications.Instance.Echec(value, _erreurAppelReessayable ? () => EnregistrerAppelCommand.ExecuteAsync(null) : null);
+    }
 
     /// <summary>Taille de page de <see cref="LignesAppelAffichees"/> (2026-10-05,
     /// §58) : la liste complète est déjà chargée en mémoire (offline-first),
@@ -342,9 +349,11 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     /// texte gris unique StatutActionRegistre).</summary>
     [ObservableProperty]
     public partial string? MessageConfirmationRegistre { get; set; }
+    partial void OnMessageConfirmationRegistreChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
 
     [ObservableProperty]
     public partial string? ErreurActionRegistre { get; set; }
+    partial void OnErreurActionRegistreChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     /// <summary>Taille de page de <see cref="LignesRegistreAffichees"/> (2026-10-05, §58).</summary>
     private const int TaillePageRegistre = 20;
@@ -865,7 +874,9 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
+            _erreurAppelReessayable = true; // l'appel crée ou met à jour : le refaire ne duplique rien
             ErreurEnregistrementAppel = TraducteurErreurs.VersMessageHumain(ex);
+            _erreurAppelReessayable = false;
         }
         finally
         {

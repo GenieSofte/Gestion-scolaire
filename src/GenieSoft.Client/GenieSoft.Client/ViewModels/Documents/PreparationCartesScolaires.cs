@@ -27,7 +27,8 @@ public sealed record DonneesCartesScolaires(
     EtablissementApiDto Etablissement,
     IReadOnlyList<CarteScolaireLigne> Cartes,
     Func<EleveApiDto, string?> CheminPhoto,
-    VisuelsCarte? Visuels = null);
+    VisuelsCarte? Visuels = null,
+    Func<EleveApiDto, string?>? ContactParent = null);
 
 /// <summary>La carte d'un élève telle qu'elle sortira, ou la raison pour laquelle elle ne sortira pas. <see cref="Numero"/> : celui de la carte
 /// valable de l'année, sinon celui qu'aura la prochaine ; <see cref="CarteValable"/> : null si la carte sera établie à l'export.</summary>
@@ -100,7 +101,7 @@ public static class PreparationCartesScolaires
 
         var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
             eleve, classe, annee, donnees.Etablissement, numero, photo,
-            donnees.Visuels));
+            donnees.Visuels, donnees.ContactParent?.Invoke(eleve)));
         var etat = resultat.Document is null ? EtatCartePreparee.Incomplete
             : photo is null ? EtatCartePreparee.SansPhoto
             : EtatCartePreparee.Prete;

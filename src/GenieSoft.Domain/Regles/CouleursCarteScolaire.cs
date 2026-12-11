@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 namespace GenieSoft.Domain.Regles;
 
 /// <summary>Les six teintes d'accent de la carte scolaire (RAPPORT.md §127.6-B) : leur contraste avec le blanc a été vérifié. Pas de nuancier
@@ -16,10 +18,19 @@ public static class CouleursCarteScolaire
 
     public static readonly IReadOnlyList<string> Toutes = [Vert, BleuNuit, Bordeaux, Terre, Ardoise, Indigo];
 
-    /// <summary>Le code reconnu, sans espaces ni majuscules ; null s'il n'est pas l'une des six teintes.</summary>
+    public const string MessageInvalide =
+        "La couleur de la carte doit être une des teintes proposées ou un code couleur à 6 chiffres, par exemple #1F4D3A.";
+
+    /// <summary>Le code reconnu : une des six teintes (sans espaces ni majuscules), ou une couleur libre « #RRGGBB » (majuscules, « # » ajouté,
+    /// « #RGB » développé) ; null pour tout autre texte.</summary>
     public static string? Reconnaitre(string? couleur)
     {
         var code = couleur?.Trim().ToLowerInvariant();
-        return code is not null && Toutes.Contains(code) ? code : null;
+        if (code is null) return null;
+        if (Toutes.Contains(code)) return code;
+
+        var hex = code.TrimStart('#');
+        if (hex.Length == 3) hex = string.Concat(hex.Select(c => $"{c}{c}"));
+        return hex.Length == 6 && hex.All(Uri.IsHexDigit) ? "#" + hex.ToUpperInvariant() : null;
     }
 }

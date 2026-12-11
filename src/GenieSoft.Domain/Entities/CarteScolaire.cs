@@ -66,9 +66,10 @@ public sealed class CarteScolaire : EntiteEtablissement
         };
     }
 
-    /// <summary>« CSB-0142 · 26 · 1 » : l'année de début sur deux chiffres.</summary>
+    /// <summary>« CSB-0142-26-1 » : l'année de début sur deux chiffres. Les cartes émises avant le §208 gardent leur « CSB-0142 · 26 · 1 » : leur QR et
+    /// leur code de contrôle portent ce numéro exact ; la saisie à la main ignore les séparateurs (<see cref="Common.CodeVerificationCarte.NormaliserNumero"/>).</summary>
     public static string ComposerNumero(string matricule, int anneeDebut, int rang) =>
-        $"{matricule.Trim()} · {anneeDebut % 100:00} · {rang}";
+        $"{matricule.Trim()}-{anneeDebut % 100:00}-{rang}";
 
     /// <summary>Le rang de la prochaine carte de l'élève pour l'année : une de plus que toutes celles déjà émises, quel que soit leur statut.</summary>
     public static int RangSuivant(IEnumerable<CarteScolaire> cartes, Guid eleveId, Guid anneeScolaireId) =>

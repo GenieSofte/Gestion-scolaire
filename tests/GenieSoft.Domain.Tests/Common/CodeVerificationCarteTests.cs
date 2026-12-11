@@ -60,6 +60,14 @@ public class CodeVerificationCarteTests
     [InlineData("GSC1!!!!ABCDEFGH")]
     public void Une_saisie_qui_n_est_pas_un_QR_de_carte_n_est_pas_lue(string saisie) => Assert.Null(CodeVerificationCarte.LireQr(saisie));
 
+    [Theory]
+    [InlineData("WZF-2026-0001-26-1")]
+    [InlineData("WZF2026000126 1")]
+    [InlineData("wzf20260001261")]
+    [InlineData("WZF-2026-0001 · 26 · 1")] // carte imprimée avant le §208
+    public void Le_numero_se_retrouve_avec_ou_sans_tirets(string saisie) =>
+        Assert.Equal(CodeVerificationCarte.NormaliserNumero("WZF-2026-0001-26-1"), CodeVerificationCarte.NormaliserNumero(saisie));
+
     [Fact]
     public void Le_numero_tape_a_la_main_se_compare_sans_espaces_ni_points() =>
         Assert.Equal(CodeVerificationCarte.NormaliserNumero("CSB-0142 · 26 · 1"), CodeVerificationCarte.NormaliserNumero("csb-0142.26.1"));

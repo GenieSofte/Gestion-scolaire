@@ -11,4 +11,5 @@ public sealed record EtablissementDto(
     string? LibelleDirectionRegionalePays = null, string? IntituleEtat = null, string? DeviseNationale = null,
     string? MinistereGeneral = null, string? MinistereProfessionnel = null, string? DirectionRegionale = null,
     string? CouleurCarte = null,
-    bool SignatureNumeriqueCarte = false);
+    bool SignatureNumeriqueCarte = false,
+    bool LogoCarteEnTete = false);

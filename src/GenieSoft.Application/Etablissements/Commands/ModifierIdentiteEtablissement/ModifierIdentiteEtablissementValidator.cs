@@ -33,6 +33,6 @@ public sealed class ModifierIdentiteEtablissementValidator : AbstractValidator<M
         RuleFor(x => x.CouleurCarte)
             .Must(couleur => CouleursCarteScolaire.Reconnaitre(couleur) is not null)
             .When(x => !string.IsNullOrWhiteSpace(x.CouleurCarte))
-            .WithMessage("La couleur de la carte doit être l'une des six teintes proposées (vert, bleu nuit, bordeaux, terre, ardoise, indigo).");
+            .WithMessage(CouleursCarteScolaire.MessageInvalide);
     }
 }

@@ -37,7 +37,7 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
             etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
             etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
             etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.CleVerificationCarte, etablissement.NoteConduiteParDefaut,
-            etablissement.CoefficientConduite);
+            etablissement.CoefficientConduite, etablissement.LogoCarteEnTete);
     }
 
     public async Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct)
@@ -64,6 +64,9 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
 
         if (requete.CouleurCarte is { } couleur)
             etablissement.ModifierCouleurCarte(couleur, DateTime.UtcNow);
+
+        if (requete.LogoCarteEnTete is { } enTete)
+            etablissement.ModifierLogoCarteEnTete(enTete, DateTime.UtcNow);
 
         if (agrementEtaitVide && !string.IsNullOrWhiteSpace(requete.NumeroAgrement))
         {

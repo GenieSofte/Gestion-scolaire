@@ -25,6 +25,6 @@ public sealed class ObtenirEtablissementHandler : IRequestHandler<ObtenirEtablis
             etablissement.NomPays, etablissement.ListeRegionsPays, etablissement.CouleursDrapeau,
             etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
             etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
-            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte);
+            etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.LogoCarteEnTete);
     }
 }

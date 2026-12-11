@@ -37,7 +37,7 @@ public partial class ParametresIdentiteView : UserControl
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Images (PNG, JPG, WEBP)") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] },
+                new FilePickerFileType("Images (PNG, JPG, WEBP, SVG)") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.svg"] },
             ],
         });
 

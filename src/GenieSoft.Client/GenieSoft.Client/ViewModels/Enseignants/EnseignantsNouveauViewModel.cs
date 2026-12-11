@@ -354,19 +354,19 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
             NumeroCarteIdentite = string.Empty;
             AnneesExperience = null;
             foreach (var matiere in MatieresDisponibles) matiere.EstCoche = false;
-            StatutFormulaire = $"{nomComplet} ajouté avec succès.";
+            StatutFormulaire = $"{nomComplet} ajouté avec succès."; ServiceNotifications.Instance.Succes(StatutFormulaire);
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = ex.Message; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = ex.Message; ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex); ServiceNotifications.Instance.Echec(StatutFormulaire);
         }
         finally
         {

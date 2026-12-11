@@ -66,7 +66,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     /// <summary>État enregistré : sert à détecter les modifications en attente et à les annuler.</summary>
     private sealed record EtatEnregistre(string Nom, string Ville, string Region, string Telephone, string Email,
         string Signataire, string Fonction, string? Logo, string IntituleEtat, string DeviseNationale, string MinistereGeneral,
-        string MinistereProfessionnel, string DirectionRegionale, string CouleurCarte);
+        string MinistereProfessionnel, string DirectionRegionale, string CouleurCarte, bool LogoCarteEnTete);
 
     private EtatEnregistre? _enregistre;
 
@@ -222,23 +222,100 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     // ---------- Couleur de la carte scolaire (RAPPORT.md §127.6-B) ----------
 
-    /// <summary>La teinte d'accent de la carte scolaire : l'une des six, dont le contraste avec le blanc est vérifié (pas de nuancier libre).
-    /// Enregistrée avec le reste de l'identité.</summary>
+    /// <summary>La teinte d'accent de la carte scolaire : une des six proposées ou une couleur libre « #RRGGBB ». Le texte du bandeau et l'accent des
+    /// petits textes s'en déduisent pour rester lisibles (<see cref="ContrasteCarte"/>). Enregistrée avec le reste de l'identité.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoixTeintes), nameof(TeinteCarteLibelle))]
+    [NotifyPropertyChangedFor(nameof(ChoixTeintes), nameof(TeinteCarteLibelle), nameof(AccentCarte), nameof(TexteSurAccentCarte),
+        nameof(AccentTexteCarte), nameof(SecondaireCarte), nameof(MessageAjustementCouleur), nameof(EstCouleurParDefaut))]
     public partial string CouleurCarte { get; set; } = CouleursCarteScolaire.Vert;
 
     public IReadOnlyList<ChoixTeinteCarte> ChoixTeintes =>
         TeintesCarteScolaire.Toutes.Select(t => new ChoixTeinteCarte(t.Code, t.Libelle, t.Couleur, t.Code == CouleurCarte)).ToList();
 
-    public string TeinteCarteLibelle => TeintesCarteScolaire.Depuis(CouleurCarte).Libelle;
+    public string TeinteCarteLibelle => TeintesCarteScolaire.Depuis(CouleurCarte) is { Libelle: "Personnalisée" } libre
+        ? $"Personnalisée ({libre.Couleur})"
+        : TeintesCarteScolaire.Depuis(CouleurCarte).Libelle;
 
-    partial void OnCouleurCarteChanged(string value) => SurSaisie(nameof(CouleurCarte));
+    // Aperçu en direct : exactement les couleurs que la carte utilisera.
+    public string AccentCarte => TeintesCarteScolaire.Depuis(CouleurCarte).Couleur;
+    public string TexteSurAccentCarte => ContrasteCarte.TexteSur(AccentCarte);
+    public string AccentTexteCarte => ContrasteCarte.AccentLisible(AccentCarte);
+    public string SecondaireCarte => ContrasteCarte.Secondaire(AccentCarte);
+    public bool EstCouleurParDefaut => CouleurCarte == CouleursCarteScolaire.ParDefaut;
+
+    public string? MessageAjustementCouleur => ContrasteCarte.EstAjuste(AccentCarte)
+        ? "Couleur très claire : les petits textes de la carte utiliseront une version plus foncée pour rester lisibles."
+        : null;
+
+    /// <summary>Code couleur saisi à la main (« #C0392B ») : appliqué dès qu'il est complet et valide.</summary>
+    [ObservableProperty]
+    public partial string CouleurLibre { get; set; } = TeintesCarteScolaire.Toutes[0].Couleur;
+
+    [ObservableProperty]
+    public partial string? CouleurLibreErreur { get; set; }
+
+    private bool _synchroCouleurLibre;
+
+    partial void OnCouleurCarteChanged(string value)
+    {
+        _synchroCouleurLibre = true;
+        CouleurLibre = AccentCarte;
+        CouleurLibreErreur = null;
+        _synchroCouleurLibre = false;
+        SurSaisie(nameof(CouleurCarte));
+    }
+
+    partial void OnCouleurLibreChanged(string value)
+    {
+        if (_synchroCouleurLibre) return;
+        if (!EstFormulaireModifiable)
+        {
+            CouleurLibreErreur = EstAutorise
+                ? "Les informations de l'école ne sont pas encore chargées : réessayez dans un instant."
+                : "Vous n'avez pas le droit de modifier l'identité de l'école. Demandez à un administrateur de le faire.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            CouleurLibreErreur = null;
+            return;
+        }
+
+        if (CouleursCarteScolaire.Reconnaitre(value) is { } code && code.StartsWith('#'))
+        {
+            CouleurLibreErreur = null;
+            if (!string.Equals(code, AccentCarte, StringComparison.OrdinalIgnoreCase)) CouleurCarte = code;
+            return;
+        }
+
+        CouleurLibreErreur = "Code couleur incomplet ou invalide : 6 chiffres ou lettres de A à F, par exemple #1F4D3A.";
+    }
+
+    /// <summary>Logo de la carte : dans l'en-tête, à gauche (vrai), ou en filigrane très léger (faux, par défaut). Enregistré avec l'identité.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogoCarteEnFiligrane))]
+    public partial bool LogoCarteEnTete { get; set; }
+
+    public bool LogoCarteEnFiligrane
+    {
+        get => !LogoCarteEnTete;
+        set => LogoCarteEnTete = !value;
+    }
+
+    partial void OnLogoCarteEnTeteChanged(bool value) => SurSaisie(nameof(LogoCarteEnTete));
+
+    [RelayCommand]
+    private void RetablirCouleurParDefaut()
+    {
+        if (EstFormulaireModifiable) CouleurCarte = CouleursCarteScolaire.ParDefaut;
+    }
 
     [RelayCommand]
     private void ChoisirTeinte(string? code)
     {
-        if (!EstFormulaireModifiable || CouleursCarteScolaire.Reconnaitre(code) is not { } reconnue)
+        // Les pastilles ne proposent que les six teintes ; une couleur libre passe par CouleurLibre.
+        if (!EstFormulaireModifiable || CouleursCarteScolaire.Reconnaitre(code) is not { } reconnue || !CouleursCarteScolaire.Toutes.Contains(reconnue))
         {
             return;
         }
@@ -367,6 +444,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 MinistereProfessionnelVisible = ProfilEnseignement.Concerne(profil, TypeEnseignementApi.Professionnel);
                 DirectionRegionale = etablissement.DirectionRegionale ?? string.Empty;
                 CouleurCarte = TeintesCarteScolaire.Depuis(etablissement.CouleurCarte).Code;
+                LogoCarteEnTete = etablissement.LogoCarteEnTete;
                 EffacerErreursChamps();
             }
             finally
@@ -415,7 +493,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     private EtatEnregistre InstantaneCourant() => new(
         NomEtablissement.Trim(), Ville.Trim(), Region.Trim(), Telephone.Trim(), Email.Trim(),
         Signataire.Trim(), FonctionSignataire.Trim(), LogoUrl, IntituleEtat.Trim(), DeviseNationale.Trim(), MinistereGeneral.Trim(),
-        MinistereProfessionnel.Trim(), DirectionRegionale.Trim(), CouleurCarte);
+        MinistereProfessionnel.Trim(), DirectionRegionale.Trim(), CouleurCarte, LogoCarteEnTete);
 
     private void RecalculerEtat()
     {
@@ -564,9 +642,11 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     public bool AfficherTexteModificationsEnAttente =>
         AChangementsNonEnregistres && MessageSuccesIdentite is null && MessageErreurIdentite is null;
 
-    partial void OnMessageSuccesIdentiteChanged(string? value) => OnPropertyChanged(nameof(AfficherTexteModificationsEnAttente));
+    partial void OnMessageSuccesIdentiteChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); OnPropertyChanged(nameof(AfficherTexteModificationsEnAttente)); }
 
-    partial void OnMessageErreurIdentiteChanged(string? value) => OnPropertyChanged(nameof(AfficherTexteModificationsEnAttente));
+    private bool _erreurIdentiteReessayable;
+
+    partial void OnMessageErreurIdentiteChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value, _erreurIdentiteReessayable ? () => EnregistrerIdentiteCommand.ExecuteAsync(null) : null); OnPropertyChanged(nameof(AfficherTexteModificationsEnAttente)); }
 
     partial void OnAChangementsNonEnregistresChanged(bool value) => OnPropertyChanged(nameof(AfficherTexteModificationsEnAttente));
 
@@ -598,7 +678,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 courant.NumeroAgrement,
                 new MentionsOfficiellesApi(instantane.IntituleEtat, ValeurOuNull(instantane.DeviseNationale),
                     ValeurOuNull(instantane.MinistereGeneral), ValeurOuNull(instantane.MinistereProfessionnel),
-                    ValeurOuNull(instantane.DirectionRegionale)), instantane.CouleurCarte), CancellationToken.None);
+                    ValeurOuNull(instantane.DirectionRegionale)), instantane.CouleurCarte, instantane.LogoCarteEnTete), CancellationToken.None);
 
             _application = true;
             try
@@ -616,7 +696,9 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            _erreurIdentiteReessayable = true; // mise à jour : la refaire réécrit les mêmes valeurs
             MessageErreurIdentite = $"Les informations n'ont pas pu être enregistrées : {Phrase(TraducteurErreurs.VersMessageHumain(ex))} Vos modifications sont conservées à l'écran : vous pouvez réessayer.";
+            _erreurIdentiteReessayable = false;
         }
         finally
         {
@@ -661,6 +743,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
             MinistereProfessionnel = etat.MinistereProfessionnel;
             DirectionRegionale = etat.DirectionRegionale;
             CouleurCarte = etat.CouleurCarte;
+            LogoCarteEnTete = etat.LogoCarteEnTete;
             ErreurLogo = null;
             EffacerErreursChamps();
         }

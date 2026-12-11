@@ -13110,3 +13110,42 @@ Recommandation validée en entier par l'utilisateur. Bouton « Importer des note
 - Pas fait : Annuler depuis les fiches (Élève, Classe, Matière, Enseignant) et depuis la liste Enseignants ; archivages dans Paramètres.
 - Correctif de test : le test de rendu des notifications détache la pile de la liste partagée en fin de test ; il polluait les tests suivants (« different thread owns it »). Avec ce correctif, les 2 échecs d'export d'Élèves ont aussi disparu.
 - Tests : lot Notifications/Archivage/Stages/Élèves liste/Réactivation/Enseignants 215/215. Suite Client complète : lancée, arrêtée avant la fin (code 143), pas de résultat.
+
+## §207 — Notifications sur toutes les créations, modifications et suppressions (2026-12-10)
+
+Constat : créer un élève n'affichait aucune notification — les écrans « Nouveau » n'avaient jamais été branchés (§202-205 couvraient listes et fiches).
+- Formulaires de création : Élève, Classe, Matière, Enseignant, Utilisateur, Inscription → succès et échec en notification (le message reste aussi dans la page).
+- Paramètres : la base commune `SectionParametresViewModelBase` notifie tout `MessageSucces`/`MessageErreur` (toutes les sections d'un coup) ; plus Paramètres généraux (identité), Structure, Réglages d'un type de frais.
+- Notes (n'était en fait pas branché), Utilisateurs (liste, fiche), Présences (appel, registre).
+- Modification d'un élève depuis la liste : ajout du message de succès qui manquait.
+- Tests : 1019/1021 sur les écrans touchés ; les 2 échecs (ElevesListeViewModelOperations, export) existent sans mes changements (vérifié par stash) et passent seuls.
+- Reste : Réessayer branché sur les vraies actions, animation, réparation des tests instables.
+
+## §208 — Carte scolaire refaite + réparation des tests instables (2026-12-11)
+
+Tests instables (avant la carte) :
+- Liste des notifications de `MainView` attachée seulement pendant que la vue est affichée (cause des « different thread owns it » en suite complète).
+- Chemins des sources via `[CallerFilePath]` (ColonnesTableau, MarqueGenieSchool) ; EnregistrementServices dans la collection séquentielle avec un établissement de test ; attentes réelles dans les tests d'export Élèves et Examens.
+- Écrans Paramètres en test : `ProfilEnseignement.Definir(null)` — sans cela la lecture visait la base réelle et ne finissait jamais (formulaire resté « en chargement »).
+
+Carte (maquette carte 1, champs de la carte 2) :
+1. Couleur : 6 teintes ou code libre `#RRGGBB` (Paramètres → aperçu en direct, « Rétablir la couleur par défaut »). Contraste garanti 4,5:1 : une couleur trop claire est foncée pour le texte, avec message.
+2. Logo : en filigrane (défaut) ou dans l'en-tête ; colonne `logo_carte_en_tete` (migrations serveur et locale, ajout de colonne seul). Logo SVG accepté (Svg.Skia 5.1.0), converti en PNG 512 px ; script, entités et liens externes refusés.
+3. Numéro : `MATRICULE-AA-rang` ; la vérification ignore tirets et points, les anciennes cartes « · » restent valables (numéro et QR inchangés).
+4. Date : jj/mm/aaaa.
+5. En-tête : réduit jusqu'à 80 % pour tenir, centré.
+6. Champs par paires (Nom|Prénoms, Naissance|Lieu, Classe|Matricule), ligne seule si la paire ne tient pas ; **contact parent** ajouté (contact d'urgence, sinon ordre de priorité) — revient sur la décision §150.
+7. Tests : construction (disposition, date, contact, logo, en-tête long, contraste), rendu de cartes extrêmes (nom de 40 caractères), classe de 50 élèves, écran Paramètres à 1100/1280/1500/700 px.
+
+- Tests AppShell instables (déjà présents avant, 1 à 4 échecs au hasard) : réparés par une seule application Avalonia pour tout l'assemblage de tests (`AvaloniaTestIsolation(PerAssembly)`) — recréer l'application à chaque test laissait la boucle de rendu liée au fil du test précédent.
+Pas fait : captures de la carte vues, pas validées par l'utilisateur.
+
+## §209 — Réessayer, Annuler Enseignants, Statistiques, animation, tests stables (2026-12-11)
+
+- « Réessayer » dans la notification d'erreur, seulement là où refaire l'action ne peut rien dupliquer : création d'inscription et d'utilisateur (doublons refusés par le serveur), sur erreur réseau ; enregistrement de l'appel (crée ou met à jour) ; informations de l'école (mise à jour). Pas branché : classes, matières, enseignants (aucune protection contre les doublons si le serveur a reçu la demande avant la coupure), paiements et reçus.
+- « Annuler » 8 s après l'archivage d'un enseignant depuis la liste : réactivation directe, sans nouvelle confirmation ; un échec s'affiche en notification d'erreur.
+- Statistiques : export réussi ou impossible en notification.
+- Notifications : apparition en fondu avec léger glissement, 180 ms. Avalonia n'expose pas le réglage système « réduire les animations » : non respecté.
+- Tests stables avec l'application partagée : notifications modifiées directement quand l'application n'a pas de cycle de vie de bureau (tests) ; thème appliqué seulement depuis le fil d'interface ; ParametresViewModelTests définit lui-même la configuration du poste.
+- Nouveaux tests : Réessayer relance l'enregistrement de l'identité ; Annuler réactive l'enseignant.
+- Suite Client complète : 3370 réussis, 0 échec, 1 ignoré. Api : 146/146 (GardeClesDeveloppementTests cherchait son fichier depuis le dossier de compilation : chemin pris depuis la source).

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
 
 namespace GenieSoft.Client.Views;
@@ -34,11 +35,14 @@ public partial class MainView : UserControl
         _fenetre?.AddHandler(PointerMovedEvent, SurGeste, RoutingStrategies.Tunnel, handledEventsToo: true);
         _fenetre?.AddHandler(PointerWheelChangedEvent, SurGeste, RoutingStrategies.Tunnel, handledEventsToo: true);
         _controleInactivite.Start();
+        // Reliée seulement à l'affichage : une vue retirée ne doit plus suivre la liste partagée (fuite, et accès depuis un autre fil).
+        Notifications.ItemsSource = ServiceNotifications.Instance.Actives;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _controleInactivite.Stop();
+        Notifications.ItemsSource = null;
         _fenetre?.RemoveHandler(KeyDownEvent, SurGeste);
         _fenetre?.RemoveHandler(PointerPressedEvent, SurGeste);
         _fenetre?.RemoveHandler(PointerMovedEvent, SurGeste);

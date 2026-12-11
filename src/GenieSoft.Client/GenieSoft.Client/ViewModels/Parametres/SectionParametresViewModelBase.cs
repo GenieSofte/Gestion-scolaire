@@ -37,9 +37,17 @@ public abstract partial class SectionParametresViewModelBase : ViewModelBase
     [ObservableProperty]
     public partial string? ErreurChargement { get; set; }
 
-    partial void OnMessageSuccesChanged(string? value) => SurChangementMessages();
+    partial void OnMessageSuccesChanged(string? value)
+    {
+        if (value is not null) ServiceNotifications.Instance.Succes(value);
+        SurChangementMessages();
+    }
 
-    partial void OnMessageErreurChanged(string? value) => SurChangementMessages();
+    partial void OnMessageErreurChanged(string? value)
+    {
+        if (value is not null) ServiceNotifications.Instance.Echec(value);
+        SurChangementMessages();
+    }
 
     /// <summary>Permet à une section de réagir à l'apparition ou à la disparition d'un message de résultat.</summary>
     protected virtual void SurChangementMessages()

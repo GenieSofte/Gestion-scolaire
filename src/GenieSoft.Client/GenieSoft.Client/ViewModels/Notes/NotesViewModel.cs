@@ -504,9 +504,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     public bool AConfirmation => MessageConfirmation is not null;
     public bool AUnEchec => MessageEchec is not null;
 
-    partial void OnMessageConfirmationChanged(string? value) => OnPropertyChanged(nameof(AConfirmation));
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); OnPropertyChanged(nameof(AConfirmation)); }
 
-    partial void OnMessageEchecChanged(string? value) => OnPropertyChanged(nameof(AUnEchec));
+    partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); OnPropertyChanged(nameof(AUnEchec)); }
 
     [RelayCommand]
     private void FermerMessages()

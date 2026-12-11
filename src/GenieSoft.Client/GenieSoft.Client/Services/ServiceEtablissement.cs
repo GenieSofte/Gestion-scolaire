@@ -37,14 +37,16 @@ public sealed record EtablissementApiDto(
     // Note de conduite donnée d'office à chaque élève (spec 2026-11-06) ; null : la conduite se note par des évaluations.
     decimal? NoteConduiteParDefaut = null,
     // Coefficient de cette conduite dans la moyenne générale ; null = 1.
-    decimal? CoefficientConduite = null);
+    decimal? CoefficientConduite = null,
+    // Logo de la carte dans l'en-tête (vrai) ou en filigrane (faux, par défaut ; RAPPORT.md §208).
+    bool LogoCarteEnTete = false);
 
 /// <summary>Corps de la requête PUT /api/etablissement/identite. Sans <paramref name="Mentions"/>, les mentions officielles
 /// restent inchangées ; sans <paramref name="CouleurCarte"/>, la couleur de la carte scolaire aussi.</summary>
 public sealed record ModifierIdentiteEtablissementApiRequest(
     string Nom, string? Ville, string? Region, string? Telephone, string? Email,
     string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement,
-    MentionsOfficiellesApi? Mentions = null, string? CouleurCarte = null);
+    MentionsOfficiellesApi? Mentions = null, string? CouleurCarte = null, bool? LogoCarteEnTete = null);
 
 /// <summary>En-tête officiel des documents de l'école : intitulé de l'État, devise, ministères et direction régionale.</summary>
 public sealed record MentionsOfficiellesApi(

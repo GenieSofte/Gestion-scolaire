@@ -223,7 +223,9 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     public partial string? MessageEchec { get; set; }
 
     // Chaque message part aussi en notification flottante (RAPPORT §204) ; les propriétés restent pour les tests.
-    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value); }
+    private Func<Task>? _annulerArchivage;
+
+    partial void OnMessageConfirmationChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Succes(value, _annulerArchivage); }
     partial void OnMessageEchecChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     // Les ACTIONS sont gardées par leur permission (la consultation reste ouverte à tous les rôles) : sans le droit, l'entrée du menu n'est pas proposée.
@@ -465,16 +467,27 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         MessageConfirmation = null;
         MessageEchec = null;
 
-        var resultat = ligne.Actif ? await ChangementStatut.ArchiverAsync(ligne) : await ChangementStatut.ReactiverAsync(ligne);
+        var archivage = ligne.Actif;
+        var resultat = archivage ? await ChangementStatut.ArchiverAsync(ligne) : await ChangementStatut.ReactiverAsync(ligne);
         switch (resultat.Issue)
         {
             case IssueChangementStatut.Reussi:
                 await ChargerEnseignantsAsync();
+                // « Annuler » 8 s après un archivage (§206) : réactivation directe, sans nouvelle confirmation.
+                _annulerArchivage = archivage ? () => AnnulerArchivageAsync(ligne) : null;
                 MessageConfirmation = resultat.Message;
+                _annulerArchivage = null;
                 break;
             case IssueChangementStatut.Echec:
                 MessageEchec = resultat.Message;
                 break;
         }
+    }
+
+    private async Task AnnulerArchivageAsync(EnseignantLigne ligne)
+    {
+        var resultat = await ChangementStatut.ReactiverAsync(ligne);
+        if (resultat.Issue != IssueChangementStatut.Reussi) throw new GenieSoft.Domain.Exceptions.DomainException(resultat.Message ?? "La réactivation n'a pas abouti.");
+        await ChargerEnseignantsAsync();
     }
 }

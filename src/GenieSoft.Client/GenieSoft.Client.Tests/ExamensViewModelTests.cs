@@ -197,7 +197,7 @@ public class ExamensViewModelTests
 
     private static async Task AttendreChargementAsync(ExamensViewModel vm)
     {
-        for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+        for (var i = 0; i < 500 && (vm.EstChargement || vm.Panneaux.Count == 0); i++) await Task.Delay(10);
     }
 
     private static SessionExamenPanneauViewModel Bepc(ExamensViewModel vm) => vm.Panneaux.Single(p => p.Type == TypeExamenApi.Bepc);

@@ -17,7 +17,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -2555,6 +2555,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("libelle_direction_regionale_pays");
+
+                    b.Property<bool>("LogoCarteEnTete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("logo_carte_en_tete");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text")

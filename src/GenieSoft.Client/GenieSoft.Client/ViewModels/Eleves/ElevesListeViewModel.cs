@@ -511,6 +511,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         if (enregistre == true)
         {
             await ChargerElevesAsync();
+            MessageConfirmation = $"Le dossier de {vm.Prenom} {vm.Nom} a été mis à jour.";
         }
     }
 

@@ -47,61 +47,63 @@
     <Style Selector="TextBlock.valeur.gras">
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
-    <Style Selector="Viewbox.ligne">
-      <Setter Property="Stretch" Value="Uniform" />
-      <Setter Property="StretchDirection" Value="DownOnly" />
-      <Setter Property="MaxWidth" Value="253" />
+    <Style Selector="TextBlock.entete">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="MaxWidth" Value="219.5" />
     </Style>
   </UserControl.Styles>
 
   <Border CornerRadius="12.02" ClipToBounds="True" Background="White">
     <Grid>
 
-      <!-- ② Logo : pastille ronde de 10,6 mm à la couleur de la carte, aux initiales de l'école, cerclée de blanc ; ou le logo de l'école. -->
+      <!-- Filigrane (§208, par défaut) : le logo de l'école à 8 %, centré sur le corps de la carte, derrière les données ; absent sans logo. -->
+      <Image x:Name="Filigrane" IsVisible="{Binding AUnFiligrane}" Width="110" Height="110" Margin="0,92,0,0" Opacity="0.08"
+             HorizontalAlignment="Center" VerticalAlignment="Top" Stretch="Uniform" IsHitTestVisible="False"
+             Source="{Binding Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
+
+      <!-- ② Colonne gauche de l'en-tête (52 px, comme la droite) : le logo s'il est choisi « dans l'en-tête », sinon la pastille ronde de 10,6 mm
+           à la couleur de la carte, aux initiales de l'école. Jamais de case vide. -->
       <Panel x:Name="ZoneLogo" Width="40.06" Height="40.06" Margin="11.94,12.47,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-        <Panel IsVisible="{Binding !AUnLogo}">
+        <Panel IsVisible="{Binding AUnePastille}">
           <Ellipse Fill="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
-          <Ellipse Margin="3.25" Stroke="White" StrokeThickness="0.8" />
-          <TextBlock Text="{Binding Initiales}" FontSize="10" FontWeight="Bold" Foreground="White"
+          <Ellipse Margin="3.25" Stroke="{Binding TexteSurAccent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" StrokeThickness="0.8" />
+          <TextBlock Text="{Binding Initiales}" FontSize="10" FontWeight="Bold"
+                     Foreground="{Binding TexteSurAccent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Panel>
-        <Image Stretch="Uniform" IsVisible="{Binding AUnLogo}"
+        <Image Stretch="Uniform" IsVisible="{Binding AUnLogoEnTete}"
                Source="{Binding Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
       </Panel>
 
-      <!-- ③ En-tête officiel, centré entre la pastille et la marge droite (15,46 à 82,4 mm), de 2,84 à 17,45 mm. Une ligne vide disparaît et le bloc
-           reste centré ; un texte trop long est réduit, jamais coupé (le ministère passe sur deux lignes). -->
-      <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Width="253" Height="55.4" Margin="58.43,10.64,0,0"
-               HorizontalAlignment="Left" VerticalAlignment="Top">
-        <StackPanel Width="253" VerticalAlignment="Center">
-          <Viewbox Classes="ligne">
-            <TextBlock Text="{Binding IntituleEtat}" FontSize="9.2" FontWeight="Bold" LetterSpacing="0.55" />
-          </Viewbox>
-          <Viewbox Classes="ligne" Margin="0,-0.16,0,0" IsVisible="{Binding Devise, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="{Binding Devise}" FontSize="5.6" Foreground="{StaticResource Gris}" />
-          </Viewbox>
-          <TextBlock Text="{Binding Ministere}" FontSize="6.97" Margin="0,1.17,0,0" MaxWidth="253" TextWrapping="Wrap"
-                     TextAlignment="Center" HorizontalAlignment="Center" />
-          <Viewbox Classes="ligne" Margin="0,0.64,0,0" IsVisible="{Binding DirectionRegionale, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="{Binding DirectionRegionale}" FontSize="7.07" FontWeight="Medium"
-                       Foreground="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
-          </Viewbox>
-          <Viewbox Classes="ligne" Margin="0,1.74,0,0">
-            <TextBlock Text="{Binding NomEcole}" FontSize="8.84" FontWeight="Bold" LetterSpacing="0.24" />
-          </Viewbox>
-          <Viewbox Classes="ligne" Margin="0,0.64,0,0" IsVisible="{Binding Coordonnees, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Text="{Binding Coordonnees}" FontSize="6" Foreground="{StaticResource Gris}" />
-          </Viewbox>
+      <!-- ③ En-tête officiel en 3 colonnes (§208) : colonne centrale de 219,5 px entre deux colonnes égales de 52 px, donc toujours centré sur la
+           carte. Hauteur fixe (2,84 à 17,45 mm). Chaque ligne a déjà été réduite par le constructeur (jusqu'à 80 %, jamais sous 4 pt) ; au-delà
+           elle passe à la ligne. Le Viewbox n'agit qu'en dernier recours, pour ne jamais déborder. Une ligne vide disparaît. -->
+      <Panel Width="219.5" Height="55.4" Margin="52,10.64,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Viewbox x:Name="Entete" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Width="219.5" VerticalAlignment="Center">
+          <TextBlock Classes="entete" Text="{Binding IntituleEtat}" FontSize="{Binding TaillesEntete.Intitule}" FontWeight="Bold" LetterSpacing="0.55" />
+          <TextBlock Classes="entete" Text="{Binding Devise}" FontSize="{Binding TaillesEntete.Devise}" Margin="0,-0.16,0,0"
+                     Foreground="{StaticResource Gris}" IsVisible="{Binding Devise, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="entete" Text="{Binding Ministere}" FontSize="{Binding TaillesEntete.Ministere}" Margin="0,1.17,0,0" />
+          <TextBlock Classes="entete" Text="{Binding DirectionRegionale}" FontSize="{Binding TaillesEntete.Direction}" FontWeight="Medium"
+                     Margin="0,0.64,0,0" IsVisible="{Binding DirectionRegionale, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Foreground="{Binding AccentTexte, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+          <TextBlock Classes="entete" Text="{Binding NomEcole}" FontSize="{Binding TaillesEntete.Ecole}" FontWeight="Bold" LetterSpacing="0.24"
+                     Margin="0,1.74,0,0" />
+          <TextBlock Classes="entete" Text="{Binding Coordonnees}" FontSize="{Binding TaillesEntete.Coordonnees}" Margin="0,0.64,0,0"
+                     Foreground="{StaticResource Gris}" IsVisible="{Binding Coordonnees, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </Viewbox>
+      </Panel>
 
       <!-- ④ Bandeau à la couleur de la carte : 17,94 à 23,75 mm, d'un bord à l'autre ; titre à gauche, année à droite, marges de 3,2 mm. -->
       <Border Height="21.96" Margin="0,67.8,0,0" VerticalAlignment="Top" Padding="12.09,0"
               Background="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-          <TextBlock Grid.Column="0" Text="{Binding Titre}" FontSize="9.73" FontWeight="Bold" LetterSpacing="0.81" Foreground="White" />
-          <TextBlock Grid.Column="1" Text="{Binding AnneeScolaire}" FontSize="8.93" FontWeight="Medium" Foreground="White"
+          <TextBlock Grid.Column="0" Text="{Binding Titre}" FontSize="9.73" FontWeight="Bold" LetterSpacing="0.81" Foreground="{Binding TexteSurAccent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
+          <TextBlock Grid.Column="1" Text="{Binding AnneeScolaire}" FontSize="8.93" FontWeight="Medium" Foreground="{Binding TexteSurAccent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
                      Margin="0,0.49,0,0" />
         </Grid>
       </Border>
@@ -129,7 +131,10 @@
       </Panel>
 
       <!-- ⑥ Données, à 23,6 mm du bord : une ligne tous les 5,26 mm ; la seconde valeur d'une ligne double commence 17,5 mm plus loin. -->
-      <ItemsControl ItemsSource="{Binding Lignes}" Margin="89.2,96.68,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <!-- Jamais de débordement : si un nom très long et tous les champs dépassent le bas de la carte, le bloc est réduit d'un seul tenant. -->
+      <Viewbox x:Name="Donnees" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="99" Margin="89.2,96.68,0,0"
+               HorizontalAlignment="Left" VerticalAlignment="Top">
+      <ItemsControl ItemsSource="{Binding Lignes}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="1.77" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -145,6 +150,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </Viewbox>
 
       <!-- ⑦ Code de vérification (RAPPORT.md §127.7, lot 6) : le QR (11,83 mm, marge blanche comprise) en haut à droite du corps, le code imprimé
            dessous pour la saisie à la main. Sans clé de l'école sur ce poste, la zone reste vide. -->

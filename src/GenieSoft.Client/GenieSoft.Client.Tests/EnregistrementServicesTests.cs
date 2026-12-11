@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Tests.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -14,6 +15,7 @@ namespace GenieSoft.Client.Tests;
 /// constructeurs parameterless des ViewModels par un point de vérité
 /// unique. Ce test couvre le registre lui-même, pas un écran particulier.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class EnregistrementServicesTests
 {
     private static readonly IReadOnlyDictionary<Type, Type> PairesAttendues = new Dictionary<Type, Type>
@@ -64,6 +66,7 @@ public class EnregistrementServicesTests
     [Fact]
     public void AjouterServicesGenieSoft_resout_chaque_interface_vers_son_implementation_Local()
     {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid()); // sans client.settings.json à côté du binaire de test
         var fournisseur = new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider();
 
         foreach (var (interfaceType, implementationType) in PairesAttendues)
@@ -76,6 +79,7 @@ public class EnregistrementServicesTests
     [Fact]
     public void AjouterServicesGenieSoft_enregistre_en_Singleton()
     {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid()); // sans client.settings.json à côté du binaire de test
         var fournisseur = new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider();
 
         foreach (var interfaceType in PairesAttendues.Keys)

@@ -180,6 +180,7 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
 
     [ObservableProperty]
     public partial string? MessageErreurTransmission { get; set; }
+    partial void OnMessageErreurTransmissionChanged(string? value) { if (value is not null) ServiceNotifications.Instance.Echec(value); }
 
     /// <summary>Rôle système Administrateur (même identifiant fixe que RoleConfiguration côté serveur).</summary>
     private static readonly Guid IdRoleAdministrateur = Guid.Parse("00000000-0000-0000-0002-000000000001");

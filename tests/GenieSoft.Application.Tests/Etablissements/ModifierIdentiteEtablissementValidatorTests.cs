@@ -13,19 +13,24 @@ public class ModifierIdentiteEtablissementValidatorTests
     [InlineData(null)]
     [InlineData("indigo")]
     [InlineData(" Bleu-Nuit ")]
-    public void Une_des_six_teintes_ou_aucune_couleur_est_acceptee(string? couleur)
+    [InlineData("#1f4d3a")]
+    [InlineData("C0392B")]
+    public void Une_teinte_proposee_une_couleur_libre_ou_aucune_couleur_est_acceptee(string? couleur)
     {
         Assert.True(new ModifierIdentiteEtablissementValidator().Validate(Commande(couleur)).IsValid);
     }
 
-    [Fact]
-    public void Une_couleur_hors_des_six_teintes_est_refusee_avec_un_message_clair()
+    [Theory]
+    [InlineData("rose")]
+    [InlineData("#12345G")]
+    [InlineData("#1234")]
+    public void Une_couleur_illisible_est_refusee_avec_un_message_clair(string couleur)
     {
-        var resultat = new ModifierIdentiteEtablissementValidator().Validate(Commande("rose"));
+        var resultat = new ModifierIdentiteEtablissementValidator().Validate(Commande(couleur));
 
         var erreur = Assert.Single(resultat.Errors);
         Assert.Equal(
-            "La couleur de la carte doit être l'une des six teintes proposées (vert, bleu nuit, bordeaux, terre, ardoise, indigo).",
+            "La couleur de la carte doit être une des teintes proposées ou un code couleur à 6 chiffres, par exemple #1F4D3A.",
             erreur.ErrorMessage);
     }
 }
