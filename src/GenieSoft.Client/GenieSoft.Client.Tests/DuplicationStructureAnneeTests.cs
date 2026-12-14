@@ -117,9 +117,29 @@ public class DuplicationStructureAnneeTests
     }
 
     [Fact]
-    public void SansAucuneAnneeCommenceeIlNYAPasDeSource()
+    public void UneSeuleAnneeAVenirNAPasDeCible()
     {
         var (source, cible) = AnneesDeDuplication.Determiner([Annee2627], new DateTime(2026, 7, 15));
+
+        Assert.Equal(Annee2627, source);
+        Assert.Null(cible);
+    }
+
+    [Fact]
+    public void LAnneeEnPreparationEstLaCibleMemeSiUneAnneeRouverteExiste()
+    {
+        // §219 : 2024-2025 rouverte (statut « en cours » forcé) ne doit pas devenir la source.
+        var rouverte = Annee2425 with { Rouverte = true };
+        var (source, cible) = AnneesDeDuplication.Determiner([rouverte, Annee2526, Annee2627], new DateTime(2026, 1, 15));
+
+        Assert.Equal(Annee2526, source);
+        Assert.Equal(Annee2627, cible);
+    }
+
+    [Fact]
+    public void SansAucuneAnneeIlNYARien()
+    {
+        var (source, cible) = AnneesDeDuplication.Determiner([], new DateTime(2026, 7, 15));
 
         Assert.Null(source);
         Assert.Null(cible);

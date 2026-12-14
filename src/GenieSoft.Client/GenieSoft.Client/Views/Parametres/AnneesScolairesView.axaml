@@ -93,15 +93,11 @@
                         Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).PreparerAnneeSuivanteCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
                   <TextBlock Text="Préparer l'année suivante" />
                 </Button>
-                <!-- Travail 12b : ouvrir / clôturer / rouvrir (réseau requis : le serveur décide du statut). -->
+                <!-- RAPPORT §218 : le statut se calcule à partir des dates ; restent la réouverture exceptionnelle et « Refermer » (réseau requis). -->
                 <StackPanel IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee, ElementName=RacineAnnees}">
-                  <Button Classes="dropdown-item" IsVisible="{Binding EstEnPreparation}"
-                          Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).OuvrirAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
-                    <TextBlock Text="Ouvrir l'année" />
-                  </Button>
-                  <Button Classes="dropdown-item" IsVisible="{Binding StatutEnCours}"
+                  <Button Classes="dropdown-item" IsVisible="{Binding EstRouverte}"
                           Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).CloturerAnneeCommand, ElementName=RacineAnnees}" CommandParameter="{Binding}">
-                    <TextBlock Text="Clôturer l'année" />
+                    <TextBlock Text="Refermer l'année" />
                   </Button>
                   <StackPanel IsVisible="{Binding EstCloturee}" Spacing="6" Margin="8,4" MaxWidth="260">
                     <TextBox Text="{Binding MotifReouverture}" PlaceholderText="Motif de réouverture (obligatoire)" MaxLength="500"

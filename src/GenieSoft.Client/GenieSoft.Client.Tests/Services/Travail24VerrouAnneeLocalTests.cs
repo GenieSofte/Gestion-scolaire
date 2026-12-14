@@ -24,9 +24,9 @@ public class Travail24VerrouAnneeLocalTests
         var etab = Guid.NewGuid();
         var jour = DateTime.UtcNow.Date;
         var enCours = new AnneeScolaire(etab, "En cours", jour.AddMonths(-2), jour.AddMonths(8));
-        enCours.Ouvrir(false, jour);
-        var cible = new AnneeScolaire(etab, "Cible", jour.AddMonths(10), jour.AddMonths(20));
-        if (statutCible == StatutAnneeScolaire.Cloturee) { cible.Ouvrir(false, jour); cible.Cloturer(jour); }
+        // RAPPORT §218 : le statut se calcule à partir des dates — après l'année en cours : en préparation ; avant : clôturée.
+        var decalage = statutCible == StatutAnneeScolaire.Cloturee ? -24 : 0;
+        var cible = new AnneeScolaire(etab, "Cible", jour.AddMonths(10 + decalage), jour.AddMonths(20 + decalage));
         var niveau = new NiveauClasse(etab, "6e", Cycle.College);
         var classe = new Classe(etab, "6e A", niveau.Id, cible.Id, Cycle.College, TypeEnseignement.General);
         var periode = new PeriodeNotation(etab, cible.Id, "T1", jour.AddMonths(10), jour.AddMonths(13));

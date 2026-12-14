@@ -45,6 +45,7 @@ public class ServiceFicheEleveLocalTests : IDisposable
     private static async Task<T> EcrireAsync<T>(Func<GenieSoftLocalDbContext, Task<T>> action)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        contexte.ApplicationDistanteEnCours = true; // données historiques (années passées) : comme reçues du serveur, hors verrou d'année (§218)
         var resultat = await action(contexte);
         await contexte.SaveChangesAsync(Ct);
         return resultat;

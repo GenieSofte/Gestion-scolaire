@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Regles;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -25,27 +27,23 @@ public sealed record ResultatDuplicationAnnee(
 /// </summary>
 public static class AnneesDeDuplication
 {
-    /// <summary>Entre deux années (vacances), la dernière année commencée sert de source :
-    /// c'est la structure qu'on s'apprête à reconduire. Sans année commencée, ni source ni cible.</summary>
+    /// <summary>RAPPORT §219 : mêmes statuts calculés que partout (ReglesStatutAnnee). Source = l'année en cours,
+    /// cible = l'année en préparation. Pendant les vacances, l'année en cours n'a pas encore commencé :
+    /// on reconduit alors l'année qui vient de finir vers elle.</summary>
     public static (AnneeScolaireApiDto? Source, AnneeScolaireApiDto? Cible) Determiner(
         IReadOnlyList<AnneeScolaireApiDto> annees, DateTime aujourdHui)
     {
-        var jour = aujourdHui.Date;
-        var source = annees
-                .Where(a => a.DateDebut.Date <= jour && jour <= a.DateFin.Date)
-                .OrderByDescending(a => a.DateDebut)
-                .FirstOrDefault()
-            ?? annees
-                .Where(a => a.DateDebut.Date <= jour)
-                .OrderByDescending(a => a.DateDebut)
-                .FirstOrDefault();
-        if (source is null)
-        {
-            return (null, null);
-        }
+        var datees = annees.Select(a => new AnneeDatee(a.Id, a.DateDebut, a.DateFin, a.Rouverte)).ToList();
+        StatutAnneeScolaire Statut(AnneeScolaireApiDto a) => ReglesStatutAnnee.Calculer(a.Id, datees, aujourdHui);
+        var triees = annees.OrderBy(a => a.DateDebut).ToList();
+        var courante = triees.FirstOrDefault(a => !a.Rouverte && Statut(a) == StatutAnneeScolaire.EnCours);
+        if (courante is null) return (null, null);
 
-        var cible = annees.Where(a => a.DateDebut > source.DateDebut).OrderBy(a => a.DateDebut).FirstOrDefault();
-        return (source, cible);
+        var preparation = triees.FirstOrDefault(a => Statut(a) == StatutAnneeScolaire.EnPreparation);
+        if (preparation is not null) return (courante, preparation);
+
+        var precedente = triees.LastOrDefault(a => a.DateDebut < courante.DateDebut);
+        return courante.DateDebut.Date > aujourdHui.Date && precedente is not null ? (precedente, courante) : (courante, null);
     }
 }
 

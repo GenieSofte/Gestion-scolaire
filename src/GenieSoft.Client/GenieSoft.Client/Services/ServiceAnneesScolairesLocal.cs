@@ -9,6 +9,7 @@ using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Regles;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
@@ -21,7 +22,11 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
         var repository = new LocalAnneeScolaireRepository(contexte);
         var annees = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return annees.Select(a => new AnneeScolaireApiDto(a.Id, a.Libelle, a.DateDebut, a.DateFin, a.Statut.ToString())).ToList();
+        // RAPPORT §218 : statut calculé à partir des dates (jour UTC, le même que le serveur), jamais l'ancien statut enregistré.
+        var datees = ReglesStatutAnnee.Datees(annees);
+        var aujourdHui = DateTime.UtcNow;
+        return annees.Select(a => new AnneeScolaireApiDto(a.Id, a.Libelle, a.DateDebut, a.DateFin,
+            ReglesStatutAnnee.Calculer(a.Id, datees, aujourdHui).ToString(), a.RouverteLe is not null)).ToList();
     }
 
     private static IReadOnlyDictionary<string, object?> Valeurs(string libelle, DateTime debut, DateTime fin) =>
@@ -31,9 +36,6 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
             ["DateDebut"] = ReglesAnneeScolaire.Formater(debut),
             ["DateFin"] = ReglesAnneeScolaire.Formater(fin),
         };
-
-    private static List<AnneeExistante> Existantes(IEnumerable<AnneeScolaire> annees) =>
-        annees.Select(a => new AnneeExistante(a.Id, a.Libelle, a.DateDebut, a.DateFin)).ToList();
 
     /// <summary>Crée une année : droit <c>annee_scolaire.creer</c>, règles du Domaine (libellé unique, dates cohérentes, aucun
     /// chevauchement — RAPPORT.md §96), trace d'audit dans la même sauvegarde.</summary>
@@ -46,12 +48,13 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         ReglesAnneeScolaire.Valider(requete.Libelle, requete.DateDebut, requete.DateFin,
-            Existantes(await repository.ObtenirToutesAsync(etablissementId, ct))).LeverSiInvalide();
+            ReglesAnneeScolaire.Existantes(await repository.ObtenirToutesAsync(etablissementId, ct)), aujourdHui: DateTime.UtcNow).LeverSiInvalide();
 
         var libelle = TexteNormalise.Nettoyer(requete.Libelle);
         var debut = DatesCalendaires.Enregistrable(requete.DateDebut);
         var fin = DatesCalendaires.Enregistrable(requete.DateFin);
-        var annee = new AnneeScolaire(etablissementId, libelle, debut, fin);
+        var idsPris = await contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).Select(a => a.Id).ToListAsync(ct);
+        var annee = new AnneeScolaire(etablissementId, libelle, debut, fin, AnneeScolaire.IdentifiantLibre(etablissementId, debut, fin, idsPris.Contains));
 
         repository.Ajouter(annee);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(AnneeScolaire), annee.Id, Valeurs(libelle, debut, fin),
@@ -72,8 +75,9 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
             ?? throw new DomainException("Année scolaire introuvable.");
 
         var periodes = await new LocalPeriodeNotationRepository(contexte).ObtenirToutesAsync(etablissementId, ct);
+        var toutes = await repository.ObtenirToutesAsync(etablissementId, ct);
         ReglesAnneeScolaire.Valider(requete.Libelle, requete.DateDebut, requete.DateFin,
-            Existantes(await repository.ObtenirToutesAsync(etablissementId, ct)), ignorerId: anneeScolaireId,
+            ReglesAnneeScolaire.Existantes(toutes), ignorerId: anneeScolaireId,
             periodesDeLAnnee: periodes.Where(p => p.AnneeScolaireId == anneeScolaireId).Select(p => new PeriodeExistante(p.Id, p.Nom, p.DateDebut, p.DateFin)))
             .LeverSiInvalide();
 
@@ -82,7 +86,7 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
         var debut = DatesCalendaires.Enregistrable(requete.DateDebut);
         var fin = DatesCalendaires.Enregistrable(requete.DateFin);
 
-        annee.Modifier(libelle, debut, fin, DateTime.UtcNow);
+        annee.Modifier(libelle, debut, fin, DateTime.UtcNow, ReglesStatutAnnee.Calculer(annee, toutes, DateTime.UtcNow));
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(AnneeScolaire), annee.Id, Valeurs(libelle, debut, fin),
             anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);

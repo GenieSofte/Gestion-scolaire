@@ -15,13 +15,12 @@ public class PousserChangementsAnneeClotureeTests
 {
     private static readonly Guid EtablissementId = Guid.NewGuid();
 
-    private static AnneeScolaire Annee(bool cloturee)
-    {
-        var a = new AnneeScolaire(EtablissementId, "2025-2026", new DateTime(2025, 9, 1), new DateTime(2026, 7, 31));
-        a.Ouvrir(autreEnCours: false, DateTime.UtcNow);
-        if (cloturee) a.Cloturer(DateTime.UtcNow);
-        return a;
-    }
+    /// <summary>RAPPORT §218 : le statut se calcule à partir des dates. Clôturée = une année passée, avec une année en cours après elle.</summary>
+    private static readonly AnneeScolaire EnCours = new(EtablissementId, "En cours", DateTime.UtcNow.Date.AddMonths(-2), DateTime.UtcNow.Date.AddMonths(8));
+
+    private static AnneeScolaire Annee(bool cloturee) => cloturee
+        ? new AnneeScolaire(EtablissementId, "2025-2026", DateTime.UtcNow.Date.AddMonths(-14), DateTime.UtcNow.Date.AddMonths(-4))
+        : new AnneeScolaire(EtablissementId, "2025-2026", DateTime.UtcNow.Date.AddMonths(-2), DateTime.UtcNow.Date.AddMonths(8));
 
     private static async Task<ResultatChangementDto> Pousser(AnneeScolaire annee, ChangementEntrantDto changement, params string[] permissions)
     {
@@ -31,8 +30,12 @@ public class PousserChangementsAnneeClotureeTests
         uow.Setup(u => u.EntitesSynchroniseesEnCours).Returns(new HashSet<EntiteBase>());
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var annees = new Mock<IAnneeScolaireRepository>();
+        annees.Setup(a => a.ObtenirToutesAsync(EtablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(annee.DateFin < DateTime.UtcNow ? [annee, EnCours] : [annee]);
         var handler = new PousserChangementsHandler(registre.Object, new Mock<IChangementServeurRepository>().Object,
-            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object);
+            new Mock<IJournalConflitRepository>().Object, new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object,
+            anneesScolaires: annees.Object);
         return Assert.Single(await handler.Handle(
             new PousserChangementsCommand(EtablissementId, Guid.NewGuid(), [changement], Permissions: permissions, VersionProtocole: 2), CancellationToken.None));
     }
@@ -74,8 +77,14 @@ public class PousserChangementsAnneeClotureeTests
     public async Task Un_poste_ne_peut_pas_rouvrir_une_annee_en_poussant_son_statut()
     {
         var annee = Annee(cloturee: false);
-        await Pousser(annee, Changement("anneescolaire", annee.Id, "Modification", new() { [nameof(AnneeScolaire.Statut)] = StatutAnneeScolaire.Cloturee }), "annee_scolaire.modifier");
+        var statutAvant = annee.Statut;
+        await Pousser(annee, Changement("anneescolaire", annee.Id, "Modification", new()
+        {
+            [nameof(AnneeScolaire.Statut)] = StatutAnneeScolaire.Cloturee,
+            [nameof(AnneeScolaire.RouverteLe)] = DateTime.UtcNow,
+        }), "annee_scolaire.modifier");
 
-        Assert.Equal(StatutAnneeScolaire.EnCours, annee.Statut);
+        Assert.Equal(statutAvant, annee.Statut);
+        Assert.Null(annee.RouverteLe);
     }
 }

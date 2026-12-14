@@ -83,7 +83,7 @@ public class Travail12bAnneeActiveTests : IDisposable
     }
 
     [Fact]
-    public async Task Cloturer_demande_confirmation_appelle_le_serveur_et_affiche_un_message_de_reussite()
+    public async Task Refermer_demande_confirmation_appelle_le_serveur_et_affiche_un_message_de_reussite()
     {
         var (vm, modal, appels) = await CreerAsync();
         var ligne = vm.Annees.Single(l => l.Id == Courante.Id);
@@ -93,7 +93,7 @@ public class Travail12bAnneeActiveTests : IDisposable
 
         Assert.True(modal.Confirmations.Single().Item5); // bouton rouge : action lourde
         Assert.Equal((Courante.Id, "cloturer", (string?)null), appels.Single());
-        Assert.Equal("L'année 2026-2027 est clôturée : elle est maintenant en lecture seule.", vm.MessageSucces);
+        Assert.Equal("L'année 2026-2027 est refermée : elle est de nouveau en lecture seule.", vm.MessageSucces);
     }
 
     [Fact]

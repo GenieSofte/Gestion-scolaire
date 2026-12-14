@@ -28,6 +28,7 @@ public sealed class VerrouAnneeSaveChangesInterceptor : SaveChangesInterceptor
     private static void Verifier(DbContext? contexte)
     {
         if (contexte is not GenieSoftLocalDbContext local || local.ApplicationDistanteEnCours) return;
+        var anneesParEcole = new Dictionary<Guid, List<AnneeScolaire>>(); // une seule lecture par école, même pour une grosse sauvegarde
         foreach (var entree in local.ChangeTracker.Entries<EntiteBase>().ToList())
         {
             if (entree.State is not (EntityState.Added or EntityState.Modified)) continue;
@@ -35,10 +36,10 @@ public sealed class VerrouAnneeSaveChangesInterceptor : SaveChangesInterceptor
             if (annee is null) continue;
             var nomTable = entree.Entity.GetType().Name.ToLowerInvariant();
             var creation = entree.State == EntityState.Added;
-            var autreEnCours = creation && annee.Statut == StatutAnneeScolaire.EnPreparation
-                && local.Set<AnneeScolaire>().Any(a => a.Id != annee.Id && a.EtablissementId == annee.EtablissementId && !a.EstSupprime
-                                                       && a.Statut == StatutAnneeScolaire.EnCours);
-            if (ReglesStatutAnnee.Refus(annee.Statut, nomTable, creation, autreEnCours) is { } refus)
+            // RAPPORT §218 : statut calculé à partir des dates, même calcul et même jour (UTC) que le serveur.
+            if (!anneesParEcole.TryGetValue(annee.EtablissementId, out var anneesEcole))
+                anneesParEcole[annee.EtablissementId] = anneesEcole = local.Set<AnneeScolaire>().Where(a => a.EtablissementId == annee.EtablissementId).ToList();
+            if (ReglesStatutAnnee.RefusPour(annee, anneesEcole, nomTable, creation, DateTime.UtcNow) is { } refus)
                 throw new DomainException(refus);
         }
     }

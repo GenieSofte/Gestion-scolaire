@@ -81,6 +81,7 @@ public static class SessionUtilisateur
     public static void Fermer()
     {
         AnneeActive.Reinitialiser();
+        GenieSoft.Client.Controls.AppShell.DefilementMenu = 0; // nouvelle session : menu en haut
         EstEnseignant = false;
         Perimetre = null;
         ReinitialiseParSupportLe = null;

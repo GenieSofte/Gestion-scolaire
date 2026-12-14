@@ -292,6 +292,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("libelle");
 
+                    b.Property<DateTime?>("RouverteLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rouverte_le");
+
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(20)

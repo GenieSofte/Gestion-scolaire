@@ -68,7 +68,7 @@ public sealed class PousserChangementsHandler
         // Finances, Travail 1a : le payé, le solde et le statut se recalculent à partir des paiements valides (RecalculerEcheanciersAsync).
         // Un poste qui les pousserait écraserait l'encaissement d'un autre poste.
         // Travail 12a : le statut d'une année (ouverte, clôturée) ne change que par les actions dédiées du serveur.
-        ["anneescolaire"] = new[] { nameof(AnneeScolaire.Statut) },
+        ["anneescolaire"] = new[] { nameof(AnneeScolaire.Statut), nameof(AnneeScolaire.RouverteLe) },
         ["echeancier"] = new[] { nameof(Echeancier.MontantPaye), nameof(Echeancier.Solde), nameof(Echeancier.Statut),
             nameof(Echeancier.EtatChangeLe), nameof(Echeancier.EtatChangePar) },
     };
@@ -369,6 +369,18 @@ public sealed class PousserChangementsHandler
             throw new DomainException(motif);
     }
 
+    /// <summary>Un poste pas à jour ou resté hors ligne ne fait plus naître une 2e année du même nom ou aux dates qui chevauchent (§96).
+    /// La même année créée sur deux postes porte le même identifiant : elle passe par la fusion, pas par ici.</summary>
+    private async Task VerifierAnneeScolaireAsync(AnneeScolaire annee, bool creation, CancellationToken ct)
+    {
+        if (_anneesScolaires is null || annee.EstSupprime) return;
+        var autres = ReglesAnneeScolaire.Existantes(await _anneesScolaires.ObtenirToutesAsync(annee.EtablissementId, ct)).Where(a => a.Id != annee.Id).ToList();
+        if (autres.Any(a => TexteNormalise.Cle(a.Libelle) == TexteNormalise.Cle(annee.Libelle)))
+            throw new DomainException($"L'année {TexteNormalise.Nettoyer(annee.Libelle)} existe déjà sur le serveur : ce changement n'a pas été envoyé. Rien n'est effacé sur ce poste.");
+        ReglesAnneeScolaire.Valider(annee.Libelle, annee.DateDebut, annee.DateFin, autres,
+            aujourdHui: creation ? _horloge.Maintenant : null).LeverSiInvalide();
+    }
+
     private async Task VerifierDoublonEcheancierAsync(Echeancier echeancier, CancellationToken ct)
     {
         if (_echeanciers is null) return;
@@ -502,10 +514,8 @@ public sealed class PousserChangementsHandler
     {
         var annee = entite as AnneeScolaire ?? await AnneeDeAsync(entite, profondeur: 0, ct);
         if (annee is null) return;
-        var autreEnCours = annee.Statut == StatutAnneeScolaire.EnPreparation && creation && _anneesScolaires is not null
-            && (await _anneesScolaires.ObtenirToutesAsync(annee.EtablissementId, ct))
-                .Any(a => a.Id != annee.Id && !a.EstSupprime && a.Statut == StatutAnneeScolaire.EnCours);
-        if (ReglesStatutAnnee.Refus(annee.Statut, nomTable, creation, autreEnCours) is { } refus) throw new DomainException(refus);
+        IReadOnlyList<AnneeScolaire> annees = _anneesScolaires is null ? [annee] : await _anneesScolaires.ObtenirToutesAsync(annee.EtablissementId, ct);
+        if (ReglesStatutAnnee.RefusPour(annee, annees, nomTable, creation, _horloge.Maintenant) is { } refus) throw new DomainException(refus);
     }
 
     private async Task<AnneeScolaire?> AnneeDeAsync(object entite, int profondeur, CancellationToken ct)
@@ -697,10 +707,10 @@ public sealed class PousserChangementsHandler
             : null;
         // Finances, Travail 1a : deux postes fabriquent le même identifiant pour le même frais ; la seconde création se fusionne champ
         // par champ comme une modification, au lieu d'être ignorée en silence.
-        // Même règle pour la date limite et la classe exclue, elles aussi à identifiant tiré de la clé. Fusionner, c'est modifier : le
+        // Même règle pour la date limite, la classe exclue et l'année scolaire, elles aussi à identifiant tiré de la clé. Fusionner, c'est modifier : le
         // droit de modification est exigé en plus.
         var creationFusionnee = entiteExistante is EntiteEtablissement { } dejaLa && dejaLa.EtablissementId == request.EtablissementId
-            && entiteExistante is Echeancier or EcheanceFrais or ClasseExclueFrais;
+            && entiteExistante is Echeancier or EcheanceFrais or ClasseExclueFrais or AnneeScolaire;
         // Finances, Travail 2a : le même frais automatique appliqué par deux postes. Sans droit de modifier les frais (secrétariat), la
         // seconde création est reconnue et ignorée : la ligne du serveur reste, rien n'est écrasé.
         if (creationFusionnee && entiteExistante is Echeancier && !APermission(request, CodeEcheancierCreer))
@@ -730,6 +740,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is Depense depenseCreee) await VerifierPlafondSalaireAsync(depenseCreee, ct);
                 if (nouvelleEntite is EcheanceFrais echeanceFraisCreee) await VerifierEcheanceFraisAsync(echeanceFraisCreee, ct);
                 if (nouvelleEntite is EtablissementTypeEnseignementActif typeCree) await VerifierTypeEnseignementUniqueAsync(typeCree, ct);
+                if (nouvelleEntite is AnneeScolaire anneeCreee) await VerifierAnneeScolaireAsync(anneeCreee, creation: true, ct);
                 if (nouvelleEntite is Echeancier echeancierCree)
                 {
                     Garde.FcfaEntier(echeancierCree.MontantTotal);
@@ -849,6 +860,7 @@ public sealed class PousserChangementsHandler
                 TracerEtatEcheancier(request, echeancierModifie, echeancierAvant, maintenant);
             }
             if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
+            if (entite is AnneeScolaire anneeModifiee) await VerifierAnneeScolaireAsync(anneeModifiee, creation: false, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
             await VerifierAnneeOuverteAsync(changement.NomTable, entite, creation: false, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);

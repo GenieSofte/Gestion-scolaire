@@ -39,6 +39,7 @@ public sealed partial class LigneAnnee : ObservableObject
     public bool EstCloturee => Annee.EstCloturee;
     public bool EstEnPreparation => Annee.Statut == "EnPreparation";
     public bool StatutEnCours => Annee.Statut == "EnCours";
+    public bool EstRouverte => Annee.Rouverte;
 
     /// <summary>Motif obligatoire pour rouvrir une année clôturée (5 à 500 caractères, contrôlé aussi par le serveur).</summary>
     [ObservableProperty]

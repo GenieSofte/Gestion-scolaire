@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Une année scolaire telle que renvoyée par GET /api/annees-scolaires.</summary>
-public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin, string Statut = "EnCours")
+/// <param name="Rouverte">RAPPORT §218 : réouverture exceptionnelle en cours (« Refermer » proposé).</param>
+public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin, string Statut = "EnCours", bool Rouverte = false)
 {
     /// <summary>Travail 12b : une année clôturée ne se modifie plus (le serveur refuse aussi, §178).</summary>
     public bool EstCloturee => Statut == "Cloturee";

@@ -252,7 +252,7 @@
                    raison. -->
               <Button Classes="secondary" IsVisible="{Binding PeutCreer}"
                       Command="{Binding DupliquerAnneeCommand}"
-                      ToolTip.Tip="{Binding RaisonDupliquerIndisponible}"
+                      ToolTip.Tip="{Binding AideDupliquer}"
                       ToolTip.ShowOnDisabled="True">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />

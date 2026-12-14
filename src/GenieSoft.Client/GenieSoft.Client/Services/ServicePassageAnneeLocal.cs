@@ -31,7 +31,7 @@ public sealed class ServicePassageAnneeLocal
         var classes = await contexte.Classes.Where(c => c.AnneeScolaireId == anneeSourceId).ToListAsync(ct);
         var periodes = await contexte.PeriodesNotation.Where(p => p.AnneeScolaireId == anneeSourceId).ToListAsync(ct);
 
-        var r = PassageAnnee.Preparer(source, classes, periodes, annees, libelle, debut, fin);
+        var r = PassageAnnee.Preparer(source, classes, periodes, annees, libelle, debut, fin, DateTime.UtcNow);
 
         contexte.AnneesScolaires.Add(r.Annee);
         contexte.Classes.AddRange(r.Classes);

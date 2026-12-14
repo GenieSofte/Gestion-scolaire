@@ -151,8 +151,54 @@ public class AnneesScolairesViewModelTests : IDisposable
         Assert.Equal("L'année scolaire 2027-2028 est créée. Ajoutez maintenant ses périodes de notation.", c.Vm.MessageSucces);
         Assert.Null(c.Vm.MessageErreur);
         Assert.Equal("2027-2028", c.Vm.AnneeSelectionnee?.Libelle);
+        // Le formulaire se vide puis propose aussitôt l'année d'après.
+        Assert.Equal("2028-2029", c.Vm.NouvelleAnneeLibelle);
+        Assert.Equal(Jour(2028, 9, 1), c.Vm.NouvelleAnneeDebut);
+    }
+
+    [Fact]
+    public async Task Le_formulaire_propose_l_annee_qui_suit_la_plus_recente_sans_afficher_d_erreur()
+    {
+        var c = await CreerAsync((a, _) =>
+        {
+            a.Annees.Add(Annee("2025-2026", new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 6, 30, 0, 0, 0, DateTimeKind.Utc)));
+            a.Annees.Add(Annee("2026-2027", Debut2026, Fin2027));
+        });
+
+        Assert.Equal("2027-2028", c.Vm.NouvelleAnneeLibelle);
+        Assert.Equal(Jour(2027, 9, 1), c.Vm.NouvelleAnneeDebut);
+        Assert.Equal(Jour(2028, 6, 30), c.Vm.NouvelleAnneeFin);
+        Assert.Null(c.Vm.NouvelleAnneeLibelleErreur);
+        Assert.Null(c.Vm.MessageErreur);
+
+        c.Vm.NouvelleAnneeFin = Jour(2028, 7, 15); // le libellé proposé suit encore les dates
+        Assert.Equal("2027-2028", c.Vm.NouvelleAnneeLibelle);
+
+        await c.Vm.AjouterAnneeScolaireCommand.ExecuteAsync(null);
+        Assert.Contains(c.Annees.Annees, a => a.Libelle == "2027-2028");
+    }
+
+    [Fact]
+    public async Task Sans_aucune_annee_le_formulaire_reste_vide()
+    {
+        var c = await CreerAsync();
+
         Assert.Equal(string.Empty, c.Vm.NouvelleAnneeLibelle);
         Assert.Null(c.Vm.NouvelleAnneeDebut);
+    }
+
+    [Fact]
+    public async Task Apres_chargement_le_bouton_Creer_l_annee_previent_qu_il_redevient_cliquable()
+    {
+        var c = await CreerAsync();
+        var notifiees = new List<string?>();
+        c.Vm.PropertyChanged += (_, e) => notifiees.Add(e.PropertyName);
+
+        await c.Vm.ChargerAsync();
+
+        Assert.True(c.Vm.AjoutAnneeActif);
+        Assert.Contains(nameof(c.Vm.AjoutAnneeActif), notifiees);
+        Assert.Contains(nameof(c.Vm.AjoutPeriodeActif), notifiees);
     }
 
     [Fact]

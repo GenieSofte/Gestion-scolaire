@@ -160,8 +160,19 @@ STATUT_ENS_CONGE=$(statut_enseignant_id_ou_creer "CONGE" "En congé")
 echo "  Actif=$STATUT_ENS_ACTIF Congé=$STATUT_ENS_CONGE"
 
 echo "== Années scolaires (2, pour tester la résolution multi-années des stages — RAPPORT.md §48) =="
-ANNEE_ID=$(post_id /api/annees-scolaires '{"libelle":"2026-2027","dateDebut":"2026-10-01T00:00:00Z","dateFin":"2027-06-30T00:00:00Z"}')
-ANNEE_PRECEDENTE_ID=$(post_id /api/annees-scolaires '{"libelle":"2025-2026","dateDebut":"2025-10-01T00:00:00Z","dateFin":"2026-06-30T00:00:00Z"}')
+# Idempotent (RAPPORT §214) : relancer le script recréait ces deux années à chaque fois, d'où des « 2026-2027 » en double.
+ANNEES_EXISTANTES=$(curl -s "$API/api/annees-scolaires" -H "Authorization: Bearer $TOKEN")
+annee_id_ou_creer() {
+  local libelle="$1" corps="$2" id
+  id=$(echo "$ANNEES_EXISTANTES" | jq -r --arg l "$libelle" '[.[] | select(.libelle == $l)][0].id // empty')
+  if [[ "$id" =~ $GUID_RE ]]; then
+    echo "$id"
+  else
+    post_id /api/annees-scolaires "$corps"
+  fi
+}
+ANNEE_ID=$(annee_id_ou_creer "2026-2027" '{"libelle":"2026-2027","dateDebut":"2026-10-01T00:00:00Z","dateFin":"2027-06-30T00:00:00Z"}')
+ANNEE_PRECEDENTE_ID=$(annee_id_ou_creer "2025-2026" '{"libelle":"2025-2026","dateDebut":"2025-10-01T00:00:00Z","dateFin":"2026-06-30T00:00:00Z"}')
 echo "  2026-2027 (courante)=$ANNEE_ID"
 echo "  2025-2026 (précédente)=$ANNEE_PRECEDENTE_ID"
 

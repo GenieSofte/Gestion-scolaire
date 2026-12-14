@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Exceptions;
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Common;
@@ -34,23 +35,25 @@ public sealed class ChangerStatutAnneeScolaireHandler : IRequestHandler<ChangerS
         var toutes = await _annees.ObtenirToutesAsync(request.EtablissementId, ct);
         var annee = toutes.FirstOrDefault(a => a.Id == request.AnneeScolaireId && !a.EstSupprime)
             ?? throw new RessourceReferenceeIntrouvableException("annee_scolaire");
-        var autreEnCours = toutes.Any(a => a.Id != annee.Id && !a.EstSupprime && a.Statut == StatutAnneeScolaire.EnCours);
-        var avant = annee.Statut;
         var maintenant = _horloge.Maintenant;
+        // RAPPORT §218 : le statut se calcule à partir des dates ; seules restent la réouverture exceptionnelle et son inverse.
+        var avant = ReglesStatutAnnee.Calculer(annee, toutes, maintenant);
         if (request.Action == ActionAnneeScolaire.Rouvrir) await VerifierMotDePasseAsync(request, maintenant, ct);
 
         switch (request.Action)
         {
-            case ActionAnneeScolaire.Ouvrir: annee.Ouvrir(autreEnCours, maintenant); break;
-            case ActionAnneeScolaire.Cloturer: annee.Cloturer(maintenant); break;
-            case ActionAnneeScolaire.Rouvrir: annee.Rouvrir(request.Motif!, autreEnCours, maintenant); break;
+            case ActionAnneeScolaire.Ouvrir:
+                throw new DomainException("Le statut d'une année se calcule tout seul à partir de ses dates : il n'y a rien à ouvrir.");
+            case ActionAnneeScolaire.Cloturer: annee.Refermer(maintenant); break;
+            case ActionAnneeScolaire.Rouvrir: annee.Rouvrir(request.Motif!, avant, maintenant); break;
         }
 
-        if (annee.Statut != avant && request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        var apres = ReglesStatutAnnee.Calculer(annee, toutes, maintenant);
+        if (apres != avant && request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
             _journalAudit.Ajouter(new Domain.Entities.JournalAudit(request.EtablissementId, utilisateurId, ActionsAudit.Modification, maintenant,
                 ModulesAudit.Academique, nameof(AnneeScolaire), annee.Id,
                 JsonSerializer.Serialize(new { Statut = avant.ToString() }),
-                JsonSerializer.Serialize(new { Statut = annee.Statut.ToString(), request.Motif })));
+                JsonSerializer.Serialize(new { Statut = apres.ToString(), request.Motif })));
 
         await _uow.EnregistrerAsync(ct);
         return Unit.Value;

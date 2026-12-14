@@ -304,7 +304,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>Libellé du bouton : « Dupliquer 2025-2026 », calculé à partir de l'année en cours
     /// — jamais écrit en dur.</summary>
     [ObservableProperty]
-    public partial string TexteBoutonDupliquer { get; set; } = "Dupliquer l'année";
+    public partial string TexteBoutonDupliquer { get; set; } = "Préparer l'année suivante";
 
     /// <summary>Vrai quand une année en cours, une année suivante, le droit de créer une classe
     /// et au moins une classe active à copier sont réunis.</summary>
@@ -318,8 +318,8 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
     private void PreparerDuplication(IReadOnlyList<AnneeScolaireApiDto> annees)
     {
-        (_anneeSource, _anneeCible) = AnneesDeDuplication.Determiner(annees, DateTime.Today);
-        TexteBoutonDupliquer = _anneeSource is null ? "Dupliquer l'année" : $"Dupliquer {_anneeSource.Libelle}";
+        (_anneeSource, _anneeCible) = AnneesDeDuplication.Determiner(annees, DateTime.UtcNow);
+        TexteBoutonDupliquer = _anneeCible is null ? "Préparer l'année suivante" : $"Préparer {_anneeCible.Libelle}";
 
         var classesActives = _anneeSource is null
             ? 0
@@ -328,11 +328,16 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         RaisonDupliquerIndisponible =
             !GardeDroits.Autorise(CodesPermission.ClasseCreer) ? GardeDroits.MessageRefus("créer une classe")
             : _anneeSource is null ? "Aucune année scolaire n'est en cours."
-            : _anneeCible is null ? $"Aucune année scolaire ne suit {_anneeSource.Libelle}. Créez-la dans Paramètres › Académique."
+            : _anneeCible is null ? $"Aucune année n'est en préparation après {_anneeSource.Libelle}. Créez d'abord l'année suivante dans Paramètres › Académique."
             : classesActives == 0 ? $"{_anneeSource.Libelle} n'a aucune classe active à dupliquer."
             : null;
         PeutDupliquer = RaisonDupliquerIndisponible is null;
+        AideDupliquer = RaisonDupliquerIndisponible
+            ?? $"Copie les classes de {_anneeSource!.Libelle} dans {_anneeCible!.Libelle}, avec leurs matières et leurs enseignants. Les élèves, les notes et les paiements ne sont jamais copiés.";
     }
+
+    [ObservableProperty]
+    public partial string? AideDupliquer { get; set; }
 
     /// <summary>« Dupliquer {année} » : copie les classes actives de l'année en cours vers
     /// l'année suivante avec leurs matières et leurs enseignants, après confirmation. Les
@@ -355,7 +360,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         }
 
         var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            $"Dupliquer {source.Libelle} vers {cible.Libelle} ?",
+            $"Préparer {cible.Libelle} à partir de {source.Libelle} ?",
             $"Aperçu : {Nombre(apercu.ClassesCopiees, "classe à créer", "classes à créer")}"
             + (apercu.ClassesDejaPresentes > 0 ? $" · {Nombre(apercu.ClassesDejaPresentes, "déjà présente, ignorée", "déjà présentes, ignorées")}" : "")
             + $" · {Nombre(apercu.AffectationsCopiees, "affectation", "affectations")}"
@@ -370,7 +375,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                     throw new DomainException($"Aucune classe n'a pu être dupliquée. {ResumerEchecs(resultat.Echecs)}");
                 }
             },
-            texteConfirmer: "Dupliquer");
+            texteConfirmer: "Préparer");
 
         if (confirme && resultat is not null)
         {
@@ -641,6 +646,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             {
                 RaisonDupliquerIndisponible = "Les classes n'ont pas pu être chargées.";
                 PeutDupliquer = false;
+                AideDupliquer = RaisonDupliquerIndisponible;
             }
 
             RecalculerSelection();

@@ -16,6 +16,8 @@ using Spinner = GenieSoft.Client.Controls.Spinner;
 
 namespace GenieSoft.Client.Tests;
 
+/// <summary>Compare des pixels aux couleurs du thème courant : séquentiel, sinon un test qui change le thème en parallèle le fait échouer.</summary>
+[Collection("État applicatif statique séquentiel")]
 public class BoutonTests
 {
     private static (Button bouton, Window fenetre) Bouton(params string[] classes)

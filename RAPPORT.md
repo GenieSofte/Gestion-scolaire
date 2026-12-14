@@ -13181,3 +13181,98 @@ Suite (même jour) :
 - `FicheEleveFabrique.CreerAsync` pose la configuration du poste : les tests de la fiche élève passent aussi lancés seuls.
 - Pas de capture du tableau de bord avec son fil (l'écran a besoin de données ; fil court, une ligne).
 - Suite Client complète : 3379 réussis, 0 échec, 1 ignoré.
+
+## §212 — Années scolaires sans doublon : règle serveur et identifiant d'année (2026-12-13)
+
+Recommandation validée (maquettes `docs/maquettes/2026-12-13-*.png`). Étape 1 sur 4.
+
+- Cause : le serveur n'appliquait aucune règle (création, modification, synchronisation) ; l'ancien `scripts/seed-demo-data.sh` recrée « 2026-2027 » et « 2025-2026 » à chaque lancement (cause probable, base non vérifiée).
+- `AnneeScolaire.IdentifiantPour` : identifiant tiré de l'école et des deux années civiles ; `IdentifiantLibre` en donne un neuf si une ligne archivée le porte. Utilisé par le poste, « préparer l'année suivante » et le serveur.
+- `CreerAnneeScolaireHandler` et `ModifierAnneeScolaireHandler` appliquent `ReglesAnneeScolaire` (nom unique, dates, chevauchement, périodes).
+- Synchronisation : `AnneeScolaire` rejoint les créations fusionnées ; une année du même nom qu'une année du serveur est refusée : « L'année 2026-2027 existe déjà sur le serveur : ce changement n'a pas été envoyé. Rien n'est effacé sur ce poste. »
+- Tests : Application 932/932, Api 146/146, Domaine 1369/1369, Infrastructure 65/65, Client 3379/3379 (1 ignoré).
+- Limite : tant que les doublons existants ne sont pas nettoyés (étape 3), modifier une de ces copies est refusé.
+- Reste : étape 2 menu latéral, étape 3 inventaire et nettoyage des doublons + script de démo, étape 4 formulaire pré-rempli.
+
+## §213 — Menu latéral : la position est gardée d'un écran à l'autre (2026-12-13)
+
+Étape 2 sur 4 de la recommandation validée.
+
+- Cause : `AppShell` est reconstruit à chaque écran ; son `ScrollViewer` de menu repartait à 0 (Utilisateurs, Paramètres disparaissaient sous le clic).
+- `AppShell.DefilementMenu` (statique) retient la position ; `PART_DefilementMenu` la reprend pendant la première mise en page, avant le rendu : aucun saut. Puis l'onglet actif caché (Ctrl+K, ←, lien) défile juste assez (`BringIntoView`). Remis à 0 par `SessionUtilisateur.Fermer`.
+- Tests : `AppShellDefilementMenuTests` (position gardée, onglet actif montré) ; suite Client 3382/3382 (1 ignoré). `BoutonTests` (pixels comparés au thème) passé dans la collection séquentielle : un ordre défavorable le faisait échouer.
+- Captures headless 1500/1280/1100/900 px (variable `CAPTURES_MENU`) vues : Paramètres actif et visible en bas, barre dépliée et repliée.
+- Non vérifié : clic réel dans l'application lancée.
+
+## §214 — Doublons d'années existants : inventaire et script de démo (2026-12-13)
+
+Étape 3 sur 4.
+
+- `scripts/seed-demo-data.sh` : les années « 2026-2027 » et « 2025-2026 » sont réutilisées si elles existent (`annee_id_ou_creer`, même motif que les statuts) ; relancer le script ne crée plus de doublon.
+- `scripts/inventaire-doublons-annees.sql` : requête en LECTURE SEULE, une ligne par copie d'une année présente plusieurs fois dans une école, avec ce qui s'y rattache (classes, inscriptions, périodes, frais…) ; « vide » = archivable sans perte.
+- Non fait, volontairement : aucun archivage. La base n'a pas été lue (identifiants non lus) ; la requête n'a pas été exécutée. Archivage des copies vides après lecture du résultat ; copies avec données = décision de l'utilisateur.
+
+## §215 — Formulaire « Nouvelle année scolaire » pré-rempli (2026-12-13)
+
+Étape 4 sur 4.
+
+- `ReglesAnneeScolaire.Suivante` : la plus récente décalée d'un an. `AnneesScolairesViewModel.ProposerAnneeSuivante` remplit dates et libellé à chaque chargement si le formulaire est vide ; aucun champ marqué touché (pas d'erreur affichée d'avance), le libellé suit encore les dates. Aucune année : formulaire vide.
+- Tests : 2 nouveaux tests du ViewModel, 1 test d'affichage à 1500/1280/1100/700 px (pré-rempli et erreur « existe déjà », aucun débordement) ; captures vues (`CAPTURES_ANNEES`). Suite Client complète : 3385/3385, 1 ignoré.
+- Constaté, non corrigé : à 700 px les sélecteurs de date sont centrés au lieu d'être alignés à gauche (déjà le cas avant).
+
+## §216 — Bouton « Créer l'année » resté grisé après le chargement (2026-12-14)
+
+- Constat (test manuel) : champs remplis, bouton « Créer l'année » toujours grisé.
+- Cause : `NotifierEtats()` ne prévenait pas `AjoutAnneeActif` ni `AjoutPeriodeActif` à la fin du chargement ; le bouton gardait l'état « en chargement ». Défaut ancien (7cf3a58), même chose pour le bouton des périodes.
+- Correction : 2 lignes dans `AnneesScolairesViewModel.NotifierEtats`. Test ajouté `Apres_chargement_le_bouton_Creer_l_annee_previent_qu_il_redevient_cliquable`.
+- Tests : filtre AnneesScolaires|ParametresAcademique 50/50. Non vérifié dans l'application réelle.
+
+## §217 — Vérification : écrans qui mélangent les années, verrou de clôture face au statut calculé (2026-12-14)
+
+Lecture du code seulement (aucune modification, rien lancé dans l'application).
+
+**Écrans qui mélangent les années (aucun filtre sur l'année choisie) :**
+- Emploi du temps : liste de classes = toutes les années (`_classesOptions`, l. 256).
+- Présences : `ClassesDisponibles` = toutes les classes de toutes les années (l. 511).
+- Stages : `ObtenirStagesAsync(null, null, null)`, aucun filtre d'année.
+- Finances : échéanciers filtrés, mais dépenses, reçus et « Encaissé » cumulés sur toutes les années (l. 1192-1198).
+- Notes : ignore l'année du menu latéral ; année déduite de la période « en cours », les autres classes listées à la suite.
+- Recherche (palette) : classes de toutes les années.
+- Matières (coefficients/affectations), Élèves (liste et libellé d'année de l'export = année la plus fréquente) : à confirmer en détail.
+- Déjà filtrés : Classes, Tableau de bord, Statistiques, Cartes, Examens, Inscriptions (via `AnneeActive`).
+
+**Verrou de clôture :** lit le statut **enregistré** sur le poste (`VerrouAnneeSaveChangesInterceptor`) et sur le serveur (`PousserChangementsHandler`, l. 511-519), via `ReglesStatutAnnee.Refus`.
+- Une année passée créée aujourd'hui reste « en préparation » : rien n'est verrouillé, et paiements/notes/présences y sont refusés si une autre année est en cours — l'inverse du voulu.
+- Pour un statut calculé : le verrou doit lire la même fonction de calcul aux deux endroits ; « Rouvrir » (motif ≥ 5 caractères, existe déjà) doit devenir une exception enregistrée, sinon le calcul referme aussitôt ; le champ `Statut` synchronisé (l. 71) et `ChangerStatutAnneeScolaireHandler` deviennent obsolètes ; jour de bascule : poste (date locale) et serveur (UTC) doivent utiliser la même date.
+
+## §218 — Étape 1 : statut d'année calculé à partir des dates, une seule année en préparation (2026-12-14)
+
+Validé par l'utilisateur (« Je valide tout ta recommendation »). Plan en 5 étapes (§217) ; ceci est l'étape 1.
+
+**Règle** (`ReglesStatutAnnee.Calculer`, Domaine, la même sur le poste et le serveur, jour UTC) :
+- année en cours = la plus ancienne pas encore finie ; le lendemain de la fin, la suivante devient en cours (même en vacances) ;
+- si toutes sont finies, la plus récente reste en cours (toujours une année en cours) ;
+- avant elle : clôturée (sauf réouverture) ; après elle : en préparation ;
+- une année passée créée aujourd'hui est clôturée tout de suite.
+
+**Une seule année en préparation** : `ReglesAnneeScolaire.Valider(..., aujourdHui)` refuse à la CRÉATION (formulaire, service local, passage d'année, handler serveur, synchronisation poussée), message : « L'année 2027-2028 est déjà en préparation : une seule année se prépare à la fois. Vous pourrez préparer la suivante à partir du 14/06/2027. » Pas appliqué aux modifications (ne bloque pas les années déjà enregistrées).
+
+**Verrou de clôture** : `ReglesStatutAnnee.RefusPour` (statut calculé) dans `VerrouAnneeSaveChangesInterceptor` (poste, années lues une fois par école) et `PousserChangementsHandler` (serveur). `AnneeScolaire.Modifier` reçoit le statut calculé.
+
+**Réouverture** : nouvelle colonne `rouverte_le` (migrations `AnneeRouverteLe` serveur PostgreSQL et poste SQLite, générées en Release car l'Api et le poste tournaient). `Rouvrir(motif, statutCalcule)` la pose, `Refermer` l'efface ; champ réservé au serveur (un poste ne peut pas le pousser). « Ouvrir l'année » retiré (refusé par le serveur avec un message clair) ; « Clôturer » devient « Refermer l'année », visible seulement sur une année rouverte.
+
+**Listes** : le poste (`ServiceAnneesScolairesLocal`) et le serveur (`ObtenirAnneesScolairesHandler`) renvoient le statut calculé : menu latéral, badges, tableau de bord suivent sans autre changement.
+
+**Compatibilité** : l'ancien champ `statut` est conservé pour les postes pas encore mis à jour (ils gardent l'ancien comportement jusqu'à la mise à jour).
+
+**Tests** : Domaine 1375/1375 (10 tests réécrits : vos exemples, vacances, année passée, réouverture, une seule en préparation) ; Application 932/932 ; poste ciblé 148/148 ; suite Client complète : 7 échecs corrigés (tests FicheEnseignant/FicheEleve qui inséraient des données dans des années passées, désormais clôturées : insertion marquée « reçue du serveur ») + 5 BoutonTests instables en suite complète, verts seuls (sans lien) ; Api 146/146. Infrastructure non relancée (Postgres arrêté).
+
+**Non fait / risques** : années rouvertes AVANT cette version : la réouverture n'est pas reprise (impossible à distinguer d'une année simplement en cours) ; horloge du poste reculée : le poste peut accepter, le serveur rejette à la synchronisation avec un message clair ; non vérifié dans l'application réelle ; migrations non appliquées à la base de dev.
+
+## §219 — Classes : « Dupliquer l'année » devient « Préparer {année suivante} », aligné sur le statut calculé (2026-12-14)
+
+**Demande** : « Oui je valide ça fait ça » (bouton mal compris : il ne copie pas une classe, il reconduit toutes les classes vers l'année suivante).
+
+- `AnneesDeDuplication.Determiner` (Services/DuplicationStructureAnnee.cs) utilise `ReglesStatutAnnee.Calculer` : source = année en cours (jamais une année rouverte), cible = année en préparation. Pendant les vacances (année en cours pas encore commencée, sans année en préparation) : l'année qui vient de finir → l'année en cours. Jour UTC, comme l'étape 1 (avant : `DateTime.Today` local et règle « dates contenant aujourd'hui »).
+- Bouton : « Préparer 2027-2028 » (avant « Dupliquer 2026-2027 ») ; modale « Préparer {cible} à partir de {source} ? », bouton « Préparer ». Infobulle d'aide quand le bouton est actif (`AideDupliquer`) : ce qui est copié et ce qui ne l'est jamais. Grisé sans année en préparation : « Aucune année n'est en préparation après {X}. Créez d'abord l'année suivante dans Paramètres › Académique. »
+- Tests : 2 nouveaux (année rouverte ignorée, liste vide), 1 adapté (une seule année à venir), textes mis à jour ; filtre Duplication|ClassesListe 47/47 + test de rendu 1500/1280/1100/700 px (libellé entier, aucun débordement), captures vues (`CAPTURES_CLASSES`, docs/maquettes/2026-12-14-classes-preparer-700.png). Non vérifié dans l'application réelle lancée. Vu sur les captures, antérieur à ce changement : nom tronqué « 6èm » sur une carte archivée à 1280 px.

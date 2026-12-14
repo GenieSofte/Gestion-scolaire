@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Metadata;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
@@ -1109,6 +1110,38 @@ public class AppShell : TemplatedControl
         {
             ErreurSynchroManuelle = TraducteurErreurs.VersMessageHumain(ex);
         }
+    }
+
+    /// <summary>Position du menu latéral, gardée d'un écran à l'autre : l'AppShell est reconstruit à chaque navigation et son menu
+    /// repartait en haut (Utilisateurs, Paramètres disparaissaient sous le clic). Remise à zéro à la déconnexion.</summary>
+    public static double DefilementMenu;
+
+    private ScrollViewer? _menu;
+    private bool _menuRestaure;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (_menu is not null) _menu.ScrollChanged -= SurDefilementMenu;
+        _menu = e.NameScope.Find<ScrollViewer>("PART_DefilementMenu");
+        _menuRestaure = false;
+        if (_menu is not null) _menu.ScrollChanged += SurDefilementMenu;
+    }
+
+    private void SurDefilementMenu(object? sender, ScrollChangedEventArgs e)
+    {
+        if (_menu is not { } menu) return;
+        if (_menuRestaure)
+        {
+            DefilementMenu = menu.Offset.Y;
+            return;
+        }
+        if (menu.Extent.Height <= 0) return; // pas encore mesuré
+        _menuRestaure = true;
+        menu.Offset = new Vector(0, DefilementMenu); // pendant la mise en page : avant le premier rendu, rien ne saute
+        // Écran ouvert autrement (Ctrl+K, ←, lien) : l'onglet actif caché défile juste assez pour se montrer.
+        Dispatcher.UIThread.Post(() => menu.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("actif"))?.BringIntoView(),
+            DispatcherPriority.Loaded);
     }
 
     /// <summary>Désabonnement obligatoire : une nouvelle instance d'AppShell

@@ -93,6 +93,8 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
         OnPropertyChanged(nameof(FormulairesModifiables));
         OnPropertyChanged(nameof(PeutAjouterAnnee));
         OnPropertyChanged(nameof(PeutAjouterPeriode));
+        OnPropertyChanged(nameof(AjoutAnneeActif));
+        OnPropertyChanged(nameof(AjoutPeriodeActif));
         OnPropertyChanged(nameof(PeutGenererPeriodes));
         OnPropertyChanged(nameof(AucuneAnnee));
         OnPropertyChanged(nameof(AnneeSelectionneeExiste));
@@ -179,6 +181,8 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
             {
                 _application = false;
             }
+
+            ProposerAnneeSuivante();
 
             // Le setter ne notifie pas quand la sélection est identique : on force l'état dérivé.
             foreach (var ligne in Annees)
@@ -281,7 +285,7 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
         NouvelleAnneeLibelle,
         NouvelleAnneeDebut is { } d ? DatesCalendaires.DepuisSelecteur(d) : null,
         NouvelleAnneeFin is { } f ? DatesCalendaires.DepuisSelecteur(f) : null,
-        Annees.Select(a => new AnneeExistante(a.Id, a.Libelle, a.Annee.DateDebut, a.Annee.DateFin)).ToList());
+        Annees.Select(a => new AnneeExistante(a.Id, a.Libelle, a.Annee.DateDebut, a.Annee.DateFin)).ToList(), aujourdHui: DateTime.UtcNow);
 
     private ResultatValidation ValiderAnneeSaisie()
     {
@@ -330,6 +334,25 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
         finally
         {
             EstEnCoursAjoutAnnee = false;
+        }
+    }
+
+    /// <summary>Formulaire vide : il propose l'année qui suit la plus récente (dates et libellé), libre par construction. Rien n'est marqué
+    /// « touché » : aucune erreur ne s'affiche avant que l'utilisateur agisse, et le libellé suit encore les dates.</summary>
+    private void ProposerAnneeSuivante()
+    {
+        if (NouvelleAnneeDebut is not null || NouvelleAnneeFin is not null || NouvelleAnneeLibelle.Length > 0) return;
+        if (ReglesAnneeScolaire.Suivante(Annees.Select(a => new AnneeExistante(a.Id, a.Libelle, a.Annee.DateDebut, a.Annee.DateFin))) is not { } suivante) return;
+        _application = true;
+        try
+        {
+            NouvelleAnneeDebut = DatesCalendaires.VersSelecteur(suivante.Debut);
+            NouvelleAnneeFin = DatesCalendaires.VersSelecteur(suivante.Fin);
+            NouvelleAnneeLibelle = ReglesAnneeScolaire.SuggererLibelle(suivante.Debut, suivante.Fin);
+        }
+        finally
+        {
+            _application = false;
         }
     }
 
@@ -426,14 +449,11 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
 
     private const string EchecStatutAnnee = "Le statut de l'année n'a pas pu être changé. Vérifiez la connexion Internet puis réessayez : rien n'a été modifié.";
 
-    [RelayCommand]
-    private Task OuvrirAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "ouvrir",
-        "Ouvrir cette année ?", "{0} deviendra l'année en cours de l'école.", "Ouvrir", "L'année {0} est ouverte : c'est maintenant l'année en cours.");
-
+    /// <summary>RAPPORT §218 : referme une année rouverte ; elle reprend le statut de ses dates (clôturée).</summary>
     [RelayCommand]
     private Task CloturerAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "cloturer",
-        "Clôturer cette année ?", "{0} passera en lecture seule sur tous les postes. Seuls les paiements du reste dû resteront possibles. Elle pourra être rouverte avec un motif.",
-        "Clôturer", "L'année {0} est clôturée : elle est maintenant en lecture seule.");
+        "Refermer cette année ?", "{0} repassera en lecture seule sur tous les postes. Seuls les paiements du reste dû resteront possibles.",
+        "Refermer", "L'année {0} est refermée : elle est de nouveau en lecture seule.");
 
     [RelayCommand]
     private Task RouvrirAnneeAsync(LigneAnnee? ligne) => ChangerStatutAsync(ligne, "rouvrir",

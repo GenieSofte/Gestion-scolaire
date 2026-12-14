@@ -383,6 +383,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("libelle");
 
+                    b.Property<DateTime?>("RouverteLe")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("rouverte_le");
+
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(20)

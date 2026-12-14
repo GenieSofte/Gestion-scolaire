@@ -7,6 +7,12 @@ using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Classes;
 using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Domain.Exceptions;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using GenieSoft.Client.Views.Classes;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -131,7 +137,7 @@ public class ClassesListeViewModelDuplicationTests
         {
             var (vm, _, _) = CreerViewModel([AnneeEnCours, AnneeSuivante]);
 
-            Assert.Equal("Dupliquer 2025-2026", vm.TexteBoutonDupliquer);
+            Assert.Equal("Préparer 2026-2027", vm.TexteBoutonDupliquer);
             Assert.True(vm.PeutDupliquer);
             Assert.Null(vm.RaisonDupliquerIndisponible);
         }
@@ -147,7 +153,7 @@ public class ClassesListeViewModelDuplicationTests
 
             Assert.False(vm.PeutDupliquer);
             Assert.False(vm.DupliquerAnneeCommand.CanExecute(null));
-            Assert.Equal("Aucune année scolaire ne suit 2025-2026. Créez-la dans Paramètres › Académique.", vm.RaisonDupliquerIndisponible);
+            Assert.Equal("Aucune année n'est en préparation après 2025-2026. Créez d'abord l'année suivante dans Paramètres › Académique.", vm.RaisonDupliquerIndisponible);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -188,7 +194,7 @@ public class ClassesListeViewModelDuplicationTests
 
             var tache = vm.DupliquerAnneeCommand.ExecuteAsync(null);
             var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            Assert.Equal("Dupliquer 2025-2026 vers 2026-2027 ?", modal.Titre);
+            Assert.Equal("Préparer 2026-2027 à partir de 2025-2026 ?", modal.Titre);
             await modal.ConfirmerCommand.ExecuteAsync(null);
             var passer = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif); // Travail 24e
             Assert.Equal("Passer à 2026-2027 ?", passer.Titre);
@@ -263,5 +269,43 @@ public class ClassesListeViewModelDuplicationTests
             await tache;
         }
         finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>§219 : « Préparer 2026-2027 » tient en entier dans la barre d'outils, de 1500 à 700 px. Captures dans CAPTURES_CLASSES si posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1500)]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    [InlineData(700)]
+    public void Le_bouton_Preparer_tient_en_entier_a_chaque_largeur(double largeur)
+    {
+        try
+        {
+            var (vm, _, _) = CreerViewModel([AnneeEnCours, AnneeSuivante]);
+            var vue = new ClassesListeView { DataContext = vm };
+            var fenetre = new Window { Width = largeur, Height = 800, Content = vue };
+            fenetre.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var image = fenetre.CaptureRenderedFrame();
+
+            var texte = vue.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Préparer 2026-2027");
+            Assert.True(texte.IsEffectivelyVisible, "Le bouton Préparer est caché.");
+            var bouton = texte.GetVisualAncestors().OfType<Button>().First();
+            Assert.True(texte.DesiredSize.Width <= texte.Bounds.Width + 0.5, $"Libellé coupé à {largeur} px ({texte.DesiredSize.Width:0} > {texte.Bounds.Width:0}).");
+            var droite = bouton.TranslatePoint(new Point(bouton.Bounds.Width, 0), vue)!.Value.X;
+            Assert.True(droite <= vue.Bounds.Width + 0.5, $"Le bouton déborde à {largeur} px ({droite:0} > {vue.Bounds.Width:0}).");
+
+            var dossier = Environment.GetEnvironmentVariable("CAPTURES_CLASSES");
+            if (!string.IsNullOrEmpty(dossier))
+            {
+                System.IO.Directory.CreateDirectory(dossier);
+                image!.Save(System.IO.Path.Combine(dossier, $"classes-preparer-{largeur:0}.png"));
+            }
+            fenetre.Close();
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
     }
 }

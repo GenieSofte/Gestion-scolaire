@@ -10,13 +10,16 @@ public sealed class AnneeScolaire : EntiteEtablissement
     public DateTime DateDebut { get; private set; }
     public DateTime DateFin { get; private set; }
 
-    /// <summary>Travail 12a : posé par le serveur seul (Ouvrir, Cloturer, Rouvrir), jamais par la synchronisation.</summary>
+    /// <summary>Ancien statut enregistré (Travail 12a), gardé pour les postes pas encore mis à jour. Le vrai statut se CALCULE à partir
+    /// des dates : <see cref="Regles.ReglesStatutAnnee.Calculer(AnneeScolaire, IEnumerable{AnneeScolaire}, DateTime)"/> (RAPPORT §218).</summary>
     public StatutAnneeScolaire Statut { get; private set; }
+
+    /// <summary>Réouverture exceptionnelle d'une année clôturée (motif et mot de passe exigés, journalisée) ; null = le statut suit les dates.
+    /// Posé par le serveur seul, jamais par la synchronisation.</summary>
+    public DateTime? RouverteLe { get; private set; }
 
     public const string MessageAnneeCloturee =
         "Cette année scolaire est clôturée : elle se consulte mais ne se modifie plus. Demandez à la direction de la rouvrir si une correction est nécessaire.";
-
-    public bool EstCloturee => Statut == StatutAnneeScolaire.Cloturee;
 
     private AnneeScolaire()
     {
@@ -32,7 +35,21 @@ public sealed class AnneeScolaire : EntiteEtablissement
                ?? actives.OrderByDescending(a => a.DateDebut).FirstOrDefault();
     }
 
-    public AnneeScolaire(Guid etablissementId, string libelle, DateTime dateDebut, DateTime dateFin)
+    /// <summary>Identifiant tiré de l'école et des deux années civiles (« 2026-2027 » → 2026 et 2027) : deux postes hors ligne qui créent la
+    /// même année fabriquent la MÊME ligne, que la synchronisation fusionne au lieu d'en faire un doublon.</summary>
+    public static Guid IdentifiantPour(Guid etablissementId, DateTime dateDebut, DateTime dateFin)
+        => IdentifiantDeterministe.Pour(etablissementId, Annee(dateDebut), Annee(dateFin));
+
+    private static Guid Annee(DateTime jour) => new(Regles.DatesCalendaires.Normaliser(jour).Year, 0, 0, new byte[8]);
+
+    /// <summary>L'identifiant d'une nouvelle année : celui de sa clé, sauf si une ligne (archivée comprise) le porte déjà, alors un neuf.</summary>
+    public static Guid IdentifiantLibre(Guid etablissementId, DateTime dateDebut, DateTime dateFin, Func<Guid, bool> dejaPris)
+    {
+        var id = IdentifiantPour(etablissementId, dateDebut, dateFin);
+        return dejaPris(id) ? Guid.NewGuid() : id;
+    }
+
+    public AnneeScolaire(Guid etablissementId, string libelle, DateTime dateDebut, DateTime dateFin, Guid? id = null)
     {
         if (string.IsNullOrWhiteSpace(libelle))
             throw new DomainException("Le libellé de l'année scolaire est obligatoire.");
@@ -40,7 +57,7 @@ public sealed class AnneeScolaire : EntiteEtablissement
         if (dateFin <= dateDebut)
             throw new DomainException("La date de fin doit être postérieure à la date de début.");
 
-        Id = Guid.NewGuid();
+        Id = id ?? Guid.NewGuid();
         EtablissementId = etablissementId;
         Libelle = libelle;
         DateDebut = DateTime.SpecifyKind(dateDebut, DateTimeKind.Utc);
@@ -49,45 +66,34 @@ public sealed class AnneeScolaire : EntiteEtablissement
         Statut = StatutAnneeScolaire.EnPreparation;
     }
 
-    /// <summary>Passe l'année « en cours ». <paramref name="autreEnCours"/> : une autre année de l'école déjà en cours (une seule à la fois).</summary>
-    public void Ouvrir(bool autreEnCours, DateTime maintenant)
-    {
-        if (Statut == StatutAnneeScolaire.EnCours) return;
-        if (Statut == StatutAnneeScolaire.Cloturee)
-            throw new DomainException("Cette année est clôturée : utilisez « Rouvrir » si une correction est nécessaire.");
-        if (autreEnCours)
-            throw new DomainException("Une autre année est déjà en cours. Clôturez-la avant d'ouvrir celle-ci.");
-        Statut = StatutAnneeScolaire.EnCours;
-        MarquerModifie(maintenant);
-    }
-
-    /// <summary>Fige l'année : plus aucune modification de ses données n'est acceptée.</summary>
-    public void Cloturer(DateTime maintenant)
-    {
-        if (Statut == StatutAnneeScolaire.Cloturee) return;
-        if (Statut == StatutAnneeScolaire.EnPreparation)
-            throw new DomainException("Cette année n'a jamais été ouverte : elle ne peut pas être clôturée.");
-        Statut = StatutAnneeScolaire.Cloturee;
-        MarquerModifie(maintenant);
-    }
-
     /// <summary>Réouverture exceptionnelle, motivée (le motif est journalisé par l'appelant).</summary>
-    public void Rouvrir(string motif, bool autreEnCours, DateTime maintenant)
+    /// <param name="statutCalcule">Le statut calculé à partir des dates : seule une année clôturée se rouvre.</param>
+    public void Rouvrir(string motif, StatutAnneeScolaire statutCalcule, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(motif) || motif.Trim().Length < 5)
             throw new DomainException("Indiquez le motif de la réouverture (au moins 5 caractères).");
         Garde.Longueur(motif, 500, "Le motif de réouverture");
-        if (Statut != StatutAnneeScolaire.Cloturee)
-            throw new DomainException("Cette année n'est pas clôturée.");
-        if (autreEnCours)
-            throw new DomainException("Une autre année est déjà en cours. Clôturez-la avant de rouvrir celle-ci.");
+        if (statutCalcule != StatutAnneeScolaire.Cloturee)
+            throw new DomainException("Cette année n'est pas clôturée : il n'y a rien à rouvrir.");
+        RouverteLe = maintenant;
         Statut = StatutAnneeScolaire.EnCours;
         MarquerModifie(maintenant);
     }
 
-    public void Modifier(string libelle, DateTime dateDebut, DateTime dateFin, DateTime maintenant)
+    /// <summary>Referme une année rouverte : elle reprend le statut de ses dates (clôturée).</summary>
+    public void Refermer(DateTime maintenant)
     {
-        if (EstCloturee) throw new DomainException(MessageAnneeCloturee);
+        if (RouverteLe is null)
+            throw new DomainException("Cette année n'a pas été rouverte : son statut suit déjà ses dates.");
+        RouverteLe = null;
+        Statut = StatutAnneeScolaire.Cloturee;
+        MarquerModifie(maintenant);
+    }
+
+    /// <param name="statutCalcule">Le statut calculé à partir des dates : une année clôturée ne se modifie plus.</param>
+    public void Modifier(string libelle, DateTime dateDebut, DateTime dateFin, DateTime maintenant, StatutAnneeScolaire statutCalcule)
+    {
+        if (statutCalcule == StatutAnneeScolaire.Cloturee) throw new DomainException(MessageAnneeCloturee);
         if (string.IsNullOrWhiteSpace(libelle))
             throw new DomainException("Le libellé de l'année scolaire est obligatoire.");
         if (dateFin <= dateDebut)

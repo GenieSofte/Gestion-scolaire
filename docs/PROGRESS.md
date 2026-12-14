@@ -116,3 +116,11 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-11 : Tâche 5 — flèche ← et Alt+← avec historique des écrans du menu, RAPPORT §210.
 - 2026-12-11 : fils d'Ariane cliquables sur les 9 écrans où ils étaient inertes, RAPPORT §211.
 - 2026-12-11 : fil d'Ariane du tableau de bord enseignant, tests de la fiche élève indépendants de l'ordre, RAPPORT §211.
+- 2026-12-13 : années scolaires sans doublon, étape 1 (règle serveur, identifiant d'année, fusion en synchronisation), RAPPORT §212.
+- 2026-12-13 : menu latéral, la position est gardée d'un écran à l'autre et l'onglet actif est montré, RAPPORT §213.
+- 2026-12-13 : script de démo sans doublon d'années et requête d'inventaire en lecture seule, RAPPORT §214.
+- 2026-12-13 : formulaire « Nouvelle année scolaire » pré-rempli avec l'année suivante, RAPPORT §215.
+- 2026-12-14 — Bouton « Créer l'année » réactivé après chargement (RAPPORT §216).
+- 2026-12-14 — Vérification des écrans qui mélangent les années et du verrou de clôture (RAPPORT §217).
+- 2026-12-14 — Étape 1 : statut d'année calculé, une seule année en préparation, Refermer/Rouvrir (RAPPORT §218).
+- 2026-12-14 — Classes : bouton « Préparer {année suivante} » aligné sur le statut calculé (RAPPORT §219).

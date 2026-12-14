@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using Xunit;
@@ -85,7 +86,7 @@ public class AnneeScolaireTests
         var nouveauFin = new DateTime(2027, 7, 15, 0, 0, 0, DateTimeKind.Utc);
         var maintenant = DateTime.UtcNow;
 
-        annee.Modifier("2026-2027 (révisée)", nouveauDebut, nouveauFin, maintenant);
+        annee.Modifier("2026-2027 (révisée)", nouveauDebut, nouveauFin, maintenant, StatutAnneeScolaire.EnCours);
 
         Assert.Equal("2026-2027 (révisée)", annee.Libelle);
         Assert.Equal(nouveauDebut, annee.DateDebut);
@@ -99,7 +100,7 @@ public class AnneeScolaireTests
         var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027",
             new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
 
-        Assert.Throws<DomainException>(() => annee.Modifier("", annee.DateDebut, annee.DateFin, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => annee.Modifier("", annee.DateDebut, annee.DateFin, DateTime.UtcNow, StatutAnneeScolaire.EnCours));
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public class AnneeScolaireTests
         var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
         var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027", debut, new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
 
-        Assert.Throws<DomainException>(() => annee.Modifier("2026-2027", debut, debut, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => annee.Modifier("2026-2027", debut, debut, DateTime.UtcNow, StatutAnneeScolaire.EnCours));
     }
 
     [Fact]

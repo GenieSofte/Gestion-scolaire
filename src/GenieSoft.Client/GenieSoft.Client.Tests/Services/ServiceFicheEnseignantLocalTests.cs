@@ -33,6 +33,7 @@ public class ServiceFicheEnseignantLocalTests : IDisposable
     private static async Task<Monde> CreerMondeAsync(int delaiJustificationJours = 5)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        contexte.ApplicationDistanteEnCours = true; // données historiques (années passées) : comme reçues du serveur, hors verrou d'année (§218)
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
         if (delaiJustificationJours != 5)
         {
@@ -80,6 +81,7 @@ public class ServiceFicheEnseignantLocalTests : IDisposable
     private static async Task EcrireAsync(Action<GenieSoftLocalDbContext> action)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        contexte.ApplicationDistanteEnCours = true; // données historiques (années passées) : comme reçues du serveur, hors verrou d'année (§218)
         action(contexte);
         await contexte.SaveChangesAsync(Ct);
     }

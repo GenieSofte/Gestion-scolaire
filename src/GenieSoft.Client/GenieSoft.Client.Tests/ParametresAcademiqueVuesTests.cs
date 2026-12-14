@@ -514,6 +514,41 @@ public class ParametresAcademiqueVuesTests : IDisposable
         finally { fenetre.Close(); }
     }
 
+    /// <summary>Formulaire pré-rempli (2027-2028), puis état d'erreur « existe déjà » : rien ne déborde, à 4 largeurs. Captures dans
+    /// CAPTURES_ANNEES si la variable est posée.</summary>
+    [AvaloniaFact]
+    public async Task Le_formulaire_pre_rempli_et_son_erreur_tiennent_a_toutes_les_largeurs()
+    {
+        var dossier = Environment.GetEnvironmentVariable("CAPTURES_ANNEES");
+        foreach (var largeur in new[] { 1500d, 1280d, 1100d, 700d })
+        {
+            foreach (var erreur in new[] { false, true })
+            {
+                var (vm, _, _, _, _, _, _, _, _) = await CreerAsync(preparer: (a, _) => a.Annees.Add(new AnneeScolaireApiDto(Guid.NewGuid(), "2026-2027", Debut, Fin)));
+                vm.Annees.EstCompact = largeur < 900;
+                Assert.Equal("2027-2028", vm.Annees.NouvelleAnneeLibelle);
+                if (erreur) vm.Annees.NouvelleAnneeLibelle = "2026-2027";
+                var vue = new AnneesScolairesView { DataContext = vm.Annees };
+                var fenetre = Realiser(vue, largeur: largeur, hauteur: 1000);
+                try
+                {
+                    if (erreur) Assert.Contains("Une année nommée 2026-2027 existe déjà.", Textes(vue));
+                    foreach (var controle in vue.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0))
+                    {
+                        var droite = controle.TranslatePoint(new Point(controle.Bounds.Width, 0), fenetre)?.X ?? 0;
+                        Assert.True(droite <= fenetre.ClientSize.Width + 1, $"{controle.GetType().Name} déborde à droite à {largeur:0} px.");
+                    }
+                    if (!string.IsNullOrEmpty(dossier))
+                    {
+                        System.IO.Directory.CreateDirectory(dossier);
+                        Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(fenetre)!.Save(System.IO.Path.Combine(dossier, $"annees-{largeur:0}{(erreur ? "-erreur" : "")}.png"));
+                    }
+                }
+                finally { fenetre.Close(); }
+            }
+        }
+    }
+
     // ---------- L'écran Paramètres réalisé dans son ensemble ----------
 
     [AvaloniaFact]

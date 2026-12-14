@@ -16,6 +16,7 @@ public sealed class AnneeScolaireConfiguration : IEntityTypeConfiguration<AnneeS
         builder.Property(a => a.DateDebut).HasColumnName("date_debut").IsRequired();
         builder.Property(a => a.DateFin).HasColumnName("date_fin").IsRequired();
         builder.Property(a => a.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.RouverteLe).HasColumnName("rouverte_le");
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

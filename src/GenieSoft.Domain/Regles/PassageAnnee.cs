@@ -11,17 +11,18 @@ public static class PassageAnnee
     public sealed record Resultat(AnneeScolaire Annee, IReadOnlyList<Classe> Classes, IReadOnlyList<PeriodeNotation> Periodes);
 
     public static Resultat Preparer(AnneeScolaire source, IEnumerable<Classe> classesSource, IEnumerable<PeriodeNotation> periodesSource,
-        IEnumerable<AnneeScolaire> existantes, string libelle, DateTime debut, DateTime fin)
+        IEnumerable<AnneeScolaire> existantes, string libelle, DateTime debut, DateTime fin, DateTime? aujourdHui = null)
     {
         if (source.EstSupprime)
             throw new DomainException("L'année de départ est archivée : choisissez une autre année.");
 
         ReglesAnneeScolaire.Valider(libelle, debut, fin,
-            existantes.Where(a => !a.EstSupprime).Select(a => new AnneeExistante(a.Id, a.Libelle, a.DateDebut, a.DateFin)).ToList())
+            ReglesAnneeScolaire.Existantes(existantes), aujourdHui: aujourdHui)
             .LeverSiInvalide();
 
         var annee = new AnneeScolaire(source.EtablissementId, TexteNormalise.Nettoyer(libelle), DatesCalendaires.Enregistrable(debut),
-            DatesCalendaires.Enregistrable(fin));
+            DatesCalendaires.Enregistrable(fin),
+            AnneeScolaire.IdentifiantLibre(source.EtablissementId, debut, fin, id => existantes.Any(a => a.Id == id)));
         var decalage = annee.DateDebut.Date - source.DateDebut.Date;
 
         var classes = classesSource
