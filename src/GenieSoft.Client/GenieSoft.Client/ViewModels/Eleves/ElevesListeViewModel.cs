@@ -506,12 +506,13 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task ModifierEleveAsync(EleveLigne ligne)
     {
-        var vm = new ModifierEleveViewModel(ligne, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>());
+        var vm = new ModifierEleveViewModel(ligne, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
+            ConteneurApplication.Facultatif<IServiceMatricules>());
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
             await ChargerElevesAsync();
-            MessageConfirmation = $"Le dossier de {vm.Prenom} {vm.Nom} a été mis à jour.";
+            MessageConfirmation = vm.MessageSucces;
         }
     }
 
@@ -553,7 +554,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         var vm = new GenieSoft.Client.ViewModels.ImportClasse.ImporterClasseViewModel(
             ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), _serviceEleves,
-            ConteneurApplication.Fournisseur.GetService<IServiceMatricules>());
+            ConteneurApplication.Facultatif<IServiceMatricules>());
         var auMoinsUnImporte = await ServiceModal.Instance.OuvrirAsync(vm);
         if (auMoinsUnImporte == true)
         {

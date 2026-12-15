@@ -638,5 +638,19 @@ public class MoteurBulletinTests
         Assert.Equal(ligne.Moyenne, retenues.Sum(c => c.Moyenne!.Value * c.Poids) / retenues.Sum(c => c.Poids));
         Assert.Contains(retenues.SelectMany(c => c.Notes), n => n.Absent && n.SurVingt == 0m);
     }
+
+    /// <summary>RAPPORT.md §224 : Awa a quitté une autre classe pour celle-ci. Une évaluation de son ancienne classe compte si elle y a
+    /// une note et si la matière est celle de la classe ; une évaluation de la classe compte toujours.</summary>
+    [Fact]
+    public void Les_evaluations_d_une_autre_classe_comptent_seulement_pour_l_eleve_venu_et_dans_les_matieres_de_la_classe()
+    {
+        var (classe, autre, maths, espagnol, awa, reste) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        HashSet<Guid> matieres = [maths], eleves = [awa];
+
+        Assert.True(MoteurBulletin.EvaluationRetenue(classe, espagnol, [], classe, matieres, eleves));
+        Assert.True(MoteurBulletin.EvaluationRetenue(autre, maths, [reste, awa], classe, matieres, eleves));
+        Assert.False(MoteurBulletin.EvaluationRetenue(autre, maths, [reste], classe, matieres, eleves));
+        Assert.False(MoteurBulletin.EvaluationRetenue(autre, espagnol, [awa], classe, matieres, eleves));
+    }
 }
 

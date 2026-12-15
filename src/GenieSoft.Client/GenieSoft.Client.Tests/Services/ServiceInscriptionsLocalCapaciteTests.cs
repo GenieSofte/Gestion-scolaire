@@ -137,6 +137,6 @@ public class ServiceInscriptionsLocalCapaciteTests : IDisposable
         var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().CreerEleveAsync(
             new CreerEleveApiRequest(" csb-0001 ", "Zara", "Moumouni", new DateTime(2014, 1, 1), poste.StatutId, null, null, null, null, null), Ct));
 
-        Assert.Equal("Le matricule csb-0001 est déjà attribué à Awa Issa.", ex.Message);
+        Assert.Equal("Le matricule csb-0001 est déjà attribué à Awa Issa. Vérifiez-le ou laissez le champ vide.", ex.Message);
     }
 }

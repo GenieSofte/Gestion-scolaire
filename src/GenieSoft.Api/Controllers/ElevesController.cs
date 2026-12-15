@@ -106,7 +106,7 @@ public sealed class ElevesController : ControllerBase
 /// <param name="PhotoNomFichier">Nom du fichier photo déjà déposé localement par le client (optionnel) — jamais un chemin complet, voir IServicePhotoEleve côté client.</param>
 /// <param name="Adresse">Adresse de résidence de l'élève, texte libre de 250 caractères au plus (optionnel).</param>
 public sealed record CreerEleveRequeteApi(
-    string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
+    string? NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
     string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null, string? Adresse = null);
 
 /// <summary>Corps de la requête pour modifier l'identité d'un élève.</summary>

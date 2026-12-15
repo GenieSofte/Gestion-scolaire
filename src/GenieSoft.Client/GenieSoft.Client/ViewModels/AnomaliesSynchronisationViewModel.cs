@@ -40,6 +40,7 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
 {
     private readonly IJournalConflitRepository _serviceJournauxConflit;
     private readonly IChangementsSortantsRepository _serviceChangementsSortants;
+    private readonly IServiceLibellesEnregistrements _libelles;
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
@@ -100,16 +101,19 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     public bool EstQuarantainePrete => !EstChargementQuarantaine && ErreurQuarantaine is null;
     public bool EstQuarantaineVide => EstQuarantainePrete && LignesQuarantaine.Count == 0;
 
-    public AnomaliesSynchronisationViewModel() : this(new ServiceJournauxConflit(), new ServiceChangementsSortantsLocal())
+    public AnomaliesSynchronisationViewModel()
+        : this(new ServiceJournauxConflit(), new ServiceChangementsSortantsLocal(), new ServiceLibellesEnregistrementsLocal())
     {
     }
 
     public AnomaliesSynchronisationViewModel(
         IJournalConflitRepository serviceJournauxConflit,
-        IChangementsSortantsRepository serviceChangementsSortants)
+        IChangementsSortantsRepository serviceChangementsSortants,
+        IServiceLibellesEnregistrements libelles)
     {
         _serviceJournauxConflit = serviceJournauxConflit;
         _serviceChangementsSortants = serviceChangementsSortants;
+        _libelles = libelles;
 
         _ = ChargerConflitsAsync();
         _ = ChargerQuarantaineAsync();
@@ -134,8 +138,9 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
         {
             var filtreApi = VersFiltreApi(FiltreStatut);
             var conflits = await _serviceJournauxConflit.ObtenirConflitsAsync(filtreApi, CancellationToken.None);
+            var noms = await NomsAsync(conflits.Select(c => (c.NomTable, c.EnregistrementId)));
             Lignes.Clear();
-            foreach (var conflit in conflits) Lignes.Add(Projeter(conflit));
+            foreach (var conflit in conflits) Lignes.Add(Projeter(conflit, noms));
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
@@ -178,8 +183,9 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
         try
         {
             var elements = await _serviceChangementsSortants.ObtenirEnQuarantaineAsync(CancellationToken.None);
+            var noms = await NomsAsync(elements.Select(e => (e.NomTable, e.EnregistrementId)));
             LignesQuarantaine.Clear();
-            foreach (var element in elements) LignesQuarantaine.Add(Projeter(element));
+            foreach (var element in elements) LignesQuarantaine.Add(Projeter(element, noms));
         }
         catch (Exception ex)
         {
@@ -195,17 +201,28 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Un GUID brut n'a aucun sens pour la personne qui lit cet
-    /// écran (RAPPORT.md §77) — version courte affichée dans le tableau,
-    /// identifiant complet toujours disponible via l'infobulle posée sur la
-    /// colonne "Enregistrement" (AnomaliesSynchronisationView.axaml).</summary>
-    private static string TronquerId(Guid id) => id.ToString()[..8] + "…";
+    /// <summary>§225 : le nom de l'élève ou de l'enregistrement, lu sur ce poste. Si la lecture échoue, les identifiants restent : la
+    /// liste s'affiche quand même.</summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> NomsAsync(IEnumerable<(string Table, Guid Id)> enregistrements)
+    {
+        try { return await _libelles.ResoudreAsync(enregistrements.ToList(), CancellationToken.None); }
+        catch (Exception) { return new Dictionary<Guid, string>(); }
+    }
 
-    private static AnomalieQuarantaineLigne Projeter(ElementQuarantaineDto dto) => new(
-        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), TronquerId(dto.EnregistrementId), dto.EnregistrementId.ToString(),
-        dto.TypeOperation == "Creation" ? "Création" : "Modification", FormaterDate(dto.DateEnregistrement),
-        dto.NbTentatives, dto.DerniereErreur ?? "—",
-        dto.DateQuarantaine is { } dateQuarantaine ? FormaterDate(dateQuarantaine) : "—");
+    /// <summary>Un GUID brut n'a aucun sens pour la personne qui lit cet écran (RAPPORT.md §77) : le nom lu sur le poste (§225), sinon
+    /// une version courte de l'identifiant. L'infobulle de la colonne "Enregistrement" donne le nom en entier puis l'identifiant complet.</summary>
+    private static (string Affiche, string Infobulle) Enregistrement(Guid id, IReadOnlyDictionary<Guid, string> noms) =>
+        noms.TryGetValue(id, out var nom) ? (nom, $"{nom}\n{id}") : (id.ToString()[..8] + "…", id.ToString());
+
+    private static AnomalieQuarantaineLigne Projeter(ElementQuarantaineDto dto, IReadOnlyDictionary<Guid, string> noms)
+    {
+        var (affiche, infobulle) = Enregistrement(dto.EnregistrementId, noms);
+        return new(
+            dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), affiche, infobulle,
+            dto.TypeOperation == "Creation" ? "Création" : "Modification", FormaterDate(dto.DateEnregistrement),
+            dto.NbTentatives, dto.DerniereErreur ?? "—",
+            dto.DateQuarantaine is { } dateQuarantaine ? FormaterDate(dateQuarantaine) : "—");
+    }
 
     private static StatutConflitApi? VersFiltreApi(FiltreStatutConflit filtre) => filtre switch
     {
@@ -216,9 +233,12 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
         _ => null,
     };
 
-    private static AnomalieConflitLigne Projeter(JournalConflitApiDto dto) => new(
-        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), TronquerId(dto.EnregistrementId), dto.EnregistrementId.ToString(),
-        dto.Statut, FormaterDate(dto.DetecteLe), dto.ResoluLe is { } resoluLe ? FormaterDate(resoluLe) : null);
+    private static AnomalieConflitLigne Projeter(JournalConflitApiDto dto, IReadOnlyDictionary<Guid, string> noms)
+    {
+        var (affiche, infobulle) = Enregistrement(dto.EnregistrementId, noms);
+        return new(dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), affiche, infobulle,
+            dto.Statut, FormaterDate(dto.DetecteLe), dto.ResoluLe is { } resoluLe ? FormaterDate(resoluLe) : null);
+    }
 
     private static string FormaterDate(DateTime date)
     {

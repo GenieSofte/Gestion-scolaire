@@ -189,7 +189,7 @@
                   <controls:Field Grid.Column="1"
                                    Label="Matricule"
                                    Error="{Binding MatriculeErreur}"
-                                   IsRequired="{Binding EstMatriculeManuel}"
+                                   Help="{Binding AideMatricule}"
                                    MaxWidth="{DynamicResource FormW}">
                     <Panel>
                       <TextBox Text="{Binding Matricule}" MaxLength="50" PlaceholderText="ex. NE-LSA-2026-0312" IsVisible="{Binding EstMatriculeManuel}" />

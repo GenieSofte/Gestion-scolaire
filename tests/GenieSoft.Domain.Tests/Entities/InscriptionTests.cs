@@ -52,4 +52,21 @@ public class InscriptionTests
         Assert.Throws<DomainException>(() => new Inscription(etablissementId, valide, Guid.Empty, valide, TypeInscription.Nouvelle));
         Assert.Throws<DomainException>(() => new Inscription(etablissementId, valide, valide, Guid.Empty, TypeInscription.Nouvelle));
     }
+
+    [Fact]
+    public void ChangerClasse_garde_la_meme_inscription_et_refuse_la_meme_classe()
+    {
+        var avant = Guid.NewGuid();
+        var inscription = new Inscription(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), avant, TypeInscription.Nouvelle);
+        var id = inscription.Id;
+        var apres = Guid.NewGuid();
+
+        inscription.ChangerClasse(apres, DateTime.UtcNow);
+
+        Assert.Equal(id, inscription.Id);
+        Assert.Equal(apres, inscription.ClasseId);
+        Assert.Equal("L'élève est déjà dans cette classe : choisissez une autre classe.",
+            Assert.Throws<DomainException>(() => inscription.ChangerClasse(apres, DateTime.UtcNow)).Message);
+        Assert.Throws<DomainException>(() => inscription.ChangerClasse(Guid.Empty, DateTime.UtcNow));
+    }
 }

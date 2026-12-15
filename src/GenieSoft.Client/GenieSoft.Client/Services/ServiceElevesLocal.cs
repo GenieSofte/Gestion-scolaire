@@ -42,25 +42,19 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var repository = new LocalEleveRepository(contexte);
 
         // Numérotation automatique (RAPPORT.md §139) : un matricule vide est attribué ici, dans la même transaction que l'élève. Un matricule
-        // fourni (import d'élèves déjà numérotés) est gardé.
-        var numero = requete.NumeroMatricule?.Trim() ?? string.Empty;
-        if (numero.Length == 0)
+        // fourni (import d'élèves déjà numérotés) est gardé. En numérotation manuelle, il est facultatif (§221) : vide = sans matricule.
+        var numero = Eleve.NormaliserMatricule(requete.NumeroMatricule);
+        if (numero is null)
         {
             var etablissement = await contexte.Etablissements.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == ConfigurationClient.Actuelle.EtablissementId, ct);
-            if (etablissement is null || !etablissement.GenerationMatriculeAutomatique)
-                throw new DomainException("Le matricule est obligatoire : la numérotation des matricules est manuelle.");
-            numero = await ServiceMatriculesLocal.ReserverAsync(contexte, etablissement, ct);
+            if (etablissement is { GenerationMatriculeAutomatique: true })
+                numero = await ServiceMatriculesLocal.ReserverAsync(contexte, etablissement, ct);
         }
 
         // Matricule unique par établissement (RAPPORT.md §136) : refusé ici avec un message clair, plutôt qu'à la synchronisation.
-        var matricule = numero.ToUpperInvariant();
-        var porteur = await contexte.Eleves.AsNoTracking()
-            .Where(e => e.EtablissementId == ConfigurationClient.Actuelle.EtablissementId && e.NumeroMatricule.Trim().ToUpper() == matricule)
-            .Select(e => e.Prenom + " " + e.Nom)
-            .FirstOrDefaultAsync(ct);
-        if (porteur is not null)
-            throw new DomainException($"Le matricule {numero} est déjà attribué à {porteur}.");
+        if (numero is not null)
+            await VerifierMatriculeLibreAsync(repository, numero, Guid.Empty, ct);
 
         var eleve = new Eleve(
             ConfigurationClient.Actuelle.EtablissementId,
@@ -122,20 +116,43 @@ public sealed class ServiceElevesLocal : IEleveRepository
 
         var champsModifies = ChampsModifies(eleve, requete);
         var nomAvant = $"{eleve.Prenom} {eleve.Nom}";
+        var matriculeAvant = eleve.NumeroMatricule;
+        var matriculeNouveau = requete.ModifierMatricule ? Eleve.NormaliserMatricule(requete.NumeroMatricule) : matriculeAvant;
+        if (matriculeNouveau != matriculeAvant)
+        {
+            // §221 : corrigeable seulement en numérotation manuelle ; en automatique, le logiciel le donne et il ne bouge plus.
+            var etablissement = await contexte.Etablissements.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Id == ConfigurationClient.Actuelle.EtablissementId, ct);
+            if (etablissement is { GenerationMatriculeAutomatique: true })
+                throw new DomainException("La numérotation des matricules est automatique : le matricule ne se modifie pas.");
+            if (matriculeNouveau is not null)
+                await VerifierMatriculeLibreAsync(repository, matriculeNouveau, eleve.Id, ct);
+            eleve.ChangerMatricule(matriculeNouveau, DateTime.UtcNow);
+        }
+
         eleve.Modifier(
             requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe,
             requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier, requete.Adresse, DateTime.UtcNow);
 
         // Seuls les NOMS des champs modifiés sont consignés, jamais leurs valeurs (adresse, date de naissance : données personnelles d'un mineur). L'élève est désigné par son nom d'AVANT la
         // modification (celui qu'on retrouve dans les autres entrées) et son matricule, qui ne change jamais.
+        if (matriculeNouveau != matriculeAvant) champsModifies.Add("Matricule");
         if (champsModifies.Count > 0)
         {
+            // Le matricule n'est pas une donnée personnelle sensible : ancien et nouveau sont gardés pour retrouver une correction (§221).
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Eleve), eleveId,
-                new Dictionary<string, object?> { ["Eleve"] = nomAvant, ["Matricule"] = eleve.NumeroMatricule, ["Champs"] = string.Join(", ", champsModifies) },
+                new Dictionary<string, object?> { ["Eleve"] = nomAvant, ["Matricule"] = matriculeNouveau ?? "Sans matricule", ["Champs"] = string.Join(", ", champsModifies) },
+                matriculeNouveau != matriculeAvant ? new Dictionary<string, object?> { ["Matricule"] = matriculeAvant ?? "Sans matricule" } : null,
                 module: ModulesAudit.Eleve);
         }
 
         await contexte.SaveChangesAsync(ct);
+    }
+
+    private static async Task VerifierMatriculeLibreAsync(LocalEleveRepository repository, string matricule, Guid eleveId, CancellationToken ct)
+    {
+        if (await repository.PorteurMatriculeAsync(ConfigurationClient.Actuelle.EtablissementId, matricule, eleveId, ct) is { } porteur)
+            throw new DomainException($"Le matricule {matricule} est déjà attribué à {porteur}. Vérifiez-le ou laissez le champ vide.");
     }
 
     /// <summary>Noms lisibles des champs d'identité que la requête va réellement changer (comparaison avant l'écriture).</summary>

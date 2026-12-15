@@ -78,21 +78,24 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             .Distinct()
             .ToList();
 
-        // Seules les évaluations Validée entrent dans le calcul (règle validée par l'utilisateur) ; une évaluation annulée et une note
-        // neutralisée restent visibles mais ne comptent pas (RAPPORT.md §120).
-        var evaluationsValidees = (await _evaluations.ObtenirToutesAsync(request.EtablissementId, ct))
-            .Where(e => e.ClasseId == request.ClasseId && e.PeriodeId == request.PeriodeId && e.Statut == StatutEvaluation.Validee && !e.Annulee)
-            .ToList();
-        var idsEvaluations = evaluationsValidees.Select(e => e.Id).ToHashSet();
-        var notesPertinentes = (await _notes.ObtenirToutesAsync(request.EtablissementId, ct))
-            .Where(n => idsEvaluations.Contains(n.EvaluationId) && !n.Neutralisee)
-            .ToList();
-
         // Coefficient par (Matiere, NiveauClasse, AnneeScolaire) de cette classe : une matière figure au calcul dès qu'elle
         // a un coefficient ou une évaluation ; un coefficient manquant n'est jamais remplacé par 1 (RAPPORT.md §114, F5).
         var coefficientsParMatiere = (await _coefficients.ObtenirTousAsync(request.EtablissementId, ct))
             .Where(c => c.NiveauClasseId == classe.NiveauClasseId && c.AnneeScolaireId == classe.AnneeScolaireId)
             .ToDictionary(c => c.MatiereId, c => c.Coefficient);
+
+        // Seules les évaluations Validée entrent dans le calcul (règle validée par l'utilisateur) ; une évaluation annulée et une note
+        // neutralisée restent visibles mais ne comptent pas (RAPPORT.md §120). Celles d'une autre classe suivent l'élève changé de
+        // classe (RAPPORT.md §224, même règle que le poste).
+        var notesValides = (await _notes.ObtenirToutesAsync(request.EtablissementId, ct)).Where(n => !n.Neutralisee).ToList();
+        var elevesNotesParEvaluation = notesValides.ToLookup(n => n.EvaluationId, n => n.EleveId);
+        var (matieresClasse, elevesClasse) = (coefficientsParMatiere.Keys.ToHashSet(), roster.ToHashSet());
+        var evaluationsValidees = (await _evaluations.ObtenirToutesAsync(request.EtablissementId, ct))
+            .Where(e => e.PeriodeId == request.PeriodeId && e.Statut == StatutEvaluation.Validee && !e.Annulee
+                && MoteurBulletin.EvaluationRetenue(e.ClasseId, e.MatiereId, elevesNotesParEvaluation[e.Id], request.ClasseId, matieresClasse, elevesClasse))
+            .ToList();
+        var idsEvaluations = evaluationsValidees.Select(e => e.Id).ToHashSet();
+        var notesPertinentes = notesValides.Where(n => idsEvaluations.Contains(n.EvaluationId)).ToList();
         var matieresParId = (await _matieres.ObtenirToutesAsync(request.EtablissementId, ct)).ToDictionary(m => m.Id);
         var typesParId = (await _typesEvaluation.ObtenirTousAsync(request.EtablissementId, ct)).ToDictionary(t => t.Id);
 

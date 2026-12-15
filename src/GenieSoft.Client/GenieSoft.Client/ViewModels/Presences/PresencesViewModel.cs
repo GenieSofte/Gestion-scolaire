@@ -588,7 +588,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 
             var ligne = new AppelLigne(
                 eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
-                eleve.NumeroMatricule, statut, existeDejaEnBase: presenceExistante is not null,
+                eleve.MatriculeAffiche, statut, existeDejaEnBase: presenceExistante is not null,
                 presenceId: presenceExistante?.Id, motifsDisponibles: _motifs, motifSelectionne: motifSelectionne);
             ligne.PropertyChanged += (_, e) =>
             {
@@ -642,7 +642,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 
             var ligne = new AbsenceLigne(
                 presence.Id, eleve, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
-                eleve.NumeroMatricule, presence.ClasseId, classe?.Nom ?? "—", presence.Date,
+                eleve.MatriculeAffiche, presence.ClasseId, classe?.Nom ?? "—", presence.Date,
                 presence.Date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")),
                 presence.Statut, presence.JustificationStatut ?? StatutJustificationApi.EnAttente, motif?.Libelle,
                 presence.MatiereId, cours?.Nom);

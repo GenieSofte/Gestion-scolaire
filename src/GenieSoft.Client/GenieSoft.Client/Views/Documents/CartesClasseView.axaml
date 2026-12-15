@@ -223,7 +223,7 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                           <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding Carte.NomEleve}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Classes="small muted" TextTrimming="CharacterEllipsis">
-                            <Run Text="{Binding Carte.Eleve.NumeroMatricule}" /><Run Text=" · " /><Run Text="{Binding Carte.Classe}" />
+                            <Run Text="{Binding Carte.Eleve.MatriculeAffiche}" /><Run Text=" · " /><Run Text="{Binding Carte.Classe}" />
                           </TextBlock>
                         </StackPanel>
                         <controls:Badge Grid.Column="2" VerticalAlignment="Center" Content="{Binding Carte.LibelleEtat}"

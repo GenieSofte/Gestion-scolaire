@@ -216,7 +216,7 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
                 var nomClasse = classes.TryGetValue(candidat.ClasseId, out var classe) ? classe.Nom : "—";
                 lignes.Add(new CandidatExamenLigne(
                     candidat.Id, Session.Id, candidat.EleveId, candidat.ClasseId,
-                    $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule, nomClasse, candidat.Resultat));
+                    $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.MatriculeAffiche, nomClasse, candidat.Resultat));
             }
             _candidatsTous = lignes;
             OnPropertyChanged(nameof(Candidats));

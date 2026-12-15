@@ -16,4 +16,7 @@ public static class ConteneurApplication
             "ConteneurApplication.Initialiser doit être appelé avant toute résolution de service.");
 
     public static void Initialiser(IServiceProvider fournisseur) => _fournisseur = fournisseur;
+
+    /// <summary>Un service facultatif : null si le conteneur n'est pas prêt (tests) ou si le service n'est pas enregistré.</summary>
+    public static T? Facultatif<T>() where T : class => _fournisseur?.GetService(typeof(T)) as T;
 }

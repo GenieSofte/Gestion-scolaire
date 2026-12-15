@@ -214,7 +214,9 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdFraisAnnuler,
             PermissionConfiguration.IdFraisRembourser,
             // Finances, Travail 2 : paramétrage des frais, toujours en dernier.
-            PermissionConfiguration.IdFraisParametrer
+            PermissionConfiguration.IdFraisParametrer,
+            // Changement de classe (RAPPORT.md §223), toujours en dernier.
+            PermissionConfiguration.IdInscriptionChangerClasse
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -267,6 +269,9 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             RoleConfiguration.IdRoleComptable,
             [PermissionConfiguration.IdFraisReduire, PermissionConfiguration.IdFraisAnnuler, PermissionConfiguration.IdFraisRembourser,
              PermissionConfiguration.IdFraisParametrer], 30600));
+
+        // Changement de classe (RAPPORT.md §223) : le secrétariat, qui inscrit. Tranche à part (20600), même raison que la carte scolaire.
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleSecretariat, [PermissionConfiguration.IdInscriptionChangerClasse], 20600));
     }
 
     /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>

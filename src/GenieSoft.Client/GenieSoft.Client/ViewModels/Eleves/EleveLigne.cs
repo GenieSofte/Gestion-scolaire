@@ -46,7 +46,9 @@ public partial class EleveLigne : ObservableObject
     public bool EstTeinte2 => TeinteIndex == 2;
     public bool EstTeinte3 => TeinteIndex == 3;
 
+    /// <summary>Vide quand l'élève n'a pas de matricule (§221) : la liste affiche alors la pastille « Sans matricule ».</summary>
     public string Matricule { get; }
+    public bool SansMatricule => Matricule.Length == 0;
     public bool Actif { get; }
 
     public string StatutLibelle => Actif ? "Actif" : "Inactif";
@@ -57,7 +59,7 @@ public partial class EleveLigne : ObservableObject
     public partial bool EstSelectionne { get; set; }
 
     public EleveLigne(
-        Guid id, string prenom, string nom, string matricule, bool actif, DateTime dateNaissance = default, string? sexe = null,
+        Guid id, string prenom, string nom, string? matricule, bool actif, DateTime dateNaissance = default, string? sexe = null,
         string? lieuNaissance = null, string? etablissementPrecedent = null, string? photoNomFichier = null, string? adresse = null)
     {
         Id = id;
@@ -66,7 +68,7 @@ public partial class EleveLigne : ObservableObject
         Nom = $"{prenom} {nom}";
         Initiales = CalculerInitiales(prenom, nom);
         TeinteIndex = TeinteAvatar.IndexPourNom(Nom);
-        Matricule = matricule;
+        Matricule = matricule ?? string.Empty;
         Actif = actif;
         DateNaissance = dateNaissance;
         Sexe = sexe;

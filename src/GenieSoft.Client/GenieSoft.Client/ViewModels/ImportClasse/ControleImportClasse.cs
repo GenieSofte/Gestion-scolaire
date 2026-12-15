@@ -102,8 +102,8 @@ public static class ControleImportClasse
             else if (nom.Length > 100) erreurs.Add("Nom trop long (100 caractères au plus)");
             if (prenom.Length == 0) erreurs.Add("Prénom manquant");
             else if (prenom.Length > 100) erreurs.Add("Prénom trop long (100 caractères au plus)");
-            if (matricule.Length == 0 && !matriculeAutomatique) erreurs.Add("Matricule manquant (la numérotation est manuelle)");
-            else if (matricule.Length > 50) erreurs.Add("Matricule trop long (50 caractères au plus)");
+            // §221 : en numérotation manuelle, une ligne sans matricule crée un élève sans matricule.
+            if (matricule.Length > 50) erreurs.Add("Matricule trop long (50 caractères au plus)");
 
             var sexe = NormaliserSexe(sexeTexte);
             if (sexe is null) erreurs.Add(sexeTexte.Length == 0 ? "Sexe manquant" : $"Sexe « {sexeTexte} » non reconnu (M ou F)");

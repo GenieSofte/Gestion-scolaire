@@ -183,6 +183,21 @@
                      IsVisible="{Binding TexteReserve, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ErreurChargement}" Foreground="{DynamicResource DangerBrush}"
                      IsVisible="{Binding ChargementEchoue}" />
+          <StackPanel Spacing="{DynamicResource Space2}" IsEnabled="{Binding EstModifiable}"
+                      IsVisible="{Binding TexteManquants, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Title="Élèves sans matricule" Text="{Binding TexteManquants}"
+                             IsVisible="{Binding ConfirmationManquants, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Title="Confirmer l'attribution" Text="{Binding ConfirmationManquants}"
+                             IsVisible="{Binding ConfirmationManquants, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <WrapPanel Orientation="Horizontal">
+              <Button Classes="secondary sm" Margin="0,0,8,8" Content="Attribuer les matricules manquants" Command="{Binding DemanderAttributionManquantsCommand}"
+                      IsVisible="{Binding ConfirmationManquants, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <Button Classes="primary sm" Margin="0,0,8,8" Content="Attribuer les matricules" Command="{Binding AttribuerManquantsCommand}"
+                      IsVisible="{Binding ConfirmationManquants, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="ghost sm" Margin="0,0,8,8" Content="Annuler" Command="{Binding AnnulerAttributionManquantsCommand}"
+                      IsVisible="{Binding ConfirmationManquants, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+          </StackPanel>
 
           <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space4}" IsEnabled="{Binding EstModifiable}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}" IsVisible="{Binding !EstVerrouille}">

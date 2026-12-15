@@ -489,7 +489,8 @@
                           </Border>
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
                             <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
-                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" IsVisible="{Binding !SansMatricule}" />
+                            <controls:Badge Classes="warn" Content="Sans matricule" HorizontalAlignment="Left" IsVisible="{Binding SansMatricule}" />
                           </StackPanel>
                         </StackPanel>
                       </Border>
@@ -743,7 +744,8 @@
                 <TextBlock Text="{Binding LigneConsultee.Initiales}" />
               </Border>
               <TextBlock Text="{Binding LigneConsultee.Nom}" Classes="text-card-title" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding LigneConsultee.Matricule}" Classes="small muted" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding LigneConsultee.Matricule}" Classes="small muted" HorizontalAlignment="Center" IsVisible="{Binding !LigneConsultee.SansMatricule}" />
+              <controls:Badge Classes="warn" Content="Sans matricule" HorizontalAlignment="Center" IsVisible="{Binding LigneConsultee.SansMatricule}" />
               <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding LigneConsultee.EstActif}" Classes.danger="{Binding LigneConsultee.EstInactif}"
                               Content="{Binding LigneConsultee.StatutLibelle}" />
             </StackPanel>

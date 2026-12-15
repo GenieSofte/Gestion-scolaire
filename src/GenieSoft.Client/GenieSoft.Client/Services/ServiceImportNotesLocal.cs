@@ -71,7 +71,7 @@ public static class ServiceImportNotesLocal
 
         var idsEleves = await contexte.Inscriptions.AsNoTracking().Where(i => i.ClasseId == classeId && !i.EstSupprime).Select(i => i.EleveId).Distinct().ToListAsync(ct);
         var eleves = await contexte.Eleves.AsNoTracking().Where(e => idsEleves.Contains(e.Id) && !e.EstSupprime)
-            .Select(e => new EleveImport(e.Id, e.NumeroMatricule, e.Nom, e.Prenom)).ToListAsync(ct);
+            .Select(e => new EleveImport(e.Id, e.NumeroMatricule ?? "", e.Nom, e.Prenom)).ToListAsync(ct);
 
         var idsEvaluations = evaluations.Select(e => e.Id).ToList();
         var notes = (await contexte.Notes.AsNoTracking().Where(n => idsEvaluations.Contains(n.EvaluationId) && !n.EstSupprime).ToListAsync(ct))

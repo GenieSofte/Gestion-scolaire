@@ -67,6 +67,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
     [NotifyPropertyChangedFor(nameof(PeutGererPieces))]
+    [NotifyPropertyChangedFor(nameof(PeutChangerClasse))]
     public partial bool ActifAffiche { get; set; }
 
     /// <summary>La pièce dont on demande le retrait (confirmation sur la ligne même) ; null : aucune.</summary>
@@ -99,6 +100,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     /// <summary>Nom de la classe de l'inscription la plus récente, « — » tant qu'aucune n'est trouvée.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeutChangerClasse))]
     public partial string ClasseAffichee { get; set; } = "—";
 
     // ---------- État global ----------
@@ -157,6 +159,11 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     /// <summary>Les boutons des pièces : il faut le droit, et un dossier actif (un dossier archivé se consulte seulement).</summary>
     public bool PeutGererPieces => PeutMarquerPieces && ActifAffiche;
+
+    private readonly bool _droitChangerClasse = GardeDroits.Autorise(CodesPermission.InscriptionChangerClasse);
+
+    /// <summary>« Changer de classe » (§223) : le droit, un dossier actif et une classe connue.</summary>
+    public bool PeutChangerClasse => _droitChangerClasse && ActifAffiche && ClasseAffichee != "—";
     // Chaque section exige sa permission de consultation (RAPPORT.md §148) : le Comptable voit identité, scolarité, tuteurs et finances,
     // jamais les notes ni les présences ; l'enseignant ne voit ni finances, ni pièces, ni tuteurs (§146). Sans permission, la donnée n'est
     // d'ailleurs pas synchronisée sur le poste.
@@ -220,7 +227,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
         NomAffiche = _eleve?.Nom ?? "Élève";
         InitialesAffichees = _eleve?.Initiales ?? "?";
-        MatriculeAffiche = _eleve?.Matricule ?? "—";
+        MatriculeAffiche = string.IsNullOrEmpty(_eleve?.Matricule) ? "—" : _eleve.Matricule;
         ActifAffiche = _eleve?.Actif ?? true;
         DateNaissanceAffichee = "—";
         SexeAffiche = "—";
@@ -441,7 +448,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     {
         NomAffiche = e.Nom;
         InitialesAffichees = e.Initiales;
-        MatriculeAffiche = e.Matricule;
+        MatriculeAffiche = e.SansMatricule ? "—" : e.Matricule;
         ActifAffiche = e.Actif;
         DateNaissanceAffichee = PresentationFicheEleve.DateNaissanceAvecAge(e.DateNaissance, _aujourdHui());
         SexeAffiche = string.IsNullOrWhiteSpace(e.Sexe) ? "—" : e.Sexe!;
@@ -674,7 +681,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             return;
         }
 
-        var vm = new ModifierEleveViewModel(_eleve, _eleves, _photos);
+        var vm = new ModifierEleveViewModel(_eleve, _eleves, _photos, ConteneurApplication.Facultatif<IServiceMatricules>());
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre != true)
         {
@@ -682,7 +689,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         }
 
         // Relecture en base : l'identité affichée, le fil d'Ariane, la carte scolaire et les portails suivent la modification.
-        await ApresChangementAsync($"Le dossier de {vm.Prenom} {vm.Nom} a été mis à jour.");
+        await ApresChangementAsync(vm.MessageSucces);
     }
 
     /// <summary>« Archiver » / « Réactiver » : un seul vocabulaire, une seule implémentation partagée avec le volet de la liste (<see cref="ChangementStatutEleve"/>).</summary>
@@ -700,6 +707,33 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             case IssueChangementStatut.Echec:
                 Echouer(resultat.Message!);
                 break;
+        }
+    }
+
+    /// <summary>Remplaçable par les tests, comme <see cref="ServiceFrais"/>.</summary>
+    public IServiceChangementClasse ServiceChangementClasse { get; set; } = new ServiceChangementClasseLocal();
+
+    /// <summary>§223 : la même inscription change de classe ; la fiche relit la scolarité, les alertes et les frais (le niveau peut changer).</summary>
+    [RelayCommand]
+    private async Task ChangerClasseAsync()
+    {
+        if (_eleve is null) return;
+        if (!_droitChangerClasse)
+        {
+            Echouer(GardeDroits.MessageRefus("changer un élève de classe"));
+            return;
+        }
+
+        var vm = new ChangerClasseViewModel(_eleve.Id, NomAffiche, ClasseAffichee, ServiceChangementClasse);
+        if (await ServiceModal.Instance.OuvrirAsync(vm) != true)
+        {
+            return;
+        }
+
+        await ApresChangementAsync(vm.MessageSucces);
+        if (VoitFinances)
+        {
+            await Finances.ChargerAsync();
         }
     }
 

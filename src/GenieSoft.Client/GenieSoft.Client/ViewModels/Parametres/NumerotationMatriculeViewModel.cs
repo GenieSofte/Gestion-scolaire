@@ -46,6 +46,13 @@ public sealed partial class NumerotationMatriculeViewModel : SectionParametresVi
     [ObservableProperty]
     public partial string? TexteReserve { get; set; }
 
+    /// <summary>Élèves sans matricule alors que la numérotation est automatique (saisis sans, en manuel) ; null s'il n'y en a pas.</summary>
+    [ObservableProperty]
+    public partial string? TexteManquants { get; set; }
+
+    [ObservableProperty]
+    public partial string? ConfirmationManquants { get; set; }
+
     public string TitreMode => EstAutomatiqueEnregistre ? "Numérotation automatique" : "Saisie manuelle";
 
     public string TexteMode => !EstAutomatiqueEnregistre
@@ -104,7 +111,7 @@ public sealed partial class NumerotationMatriculeViewModel : SectionParametresVi
     public partial string? ConfirmationDemandee { get; set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand), nameof(ConfirmerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand), nameof(ConfirmerCommand), nameof(DemanderAttributionManquantsCommand), nameof(AttribuerManquantsCommand))]
     public partial bool EstEnCoursEnregistrement { get; set; }
 
     public bool EstAutorise => GardeDroits.Autorise(CodesPermission.EtablissementModifier);
@@ -194,6 +201,8 @@ public sealed partial class NumerotationMatriculeViewModel : SectionParametresVi
         EnregistrerCommand.NotifyCanExecuteChanged();
         ConfirmerCommand.NotifyCanExecuteChanged();
         RevenirAuManuelCommand.NotifyCanExecuteChanged();
+        DemanderAttributionManquantsCommand.NotifyCanExecuteChanged();
+        AttribuerManquantsCommand.NotifyCanExecuteChanged();
     }
 
     private void Appliquer(EtatNumerotationMatricule etat)
@@ -221,8 +230,47 @@ public sealed partial class NumerotationMatriculeViewModel : SectionParametresVi
             : etat.AnneeDebut is null ? "Aucune année scolaire n'est en cours : créez-la dans Paramètres › Académique, sinon aucun matricule ne peut être attribué."
             : etat.ProchainMatricule is { } prochain ? $"Sur ce poste, le prochain élève recevra {prochain} ({etat.NumerosEnReserve} numéro(s) en réserve)."
             : "Ce poste n'a pas encore de numéros en réserve : il en reçoit à la prochaine synchronisation, dès qu'il est connecté au réseau.";
+        TexteManquants = etat.Automatique && etat.ElevesSansMatricule > 0
+            ? $"{etat.ElevesSansMatricule} élève(s) n'ont pas encore de matricule." : null;
+        ConfirmationManquants = null;
         Valider();
         RevenirAuManuelCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(PeutEnregistrer))]
+    private void DemanderAttributionManquants()
+    {
+        EffacerMessages();
+        ConfirmationManquants = $"{_etat?.ElevesSansMatricule} élève(s) vont recevoir un matricule, à la suite des numéros de ce poste, "
+            + "par ordre alphabétique. Ces matricules ne pourront plus être modifiés.";
+    }
+
+    [RelayCommand]
+    private void AnnulerAttributionManquants() => ConfirmationManquants = null;
+
+    [RelayCommand(CanExecute = nameof(PeutEnregistrer))]
+    private async Task AttribuerManquantsAsync()
+    {
+        ConfirmationManquants = null;
+        EstEnCoursEnregistrement = true;
+        try
+        {
+            var nombre = await _service.AttribuerManquantsAsync(CancellationToken.None);
+            Appliquer(await _service.ObtenirEtatAsync(CancellationToken.None));
+            Reussir(nombre == 0 ? "Tous les élèves ont déjà un matricule : rien n'a changé."
+                : $"{nombre} élève(s) ont reçu leur matricule. Il apparaît sur leur fiche et sera envoyé au serveur à la prochaine synchronisation.");
+        }
+        catch (Exception ex)
+        {
+            var message = Traduire(ex, EchecEnregistrement);
+            Echouer(message == EchecEnregistrement
+                ? "Les matricules n'ont pas pu être attribués sur ce poste. Aucun élève n'a été modifié : vous pouvez réessayer."
+                : $"Les matricules n'ont pas été attribués : {Phrase(message)}");
+        }
+        finally
+        {
+            EstEnCoursEnregistrement = false;
+        }
     }
 
     // ---------- Enregistrer ----------

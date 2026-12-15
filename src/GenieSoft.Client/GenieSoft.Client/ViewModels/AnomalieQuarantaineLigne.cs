@@ -13,11 +13,11 @@ public sealed class AnomalieQuarantaineLigne
 {
     public Guid Id { get; }
     public string TableAffichee { get; }
-    public string EnregistrementIdAffiche { get; }
+    /// <summary>Voir le commentaire jumeau sur AnomalieConflitLigne (RAPPORT.md §77, §225).</summary>
+    public string EnregistrementAffiche { get; }
 
-    /// <summary>Identifiant complet (RAPPORT.md §77) — voir le commentaire
-    /// jumeau sur AnomalieConflitLigne.</summary>
-    public string EnregistrementIdComplet { get; }
+    /// <summary>Le nom en entier puis l'identifiant complet — voir le commentaire jumeau sur AnomalieConflitLigne.</summary>
+    public string InfobulleEnregistrement { get; }
 
     public string TypeOperationAffiche { get; }
     public string DateEnregistrementAffichee { get; }
@@ -26,14 +26,14 @@ public sealed class AnomalieQuarantaineLigne
     public string DateQuarantaineAffichee { get; }
 
     public AnomalieQuarantaineLigne(
-        Guid id, string tableAffichee, string enregistrementIdAffiche, string enregistrementIdComplet,
+        Guid id, string tableAffichee, string enregistrementAffiche, string infobulleEnregistrement,
         string typeOperationAffiche, string dateEnregistrementAffichee, int nbTentatives,
         string derniereErreurAffichee, string dateQuarantaineAffichee)
     {
         Id = id;
         TableAffichee = tableAffichee;
-        EnregistrementIdAffiche = enregistrementIdAffiche;
-        EnregistrementIdComplet = enregistrementIdComplet;
+        EnregistrementAffiche = enregistrementAffiche;
+        InfobulleEnregistrement = infobulleEnregistrement;
         TypeOperationAffiche = typeOperationAffiche;
         DateEnregistrementAffichee = dateEnregistrementAffichee;
         NbTentatives = nbTentatives;

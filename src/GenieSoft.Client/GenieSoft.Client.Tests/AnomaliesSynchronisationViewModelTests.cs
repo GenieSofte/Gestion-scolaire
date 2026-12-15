@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
 using GenieSoft.Domain.Exceptions;
@@ -66,10 +72,21 @@ public class AnomaliesSynchronisationViewModelTests
         public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) => Task.FromResult(0);
     }
 
+    /// <summary>Les noms lus sur le poste (§225) ; aucun par défaut : l'écran garde les identifiants.</summary>
+    private sealed class FauxLibelles : IServiceLibellesEnregistrements
+    {
+        public Dictionary<Guid, string> Noms { get; } = [];
+        public Exception? Echec { get; set; }
+
+        public Task<IReadOnlyDictionary<Guid, string>> ResoudreAsync(IReadOnlyCollection<(string Table, Guid Id)> enregistrements, CancellationToken ct) =>
+            Echec is not null ? throw Echec : Task.FromResult<IReadOnlyDictionary<Guid, string>>(Noms);
+    }
+
     private static AnomaliesSynchronisationViewModel CreerVm(
         IJournalConflitRepository serviceJournauxConflit,
-        IChangementsSortantsRepository? serviceChangementsSortants = null) =>
-        new(serviceJournauxConflit, serviceChangementsSortants ?? new FakeChangementsSortantsRepository());
+        IChangementsSortantsRepository? serviceChangementsSortants = null,
+        IServiceLibellesEnregistrements? libelles = null) =>
+        new(serviceJournauxConflit, serviceChangementsSortants ?? new FakeChangementsSortantsRepository(), libelles ?? new FauxLibelles());
 
     private static async Task AttendreChargementAsync(AnomaliesSynchronisationViewModel vm)
     {
@@ -95,8 +112,8 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.Null(vm.ErreurChargement);
             Assert.Single(vm.Lignes);
             Assert.Equal("Élève", vm.Lignes[0].TableAffichee);
-            Assert.Equal(idEnregistrement.ToString()[..8] + "…", vm.Lignes[0].EnregistrementIdAffiche);
-            Assert.Equal(idEnregistrement.ToString(), vm.Lignes[0].EnregistrementIdComplet);
+            Assert.Equal(idEnregistrement.ToString()[..8] + "…", vm.Lignes[0].EnregistrementAffiche);
+            Assert.Equal(idEnregistrement.ToString(), vm.Lignes[0].InfobulleEnregistrement);
             Assert.True(vm.Lignes[0].ActionsVisibles);
             Assert.Null(service.FiltresDemandes[0]);
         }
@@ -391,11 +408,55 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.Single(vm.LignesQuarantaine);
             var ligne = vm.LignesQuarantaine[0];
             Assert.Equal("Élève", ligne.TableAffichee);
-            Assert.Equal(idEnregistrement.ToString()[..8] + "…", ligne.EnregistrementIdAffiche);
-            Assert.Equal(idEnregistrement.ToString(), ligne.EnregistrementIdComplet);
+            Assert.Equal(idEnregistrement.ToString()[..8] + "…", ligne.EnregistrementAffiche);
+            Assert.Equal(idEnregistrement.ToString(), ligne.InfobulleEnregistrement);
             Assert.Equal("Modification", ligne.TypeOperationAffiche);
             Assert.Equal(5, ligne.NbTentatives);
             Assert.Equal("42701: colonne inconnue", ligne.DerniereErreurAffichee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>§225 : la colonne « Enregistrement » nomme l'élève dans les deux onglets ; l'infobulle donne le nom en entier puis
+    /// l'identifiant. Si la lecture des noms échoue, les listes s'affichent quand même, avec les identifiants.</summary>
+    [Fact]
+    public async Task La_colonne_enregistrement_nomme_l_eleve_et_garde_l_identifiant_si_le_nom_manque()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var (photo, conflit) = (Guid.NewGuid(), Guid.NewGuid());
+            var quarantaine = new FakeChangementsSortantsRepository
+            {
+                Elements = [new ElementQuarantaineDto(Guid.NewGuid(), "photoeleve", photo, "Creation", DateTime.UtcNow, 1,
+                    "L'élève a déjà une photo : remplacez la photo existante plutôt que d'en ajouter une seconde.", DateTime.UtcNow)],
+            };
+            var conflits = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(Guid.NewGuid(), "note", conflit, StatutConflitApi.Detecte, DateTime.UtcNow, null)],
+            };
+            var libelles = new FauxLibelles { Noms = { [photo] = "Awa DIALLO", [conflit] = "Moussa TRAORÉ" } };
+
+            var vm = CreerVm(conflits, quarantaine, libelles);
+            await AttendreChargementAsync(vm);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            var ligne = Assert.Single(vm.LignesQuarantaine);
+            Assert.Equal(("Photo d'élève", "Awa DIALLO", $"Awa DIALLO\n{photo}"), (ligne.TableAffichee, ligne.EnregistrementAffiche, ligne.InfobulleEnregistrement));
+            Assert.Equal("Moussa TRAORÉ", Assert.Single(vm.Lignes).EnregistrementAffiche);
+
+            libelles.Echec = new InvalidOperationException("base du poste illisible");
+            var sansNoms = CreerVm(conflits, quarantaine, libelles);
+            await AttendreChargementAsync(sansNoms);
+            await AttendreChargementQuarantaineAsync(sansNoms);
+
+            Assert.Equal(((string?)null, (string?)null), (sansNoms.ErreurChargement, sansNoms.ErreurQuarantaine));
+            Assert.Equal(photo.ToString()[..8] + "…", Assert.Single(sansNoms.LignesQuarantaine).EnregistrementAffiche);
+            Assert.Equal(conflit.ToString(), Assert.Single(sansNoms.Lignes).InfobulleEnregistrement);
         }
         finally
         {
@@ -508,6 +569,71 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.False(vm.PeutRenvoyer);
             await vm.ToutRenvoyerCommand.ExecuteAsync(null);
             Assert.Empty(service.Renvoyes);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>§225 : de 1500 à 700 px, la quarantaine montre le nom (un nom long est coupé par « … », en entier dans l'infobulle)
+    /// et le bouton « Renvoyer » reste dans l'écran. Captures dans CAPTURES_ELEVE si posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1500)]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    [InlineData(700)]
+    public async Task La_quarantaine_nommee_tient_a_chaque_largeur(double largeur)
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EtablissementModifier]);
+            var (photo, inscription) = (Guid.NewGuid(), Guid.NewGuid());
+            var quarantaine = new FakeChangementsSortantsRepository
+            {
+                Elements =
+                [
+                    new ElementQuarantaineDto(Guid.NewGuid(), "photoeleve", photo, "Creation", DateTime.UtcNow, 1,
+                        "L'élève a déjà une photo : remplacez la photo existante plutôt que d'en ajouter une seconde.", DateTime.UtcNow),
+                    new ElementQuarantaineDto(Guid.NewGuid(), "inscription", inscription, "Modification", DateTime.UtcNow, 1,
+                        "Marie-Christine KOUASSI N'GORAN-BROU : la classe 4e B est complète (40 / 40). Le changement de classe n'a pas été envoyé : ouvrez sa fiche et choisissez une autre classe.", DateTime.UtcNow),
+                    new ElementQuarantaineDto(Guid.NewGuid(), "cartescolaire", Guid.NewGuid(), "Modification", DateTime.UtcNow, 3,
+                        "La carte n° 2026-0412 n'est plus valable : elle ne peut plus changer de statut.", DateTime.UtcNow),
+                ],
+            };
+            var libelles = new FauxLibelles { Noms = { [photo] = "Awa DIALLO", [inscription] = "Marie-Christine KOUASSI N'GORAN-BROU" } };
+            var vm = CreerVm(new FakeJournalConflitRepository(), quarantaine, libelles);
+            await AttendreChargementAsync(vm);
+            await AttendreChargementQuarantaineAsync(vm);
+            vm.OngletActif = OngletAnomalies.Quarantaine;
+            // La vue crée aussi son propre modèle (XAML) : il lit la configuration du poste, et sans session il ne lit ni la base ni le serveur.
+            GenieSoft.Client.Tests.Services.ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+            SessionUtilisateur.Fermer();
+
+            var vue = new GenieSoft.Client.Views.AnomaliesSynchronisationView { DataContext = vm };
+            var fenetre = new Window { Width = largeur, Height = 900, Content = vue };
+            fenetre.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var image = fenetre.CaptureRenderedFrame();
+
+            foreach (var nom in new[] { "Awa DIALLO", "Marie-Christine KOUASSI N'GORAN-BROU" })
+                Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == nom && t.IsEffectivelyVisible);
+            var renvoyer = vue.GetVisualDescendants().OfType<Button>().Where(b => ReferenceEquals(b.Command, vm.RenvoyerCommand)).ToList();
+            Assert.Equal(3, renvoyer.Count);
+            foreach (var bouton in renvoyer)
+            {
+                var droite = bouton.TranslatePoint(new Point(bouton.Bounds.Width, 0), fenetre)!.Value.X;
+                Assert.True(bouton.IsEffectivelyVisible && droite <= largeur + 0.5, $"« Renvoyer » sort de l'écran à {largeur} px ({droite:0} > {largeur}).");
+            }
+
+            var dossier = Environment.GetEnvironmentVariable("CAPTURES_ELEVE");
+            if (!string.IsNullOrEmpty(dossier))
+            {
+                Directory.CreateDirectory(dossier);
+                image!.Save(Path.Combine(dossier, $"anomalies-quarantaine-{largeur:0}.png"));
+            }
+            fenetre.Close();
         }
         finally
         {

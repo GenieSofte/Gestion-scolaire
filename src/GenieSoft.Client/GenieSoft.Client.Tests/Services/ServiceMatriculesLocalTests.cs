@@ -58,7 +58,7 @@ public class ServiceMatriculesLocalTests : IDisposable
     private static CreerEleveApiRequest SansMatricule(Poste p, string prenom) =>
         new(string.Empty, prenom, "Garba", new DateTime(2014, 1, 1), p.StatutId, null);
 
-    private static async Task<string> MatriculeAsync(Guid eleveId)
+    private static async Task<string?> MatriculeAsync(Guid eleveId)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         return (await contexte.Eleves.AsNoTracking().SingleAsync(e => e.Id == eleveId, Ct)).NumeroMatricule;
@@ -82,6 +82,39 @@ public class ServiceMatriculesLocalTests : IDisposable
     }
 
     [Fact]
+    public async Task En_automatique_les_eleves_sans_matricule_recoivent_un_numero_par_ordre_alphabetique()
+    {
+        var poste = await PreparerAsync(true, [CodesPermission.EtablissementModifier], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
+        var naissance = new DateTime(2014, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var zara = new Eleve(poste.EtablissementId, null, "Zara", "Yacouba", naissance, poste.StatutId);
+        var bako = new Eleve(poste.EtablissementId, null, "Bako", "Adamou", naissance, poste.StatutId);
+        await using (var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut())
+        {
+            contexte.AddRange(zara, bako);
+            await contexte.SaveChangesAsync(Ct);
+        }
+        var service = new ServiceMatriculesLocal();
+        Assert.Equal(2, (await service.ObtenirEtatAsync(Ct)).ElevesSansMatricule);
+        var annee = (await service.ObtenirEtatAsync(Ct)).AnneeDebut;
+
+        Assert.Equal(2, await service.AttribuerManquantsAsync(Ct));
+
+        Assert.Equal($"CSB-{annee}-0001", await MatriculeAsync(bako.Id)); // Adamou avant Yacouba
+        Assert.Equal($"CSB-{annee}-0003", await MatriculeAsync(zara.Id)); // 0002 est déjà porté par Awa Issa
+        Assert.Equal(0, (await service.ObtenirEtatAsync(Ct)).ElevesSansMatricule);
+    }
+
+    [Fact]
+    public async Task Attribuer_les_matricules_manquants_est_refuse_en_saisie_manuelle()
+    {
+        await PreparerAsync(false, [CodesPermission.EtablissementModifier]);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceMatriculesLocal().AttribuerManquantsAsync(Ct));
+
+        Assert.Equal("La saisie des matricules est manuelle : complétez le matricule depuis la fiche de chaque élève.", ex.Message);
+    }
+
+    [Fact]
     public async Task Sans_numero_en_reserve_l_inscription_est_refusee_avec_un_message_clair()
     {
         var poste = await PreparerAsync(true, [CodesPermission.EleveCreer]);
@@ -92,13 +125,16 @@ public class ServiceMatriculesLocalTests : IDisposable
     }
 
     [Fact]
-    public async Task En_saisie_manuelle_un_matricule_vide_est_refuse()
+    public async Task En_saisie_manuelle_un_matricule_vide_enregistre_l_eleve_sans_matricule()
     {
+        // RAPPORT.md §221 : beaucoup d'élèves n'ont pas de matricule sur le terrain.
         var poste = await PreparerAsync(false, [CodesPermission.EleveCreer]);
 
-        var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct));
+        var id = await new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct);
+        var autre = await new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Moussa"), Ct);
 
-        Assert.Equal("Le matricule est obligatoire : la numérotation des matricules est manuelle.", ex.Message);
+        Assert.Null(await MatriculeAsync(id));
+        Assert.Null(await MatriculeAsync(autre)); // plusieurs élèves peuvent rester sans matricule
     }
 
     [Fact]
@@ -132,5 +168,62 @@ public class ServiceMatriculesLocalTests : IDisposable
         var etat = await new ServiceMatriculesLocal().ObtenirEtatAsync(Ct);
         Assert.True(etat.Automatique);
         Assert.Equal("LSA-", etat.Format.Prefixe);
+    }
+
+    // ----- RAPPORT.md §221 : corriger le matricule dans « Modifier les informations de l'élève » -----
+
+    private static ModifierEleveApiRequest Modification(string? matricule, bool modifierMatricule = true) =>
+        new("Fati", "Garba", new DateTime(2014, 1, 1), null, ModifierMatricule: modifierMatricule, NumeroMatricule: matricule);
+
+    [Fact]
+    public async Task En_saisie_manuelle_le_matricule_se_corrige_et_l_eleve_reste_le_meme()
+    {
+        var poste = await PreparerAsync(false, [CodesPermission.EleveModifier]);
+        var id = await new ServiceElevesLocal().CreerEleveAsync(
+            new CreerEleveApiRequest("0125", "Fati", "Garba", new DateTime(2014, 1, 1), poste.StatutId, null), Ct);
+
+        await new ServiceElevesLocal().ModifierEleveAsync(id, Modification(" 0152 "), Ct);
+        Assert.Equal("0152", await MatriculeAsync(id));
+
+        await new ServiceElevesLocal().ModifierEleveAsync(id, Modification(""), Ct);
+        Assert.Null(await MatriculeAsync(id));
+    }
+
+    [Fact]
+    public async Task Un_matricule_deja_porte_par_un_autre_eleve_est_refuse_a_la_correction()
+    {
+        var poste = await PreparerAsync(false, [CodesPermission.EleveModifier]);
+        var id = await new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct);
+        var pris = $"csb-{new DateTime(DateTime.Today.Year - (DateTime.Today.Month < 9 ? 1 : 0), 9, 1).Year}-0002 ";
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().ModifierEleveAsync(id, Modification(pris), Ct));
+
+        Assert.Equal($"Le matricule {pris.Trim()} est déjà attribué à Awa Issa. Vérifiez-le ou laissez le champ vide.", ex.Message);
+        Assert.Null(await MatriculeAsync(id));
+    }
+
+    [Fact]
+    public async Task En_numerotation_automatique_le_matricule_ne_se_modifie_pas()
+    {
+        var poste = await PreparerAsync(true, [CodesPermission.EleveModifier], new ServiceMatriculesLocal.PlageLocale(ReglesMatricule.CleGlobale, 1, 50));
+        var id = await new ServiceElevesLocal().CreerEleveAsync(SansMatricule(poste, "Fati"), Ct);
+        var attribue = await MatriculeAsync(id);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => new ServiceElevesLocal().ModifierEleveAsync(id, Modification("AUTRE-1"), Ct));
+
+        Assert.Equal("La numérotation des matricules est automatique : le matricule ne se modifie pas.", ex.Message);
+        Assert.Equal(attribue, await MatriculeAsync(id));
+    }
+
+    [Fact]
+    public async Task Une_modification_qui_ne_parle_pas_du_matricule_ne_l_efface_jamais()
+    {
+        var poste = await PreparerAsync(false, [CodesPermission.EleveModifier]);
+        var id = await new ServiceElevesLocal().CreerEleveAsync(
+            new CreerEleveApiRequest("0125", "Fati", "Garba", new DateTime(2014, 1, 1), poste.StatutId, null), Ct);
+
+        await new ServiceElevesLocal().ModifierEleveAsync(id, Modification(null, modifierMatricule: false), Ct);
+
+        Assert.Equal("0125", await MatriculeAsync(id));
     }
 }

@@ -158,6 +158,45 @@ public class GenererSynthesesPeriodeHandlerTests
             x.EleveId == eleve && x.MoyenneGenerale == 17m && !x.MoyennesMatieres!.Contains(Guid.Empty.ToString()))), Times.Once);
     }
 
+    /// <summary>RAPPORT.md §224 : Awa a changé de classe pendant le trimestre. Son 12 de l'ancienne classe compte avec son 16 de la
+    /// nouvelle : moyenne 14. Le 20 d'un élève resté dans l'ancienne classe n'entre pas dans le calcul ; Bintou garde son 10.</summary>
+    [Fact]
+    public async Task Handle_compte_les_notes_d_un_eleve_venu_d_une_autre_classe_pendant_la_periode()
+    {
+        var ctx = Contexte();
+        var (awa, bintou, reste, ancienneClasse) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var maths = new Matiere(ctx.EtablissementId, "Mathématiques");
+        Evaluation Devoir(Guid classeId, string nom)
+        {
+            var devoir = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, classeId, maths.Id, Guid.NewGuid(), Guid.NewGuid(), nom, DateTime.UtcNow, noteMaximale: 20);
+            devoir.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+            devoir.Valider(Guid.NewGuid(), DateTime.UtcNow);
+            return devoir;
+        }
+        var avant = Devoir(ancienneClasse, "Devoir 1");
+        var apres = Devoir(ctx.ClasseId, "Devoir 2");
+        var handler = CreerHandler(ctx, out var syntheses,
+            inscriptions:
+            [
+                new Inscription(ctx.EtablissementId, awa, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle),
+                new Inscription(ctx.EtablissementId, bintou, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle),
+                new Inscription(ctx.EtablissementId, reste, ctx.AnneeScolaireId, ancienneClasse, TypeInscription.Nouvelle),
+            ],
+            evaluations: [avant, apres],
+            notes:
+            [
+                new Note(ctx.EtablissementId, avant.Id, awa, valeur: 12m), new Note(ctx.EtablissementId, avant.Id, reste, valeur: 20m),
+                new Note(ctx.EtablissementId, apres.Id, awa, valeur: 16m), new Note(ctx.EtablissementId, apres.Id, bintou, valeur: 10m),
+            ],
+            matieres: [maths]);
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x => x.EleveId == awa && x.MoyenneGenerale == 14m)), Times.Once);
+        syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x => x.EleveId == bintou && x.MoyenneGenerale == 10m)), Times.Once);
+        syntheses.Verify(s => s.Ajouter(It.Is<GenieSoft.Domain.Entities.SynthesePeriodeEleve>(x => x.EleveId == reste)), Times.Never);
+    }
+
     /// <summary>Aucun modèle de bulletin enregistré : le moteur retombe sur le modèle intégré « Collège / lycée » (ChoixModeleBulletin).</summary>
     private static IGabaritBulletinRepository GabaritsVides(Guid etablissementId)
     {

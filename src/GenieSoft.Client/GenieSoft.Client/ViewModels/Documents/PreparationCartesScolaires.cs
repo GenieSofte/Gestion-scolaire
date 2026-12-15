@@ -95,8 +95,10 @@ public static class PreparationCartesScolaires
 
         var cartesAnnee = donnees.Cartes.Where(c => c.EleveId == eleve.Id && c.AnneeScolaireId == annee.Id).ToList();
         var valable = cartesAnnee.FirstOrDefault(c => c.Statut == StatutCarteScolaire.Valable);
-        var numero = valable?.Numero ?? CarteScolaire.ComposerNumero(
-            eleve.NumeroMatricule, annee.DateDebut.Year, cartesAnnee.Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1);
+        // Sans matricule (§221), pas de numéro : la carte est refusée plus bas avec la marche à suivre.
+        var numero = valable?.Numero ?? (eleve.NumeroMatricule is { Length: > 0 } matricule
+            ? CarteScolaire.ComposerNumero(matricule, annee.DateDebut.Year, cartesAnnee.Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1)
+            : "—");
         var photo = donnees.CheminPhoto(eleve);
 
         var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(

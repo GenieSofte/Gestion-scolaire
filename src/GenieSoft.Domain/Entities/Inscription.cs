@@ -45,4 +45,16 @@ public sealed class Inscription : EntiteEtablissement
         ValidePar = validePar;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Changement de classe en cours d'année (RAPPORT.md §223) : la même inscription change de classe, jamais supprimée ni recréée,
+    /// pour que paiements, documents et historique restent attachés. La classe cible (même année, pas archivée) est vérifiée par l'appelant.</summary>
+    public void ChangerClasse(Guid classeId, DateTime maintenant)
+    {
+        if (classeId == Guid.Empty)
+            throw new DomainException("La classe est obligatoire.");
+        if (classeId == ClasseId)
+            throw new DomainException("L'élève est déjà dans cette classe : choisissez une autre classe.");
+        ClasseId = classeId;
+        MarquerModifie(maintenant);
+    }
 }

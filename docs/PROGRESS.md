@@ -124,3 +124,11 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-14 — Vérification des écrans qui mélangent les années et du verrou de clôture (RAPPORT §217).
 - 2026-12-14 — Étape 1 : statut d'année calculé, une seule année en préparation, Refermer/Rouvrir (RAPPORT §218).
 - 2026-12-14 — Classes : bouton « Préparer {année suivante} » aligné sur le statut calculé (RAPPORT §219).
+- 2026-12-14 — BoutonTests stables ; recommandation matricule facultatif et changement de classe, maquette (RAPPORT §220).
+- 2026-12-14 — Matricule facultatif et corrigeable (manuel), cartes sans numéro repris (RAPPORT §221).
+- 2026-12-15 : §221 testé (Client, Api, migrations poste) ; garde-fou LogoCarteEnTete
+- 2026-12-15 : §222 matricules manquants (bouton Règles), refus serveur en automatique, test carte en double
+- 2026-12-15 — Changement de classe depuis la fiche élève : même inscription, frais au tarif du niveau, notes non déplacées, motif au journal (RAPPORT §223).
+- 2026-12-15 — Changement de classe, suites : notes de l'ancienne classe comptées au bulletin (poste et serveur), capacité revérifiée au serveur, message des frais précis, année clôturée testée (RAPPORT §224).
+- 2026-12-15 — Changement de classe, refus et notes : le refus du serveur nomme l'élève, le détail des notes dit « (4e A) », la fenêtre n'avertit plus que d'un changement de niveau (RAPPORT §224 suite).
+- 2026-12-15 — La fenêtre « Changer de classe » nomme les matières dont les notes ne compteront plus ; l'écran des anomalies affiche le nom de l'élève ou de l'enregistrement au lieu d'un identifiant ; tests du poste isolés de la vraie base (RAPPORT §225).

@@ -328,7 +328,17 @@
                   <!-- Parcours de scolarité : inscriptions réelles dans cet établissement + scolarités antérieures enregistrées. -->
                   <Border Classes="card card-pad">
                     <StackPanel Spacing="{DynamicResource Space4}">
-                      <TextBlock Classes="card-title" Text="Parcours de scolarité" />
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                        <TextBlock Grid.Column="0" Classes="card-title" Text="Parcours de scolarité" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <!-- §223 : la même inscription change de classe dans l'année ; motif noté au journal. -->
+                        <Button Grid.Column="1" Classes="ghost sm" Command="{Binding ChangerClasseCommand}" IsVisible="{Binding PeutChangerClasse}"
+                                ToolTip.Tip="Changer l'élève de classe dans la même année scolaire">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconArrowRight}" Size="{DynamicResource IconSm}" />
+                            <TextBlock Text="Changer de classe" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
                       <views:SectionEtatView DataContext="{Binding Scolarite}" />
                       <ItemsControl ItemsSource="{Binding Scolarite.Donnees.Parcours}" IsVisible="{Binding Scolarite.ADonnees}">
                         <ItemsControl.ItemsPanel>

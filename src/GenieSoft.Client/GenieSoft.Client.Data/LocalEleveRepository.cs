@@ -18,4 +18,12 @@ public sealed class LocalEleveRepository : IEleveRepository
         await _contexte.Eleves.Where(e => e.EtablissementId == etablissementId).ToListAsync(ct);
 
     public void Ajouter(Eleve eleve) => _contexte.Eleves.Add(eleve);
+
+    public Task<string?> PorteurMatriculeAsync(Guid etablissementId, string matricule, Guid ignorerId, CancellationToken ct)
+    {
+        var cle = matricule.Trim().ToUpper();
+        return _contexte.Eleves.AsNoTracking()
+            .Where(e => e.EtablissementId == etablissementId && e.Id != ignorerId && e.NumeroMatricule != null && e.NumeroMatricule.Trim().ToUpper() == cle)
+            .Select(e => e.Prenom + " " + e.Nom).FirstOrDefaultAsync(ct);
+    }
 }

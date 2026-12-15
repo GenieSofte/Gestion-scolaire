@@ -13276,3 +13276,226 @@ Validé par l'utilisateur (« Je valide tout ta recommendation »). Plan en 5 é
 - `AnneesDeDuplication.Determiner` (Services/DuplicationStructureAnnee.cs) utilise `ReglesStatutAnnee.Calculer` : source = année en cours (jamais une année rouverte), cible = année en préparation. Pendant les vacances (année en cours pas encore commencée, sans année en préparation) : l'année qui vient de finir → l'année en cours. Jour UTC, comme l'étape 1 (avant : `DateTime.Today` local et règle « dates contenant aujourd'hui »).
 - Bouton : « Préparer 2027-2028 » (avant « Dupliquer 2026-2027 ») ; modale « Préparer {cible} à partir de {source} ? », bouton « Préparer ». Infobulle d'aide quand le bouton est actif (`AideDupliquer`) : ce qui est copié et ce qui ne l'est jamais. Grisé sans année en préparation : « Aucune année n'est en préparation après {X}. Créez d'abord l'année suivante dans Paramètres › Académique. »
 - Tests : 2 nouveaux (année rouverte ignorée, liste vide), 1 adapté (une seule année à venir), textes mis à jour ; filtre Duplication|ClassesListe 47/47 + test de rendu 1500/1280/1100/700 px (libellé entier, aucun débordement), captures vues (`CAPTURES_CLASSES`, docs/maquettes/2026-12-14-classes-preparer-700.png). Non vérifié dans l'application réelle lancée. Vu sur les captures, antérieur à ce changement : nom tronqué « 6èm » sur une carte archivée à 1280 px.
+
+## §220 — BoutonTests stables en suite complète + recommandation matricule facultatif et changement de classe (2026-12-14)
+
+**BoutonTests** : 5 tests échouaient seulement en suite complète (couleur lue = texte du bouton, pas son fond). Cause : lecture d'un pixel fixe (30 px à gauche du centre) ; quand un test précédent laisse un texte plus grand, ce pixel tombe sur le texte. Correction : `PixelDeFond` lit à 6 px du bord gauche du bouton, à mi-hauteur (padding, vide quelle que soit la taille du texte). Le test fautif qui laisse l'état modifié n'est pas identifié. Suite Client complète : 3392/3393, 1 ignoré, 0 échec.
+
+**Recommandation (non codée)**, maquette `docs/maquettes/2026-12-14-matricule-et-changement-de-classe.png` :
+- Matricule (mode manuel) : facultatif ; colonne nullable + index unique filtré (non nul) sur PostgreSQL et SQLite ; saisie nettoyée (espaces), vide = sans matricule ; doublon vérifié sur le poste puis au serveur à la synchro (deux postes hors ligne) ; correction modifiable, journalisée ; liens par Id donc notes/paiements conservés ; « Sans matricule » dans les listes, « — » sur bulletins/reçus ; passage en automatique sans écraser les matricules manuels.
+- Changement de classe : même inscription modifiée (jamais supprimer/recréer), classes de la même année seulement ; frais recalculés selon la grille du nouveau niveau, paiements conservés, aperçu du reste à payer avant validation ; notes NON déplacées (elles appartiennent aux évaluations de l'ancienne classe), avertissement chiffré + case « J'ai compris » ; permission dédiée, motif obligatoire, refus si année clôturée, revérification serveur.
+- À inventorier avant de coder : tous les écrans et impressions qui affichent le matricule.
+
+## §221 — Matricule facultatif et corrigeable en numérotation manuelle (2026-12-14)
+
+**Demande** : « Oui je valide tout tes recommandation sur ça fait ça » (recommandation §220, problème 1).
+
+**Règle** : en numérotation manuelle, le matricule est facultatif (plus d'astérisque, plus de refus) et se corrige dans « Modifier les informations de l'élève » (pré-rempli, vide s'il n'y en a pas, vide = retirer). En automatique, rien ne change : affiché, verrouillé. Unique dans l'école quand il est rempli ; plusieurs élèves peuvent rester sans matricule. L'élève garde son Id : notes, paiements, inscriptions ne bougent pas.
+
+- **Domaine** : `Eleve.NumeroMatricule` nullable ; `NormaliserMatricule` (espaces retirés, vide = null, 50 max) ; `ChangerMatricule`. `IEleveRepository.PorteurMatriculeAsync` (casse et espaces ignorés), implémenté côté serveur (EF/PostgreSQL) et poste (SQLite).
+- **Base** : colonne `numero_matricule` nullable ; l'index unique (école, matricule) reste et accepte plusieurs NULL (PostgreSQL et SQLite). Migrations `MatriculeFacultatif` serveur (`20261214212607`) et poste (`20261214212721`, reconstruction de table SQLite par EF).
+- **Serveur (synchro)** : `PousserChangementsHandler.VerifierMatriculeAsync` à la création et à la modification d'un élève : « Le matricule 0152 est déjà attribué à Moussa Traoré : ce changement n'a pas été envoyé. Corrigez le matricule de Awa Kader. » (avant : rejet en « erreur interne » par l'index). API de création : matricule facultatif.
+- **Poste** : `ServiceElevesLocal` — création sans matricule acceptée en manuel ; modification via `ModifierEleveApiRequest(ModifierMatricule, NumeroMatricule)` (un appel qui ne parle pas du matricule ne l'efface jamais) ; refus en automatique ; doublon refusé ; journal d'audit avec ancien → nouveau. Import d'une classe : ligne sans matricule acceptée en manuel.
+- **Écrans** : « Nouvel élève » sans astérisque + aide « Facultatif… » ; « Modifier l'élève » : champ Matricule pleine largeur, doublon signalé à la frappe, verrouillé en automatique ; message de succès propre : « Matricule corrigé : 0125 → 0152. Les notes et les paiements de … sont conservés. » / « … a maintenant le matricule … » / « Le matricule de … a été retiré… ». Liste des élèves et volet : pastille « Sans matricule ». Tableaux (présences, notes, finances, examens, fiche de classe), cartes, vérification de carte : « — ». Listes déroulantes « Prénom Nom (matricule) » sans parenthèses vides. Recherche : « Élève · sans matricule ». Bulletins, reçus, certificats : « — » (déjà en place).
+- **Cartes scolaires** (risque trouvé) : le numéro « matricule-année-rang » sert à retrouver la carte à la douchette ; un matricule corrigé puis redonné à un autre élève aurait recréé un numéro existant. Poste : à l'émission, le rang saute tout numéro déjà pris dans l'école. Serveur : une carte poussée avec un numéro déjà pris est refusée avec un message clair. Aperçu d'une carte sans matricule : pas de numéro inventé (la carte reste refusée avec « attribuez-lui un matricule »).
+- **Plantage évité** : recherche d'élève dans « Nouvelle inscription » sur un élève sans matricule.
+- **Tests** : Domaine 1380/1380 (4 nouveaux) ; Application : 2 nouveaux (doublon refusé, sans matricule accepté) ; poste : 4 tests service (correction 0125→0152, doublon, automatique, rien effacé), 4 tests modale + rendu 1500/1280/1100/700 (captures vues, `CAPTURES_ELEVE`, docs/maquettes/2026-12-14-modifier-eleve-matricule-700.png), 1 test cartes (numéro jamais repris) ; 4 anciens tests mis à la nouvelle règle.
+- **Non fait / limites** : en numérotation automatique, un élève resté sans matricule (créé en manuel) ne reçoit pas de numéro automatiquement ; le serveur ne refuse pas une correction de matricule poussée en mode automatique (le poste la refuse) ; pas de test serveur dédié au refus de numéro de carte ; non vérifié dans l'application réelle.
+
+**§221 — résultats des tests (2026-12-15)** : Client complet 3405/3406 (1 ignoré), Api 146/146, migrations du poste 12/12.
+Correctif en passant (bug antérieur, commit carte scolaire) : un ancien poste sans historique EF plantait sur
+« duplicate column logo_carte_en_tete » → garde-fou `MarquerLogoCarteEnTeteSiDejaPresente` dans GenieSoftLocalDbContext.
+Les tests de migration attendaient 51 migrations en dur → 54.
+
+## §222 — Matricule : les 3 points restants de §221 (2026-12-15)
+
+Validé par l'utilisateur : « oui je valide fait tout les points ».
+
+1. **Attribuer les matricules manquants** (numérotation automatique) : Règles › Numérotation affiche « N élève(s) n'ont pas encore de matricule »
+   + bouton « Attribuer les matricules manquants » → confirmation dans la carte → `ServiceMatriculesLocal.AttribuerManquantsAsync`.
+   Ordre alphabétique (nom, prénom), numéros pris dans la réserve du poste (un numéro déjà porté est sauté), une seule transaction,
+   une ligne de journal par élève (avant « Sans matricule »). Droit : `etablissement.modifier`. Refusé en saisie manuelle.
+   `EtatNumerotationMatricule` gagne `ElevesSansMatricule`. Captures : docs/maquettes/2026-12-15-matricules-manquants-*.png (1500/1280/1100/700 + confirmation).
+2. **Serveur** : `PousserChangementsHandler.VerifierMatriculeAsync` refuse la modification d'un matricule existant quand l'école est en
+   numérotation automatique (« La numérotation des matricules est automatique : le matricule X de … ne se modifie pas. »).
+   Attribuer un matricule à un élève qui n'en avait pas reste permis (point 1).
+3. **Test serveur** du refus d'un numéro de carte en double (PousserChangementsCarteScolaireTests).
+
+Tests : Application ciblés 11/11 (3 nouveaux matricule, 1 carte) ; Client ciblés 63/63 + rendu 5/5 ; service : 2 nouveaux tests.
+Limite : si la réserve du poste est trop petite pour tous les élèves, rien n'est attribué (message « plus de matricules disponibles ») — synchroniser puis réessayer.
+Suite Client complète après §222 : 3414/3415 (1 ignoré), Application 938/938.
+Api 146/146 après §222.
+
+## §223 — Changement de classe en cours d'année (2026-12-15)
+
+**Demande** : « Moi, je te donne déjà mon accord et la confirmation sur le problème de tu peux le réaliser. » (recommandation §220, problème 2).
+
+**Règle** : la même inscription change de classe (jamais supprimée ni recréée) : paiements, reçus, documents, historique restent attachés.
+Seulement vers une classe de la même année, pas archivée, pas la classe actuelle. Notes non déplacées (elles appartiennent aux évaluations
+de l'ancienne classe), annoncées avec leur nombre + case « J'ai compris ». Motif obligatoire (250 max), noté au journal. Année clôturée : refusée.
+
+- **Domaine** : `Inscription.ChangerClasse` (refuse la classe vide et la classe actuelle).
+- **Droit** : `inscription.changer_classe` (administrateur, secrétariat ; tranche 20600). Migrations `DroitChangerClasse` serveur (`20261215095928`) et poste (`20261215100403`).
+- **Frais** :
+  - même niveau : rien ne change ;
+  - autre niveau : chaque frais pas encore payé passe au tarif du nouveau niveau ; les frais obligatoires du nouveau niveau qui manquent sont ajoutés (même moteur qu'à l'inscription) ;
+  - un frais déjà payé (même en partie) garde son montant et est listé « à ajuster dans Finances » : un montant payé ne se modifie plus (`Echeancier.Modifier` sur le poste, `VerifierMontantEcheancierPayeAsync` au serveur).
+- **Décision prise en codant (risque trouvé)** : le secrétariat n'a pas `echeancier.consulter`, donc les frais ne sont pas sur son poste. S'il changeait
+  un élève de niveau, le moteur recréerait des frais qui existent déjà au serveur (mêmes identifiants). Donc : changer de niveau exige
+  `echeancier.consulter` + `echeancier.modifier` (administration), sinon refus : « La classe 3e A n'est pas du même niveau que 4e A : les frais de
+  l'élève changent, et ce compte ne gère pas les frais. Demandez à l'administration de faire ce changement. » Le secrétariat change de classe dans
+  le même niveau (le cas courant). Sans les frais, le reste à payer n'est jamais affiché (pas de faux « 0 »). `inscription.changer_classe` ne donne
+  aucun droit sur les frais au serveur.
+- **Serveur (synchro)** : l'inscription devient modifiable sous `inscription.changer_classe` ; `VerifierChangementClasseAsync` refuse tout autre
+  changement (« Une inscription ne se modifie depuis un poste que pour changer l'élève de classe. ») et une classe archivée ; même année
+  revérifiée par `VerifierLiensDansLEcoleAsync`.
+- **Poste** : `ServiceChangementClasseLocal` — classes possibles (une classe complète reste listée avec « 40 / 40 ») ; aperçu = même calcul que
+  l'enregistrement, rien n'est enregistré ; changement en une seule transaction (classe, frais, journal avec ancienne/nouvelle classe, motif,
+  notes non déplacées, reste à payer).
+- **Écran** : fiche élève › carte « Parcours de scolarité » › « Changer de classe » (droit + dossier actif + classe connue). Modale : liste des
+  classes (complète grisée + badge, la choisir affiche le refus), effet du changement (niveau, « Reste à payer : 100 000 FCFA → 125 000 FCFA. »,
+  frais à ajuster, notes + « J'ai compris »), motif. Succès : « Awa Kader est maintenant en 3e A. Reste à payer : 125 000 FCFA. » ; la fiche relit
+  la scolarité, les alertes et les frais. Sans autre classe : message seul, pas de motif ni de bouton inutile.
+- **Captures** (rendu vérifié) : docs/maquettes/2026-12-15-changer-classe-700-apercu.png, -700-erreurs.png, 2026-12-15-fiche-changer-classe-1280.png
+  (tests : modale 1500/1280/1100/700 + erreurs, échec, vide ; bouton de la fiche aux 4 largeurs).
+- **Tests** : Domaine 1 ; Application 4 (accepté avec le droit, refusé sans, classe archivée, année changée) ; service poste 8 (dont secrétariat :
+  même niveau sans toucher aux frais, autre niveau refusé) ; modale et fiche 17.
+- **Non fait / limites** : entrée seulement depuis la fiche élève (pas depuis la liste) ; le serveur ne vérifie pas la capacité de la classe
+  (déjà vrai pour les inscriptions : deux postes hors ligne peuvent dépasser) ; les notes de l'ancienne classe restent dans ses évaluations,
+  l'effet sur les moyennes du bulletin de la nouvelle classe n'est pas vérifié ; non vérifié dans l'application réelle.
+
+Résultats : Domain 1381/1381, Application 942/942, Api 146/146, poste complet 3439/3440 (1 ignoré, déjà avant), données du poste 254/255 (1 ignoré : test Windows).
+
+## §224 — Changement de classe : frais, bulletin, capacité au serveur, année clôturée (2026-12-15)
+
+**Demande** : « Je valide ta recommandation fait ça » ; « vérifié ce que deviennent les bulletins du 1er trimestre déjà générés dans
+l'ancienne classe » ; « Si tu fini fait ça aussi » (capacité revérifiée au serveur, test « année clôturée »).
+
+**Décisions validées** (§223) : le secrétariat change de classe seulement dans le même niveau ; un frais déjà payé garde son montant.
+
+- **Message des frais** : chaque ligne donne la raison et le nouveau tarif (« Scolarité : 100 000 FCFA, déjà payé en partie, nouveau tarif
+  125 000 FCFA ») ; « déjà payé » quand tout est payé ; une réduction plus grande que le nouveau tarif n'est plus annoncée « pas de tarif dans la
+  nouvelle classe » (libellé faux). Fin du message : « Dans l'onglet Finances de la fiche, accordez la différence en réduction si le nouveau tarif
+  est plus bas, ou annulez un frais qui ne s'applique plus. » (gestes réels de l'onglet Finances). Tranche déjà payée et nouveau tarif plus cher :
+  la différence n'est pas réclamée (la tranche couvre le temps passé dans l'ancienne classe).
+- **Bulletin (problème trouvé)** : le bulletin d'une classe ne comptait que les évaluations de cette classe (poste `ServiceApercuBulletin`,
+  serveur `GenererSynthesesPeriodeHandler`). Un élève changé de classe perdait ses notes de l'ancienne classe et n'avait plus de moyenne
+  annuelle (une période sans note la laisse vide) : ni décision proposée, ni rang annuel.
+  Correction, une seule règle pour le poste et le serveur : `MoteurBulletin.EvaluationRetenue`. Le calcul d'une classe prend aussi, pour la même
+  période, les évaluations d'une autre classe où un élève de la classe a une note, dans une matière qui a un coefficient pour le niveau. Les notes
+  ne bougent pas. Une évaluation sans note d'un élève ne compte pas pour lui : les autres élèves ne changent pas. Une matière que le niveau n'a pas
+  n'entre pas (pas de refus « coefficient manquant »). Profite à la page du bulletin, l'impression, l'export, le conseil de classe et l'aperçu des
+  notes (poste), aux synthèses et bulletins générés (serveur).
+- **Bulletins du 1er trimestre déjà générés (vérifié dans le code)** :
+  - serveur (« Générer les bulletins ») : copie figée (bulletin, lignes, synthèse) rattachée à l'ancienne classe et à la même inscription ; le
+    changement ne l'efface ni ne la modifie ;
+  - relancer les synthèses du 1er trimestre de l'ancienne classe après le changement efface la synthèse de période de l'élève (il n'est plus dans
+    la liste) ; son bulletin enregistré reste ;
+  - relancer le 1er trimestre de la nouvelle classe lui crée une version 2 (« Corrigé » si la première était publiée), désormais avec ses vraies
+    notes (avant : vide) ;
+  - poste (page, impression, export) : tout est recalculé ; l'élève n'apparaît plus dans l'ancienne classe ; dans la nouvelle, son 1er trimestre
+    est calculé avec ses notes de l'ancienne classe (rang parmi la nouvelle classe).
+  Conseil d'usage : générer et publier les bulletins de la période avant un changement de classe.
+- **Capacité au serveur** : `VerifierChangementClasseAsync` recompte la classe cible, même règle que le poste (élèves actifs inscrits, une fois
+  chacun) : « La classe 4e B est complète (40 / 40) : le changement de classe n'a pas été envoyé. Choisissez une autre classe. » Le poste traite ce
+  refus comme les autres (retenté, puis écran des anomalies). Les nouvelles inscriptions ne sont pas recomptées au serveur : refuser une
+  inscription à la synchronisation, après paiement, serait pire qu'une classe à 41.
+- **Année clôturée** : impossible depuis le poste (le statut se calcule par les dates et le changement agit toujours sur l'année en cours). Cas
+  réel : un poste hors ligne qui synchronise après la bascule d'année ; le serveur refuse (`AnneeScolaire.MessageAnneeCloturee`), le poste met la
+  saisie en quarantaine tout de suite (Travail 12e). Testé.
+- **Tests** : Domaine 1 (la règle, 4 cas) ; Application 3 (notes venues d'une autre classe : 12 + 16 → 14, Bintou garde 10, l'élève resté
+  dehors n'est pas compté ; classe remplie entre-temps refusée, une place libre acceptée ; année clôturée) ; poste 2 (libellé de la réduction ;
+  vrai calcul du bulletin après le changement : même moyenne 13, moyenne annuelle comprise, plus dans l'ancienne classe) ; textes des tests
+  de la modale mis à jour.
+- **Non fait / limites** : la grille de la nouvelle classe n'a pas de colonne pour les anciennes notes (sa moyenne les compte, voir la suite :
+  elle ne correspond donc pas aux notes visibles sur la ligne de l'élève) ; l'ancienne classe ne montre plus l'élève dans la saisie, ses
+  anciennes notes ne s'y corrigent plus ; des notes dans une matière que le nouveau niveau n'a pas ne comptent pas ; non vérifié dans
+  l'application réelle.
+- **Résultats** : Domaine 1382/1382, Application 945/945, Api 146/146, poste complet 3441/3442 (1 ignoré, déjà avant). Données du poste non
+  relancées (aucun changement du modèle de données).
+
+### §224 suite — Refus du serveur, détail des notes, texte de la fenêtre (2026-12-15)
+
+**Demande** : « ta recommandation sur ça » (écran des anomalies pour ces refus ; moyenne de l'écran Notes), puis « oui je valide tes
+recommandation ».
+
+- **Correction d'une erreur** : j'avais écrit que la moyenne de l'écran Notes ne comptait pas les anciennes notes. C'est faux : la vue
+  d'ensemble remplace aussitôt sa moyenne par celle du moteur (`NotesViewModel.AppliquerMoteurAsync` → `ServiceApercuBulletin.CalculerAsync`
+  pour la matière), qui suit la règle §224. Seules les colonnes se limitent aux devoirs de la nouvelle classe.
+- **Refus du serveur, ce qui se passe (vérifié dans le code)** : la saisie refusée est retentée à chaque synchronisation, 3 fois au plus
+  (`MoteurSynchronisation.MaxTentatives`) ; si une place se libère entre-temps, elle passe. Sinon, quarantaine et bandeau « 1 anomalie
+  nécessite votre attention ». La ligne ne montrait que « Inscriptions », 8 caractères d'identifiant et le message, sans l'élève. En attendant,
+  ce poste montre l'élève dans la nouvelle classe, le serveur et les autres postes dans l'ancienne. Sur un changement de niveau, les frais
+  recalculés sont passés, car le serveur traite chaque saisie à part. Pour réparer, refaire « Changer de classe » depuis la fiche. Ensuite,
+  « Renvoyer » (administrateur) vide la ligne sans risque : la vérification se fait après la fusion champ par champ, où la valeur la plus
+  récente gagne.
+- **Message du serveur** : il nomme l'élève et dit quoi faire : « Awa DIALLO : la classe 4e B est complète (40 / 40). Le changement de classe
+  n'a pas été envoyé : ouvrez sa fiche et choisissez une autre classe. » Même forme pour « est archivée ». L'élève n'est lu qu'en cas de refus.
+  Pas de bouton « Réparer » dans l'écran des anomalies : le cas demande deux postes qui remplissent la même classe en même temps, et la fiche
+  le corrige déjà.
+- **Détail des notes (écran Notes)** : une note venue de l'ancienne classe porte le nom de celle-ci, par exemple « Devoir 1 (4e A) »
+  (`ServiceApercuBulletin`, noms des classes déjà chargés). Le serveur n'enregistre pas ce détail : rien à changer de son côté.
+- **Fenêtre « Changer de classe » (oubli de §224, vu sur la capture)** : elle disait encore « Les 2 notes saisies en 4e A restent dans cette
+  classe : elles ne suivent pas l'élève en 3e A. », ce qui est devenu faux.
+  - Même niveau : les matières sont les mêmes, toutes les notes comptent. Il n'y a plus d'avertissement ni de case à cocher.
+  - Autre niveau : « Les 2 notes saisies en 4e A comptent à son bulletin en 3e A, sauf dans une matière qui n'existe pas en 3e A. » La case
+    « J'ai compris » reste, avec l'erreur « Cochez « J'ai compris » : certaines notes peuvent ne plus compter. »
+  - Propriété renommée `ADesNotesAVerifier`. Captures `docs/maquettes/2026-12-15-changer-classe-700-apercu.png` et `-700-erreurs.png` refaites.
+- **Tests** :
+  - Application : les deux messages portent le nom de l'élève.
+  - Poste : le détail porte « Devoir 1 (4e A) » et « Interrogation (4e A) ».
+  - Fenêtre : dans le même niveau avec 2 notes, ni avertissement ni case.
+- **Non fait** : l'avertissement d'un changement de niveau ne dit pas quelles matières manquent (il faudrait comparer les matières des deux
+  niveaux) ; l'écran des anomalies montre toujours un identifiant tronqué pour les autres refus ; non vérifié dans l'application réelle.
+- **Résultats** : Application 945/945 (après le message), poste complet 3441/3442 (1 ignoré, déjà avant). Domaine et Api non relancés : ils n'ont
+  pas changé depuis la suite précédente (1382/1382 et 146/146).
+
+## §225 — Matières qui ne comptent plus, noms dans l'écran des anomalies, tests isolés de la base du poste (2026-12-15)
+
+**Demande** : « Pour un changement de niveau, l'avertissement ne dit pas quelles matières manquent. Pour les autres refus, l'écran des
+anomalies montre toujours un identifiant tronqué. ta recommandation », puis « je valide ta recommandation sur tout ça : 1. Dire quelles
+matières manquent (changement de niveau) 2. Remplacer l'identifiant tronqué par un nom dans l'écran des anomalies ».
+
+- **Matières qui ne comptent plus (fenêtre « Changer de classe »)** : l'aperçu calcule, par matière, les notes de l'ancienne classe que le
+  bulletin de la nouvelle ne comptera pas, celles d'une matière sans coefficient dans son niveau pour l'année. C'est la règle de
+  `MoteurBulletin.EvaluationRetenue`. Nouveau champ `ApercuChangementClasse.NotesNonComptees` (matière, nombre de notes), trié par nom.
+  - Aucune note perdue : ni avertissement ni case, même pour un changement de niveau. Avant, tout changement de niveau avec des notes
+    demandait la case.
+  - Sinon : « 2 notes ne compteront pas à son bulletin en 3e A, qui n'a pas leur matière : Latin. » Plusieurs matières : « … leurs matières :
+    Latin (2 notes) et Grec (1 note). » Au-delà de 3 : « … et 2 autres matières. » Erreur de la case : « Cochez « J'ai compris » : ces notes ne
+    compteront pas à son bulletin. »
+  - Le journal garde `NotesNonDeplacees` (notes restées dans l'ancienne classe), inchangé.
+- **Noms dans l'écran des anomalies** : nouveau `ServiceLibellesEnregistrementsLocal`. Pour chaque ligne, il lit l'enregistrement dans la base
+  du poste ; le nom de table est celui de l'entité (`OutboxSaveChangesInterceptor`). Il rend :
+  - le nom de la personne (prénom et nom ; `NomComplet` pour un utilisateur) ;
+  - sinon celui de l'élève concerné (`EleveId` : note, paiement, inscription, photo…) ;
+  - sinon `Nom` ou `Libelle` (classe, matière, année).
+  - Rien pour un enregistrement absent du poste ou d'une autre école : la colonne garde l'identifiant tronqué.
+  - Les deux onglets, Conflits et Quarantaine. L'infobulle donne le nom en entier (la colonne le coupe quand elle est étroite), puis
+    l'identifiant complet. Propriétés renommées `EnregistrementAffiche` et `InfobulleEnregistrement`.
+  - Si la lecture des noms échoue, les listes s'affichent quand même, avec les identifiants.
+  - 5 libellés de table ajoutés pour les refus propres au serveur : Photo d'élève, Carte scolaire, Visuel de l'établissement, Remboursement,
+    Année scolaire. Avant, la colonne affichait « photoeleve »…
+- **Tests du poste et vraie base (trouvé en cours de route)** : `DossierDonneesLocal` ne prend le dossier du programme que s'il contient déjà
+  une base. Compilés avec `--artifacts-path`, les tests n'en ont pas. Au moins 36 fichiers de tests ouvraient donc
+  `~/.local/share/GenieSoft/geniesoft-local.db`. C'est aussi la base du Client lancé par `dotnet run` : il n'y a pas de base à côté de l'exe dans
+  `GenieSoft.Client.Desktop/bin/Debug/net10.0`. Preuve : cette base a été modifiée à 15:24:58, et la suite complète de §224 s'est terminée à
+  15:25:03. J'avais affirmé le contraire (« les tests n'écrivent jamais dans ~/.local/share/GenieSoft ») : c'était faux.
+  - Désormais, les tests du poste se lancent avec `XDG_DATA_HOME=<dossier temporaire>`. Vérifié : la base réelle n'a plus bougé pendant les
+    passages de §225.
+  - Non fait, à décider par l'utilisateur : nettoyer les données de test déjà écrites dans cette base ; ajouter un garde permanent dans le
+    projet de tests.
+- **Captures** : `docs/maquettes/2026-12-15-changer-classe-700-apercu.png` et `-700-erreurs.png` refaites (5 matières, coupure « et 2 autres
+  matières ») ; nouvelles `2026-12-15-anomalies-quarantaine-1500.png` et `-700.png` (nom court, nom long coupé, ligne sans nom). Les colonnes se
+  décalent un peu d'une ligne à l'autre selon la longueur des textes. La ligne restée avec son identifiant se décale aussi : ce n'est pas dû aux
+  noms. Pas corrigé.
+- **Tests** :
+  - Service des noms : élève, élève via l'inscription, classe, année, utilisateur ; rien pour une autre école, un identifiant absent ou une
+    table inconnue.
+  - Écran : nom dans les deux onglets, infobulle, repli sur l'identifiant si la lecture échoue ; rendu aux 4 largeurs.
+  - Fenêtre : textes sans matière, 1 note, 2 matières, 5 matières.
+  - Service du changement : même niveau, aucune note perdue ; vers la 3e, Mathématiques (2 notes).
+- **Non vérifié** : l'application réelle.
+- **Résultats** : ciblés 60/60 ; poste complet 3448/3449 (1 ignoré, déjà avant), sur une base neuve dans un dossier temporaire. La base
+  réelle est restée à 15:24:58. Domaine, Application et Api non relancés : pas modifiés depuis §224 (1382/1382, 945/945, 146/146).
+  Avant le commit, relancés car pas notés depuis §221 : Persistence.Commun 6/6, Infrastructure 65/65 (PostgreSQL en conteneur).

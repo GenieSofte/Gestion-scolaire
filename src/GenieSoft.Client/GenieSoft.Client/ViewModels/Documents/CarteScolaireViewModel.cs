@@ -540,9 +540,11 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         if (_eleve is null || _classe is null || _annee is null || _etablissement is null) return;
 
         var valable = CarteValable();
-        var numero = valable?.Numero ?? CarteScolaire.ComposerNumero(
-            _eleve.NumeroMatricule, _annee.DateDebut.Year,
-            cartes.Where(c => c.AnneeScolaireId == _annee.Id).Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1);
+        // Sans matricule (§221), pas de numéro : la carte est refusée plus bas avec la marche à suivre.
+        var numero = valable?.Numero ?? (_eleve.NumeroMatricule is { Length: > 0 } matricule
+            ? CarteScolaire.ComposerNumero(matricule, _annee.DateDebut.Year,
+                cartes.Where(c => c.AnneeScolaireId == _annee.Id).Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1)
+            : "—");
         ACarteValable = valable is not null;
         EtatCarte = valable is null
             ? $"Pas encore établie : la carte n° {numero} sera établie à son premier export ou à sa première impression."

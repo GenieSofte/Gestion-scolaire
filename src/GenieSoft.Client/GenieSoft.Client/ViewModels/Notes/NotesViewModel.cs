@@ -1152,7 +1152,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             {
                 var existe = _notesEnregistrees.TryGetValue((evaluation.Id, eleve.Id), out var note);
                 var ligne = new NoteSaisieLigne(
-                    eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
+                    eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.MatriculeAffiche,
                     evaluation.Bareme, lectureSeule, note?.Valeur, note?.Absent ?? false, existe,
                     note?.Id, note?.Neutralisee ?? false, note?.MotifNeutralisation);
                 ligne.Numero = ++numero;
@@ -2104,7 +2104,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             }
 
             LignesVueEnsemble.Add(new LigneVueEnsemble(
-                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
+                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.MatriculeAffiche,
                 cellules, CalculsNotes.FormaterMoyenne(provisoire), CalculsNotes.FormaterMoyenne(officielle)));
         }
 

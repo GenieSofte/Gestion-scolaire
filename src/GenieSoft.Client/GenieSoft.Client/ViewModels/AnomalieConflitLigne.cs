@@ -46,6 +46,12 @@ public static class LibellesTablesConflit
         ["affectationenseignant"] = "Affectation enseignant",
         ["matiere"] = "Matière",
         ["creneauedt"] = "Créneau d'emploi du temps",
+        // §225 : les tables que le serveur refuse avec un message propre (PousserChangementsHandler).
+        ["photoeleve"] = "Photo d'élève",
+        ["cartescolaire"] = "Carte scolaire",
+        ["visuelofficiel"] = "Visuel de l'établissement",
+        ["remboursement"] = "Remboursement",
+        ["anneescolaire"] = "Année scolaire",
     };
 
     public static string ObtenirLibelle(string nomTable) => Libelles.GetValueOrDefault(nomTable, nomTable);
@@ -62,13 +68,12 @@ public sealed partial class AnomalieConflitLigne : ObservableObject
 {
     public Guid Id { get; }
     public string TableAffichee { get; }
-    public string EnregistrementIdAffiche { get; }
+    /// <summary>Le nom lu sur le poste (élève, classe…), sinon l'identifiant tronqué (RAPPORT.md §77, §225).</summary>
+    public string EnregistrementAffiche { get; }
 
-    /// <summary>Identifiant complet (RAPPORT.md §77) — jamais affiché
-    /// directement (EnregistrementIdAffiche le tronque), disponible via
-    /// l'infobulle posée sur la colonne "Enregistrement" pour qui a besoin
-    /// de le recouper avec un ticket ou un journal technique.</summary>
-    public string EnregistrementIdComplet { get; }
+    /// <summary>Infobulle de la colonne "Enregistrement" : le nom en entier (la colonne le coupe quand elle est étroite), puis
+    /// l'identifiant complet, pour qui a besoin de le recouper avec un ticket ou un journal technique (RAPPORT.md §77).</summary>
+    public string InfobulleEnregistrement { get; }
 
     public string DetecteLeAffiche { get; }
 
@@ -111,13 +116,13 @@ public sealed partial class AnomalieConflitLigne : ObservableObject
     public bool EstIgnore => Statut == StatutConflitApi.Ignore;
 
     public AnomalieConflitLigne(
-        Guid id, string tableAffichee, string enregistrementIdAffiche, string enregistrementIdComplet,
+        Guid id, string tableAffichee, string enregistrementAffiche, string infobulleEnregistrement,
         StatutConflitApi statut, string detecteLeAffiche, string? resoluLeAffiche)
     {
         Id = id;
         TableAffichee = tableAffichee;
-        EnregistrementIdAffiche = enregistrementIdAffiche;
-        EnregistrementIdComplet = enregistrementIdComplet;
+        EnregistrementAffiche = enregistrementAffiche;
+        InfobulleEnregistrement = infobulleEnregistrement;
         Statut = statut;
         DetecteLeAffiche = detecteLeAffiche;
         ResoluLeAffiche = resoluLeAffiche;

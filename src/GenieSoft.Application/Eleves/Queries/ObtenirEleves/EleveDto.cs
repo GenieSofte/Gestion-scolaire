@@ -6,5 +6,5 @@ namespace GenieSoft.Application.Eleves.Queries.ObtenirEleves;
 /// capturés mais jamais restitués" déjà traités dans ce projet, pas une
 /// nouvelle fonctionnalité (2026-09-20, débloque Statistiques).</summary>
 public sealed record EleveDto(
-    Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
+    Guid Id, string? NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
     string? Sexe = null, DateTime? DateNaissance = null);

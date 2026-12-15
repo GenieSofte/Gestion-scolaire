@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Avalonia.Automation;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -6,6 +8,13 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Regles;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using GenieSoft.Client.Views.Modals;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -25,7 +34,8 @@ public class ModifierEleveViewModelTests
         public List<(Guid EleveId, ModifierEleveApiRequest Requete)> Modifications { get; } = [];
         public Exception? EchecModification { get; set; }
 
-        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => throw new NotSupportedException();
+        public List<EleveApiDto> Eleves { get; } = [];
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EleveApiDto>>(Eleves);
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
 
@@ -35,6 +45,14 @@ public class ModifierEleveViewModelTests
             Modifications.Add((eleveId, requete));
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class FauxNumerotation(bool automatique) : IServiceMatricules
+    {
+        public Task<EtatNumerotationMatricule> ObtenirEtatAsync(CancellationToken ct) =>
+            Task.FromResult(new EtatNumerotationMatricule(automatique, new FormatMatricule(null, AnneeDansMatricule.Aucune, 4, 1, false), false, null, null, 0));
+        public Task DefinirNumerotationAsync(bool automatique, FormatMatricule format, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> AttribuerManquantsAsync(CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeServicePhotoEleve() : FauxServicePhotos(_ => "/photos/ancienne-photo.jpg");
@@ -232,5 +250,98 @@ public class ModifierEleveViewModelTests
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.Equal((ligne.Id, FauxServicePhotos.Preparee), Assert.Single(photos.Enregistrements));
+    }
+
+    // ----- RAPPORT.md §221 : le matricule se corrige dans cette modale -----
+
+    [Fact]
+    public async Task Le_matricule_est_prerempli_corrige_et_envoye_avec_un_message_qui_nomme_la_correction()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+        Assert.Equal("MAT-001", vm.Matricule);
+        Assert.True(vm.EstMatriculeManuel);
+
+        vm.Matricule = "MAT-010";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        var requete = Assert.Single(eleves.Modifications).Requete;
+        Assert.True(requete.ModifierMatricule);
+        Assert.Equal("MAT-010", requete.NumeroMatricule);
+        Assert.Equal("Matricule corrigé : MAT-001 → MAT-010. Les notes et les paiements de Fatima Souley sont conservés.", vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task Un_matricule_d_un_autre_eleve_est_signale_a_la_frappe_et_bloque_l_enregistrement()
+    {
+        var eleves = new FakeEleveRepository();
+        eleves.Eleves.Add(new EleveApiDto(Guid.NewGuid(), "MAT-002", "Moussa", "Traoré", Guid.NewGuid(), true));
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        vm.Matricule = " mat-002 ";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le matricule mat-002 est déjà utilisé par Moussa Traoré. Vérifiez-le ou laissez le champ vide.", vm.MatriculeErreur);
+        Assert.Empty(eleves.Modifications);
+    }
+
+    [Fact]
+    public async Task Un_matricule_vide_est_accepte_et_le_message_le_dit()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        vm.Matricule = "";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.MatriculeErreur);
+        Assert.Single(eleves.Modifications);
+        Assert.Equal("Le matricule de Fatima Souley a été retiré. Ses notes et ses paiements sont conservés.", vm.MessageSucces);
+    }
+
+    [Fact]
+    public async Task En_numerotation_automatique_le_matricule_est_verrouille_et_n_est_pas_envoye()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve(), new FauxNumerotation(true));
+        for (var i = 0; i < 100 && !vm.EstMatriculeAutomatique; i++) await Task.Delay(10);
+
+        Assert.True(vm.EstMatriculeAutomatique);
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.False(Assert.Single(eleves.Modifications).Requete.ModifierMatricule);
+        Assert.Equal("Le dossier de Fatima Souley a été mis à jour.", vm.MessageSucces);
+    }
+
+    /// <summary>§221 : le champ Matricule, son erreur et son aide tiennent de 1500 à 700 px. Captures dans CAPTURES_ELEVE si posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1500)]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    [InlineData(700)]
+    public void Le_champ_matricule_tient_a_chaque_largeur_avec_son_erreur(double largeur)
+    {
+        var eleves = new FakeEleveRepository();
+        eleves.Eleves.Add(new EleveApiDto(Guid.NewGuid(), "0152", "Moussa", "Traoré", Guid.NewGuid(), true));
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve()) { Matricule = "0152" };
+        var vue = new ModifierEleveView { DataContext = vm };
+        var fenetre = new Window { Width = largeur, Height = 900, Content = vue };
+        fenetre.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var image = fenetre.CaptureRenderedFrame();
+
+        var champ = vue.GetVisualDescendants().OfType<TextBox>().Single(t => Equals(AutomationProperties.GetName(t), "Matricule"));
+        Assert.True(champ.IsEffectivelyVisible);
+        var droite = champ.TranslatePoint(new Point(champ.Bounds.Width, 0), fenetre)!.Value.X;
+        Assert.True(droite <= largeur + 0.5, $"Le champ Matricule déborde à {largeur} px ({droite:0} > {largeur}).");
+        Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == vm.MatriculeErreur && t.IsEffectivelyVisible);
+
+        var dossier = Environment.GetEnvironmentVariable("CAPTURES_ELEVE");
+        if (!string.IsNullOrEmpty(dossier))
+        {
+            Directory.CreateDirectory(dossier);
+            image!.Save(Path.Combine(dossier, $"modifier-eleve-matricule-{largeur:0}.png"));
+        }
+        fenetre.Close();
     }
 }

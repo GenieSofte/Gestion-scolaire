@@ -297,7 +297,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             Eleves.Clear();
             foreach (var eleve in elevesDeLaClasse.Take(10))
             {
-                Eleves.Add(new EleveClasseLigne($"{eleve.Prenom} {eleve.Nom}", eleve.NumeroMatricule));
+                Eleves.Add(new EleveClasseLigne($"{eleve.Prenom} {eleve.Nom}", eleve.MatriculeAffiche));
             }
 
             TexteAffichageEleves = elevesDeLaClasse.Count == 0

@@ -175,10 +175,13 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
         var matieresParId = tacheMatieres.Result.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
         var typesParId = tacheTypes.Result.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
         var notesParEvaluation = tacheNotes.Result.ToLookup(n => n.EvaluationId);
+        var (matieresClasse, elevesClasse) = (coefficients.Keys.ToHashSet(), roster.ToHashSet());
 
         List<EvaluationApiDto> EvaluationsRetenues(Guid idPeriode) => tacheEvaluations.Result
-            .Where(e => e.ClasseId == classeId && e.PeriodeId == idPeriode && (inclureNonValidees || e.Statut == StatutEvaluationApi.Validee) && !e.Annulee
-                && (matiereId is null || e.MatiereId == matiereId))
+            .Where(e => e.PeriodeId == idPeriode && (inclureNonValidees || e.Statut == StatutEvaluationApi.Validee) && !e.Annulee
+                && (matiereId is null || e.MatiereId == matiereId)
+                && MoteurBulletin.EvaluationRetenue(e.ClasseId, e.MatiereId, notesParEvaluation[e.Id].Where(n => !n.Neutralisee).Select(n => n.EleveId),
+                    classeId, matieresClasse, elevesClasse))
             .ToList();
 
         ResultatCalculBulletin Calculer(Guid idPeriode, IReadOnlyDictionary<Guid, decimal>? notesConduite)
@@ -199,8 +202,9 @@ public sealed class ServiceApercuBulletin : IServiceApercuBulletin
                 .Select(e =>
                 {
                     typesParId.TryGetValue(e.TypeEvaluationId, out var type);
+                    // §224 suite : une note venue de l'ancienne classe de l'élève dit d'où elle vient (détail de l'écran Notes).
                     return new EvaluationCalcul(
-                        e.Id, e.MatiereId, e.Nom,
+                        e.Id, e.MatiereId, e.ClasseId == classeId ? e.Nom : $"{e.Nom} ({classes.FirstOrDefault(c => c.Id == e.ClasseId)?.Nom ?? "autre classe"})",
                         ClassementProvisoire.Categorie(type?.Categorie ?? CategorieEvaluation.Autre, type?.Code, type?.Libelle),
                         e.NoteMaximale, e.Coefficient);
                 })

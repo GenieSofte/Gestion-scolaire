@@ -2057,7 +2057,6 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnName("nom");
 
                     b.Property<string>("NumeroMatricule")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("TEXT")
                         .HasColumnName("numero_matricule");
@@ -6344,6 +6343,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "frais"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000174"),
+                            Action = "changer_classe",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "inscription"
                         });
                 });
 
@@ -8515,6 +8523,15 @@ namespace GenieSoft.Client.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0004-000000000174"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000174"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0004-000000010001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             EstSupprime = false,
@@ -9898,6 +9915,15 @@ namespace GenieSoft.Client.Data.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000173"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020601"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000174"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
                         });
                 });
 

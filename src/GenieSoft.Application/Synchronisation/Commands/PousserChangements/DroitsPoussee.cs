@@ -132,6 +132,8 @@ public static class DroitsPoussee
         ["matiere"] = ["matiere.modifier", "matiere.archiver"],
         ["stage"] = ["stage.modifier", "stage.archiver"],
         ["echeancier"] = ["echeancier.modifier", "recu.annuler"],      // Travail 16 : l'annulation d'un reçu recalcule ses échéances
+        // §223 : une inscription ne se modifie que pour changer de classe (revérifié par PousserChangementsHandler.VerifierChangementClasseAsync).
+        ["inscription"] = ["inscription.changer_classe"],
         ["depense"] = ["depense.annuler"],
         // Travail 16 : un reçu se modifie depuis un poste pour une seule chose, son annulation (revérifiée par PousserChangementsHandler).
         ["recu"] = ["recu.annuler"],
@@ -237,7 +239,7 @@ public static class DroitsPoussee
     private static readonly HashSet<string> TablesCreeesSeulement =
     [
         "acceptationconditions", "coefficientmatiere", "documentgenere", "elevetuteur", "enseignantmatiere", "etablissementcycleactif",
-        "etablissementtypeenseignementactif", "historiquepresence", "historiquestatuteleve", "inscription", "journalaudit",
+        "etablissementtypeenseignementactif", "historiquepresence", "historiquestatuteleve", "journalaudit",
         "journalauditnotes", "statuteleve", "statutenseignant", "tuteur", "typefiliere",
     ];
 

@@ -103,8 +103,19 @@ public sealed class ServiceCartesScolairesLocal : IServiceCartesScolaires
                         .FirstOrDefaultAsync(a => a.Id == anneeScolaireId && a.EtablissementId == etablissementId, ct)
                     ?? throw new DomainException("L'année scolaire de l'inscription est introuvable sur ce poste : synchronisez, puis réessayez.");
 
+        // §221 : un matricule corrigé peut être redonné à un autre élève. La vérification d'une carte la retrouve par son numéro :
+        // le rang saute donc tout numéro déjà porté par une carte de l'école, quel que soit l'élève.
+        var rang = CarteScolaire.RangSuivant(cartes, eleveId, anneeScolaireId);
+        if (eleve.NumeroMatricule is { Length: > 0 } matricule)
+        {
+            var prefixe = CarteScolaire.ComposerNumero(matricule, annee.DateDebut.Year, 0)[..^1];
+            var pris = (await contexte.CartesScolaires.AsNoTracking()
+                .Where(c => c.EtablissementId == etablissementId && c.Numero.StartsWith(prefixe)).Select(c => c.Numero).ToListAsync(ct)).ToHashSet();
+            while (pris.Contains(CarteScolaire.ComposerNumero(matricule, annee.DateDebut.Year, rang))) rang++;
+        }
+
         var carte = CarteScolaire.Emettre(etablissementId, eleveId, inscriptionId, anneeScolaireId, eleve.NumeroMatricule, annee.DateDebut.Year,
-            CarteScolaire.RangSuivant(cartes, eleveId, anneeScolaireId), SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+            rang, SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
         contexte.CartesScolaires.Add(carte);
         return carte;
     }

@@ -124,6 +124,7 @@ public sealed class PousserChangementsHandler
     private readonly IDepenseRepository? _depenses;
     private readonly IPeriodeEdtRepository? _periodesEdt;
     private readonly IAnneeScolaireRepository? _anneesScolaires;
+    private readonly IEleveRepository? _eleves;
     private readonly IEcheancierRepository? _echeanciers;
     private readonly IPaiementRepository? _paiements;
     private readonly IGrilleTarifaireRepository? _grilles;
@@ -158,8 +159,10 @@ public sealed class PousserChangementsHandler
         IPaiementRepository? paiements = null,
         IGrilleTarifaireRepository? grilles = null,
         IEtablissementTypeEnseignementActifRepository? typesEnseignement = null,
-        IEnseignantMatiereRepository? enseignantsMatieres = null)
+        IEnseignantMatiereRepository? enseignantsMatieres = null,
+        IEleveRepository? eleves = null)
     {
+        _eleves = eleves;
         _enseignantsMatieres = enseignantsMatieres;
         _typesEnseignement = typesEnseignement;
         _grilles = grilles;
@@ -257,6 +260,12 @@ public sealed class PousserChangementsHandler
         if (statutAvant is { } avant && avant != StatutCarteScolaire.Valable && carte.Statut != avant)
         {
             throw new DomainException($"La carte n° {carte.Numero} n'est plus valable : elle ne peut plus changer de statut.");
+        }
+
+        if (statutAvant is null && _cartesScolaires is not null
+            && await _cartesScolaires.ExisteNumeroAsync(carte.EtablissementId, carte.Numero, carte.Id, ct))
+        {
+            throw new DomainException($"Le numéro de carte {carte.Numero} est déjà utilisé par une autre carte : établissez de nouveau la carte de cet élève.");
         }
 
         if (statutAvant is null && carte.Statut == StatutCarteScolaire.Valable && _cartesScolaires is not null
@@ -379,6 +388,44 @@ public sealed class PousserChangementsHandler
             throw new DomainException($"L'année {TexteNormalise.Nettoyer(annee.Libelle)} existe déjà sur le serveur : ce changement n'a pas été envoyé. Rien n'est effacé sur ce poste.");
         ReglesAnneeScolaire.Valider(annee.Libelle, annee.DateDebut, annee.DateFin, autres,
             aujourdHui: creation ? _horloge.Maintenant : null).LeverSiInvalide();
+    }
+
+    /// <summary>RAPPORT.md §221 : deux postes hors ligne peuvent saisir le même matricule ; le second est refusé avec un message clair
+    /// (sinon l'index unique le rejetait en « erreur interne »). Les élèves sans matricule ne sont jamais en conflit.</summary>
+    private async Task VerifierMatriculeAsync(Eleve eleve, CancellationToken ct, string? matriculeAvant = null)
+    {
+        // Numérotation automatique : un matricule attribué ne se corrige pas (le poste le bloque, un poste trafiqué non). Attribuer à un élève sans matricule reste permis.
+        if (matriculeAvant is not null && !string.Equals(matriculeAvant, eleve.NumeroMatricule, StringComparison.Ordinal) && _etablissements is not null
+            && (await _etablissements.ObtenirParIdAsync(eleve.EtablissementId, ct))?.GenerationMatriculeAutomatique == true)
+            throw new DomainException($"La numérotation des matricules est automatique : le matricule {matriculeAvant} de {eleve.Prenom} {eleve.Nom} ne se modifie pas.");
+        if (_eleves is null || eleve.NumeroMatricule is not { } matricule) return;
+        if (await _eleves.PorteurMatriculeAsync(eleve.EtablissementId, matricule, eleve.Id, ct) is { } porteur)
+            throw new DomainException($"Le matricule {matricule} est déjà attribué à {porteur} : ce changement n'a pas été envoyé. Corrigez le matricule de {eleve.Prenom} {eleve.Nom}.");
+    }
+
+    /// <summary>§223 : une inscription poussée en modification ne fait qu'une chose, changer de classe — vers une classe de la même année
+    /// (revérifié par VerifierLiensDansLEcoleAsync), pas archivée. Le reste (élève, année, type, statut, archivage) ne bouge pas.</summary>
+    private async Task VerifierChangementClasseAsync(Inscription apres,
+        (Guid EleveId, Guid AnneeId, TypeInscription Type, StatutInscription Statut, bool Supprime, Guid ClasseId) avant, CancellationToken ct)
+    {
+        if ((apres.EleveId, apres.AnneeScolaireId, apres.TypeInscription, apres.StatutInscription, apres.EstSupprime)
+            != (avant.EleveId, avant.AnneeId, avant.Type, avant.Statut, avant.Supprime))
+            throw new DomainException("Une inscription ne se modifie depuis un poste que pour changer l'élève de classe.");
+        if (apres.ClasseId == avant.ClasseId || await _registre.ObtenirParIdAsync("classe", apres.ClasseId, ct) is not Classe cible) return;
+        // §224 suite : le refus finit dans l'écran des anomalies du poste, qui ne montre qu'un identifiant : le message nomme l'élève.
+        async Task<DomainException> Refus(string etat) => new DomainException(
+            (await _registre.ObtenirParIdAsync("eleve", apres.EleveId, ct) is Eleve eleve ? $"{eleve.Prenom} {eleve.Nom} : la" : "La")
+            + $" classe {cible.Nom} {etat}. Le changement de classe n'a pas été envoyé : ouvrez sa fiche et choisissez une autre classe.");
+        if (cible.EstSupprime) throw await Refus("est archivée");
+
+        // RAPPORT.md §224 : un autre poste a pu remplir la classe entre-temps. Même compte que le poste (ServiceChangementClasseLocal) :
+        // élèves actifs inscrits dans la classe, une fois chacun.
+        if (cible.Capacite is not { } capacite || _inscriptions is null || _eleves is null) return;
+        var actifs = (await _eleves.ObtenirTousAsync(apres.EtablissementId, ct)).Where(e => e.Actif && !e.EstSupprime).Select(e => e.Id).ToHashSet();
+        var effectif = (await _inscriptions.ObtenirToutesAsync(apres.EtablissementId, ct))
+            .Where(i => i.ClasseId == cible.Id && i.Id != apres.Id && !i.EstSupprime && actifs.Contains(i.EleveId))
+            .Select(i => i.EleveId).Distinct().Count();
+        if (effectif >= capacite) throw await Refus($"est complète ({effectif} / {capacite})");
     }
 
     private async Task VerifierDoublonEcheancierAsync(Echeancier echeancier, CancellationToken ct)
@@ -741,6 +788,7 @@ public sealed class PousserChangementsHandler
                 if (nouvelleEntite is EcheanceFrais echeanceFraisCreee) await VerifierEcheanceFraisAsync(echeanceFraisCreee, ct);
                 if (nouvelleEntite is EtablissementTypeEnseignementActif typeCree) await VerifierTypeEnseignementUniqueAsync(typeCree, ct);
                 if (nouvelleEntite is AnneeScolaire anneeCreee) await VerifierAnneeScolaireAsync(anneeCreee, creation: true, ct);
+                if (nouvelleEntite is Eleve eleveCree) await VerifierMatriculeAsync(eleveCree, ct);
                 if (nouvelleEntite is Echeancier echeancierCree)
                 {
                     Garde.FcfaEntier(echeancierCree.MontantTotal);
@@ -825,6 +873,8 @@ public sealed class PousserChangementsHandler
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             if (entite is Note noteAvant) await VerifierNoteModifiableAsync(request.Permissions, noteAvant, ct);
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
+            var matriculeAvant = (entite as Eleve)?.NumeroMatricule;
+            var inscriptionAvant = entite is Inscription ins0 ? (ins0.EleveId, ins0.AnneeScolaireId, ins0.TypeInscription, ins0.StatutInscription, ins0.EstSupprime, ins0.ClasseId) : default;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
             var evaluationAvant = entite is Evaluation evaluationExistante ? EtatEvaluation.De(evaluationExistante) : null;
             var montantEcheancierAvant = (entite as Echeancier)?.MontantTotal;
@@ -861,6 +911,8 @@ public sealed class PousserChangementsHandler
             }
             if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
             if (entite is AnneeScolaire anneeModifiee) await VerifierAnneeScolaireAsync(anneeModifiee, creation: false, ct);
+            if (entite is Eleve eleveModifie) await VerifierMatriculeAsync(eleveModifie, ct, matriculeAvant);
+            if (entite is Inscription inscriptionModifiee) await VerifierChangementClasseAsync(inscriptionModifiee, inscriptionAvant, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
             await VerifierAnneeOuverteAsync(changement.NomTable, entite, creation: false, ct);
             await VerifierAuteurDansLEcoleAsync(request, entite, ct);

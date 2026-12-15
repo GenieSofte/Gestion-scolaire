@@ -220,6 +220,14 @@ public static class MoteurBulletin
             evaluationsHorsComposante);
     }
 
+    /// <summary>Les évaluations d'une période qui comptent au bulletin d'une classe (RAPPORT.md §224). Celles de la classe, et
+    /// celles d'une autre classe où un élève de la classe a une note, dans une matière de la classe : un élève changé de classe
+    /// en cours d'année garde ainsi ses notes, sans qu'elles bougent. Une évaluation sans note d'un élève ne compte pas pour lui :
+    /// les autres élèves ne changent pas.</summary>
+    public static bool EvaluationRetenue(
+        Guid classeEvaluation, Guid matiere, IEnumerable<Guid> elevesNotes, Guid classeId, IReadOnlySet<Guid> matieresClasse, IReadOnlySet<Guid> elevesClasse) =>
+        classeEvaluation == classeId || (matieresClasse.Contains(matiere) && elevesNotes.Any(elevesClasse.Contains));
+
     /// <summary>Moyenne annuelle à partir des moyennes générales des périodes, dans l'ordre de l'année (exactes de
     /// préférence). Null si le modèle n'en prévoit pas, si une période manque, ou en mode « toutes les notes » (l'appelant
     /// relance alors <see cref="Calculer"/> sur les évaluations de l'année).</summary>

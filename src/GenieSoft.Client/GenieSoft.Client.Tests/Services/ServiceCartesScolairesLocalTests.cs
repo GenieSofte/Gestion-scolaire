@@ -185,4 +185,31 @@ public class ServiceCartesScolairesLocalTests : IDisposable
         Assert.Equal(carte.Id, audit.EntiteId);
         Assert.Equal("CSB-0142-26-1", System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(audit.NouvellesValeurs!)!["Numero"]);
     }
+
+    /// <summary>RAPPORT.md §221 : le matricule CSB-0142 corrigé chez Aïchatou est redonné à un autre élève. La douchette retrouve une carte
+    /// par son numéro : la nouvelle carte ne doit jamais reprendre « CSB-0142-26-1 », déjà porté par la carte d'Aïchatou.</summary>
+    [Fact]
+    public async Task Un_matricule_redonne_a_un_autre_eleve_ne_reprend_jamais_le_numero_d_une_carte_existante()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var e = await PreparerAsync(CodesPermission.CarteScolaireEmettre);
+        var service = new ServiceCartesScolairesLocal();
+        Assert.Equal("CSB-0142-26-1", (await EmettreAsync(service, e)).Numero);
+
+        Eleve autre;
+        await using (var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut())
+        {
+            var aichatou = await contexte.Eleves.SingleAsync(x => x.Id == e.EleveId, ct);
+            aichatou.ChangerMatricule("CSB-0999", DateTime.UtcNow);
+            var inscription = await contexte.Inscriptions.AsNoTracking().SingleAsync(i => i.Id == e.InscriptionId, ct);
+            var moussa = new GenieSoft.Domain.Entities.Eleve(e.EtablissementId, "CSB-0142", "Moussa", "Traoré",
+                new DateTime(2011, 5, 2, 0, 0, 0, DateTimeKind.Utc), aichatou.StatutEleveId);
+            var inscriptionMoussa = new Inscription(e.EtablissementId, moussa.Id, e.AnneeId, inscription.ClasseId, TypeInscription.Nouvelle);
+            contexte.AddRange(moussa, inscriptionMoussa);
+            await contexte.SaveChangesAsync(ct);
+            autre = new Eleve(e.EtablissementId, moussa.Id, inscriptionMoussa.Id, e.AnneeId);
+        }
+
+        Assert.Equal("CSB-0142-26-2", (await EmettreAsync(service, autre)).Numero);
+    }
 }

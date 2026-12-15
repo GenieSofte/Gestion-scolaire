@@ -142,7 +142,7 @@ public sealed partial class ImporterClasseViewModel : ModalViewModelBase<bool>
                          .Where(c => !c.EstSupprime && (annee is null || c.AnneeScolaireId == annee)).OrderBy(c => c.Nom))
                 Classes.Add(c);
             _existants = (await _eleves.ObtenirElevesAsync(CancellationToken.None))
-                .Select(e => new EleveExistantImport(e.NumeroMatricule, e.Nom, e.Prenom, e.DateNaissance)).ToList();
+                .Select(e => new EleveExistantImport(e.NumeroMatricule ?? "", e.Nom, e.Prenom, e.DateNaissance)).ToList();
             _matriculeAuto = _matricules is not null && (await _matricules.ObtenirEtatAsync(CancellationToken.None)).Automatique;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

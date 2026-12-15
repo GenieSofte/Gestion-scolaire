@@ -38,13 +38,47 @@ public class EleveTests
     }
 
     [Fact]
-    public void Constructeur_refuse_un_numero_matricule_prenom_ou_nom_vide()
+    public void Constructeur_refuse_un_prenom_ou_nom_vide()
     {
         var statutId = Guid.NewGuid();
         var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
-        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "", "Fatima", "Souley", date, statutId));
         Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "", "Souley", date, statutId));
         Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "", date, statutId));
+    }
+
+    // RAPPORT.md §221 : beaucoup d'élèves n'ont pas de matricule sur le terrain.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Un_eleve_peut_etre_enregistre_sans_matricule(string? matricule)
+    {
+        var eleve = new Eleve(Guid.NewGuid(), matricule, "Fatima", "Souley", new DateTime(2012, 3, 15), Guid.NewGuid());
+        Assert.Null(eleve.NumeroMatricule);
+    }
+
+    [Fact]
+    public void Le_matricule_est_enregistre_sans_espaces_autour_et_borne_a_50_caracteres()
+    {
+        var eleve = new Eleve(Guid.NewGuid(), "  0152 ", "Fatima", "Souley", new DateTime(2012, 3, 15), Guid.NewGuid());
+        Assert.Equal("0152", eleve.NumeroMatricule);
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), new string('9', 51), "Fatima", "Souley", new DateTime(2012, 3, 15), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Corriger_le_matricule_garde_l_eleve_et_peut_l_ajouter_ou_le_retirer()
+    {
+        var eleve = new Eleve(Guid.NewGuid(), "0125", "Fatima", "Souley", new DateTime(2012, 3, 15), Guid.NewGuid());
+        var id = eleve.Id;
+
+        eleve.ChangerMatricule(" 0152 ", DateTime.UtcNow);
+        Assert.Equal("0152", eleve.NumeroMatricule);
+        Assert.Equal(id, eleve.Id);
+        Assert.NotNull(eleve.DateModification);
+
+        eleve.ChangerMatricule("", DateTime.UtcNow);
+        Assert.Null(eleve.NumeroMatricule);
+        Assert.Throws<DomainException>(() => eleve.ChangerMatricule(new string('9', 51), DateTime.UtcNow));
     }
 
     [Fact]

@@ -71,6 +71,20 @@ public class PousserChangementsCarteScolaireTests
     }
 
     [Fact]
+    public async Task Un_numero_de_carte_deja_utilise_est_refuse_avec_un_motif_clair()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        c.Cartes.Setup(r => r.ExisteNumeroAsync(EtablissementId, "CSB-0142 · 26 · 1", id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var resultats = await c.Handler.Handle(Commande(Creation(id), "carte_scolaire.emettre"), CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+        Assert.Equal("Le numéro de carte CSB-0142 · 26 · 1 est déjà utilisé par une autre carte : établissez de nouveau la carte de cet élève.", resultats[0].Motif);
+        c.Registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Une_seconde_carte_valable_emise_sur_un_autre_poste_est_refusee_avec_un_motif_clair()
     {
         var c = new Contexte();

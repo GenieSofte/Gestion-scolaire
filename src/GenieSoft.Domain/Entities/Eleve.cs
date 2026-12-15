@@ -8,7 +8,8 @@ public sealed class Eleve : EntiteEtablissement
     /// <summary>Longueur maximale de l'adresse (Domaine, validateurs, configuration de colonne et écrans s'alignent dessus).</summary>
     public const int LongueurAdresseMax = 250;
 
-    public string NumeroMatricule { get; private set; } = null!;
+    /// <summary>Facultatif (RAPPORT.md §221) : null = élève sans matricule. Unique dans l'établissement quand il est rempli.</summary>
+    public string? NumeroMatricule { get; private set; }
     public string Prenom { get; private set; } = null!;
     public string Nom { get; private set; } = null!;
     public DateTime DateNaissance { get; private set; }
@@ -37,7 +38,7 @@ public sealed class Eleve : EntiteEtablissement
 
     public Eleve(
         Guid etablissementId,
-        string numeroMatricule,
+        string? numeroMatricule,
         string prenom,
         string nom,
         DateTime dateNaissance,
@@ -48,10 +49,7 @@ public sealed class Eleve : EntiteEtablissement
         string? photoNomFichier = null,
         string? adresse = null)
     {
-        if (string.IsNullOrWhiteSpace(numeroMatricule))
-            throw new DomainException("Le numéro matricule de l'élève est obligatoire.");
-        if (numeroMatricule.Length > 50)
-            throw new DomainException("Le numéro matricule de l'élève ne doit pas dépasser 50 caractères.");
+        numeroMatricule = NormaliserMatricule(numeroMatricule);
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'élève est obligatoire.");
         if (prenom.Length > 100)
@@ -93,7 +91,7 @@ public sealed class Eleve : EntiteEtablissement
     public Eleve(
         Guid id,
         Guid etablissementId,
-        string numeroMatricule,
+        string? numeroMatricule,
         string prenom,
         string nom,
         DateTime dateNaissance,
@@ -110,8 +108,8 @@ public sealed class Eleve : EntiteEtablissement
 
     /// <summary>Modifie l'identité de l'élève (Prénom/Nom/Date de
     /// naissance/Sexe/Lieu de naissance/Établissement précédent/Photo/Adresse).
-    /// Matricule et statut ne changent PAS ici — le matricule est immuable
-    /// après création, et le statut a sa propre action dédiée, voir
+    /// Matricule et statut ne changent PAS ici — le matricule a sa propre
+    /// action, <see cref="ChangerMatricule"/> (§221), et le statut a sa propre action dédiée, voir
     /// <see cref="ChangerStatut"/> (même distinction que
     /// Enseignant.Modifier/Desactiver/Activer). Lieu de naissance/
     /// Établissement précédent/Photo ajoutés le 2026-10-02 (RAPPORT.md
@@ -149,6 +147,24 @@ public sealed class Eleve : EntiteEtablissement
         PhotoNomFichier = photoNomFichier;
         Adresse = adresse;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Corrige, ajoute ou retire le matricule (RAPPORT.md §221). L'unicité dans l'établissement est vérifiée par l'appelant
+    /// (poste puis serveur à la synchronisation) : le Domaine ne lit pas la base. Tout le reste de l'élève est lié à son Id, rien ne se perd.</summary>
+    public void ChangerMatricule(string? nouveau, DateTime maintenant)
+    {
+        NumeroMatricule = NormaliserMatricule(nouveau);
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Espaces autour retirés ; vide = pas de matricule ; 50 caractères au plus.</summary>
+    public static string? NormaliserMatricule(string? matricule)
+    {
+        var propre = matricule?.Trim();
+        if (string.IsNullOrEmpty(propre)) return null;
+        if (propre.Length > 50)
+            throw new DomainException("Le numéro matricule de l'élève ne doit pas dépasser 50 caractères.");
+        return propre;
     }
 
     /// <summary><paramref name="compteCommeActif"/> vient de

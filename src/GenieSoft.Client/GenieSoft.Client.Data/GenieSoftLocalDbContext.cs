@@ -406,6 +406,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                     MarquerAjoutLicenceAppareilSiDejaPresente(contexte, connexion);
                     MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(contexte, connexion);
                     MarquerAjoutSuspensionEtablissementSiDejaPresente(contexte, connexion);
+                    MarquerLogoCarteEnTeteSiDejaPresente(contexte, connexion);
                 }
 
                 SupprimerVerrouDeMigrationPerime(connexion);
@@ -644,6 +645,27 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();
         var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
         var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutSuspensionEtablissement", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+
+    /// <summary>Même pont que la suspension : "etablissement" créée par Etape6 depuis le modèle
+    /// COURANT a déjà logo_carte_en_tete, que LogoCarteEnTete rajouterait (« duplicate column »).</summary>
+    private static void MarquerLogoCarteEnTeteSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        AjouterColonneSiAbsenteGenerique(connexion, "etablissement", "logo_carte_en_tete", "INTEGER NOT NULL DEFAULT 0");
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_LogoCarteEnTete", StringComparison.Ordinal));
 
         try
         {

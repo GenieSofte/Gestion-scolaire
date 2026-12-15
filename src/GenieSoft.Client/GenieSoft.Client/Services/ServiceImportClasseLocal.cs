@@ -55,7 +55,7 @@ public static class ServiceImportClasseLocal
 
         // Matricules : revérifiés ici (le fichier a pu être corrigé dans l'aperçu), les vides sont attribués d'un coup.
         var existants = new HashSet<string>(
-            await contexte.Eleves.AsNoTracking().Where(e => e.EtablissementId == etablissementId).Select(e => e.NumeroMatricule.Trim().ToUpper()).ToListAsync(ct),
+            await contexte.Eleves.AsNoTracking().Where(e => e.EtablissementId == etablissementId).Where(e => e.NumeroMatricule != null).Select(e => e.NumeroMatricule!.Trim().ToUpper()).ToListAsync(ct),
             StringComparer.OrdinalIgnoreCase);
         foreach (var l in aCreer.Where(l => l.Matricule.Length > 0))
             if (!existants.Add(l.Matricule.Trim().ToUpperInvariant()))
@@ -65,9 +65,9 @@ public static class ServiceImportClasseLocal
         if (vides > 0)
         {
             var etablissement = await contexte.Etablissements.AsNoTracking().FirstOrDefaultAsync(e => e.Id == etablissementId, ct);
-            if (etablissement is null || !etablissement.GenerationMatriculeAutomatique)
-                throw new DomainException("Le matricule est obligatoire : la numérotation des matricules est manuelle.");
-            foreach (var n in await ServiceMatriculesLocal.ReserverPlusieursAsync(contexte, etablissement, vides, ct)) numeros.Enqueue(n);
+            // §221 : en numérotation manuelle, les lignes sans matricule créent des élèves sans matricule.
+            if (etablissement is { GenerationMatriculeAutomatique: true })
+                foreach (var n in await ServiceMatriculesLocal.ReserverPlusieursAsync(contexte, etablissement, vides, ct)) numeros.Enqueue(n);
         }
 
         // Un même téléphone = un même parent (frères et sœurs regroupés), y compris un parent déjà en base.
@@ -78,7 +78,7 @@ public static class ServiceImportClasseLocal
         var eleveIds = new List<Guid>();
         foreach (var l in aCreer)
         {
-            var eleve = new Eleve(etablissementId, l.Matricule.Length > 0 ? l.Matricule.Trim() : numeros.Dequeue(), l.Prenom, l.Nom,
+            var eleve = new Eleve(etablissementId, l.Matricule.Length > 0 ? l.Matricule.Trim() : numeros.TryDequeue(out var n) ? n : null, l.Prenom, l.Nom,
                 l.DateNaissance!.Value, statutActif, l.Sexe, l.LieuNaissance, l.EtablissementPrecedent, null, null);
             contexte.Eleves.Add(eleve);
             eleveIds.Add(eleve.Id);

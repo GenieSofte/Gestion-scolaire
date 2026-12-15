@@ -13,4 +13,7 @@ public sealed class EfCarteScolaireRepository : ICartesScolairesRepository
     public Task<bool> ExisteAutreCarteValableAsync(Guid etablissementId, Guid eleveId, Guid anneeScolaireId, Guid carteId, CancellationToken ct) =>
         _contexte.CartesScolaires.AnyAsync(c => c.EtablissementId == etablissementId && c.EleveId == eleveId
             && c.AnneeScolaireId == anneeScolaireId && c.Id != carteId && !c.EstSupprime && c.Statut == StatutCarteScolaire.Valable, ct);
+
+    public Task<bool> ExisteNumeroAsync(Guid etablissementId, string numero, Guid carteId, CancellationToken ct) =>
+        _contexte.CartesScolaires.AnyAsync(c => c.EtablissementId == etablissementId && c.Id != carteId && c.Numero == numero, ct);
 }

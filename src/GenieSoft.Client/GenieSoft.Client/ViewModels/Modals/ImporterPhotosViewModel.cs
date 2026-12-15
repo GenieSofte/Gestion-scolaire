@@ -113,7 +113,7 @@ public partial class ImporterPhotosViewModel : ModalViewModelBase<bool>
             var eleves = await _eleves.ObtenirElevesAsync(CancellationToken.None);
             var parMatricule = eleves
                 .Where(e => !string.IsNullOrWhiteSpace(e.NumeroMatricule))
-                .GroupBy(e => e.NumeroMatricule.Trim(), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(e => e.NumeroMatricule!.Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var designes = fichiers
                 .Select(f => parMatricule.GetValueOrDefault(Path.GetFileNameWithoutExtension(f.Nom).Trim()))

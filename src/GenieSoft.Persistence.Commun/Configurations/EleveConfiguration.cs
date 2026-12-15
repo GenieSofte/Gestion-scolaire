@@ -12,7 +12,7 @@ public sealed class EleveConfiguration : IEntityTypeConfiguration<Eleve>
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("eleve_id");
         builder.Property(e => e.EtablissementId).HasColumnName("etablissement_id").IsRequired();
-        builder.Property(e => e.NumeroMatricule).HasColumnName("numero_matricule").IsRequired().HasMaxLength(50);
+        builder.Property(e => e.NumeroMatricule).HasColumnName("numero_matricule").HasMaxLength(50); // facultatif (§221) ; l'index unique accepte plusieurs NULL
         builder.Property(e => e.Prenom).HasColumnName("prenom").IsRequired().HasMaxLength(100);
         builder.Property(e => e.Nom).HasColumnName("nom").IsRequired().HasMaxLength(100);
         builder.Property(e => e.DateNaissance).HasColumnName("date_naissance").IsRequired();

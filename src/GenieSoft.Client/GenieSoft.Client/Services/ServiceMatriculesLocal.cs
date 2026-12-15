@@ -19,7 +19,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>État de la numérotation, pour Paramètres et pour l'écran « Nouvel élève ». <paramref name="ProchainMatricule"/> : celui que
 /// recevra le prochain élève sur ce poste, ou null si le poste n'a pas de numéro en réserve.</summary>
 public sealed record EtatNumerotationMatricule(
-    bool Automatique, FormatMatricule Format, bool Verrouille, int? AnneeDebut, string? ProchainMatricule, int NumerosEnReserve);
+    bool Automatique, FormatMatricule Format, bool Verrouille, int? AnneeDebut, string? ProchainMatricule, int NumerosEnReserve, int ElevesSansMatricule = 0);
 
 /// <summary>Numérotation des matricules (RAPPORT.md §139), lue et réglée sur le poste.</summary>
 public interface IServiceMatricules
@@ -28,6 +28,9 @@ public interface IServiceMatricules
 
     /// <summary>Change le mode ou le modèle. Réservé à l'administrateur ; le retour à la saisie manuelle est refusé une fois des numéros attribués.</summary>
     Task DefinirNumerotationAsync(bool automatique, FormatMatricule format, CancellationToken ct);
+
+    /// <summary>Numérotation automatique : donne un matricule aux élèves qui n'en ont pas (saisis sans, en manuel). Rend leur nombre.</summary>
+    Task<int> AttribuerManquantsAsync(CancellationToken ct);
 }
 
 /// <summary>
@@ -68,8 +71,40 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
                 prochain = ReglesMatricule.Formater(etablissement.FormatMatricule, a, plages[0].Prochain);
         }
 
+        var sansMatricule = await SansMatricule(contexte, etablissement.Id).CountAsync(ct);
         return new EtatNumerotationMatricule(etablissement.GenerationMatriculeAutomatique, etablissement.FormatMatricule,
-            etablissement.MatriculeAutomatiqueVerrouille, annee, prochain, reserve);
+            etablissement.MatriculeAutomatiqueVerrouille, annee, prochain, reserve, sansMatricule);
+    }
+
+    private static IQueryable<Eleve> SansMatricule(GenieSoftLocalDbContext contexte, Guid etablissementId) =>
+        contexte.Eleves.Where(e => e.EtablissementId == etablissementId && !e.EstSupprime && e.NumeroMatricule == null);
+
+    public async Task<int> AttribuerManquantsAsync(CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.EtablissementModifier,
+            "Seul un administrateur peut attribuer les matricules manquants. Demandez-lui de le faire.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissement = await EtablissementAsync(contexte, ct);
+        if (!etablissement.GenerationMatriculeAutomatique)
+            throw new DomainException("La saisie des matricules est manuelle : complétez le matricule depuis la fiche de chaque élève.");
+
+        var eleves = await SansMatricule(contexte, etablissement.Id).OrderBy(e => e.Nom).ThenBy(e => e.Prenom).ToListAsync(ct);
+        if (eleves.Count == 0) return 0;
+
+        // Une seule transaction : les numéros réservés et les élèves sont enregistrés ensemble, jamais l'un sans l'autre.
+        var numeros = await ReserverPlusieursAsync(contexte, etablissement, eleves.Count, ct);
+        var maintenant = DateTime.UtcNow;
+        for (var i = 0; i < eleves.Count; i++)
+        {
+            eleves[i].ChangerMatricule(numeros[i], maintenant);
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Eleve), eleves[i].Id,
+                new Dictionary<string, object?> { ["Eleve"] = $"{eleves[i].Prenom} {eleves[i].Nom}", ["Matricule"] = numeros[i], ["Champs"] = "Matricule" },
+                new Dictionary<string, object?> { ["Matricule"] = "Sans matricule" }, ModulesAudit.Eleve);
+        }
+
+        await contexte.SaveChangesAsync(ct);
+        return eleves.Count;
     }
 
     public async Task DefinirNumerotationAsync(bool automatique, FormatMatricule format, CancellationToken ct)
@@ -112,7 +147,7 @@ public sealed class ServiceMatriculesLocal : IServiceMatricules
         var plages = (await LirePlagesAsync(contexte, ct)).Where(p => p.Cle == cle && p.Restants > 0).ToList();
 
         var existants = new HashSet<string>(
-            await contexte.Eleves.AsNoTracking().Where(e => e.EtablissementId == etablissement.Id).Select(e => e.NumeroMatricule.ToUpper()).ToListAsync(ct),
+            await contexte.Eleves.AsNoTracking().Where(e => e.EtablissementId == etablissement.Id && e.NumeroMatricule != null).Select(e => e.NumeroMatricule!.ToUpper()).ToListAsync(ct),
             StringComparer.OrdinalIgnoreCase);
 
         var reserves = new List<string>(nombre);

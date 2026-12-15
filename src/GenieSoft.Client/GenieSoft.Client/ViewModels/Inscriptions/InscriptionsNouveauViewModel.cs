@@ -113,7 +113,7 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             : ElevesDisponibles.Where(e =>
                 e.Nom.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase) ||
                 e.Prenom.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase) ||
-                e.NumeroMatricule.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase));
+                (e.NumeroMatricule?.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase) ?? false));
 
         ElevesFiltres.Clear();
         foreach (var eleve in visibles) ElevesFiltres.Add(eleve);

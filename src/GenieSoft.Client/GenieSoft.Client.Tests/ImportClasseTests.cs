@@ -69,13 +69,13 @@ public class ImportClasseTests : IDisposable
     }
 
     [Fact]
-    public void Un_telephone_illisible_avertit_sans_bloquer_et_le_matricule_manque_en_numerotation_manuelle()
+    public void Un_telephone_illisible_avertit_sans_bloquer_et_une_ligne_sans_matricule_est_acceptee_en_numerotation_manuelle()
     {
         var r = Controler([Entete, ["M1", "A", "B", "F", "03/04/2014", "9OOO"], ["", "C", "D", "M", "03/04/2014", ""]]);
 
         Assert.Equal(StatutLigneImport.AVerifier, r[0].Statut);
         Assert.Null(r[0].TelephoneTuteur);
-        Assert.Contains("Matricule manquant", r[1].Raison);
+        Assert.DoesNotContain("Matricule", r[1].Raison ?? ""); // §221 : facultatif
     }
 
     // ----- 19c-19d : écriture et annulation -----

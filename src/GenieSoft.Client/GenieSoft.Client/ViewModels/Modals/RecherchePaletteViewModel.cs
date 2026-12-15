@@ -170,7 +170,7 @@ public sealed partial class RecherchePaletteViewModel : ModalViewModelBase<strin
 
             var dto = eleve;
             ResultatsEleves.Add(new ResultatRecherche(
-                $"{dto.Prenom} {dto.Nom}", $"Élève · {dto.NumeroMatricule}", "IconUsers", () => SelectionnerEleve(dto)));
+                $"{dto.Prenom} {dto.Nom}", dto.NumeroMatricule is { Length: > 0 } m ? $"Élève · {m}" : "Élève · sans matricule", "IconUsers", () => SelectionnerEleve(dto)));
         }
 
         foreach (var enseignant in _enseignants)

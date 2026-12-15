@@ -13,14 +13,21 @@ namespace GenieSoft.Client.Services;
 /// depuis le 2026-09-20 (débloque Statistiques : Sexe/DateNaissance étaient
 /// déjà capturés à la création mais jamais relus).</summary>
 public sealed record EleveApiDto(
-    Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
+    Guid Id, string? NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
     string? Sexe = null, DateTime? DateNaissance = null,
     string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
-    string? Adresse = null);
+    string? Adresse = null)
+{
+    /// <summary>« Prénom Nom (matricule) », sans parenthèses vides pour un élève sans matricule (RAPPORT.md §221).</summary>
+    public string NomEtMatricule => string.IsNullOrWhiteSpace(NumeroMatricule) ? $"{Prenom} {Nom}" : $"{Prenom} {Nom} ({NumeroMatricule})";
+
+    /// <summary>Le matricule à afficher : « — » quand l'élève n'en a pas.</summary>
+    public string MatriculeAffiche => string.IsNullOrWhiteSpace(NumeroMatricule) ? "—" : NumeroMatricule;
+}
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(
-    string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
+    string? NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
     string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
     string? Adresse = null);
 
@@ -30,11 +37,12 @@ public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
 /// <summary>Corps de la requête PUT /api/eleves/{id}. LieuNaissance/
 /// EtablissementPrecedent/PhotoNomFichier ajoutés le 2026-10-02 (RAPPORT.md
 /// §39.16) : capturés une seule fois à la création jusqu'alors, jamais
-/// corrigeables depuis la modale "Modifier l'élève". Adresse ajoutée le 2026-10-15 (RAPPORT.md §106).</summary>
+/// corrigeables depuis la modale "Modifier l'élève". Adresse ajoutée le 2026-10-15 (RAPPORT.md §106).
+/// Matricule (§221) : pris en compte seulement si <paramref name="ModifierMatricule"/> est vrai — un appel qui n'en parle pas ne l'efface jamais.</summary>
 public sealed record ModifierEleveApiRequest(
     string Prenom, string Nom, DateTime DateNaissance, string? Sexe,
     string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
-    string? Adresse = null);
+    string? Adresse = null, bool ModifierMatricule = false, string? NumeroMatricule = null);
 
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSchool.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository

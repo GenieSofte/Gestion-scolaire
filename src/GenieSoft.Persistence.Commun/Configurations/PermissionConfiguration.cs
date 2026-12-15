@@ -186,6 +186,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdFraisAnnuler = Guid.Parse("00000000-0000-0000-0003-000000000171");
     public static readonly Guid IdFraisRembourser = Guid.Parse("00000000-0000-0000-0003-000000000172");
     public static readonly Guid IdFraisParametrer = Guid.Parse("00000000-0000-0000-0003-000000000173");
+
+    // Changement de classe en cours d'année (RAPPORT.md §223).
+    public static readonly Guid IdInscriptionChangerClasse = Guid.Parse("00000000-0000-0000-0003-000000000174");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -375,7 +378,8 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdFraisReduire, "frais", "reduire"),
             Seed(IdFraisAnnuler, "frais", "annuler"),
             Seed(IdFraisRembourser, "frais", "rembourser"),
-            Seed(IdFraisParametrer, "frais", "parametrer"));
+            Seed(IdFraisParametrer, "frais", "parametrer"),
+            Seed(IdInscriptionChangerClasse, "inscription", "changer_classe"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

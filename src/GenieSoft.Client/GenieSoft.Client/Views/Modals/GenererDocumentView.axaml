@@ -39,15 +39,7 @@
                   PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate>
             <DataTemplate DataType="services:EleveApiDto">
-              <TextBlock>
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="{}{0} {1} ({2})">
-                    <Binding Path="Prenom" />
-                    <Binding Path="Nom" />
-                    <Binding Path="NumeroMatricule" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
+              <TextBlock Text="{Binding NomEtMatricule}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>

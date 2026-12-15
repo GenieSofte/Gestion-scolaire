@@ -185,6 +185,9 @@ public static class CodesPermission
     public const string EtablissementSignatureGerer = "etablissement.signature_gerer";
     public const string InscriptionCreer = "inscription.creer";
 
+    /// <summary>Changer un élève de classe en cours d'année (RAPPORT.md §223) : motif obligatoire, noté au journal.</summary>
+    public const string InscriptionChangerClasse = "inscription.changer_classe";
+
     // Sessions d'examen : mêmes codes que les [RequierPermission] de SessionsExamenController.
     public const string SessionExamenCreer = "session_examen.creer";
     public const string SessionExamenTransmettre = "session_examen.transmettre";

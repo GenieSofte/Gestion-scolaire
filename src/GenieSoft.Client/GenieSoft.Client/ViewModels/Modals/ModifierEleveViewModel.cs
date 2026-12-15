@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,9 +17,9 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// élève" en plein écran, contrairement au prototype eleves-nouveau.html?
 /// edit=1). Édite les champs réellement mutables d'un élève (Prénom, Nom,
 /// Date de naissance, Sexe, via PUT /api/eleves/{id}) — même gabarit que
-/// ModifierEnseignantViewModel. Matricule et statut ne sont PAS éditables
-/// ici : le matricule est immuable après création, et le statut a sa propre
-/// action dédiée (Archiver/Réactiver, voir ElevesListeViewModel).
+/// ModifierEnseignantViewModel. Le matricule se corrige ici en numérotation
+/// manuelle (RAPPORT.md §221) ; en automatique il est affiché, verrouillé. Le
+/// statut a sa propre action dédiée (Archiver/Réactiver, voir ElevesListeViewModel).
 ///
 /// Revue d'équipe du 2026-10-02 (RAPPORT.md §39.16, même rigueur que
 /// ElevesNouveauViewModel — §39.13) :
@@ -46,6 +47,34 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     private readonly EleveLigne _eleve;
     private readonly IEleveRepository _serviceEleves;
     private readonly IServicePhotoEleve _servicePhoto;
+    private readonly IServiceMatricules? _serviceMatricules;
+    private readonly string _matriculeAvant;
+
+    /// <summary>Matricules des AUTRES élèves (sans espaces autour, casse ignorée) et leur porteur : doublon signalé à la frappe (§221).</summary>
+    private readonly Dictionary<string, string> _matriculesAutres = new(StringComparer.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    public partial string Matricule { get; set; }
+
+    [ObservableProperty]
+    public partial string? MatriculeErreur { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstMatriculeManuel), nameof(AideMatricule))]
+    public partial bool EstMatriculeAutomatique { get; set; }
+
+    public bool EstMatriculeManuel => !EstMatriculeAutomatique;
+
+    public string AideMatricule => EstMatriculeAutomatique
+        ? "Numérotation automatique : le matricule est attribué par le logiciel et ne se modifie pas."
+        : "Facultatif. Laissez vide si l'élève n'a pas encore de matricule.";
+
+    /// <summary>Le message affiché après l'enregistrement : la correction du matricule est nommée, avec ce qui est conservé.</summary>
+    public string MessageSucces => Matricule.Trim() == _matriculeAvant
+        ? $"Le dossier de {Prenom} {Nom} a été mis à jour."
+        : Matricule.Trim().Length == 0 ? $"Le matricule de {Prenom} {Nom} a été retiré. Ses notes et ses paiements sont conservés."
+        : _matriculeAvant.Length == 0 ? $"{Prenom} {Nom} a maintenant le matricule {Matricule.Trim()}. Ses notes et ses paiements sont conservés."
+        : $"Matricule corrigé : {_matriculeAvant} → {Matricule.Trim()}. Les notes et les paiements de {Prenom} {Nom} sont conservés.";
 
     [ObservableProperty]
     public partial string Prenom { get; set; }
@@ -106,12 +135,20 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
 
+    partial void OnMatriculeChanged(string value) => ValiderMatricule();
     partial void OnPrenomChanged(string value) => ValiderPrenom();
     partial void OnNomChanged(string value) => ValiderNom();
     partial void OnDateNaissanceChanged(DateTimeOffset? value) => ValiderDateNaissance();
     partial void OnLieuNaissanceChanged(string value) => ValiderLieuNaissance();
     partial void OnEtablissementPrecedentChanged(string value) => ValiderEtablissementPrecedent();
     partial void OnAdresseChanged(string value) => ValiderAdresse();
+
+    private void ValiderMatricule() =>
+        MatriculeErreur = EstMatriculeAutomatique ? null
+            : Matricule.Trim().Length > 50 ? "Le matricule ne doit pas dépasser 50 caractères."
+            : _matriculesAutres.TryGetValue(Matricule.Trim(), out var porteur)
+                ? $"Le matricule {Matricule.Trim()} est déjà utilisé par {porteur}. Vérifiez-le ou laissez le champ vide."
+                : null;
 
     private void ValiderPrenom() =>
         PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
@@ -154,11 +191,15 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         AdresseErreur = Adresse.Trim().Length > Eleve.LongueurAdresseMax
             ? $"L'adresse ne doit pas dépasser {Eleve.LongueurAdresseMax} caractères." : null;
 
-    public ModifierEleveViewModel(EleveLigne eleve, IEleveRepository serviceEleves, IServicePhotoEleve servicePhoto)
+    public ModifierEleveViewModel(EleveLigne eleve, IEleveRepository serviceEleves, IServicePhotoEleve servicePhoto,
+        IServiceMatricules? serviceMatricules = null)
     {
         _eleve = eleve;
         _serviceEleves = serviceEleves;
         _servicePhoto = servicePhoto;
+        _serviceMatricules = serviceMatricules;
+        _matriculeAvant = eleve.Matricule.Trim();
+        Matricule = eleve.Matricule;
 
         Prenom = eleve.Prenom;
         Nom = eleve.NomFamille;
@@ -169,6 +210,25 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         Adresse = eleve.Adresse ?? string.Empty;
         PhotoNomFichier = eleve.PhotoNomFichier;
         _ = ChargerPhotoAsync();
+        _ = ChargerMatriculesAsync();
+    }
+
+    /// <summary>Le mode de numérotation et les matricules des autres élèves. En cas d'échec, le service revérifie à l'enregistrement.</summary>
+    private async Task ChargerMatriculesAsync()
+    {
+        try
+        {
+            if (_serviceMatricules is not null)
+                EstMatriculeAutomatique = (await _serviceMatricules.ObtenirEtatAsync(CancellationToken.None)).Automatique;
+            foreach (var autre in await _serviceEleves.ObtenirElevesAsync(CancellationToken.None))
+                if (autre.Id != _eleve.Id && !string.IsNullOrWhiteSpace(autre.NumeroMatricule))
+                    _matriculesAutres[autre.NumeroMatricule.Trim()] = $"{autre.Prenom} {autre.Nom}";
+            ValiderMatricule();
+        }
+        catch (Exception)
+        {
+            // Vérification de confort seulement : ServiceElevesLocal refuse de toute façon un doublon avant d'écrire.
+        }
     }
 
     /// <summary>La photo de la base (RAPPORT.md §127.6, lot 5), sauf si une nouvelle a déjà été choisie entre-temps.</summary>
@@ -209,6 +269,7 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
+        ValiderMatricule();
         ValiderPrenom();
         ValiderNom();
         ValiderDateNaissance();
@@ -216,7 +277,7 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         ValiderEtablissementPrecedent();
         ValiderAdresse();
 
-        if (PrenomErreur is not null || NomErreur is not null || DateNaissanceErreur is not null
+        if (MatriculeErreur is not null || PrenomErreur is not null || NomErreur is not null || DateNaissanceErreur is not null
             || LieuNaissanceErreur is not null || EtablissementPrecedentErreur is not null || AdresseErreur is not null)
         {
             return;
@@ -241,7 +302,8 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
                     string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
                     string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
                     PhotoNomFichier,
-                    string.IsNullOrWhiteSpace(Adresse) ? null : Adresse.Trim()),
+                    string.IsNullOrWhiteSpace(Adresse) ? null : Adresse.Trim(),
+                    ModifierMatricule: EstMatriculeManuel, NumeroMatricule: Matricule),
                 CancellationToken.None);
             if (_photoEnAttente is { } photo)
             {

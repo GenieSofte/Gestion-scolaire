@@ -16,7 +16,7 @@ public sealed class EleveAffichageConverter : IValueConverter
     public static readonly EleveAffichageConverter Instance = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is EleveApiDto eleve ? $"{eleve.Prenom} {eleve.Nom} ({eleve.NumeroMatricule})" : string.Empty;
+        value is EleveApiDto eleve ? eleve.NomEtMatricule : string.Empty;
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

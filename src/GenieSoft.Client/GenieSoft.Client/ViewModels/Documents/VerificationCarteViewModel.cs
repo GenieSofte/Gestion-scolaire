@@ -108,7 +108,7 @@ public sealed partial class VerificationCarteViewModel : ViewModelBase, IDemande
 
     public string? NomEleve => Verdict?.Eleve is { } e ? ConstructeurCarteScolaire.NomEleve(e) : null;
 
-    public string? MatriculeEleve => Verdict?.Eleve?.NumeroMatricule;
+    public string? MatriculeEleve => Verdict?.Eleve?.MatriculeAffiche;
 
     partial void OnVerdictChanged(VerdictCarte? value)
     {

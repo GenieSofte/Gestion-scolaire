@@ -367,9 +367,8 @@ public class ElevesNouveauViewModelTests
                 new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeServicePhotoEleve());
             for (var i = 0; i < 100 && vm.EstChargementStatuts; i++) await Task.Delay(10);
 
-            Assert.Equal("5 champs obligatoires restants.", vm.ChampsObligatoiresRestants);
+            Assert.Equal("4 champs obligatoires restants.", vm.ChampsObligatoiresRestants); // §221 : le matricule est facultatif
 
-            vm.Matricule = "NE-0001";
             vm.Prenom = "Aïcha";
             vm.Nom = "Boubacar";
             vm.DateNaissance = new DateTimeOffset(2010, 1, 1, 0, 0, 0, TimeSpan.Zero);

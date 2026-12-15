@@ -62,7 +62,7 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 ///   <see cref="GenieSoft.Domain.Entities.Tuteur"/>) plutôt qu'une simple
 ///   vérification de présence — un dépassement de longueur est maintenant
 ///   signalé avant l'aller-retour serveur, pas après.
-/// - Matricule : un matricule déjà attribué est BLOQUANT (RAPPORT.md §136) :
+/// - Matricule : facultatif en numérotation manuelle (RAPPORT.md §221) ; un matricule déjà attribué est BLOQUANT (§136) :
 ///   la base exige un matricule unique par établissement, un doublon
 ///   accepté ici échouait plus tard, à la synchronisation. Le service local
 ///   le revérifie avant d'écrire.
@@ -153,10 +153,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
     /// <summary>Numérotation automatique (RAPPORT.md §139) : le champ est masqué, le matricule est attribué à l'enregistrement.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EstMatriculeManuel))]
+    [NotifyPropertyChangedFor(nameof(EstMatriculeManuel), nameof(AideMatricule))]
     public partial bool EstMatriculeAutomatique { get; set; }
 
     public bool EstMatriculeManuel => !EstMatriculeAutomatique;
+
+    /// <summary>§221 : le matricule est facultatif en numérotation manuelle.</summary>
+    public string? AideMatricule => EstMatriculeManuel ? "Facultatif. Laissez vide si l'élève n'a pas encore de matricule : vous pourrez l'ajouter plus tard." : null;
 
     /// <summary>« Attribué à l'enregistrement : UDO-2026-0042. » ; ou ce qui empêche de l'attribuer.</summary>
     [ObservableProperty]
@@ -291,7 +294,6 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         get
         {
             var manquants = 0;
-            if (!EstMatriculeAutomatique && string.IsNullOrWhiteSpace(Matricule)) manquants++;
             if (string.IsNullOrWhiteSpace(Prenom)) manquants++;
             if (string.IsNullOrWhiteSpace(Nom)) manquants++;
             if (DateNaissance is null) manquants++;
@@ -436,7 +438,6 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
     private void ValiderMatricule() =>
         MatriculeErreur = EstMatriculeAutomatique ? null
-            : string.IsNullOrWhiteSpace(Matricule) ? "Le matricule est obligatoire."
             : Matricule.Trim().Length > 50 ? "Le matricule ne doit pas dépasser 50 caractères."
             : _matriculesExistants.TryGetValue(Matricule.Trim(), out var porteur) ? $"Ce matricule est déjà attribué à {porteur}. Saisissez-en un autre."
             : null;
@@ -589,7 +590,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             // Doublon de matricule bloquant (RAPPORT.md §136) : chargé une seule fois ici, pas à chaque frappe.
             var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
             _matriculesExistants.Clear();
-            foreach (var eleve in eleves) _matriculesExistants[eleve.NumeroMatricule.Trim()] = $"{eleve.Prenom} {eleve.Nom}";
+            foreach (var eleve in eleves.Where(e => !string.IsNullOrWhiteSpace(e.NumeroMatricule))) _matriculesExistants[eleve.NumeroMatricule!.Trim()] = $"{eleve.Prenom} {eleve.Nom}";
             if (!string.IsNullOrWhiteSpace(Matricule)) ValiderMatricule();
         }
         catch (AppelApiEchoueException ex)

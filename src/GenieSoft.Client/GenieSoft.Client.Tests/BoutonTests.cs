@@ -32,6 +32,13 @@ public class BoutonTests
         return (bouton, fenetre);
     }
 
+    // À 6 px du bord gauche, à mi-hauteur : toujours dans le padding, même si un test précédent a laissé un texte plus grand.
+    private static Color PixelDeFond(Avalonia.Media.Imaging.WriteableBitmap image, Button bouton, Window fenetre)
+    {
+        var p = bouton.TranslatePoint(new Point(6, bouton.Bounds.Height / 2), fenetre)!.Value;
+        return CaptureHeadless.Pixel(image, (int)p.X, (int)p.Y);
+    }
+
     private static Color CouleurDeRessource(string cle)
     {
         Assert.True(
@@ -71,7 +78,7 @@ public class BoutonTests
     [InlineData("destructive", "SurfaceBrush")]
     public void ChaqueVarianteePeintSonFond(string classe, string cleAttendue)
     {
-        var (_, fenetre) = Bouton(classe);
+        var (bouton, fenetre) = Bouton(classe);
         var image = fenetre.CaptureRenderedFrame();
         Assert.NotNull(image);
 
@@ -79,7 +86,7 @@ public class BoutonTests
         // donc au centre de la fenêtre. On y lit le fond, pas le texte : le
         // texte est centré lui aussi, donc on décale de 30 px vers la gauche
         // pour tomber dans la zone de padding, à l'intérieur du bouton.
-        var pixel = CaptureHeadless.Pixel(image!, 150 - 30, 60);
+        var pixel = PixelDeFond(image!, bouton, fenetre);
         Assert.Equal(CouleurDeRessource(cleAttendue), pixel);
     }
 
@@ -87,11 +94,11 @@ public class BoutonTests
     [AvaloniaFact]
     public void LeBoutonFantomeNaPasDeFondAuRepos()
     {
-        var (_, fenetre) = Bouton("ghost");
+        var (bouton, fenetre) = Bouton("ghost");
         var image = fenetre.CaptureRenderedFrame();
         Assert.NotNull(image);
 
-        var pixel = CaptureHeadless.Pixel(image!, 150 - 30, 60);
+        var pixel = PixelDeFond(image!, bouton, fenetre);
         Assert.Equal(CouleurDeRessource("PaperBrush"), pixel);
     }
 
@@ -109,7 +116,7 @@ public class BoutonTests
         var image = fenetre.CaptureRenderedFrame();
         Assert.NotNull(image);
 
-        var pixel = CaptureHeadless.Pixel(image!, 150 - 30, 60);
+        var pixel = PixelDeFond(image!, bouton, fenetre);
         Assert.Equal(CouleurDeRessource("DisabledBgBrush"), pixel);
     }
 

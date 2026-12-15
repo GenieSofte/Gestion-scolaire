@@ -38,7 +38,7 @@
             <Border.Padding>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
             </Border.Padding>
-            <TextBlock Classes="truncate" Text="{Binding EnregistrementIdAffiche}" Foreground="{DynamicResource InkMutedBrush}" ToolTip.Tip="{Binding EnregistrementIdComplet}" />
+            <TextBlock Classes="truncate" Text="{Binding EnregistrementAffiche}" Foreground="{DynamicResource InkMutedBrush}" ToolTip.Tip="{Binding InfobulleEnregistrement}" />
           </Border>
 
           <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -114,7 +114,7 @@
             <Border.Padding>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
             </Border.Padding>
-            <TextBlock Classes="truncate" Text="{Binding EnregistrementIdAffiche}" Foreground="{DynamicResource InkMutedBrush}" ToolTip.Tip="{Binding EnregistrementIdComplet}" />
+            <TextBlock Classes="truncate" Text="{Binding EnregistrementAffiche}" Foreground="{DynamicResource InkMutedBrush}" ToolTip.Tip="{Binding InfobulleEnregistrement}" />
           </Border>
 
           <Border Grid.Column="2" VerticalAlignment="Center">

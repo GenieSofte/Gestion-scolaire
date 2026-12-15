@@ -6,4 +6,7 @@ public interface ICartesScolairesRepository
 {
     /// <summary>Vrai si l'élève a, pour l'année, une carte valable autre que <paramref name="carteId"/>.</summary>
     Task<bool> ExisteAutreCarteValableAsync(Guid etablissementId, Guid eleveId, Guid anneeScolaireId, Guid carteId, CancellationToken ct);
+
+    /// <summary>Vrai si une autre carte de l'établissement porte déjà ce numéro (§221 : un matricule corrigé peut être réattribué).</summary>
+    Task<bool> ExisteNumeroAsync(Guid etablissementId, string numero, Guid carteId, CancellationToken ct);
 }

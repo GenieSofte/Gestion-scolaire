@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:svc="using:GenieSoft.Client.Services"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.ChangerClasseView"
+             x:DataType="vm:ChangerClasseViewModel">
+  <!-- Modale « Changer de classe » (RAPPORT.md §223) : classe de la même année, effet du changement (frais, notes), motif noté au journal. -->
+  <UserControl.Styles>
+    <!-- Une classe complète reste listée avec son effectif, grisée : la choisir affiche le refus sous la liste. -->
+    <Style Selector="Grid.complete">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </UserControl.Styles>
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          MaxWidth="560"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel IsEnabled="{Binding !EstEnCours}" Spacing="{DynamicResource Space4}">
+      <StackPanel Spacing="{DynamicResource Space2}">
+        <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Consigne}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}" />
+      </StackPanel>
+
+      <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding MessageClasses}" IsVisible="{Binding AUnMessageClasses}" />
+
+      <controls:Field Label="Nouvelle classe" IsRequired="True" Error="{Binding SelectionErreur}" IsVisible="{Binding !AUnMessageClasses}">
+        <ListBox ItemsSource="{Binding Classes}" SelectedItem="{Binding Selection}" MaxHeight="220" AutomationProperties.Name="Nouvelle classe">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:ClassePossible">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}" Classes.complete="{Binding Complete}">
+                <TextBlock Grid.Column="0" Classes="body" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding Nom}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                  <controls:Badge Classes="warn" Content="Complète" IsVisible="{Binding Complete}" VerticalAlignment="Center" />
+                  <TextBlock Classes="small" Text="{Binding TexteEffectif}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </controls:Field>
+
+      <!-- Effet du changement, calculé par le même code que l'enregistrement. Le reste à payer n'apparaît que pour un compte qui voit les frais. -->
+      <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AUnApercu}">
+        <TextBlock Classes="body" Text="{Binding TexteNiveau}" TextWrapping="Wrap" />
+        <TextBlock Classes="body" FontWeight="{DynamicResource WeightSemibold}" Text="{Binding TexteResteAPayer}" TextWrapping="Wrap"
+                   IsVisible="{Binding AUnResteAPayer}" />
+        <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding TexteFraisAAjuster}" IsVisible="{Binding ADesFraisAAjuster}" />
+        <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding TexteNotes}" IsVisible="{Binding ADesNotesAVerifier}" />
+        <controls:Field Label="Confirmation" IsRequired="True" Error="{Binding NotesErreur}" IsVisible="{Binding ADesNotesAVerifier}">
+          <CheckBox IsChecked="{Binding NotesComprises}" Content="J'ai compris" />
+        </controls:Field>
+      </StackPanel>
+
+      <controls:Field Label="Motif" IsRequired="True" Help="Noté au journal. Par exemple : demande des parents, rééquilibrage des effectifs."
+                      Error="{Binding MotifErreur}" IsVisible="{Binding !AUnMessageClasses}">
+        <TextBox Text="{Binding Motif}" MaxLength="{Binding MotifMax}" PlaceholderText="Pourquoi l'élève change de classe"
+                 AutomationProperties.Name="Motif" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                       IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding MessageErreur}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnCours}" IsCancel="True" />
+        <Button Content="Changer de classe" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" IsVisible="{Binding !AUnMessageClasses}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

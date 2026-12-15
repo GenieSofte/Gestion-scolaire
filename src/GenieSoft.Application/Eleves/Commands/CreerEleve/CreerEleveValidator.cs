@@ -8,7 +8,7 @@ public sealed class CreerEleveValidator : AbstractValidator<CreerEleveCommand>
     public CreerEleveValidator()
     {
         RuleFor(x => x.EtablissementId).NotEmpty();
-        RuleFor(x => x.NumeroMatricule).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.NumeroMatricule).MaximumLength(50); // facultatif (§221)
         RuleFor(x => x.Prenom).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Nom).NotEmpty().MaximumLength(100);
         RuleFor(x => x.StatutEleveId).NotEmpty();

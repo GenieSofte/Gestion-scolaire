@@ -949,7 +949,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
                 .FirstOrDefault();
 
             lignes.Add(new PaiementLigne(
-                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
+                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.MatriculeAffiche,
                 classe?.Nom ?? "—", totalDu, totalPaye, solde, echeanceProchaine, dernierRecu?.Id, totalReduction));
         }
 
