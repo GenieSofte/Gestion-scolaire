@@ -20,4 +20,7 @@ public sealed class LocalEtablissementRepository : IEtablissementRepository
         _contexte.Etablissements.SingleOrDefaultAsync(e => e.Id == id, ct);
 
     public void Ajouter(Etablissement etablissement) => _contexte.Etablissements.Add(etablissement);
+
+    public Task<bool> ExisteCodeEcoleCarteAsync(string code, CancellationToken ct) =>
+        _contexte.Etablissements.AnyAsync(e => e.CodeEcoleCarte == code, ct);
 }

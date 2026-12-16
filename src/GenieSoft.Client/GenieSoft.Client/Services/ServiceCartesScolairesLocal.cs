@@ -114,8 +114,16 @@ public sealed class ServiceCartesScolairesLocal : IServiceCartesScolaires
             while (pris.Contains(CarteScolaire.ComposerNumero(matricule, annee.DateDebut.Year, rang))) rang++;
         }
 
+        // §231 : le code court vient de la clé de l'école (l'aperçu montre donc celui qui sera imprimé), au hasard tant que le poste n'a pas la clé ;
+        // jamais deux fois le même dans l'école (le serveur revérifie).
+        var cle = await contexte.Etablissements.AsNoTracking().Where(e => e.Id == etablissementId).Select(e => e.CleVerificationCarte)
+            .FirstOrDefaultAsync(ct);
+        var code = string.IsNullOrEmpty(cle) ? CodeVerificationCarte.NouveauCode() : CodeVerificationCarte.CodeCarte(cle, eleveId, anneeScolaireId, rang);
+        while (await contexte.CartesScolaires.AnyAsync(c => c.EtablissementId == etablissementId && c.Code == code, ct))
+            code = CodeVerificationCarte.NouveauCode();
+
         var carte = CarteScolaire.Emettre(etablissementId, eleveId, inscriptionId, anneeScolaireId, eleve.NumeroMatricule, annee.DateDebut.Year,
-            rang, SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+            rang, SessionUtilisateur.UtilisateurId, DateTime.UtcNow, code);
         contexte.CartesScolaires.Add(carte);
         return carte;
     }
@@ -148,5 +156,5 @@ public sealed class ServiceCartesScolairesLocal : IServiceCartesScolaires
     private static CarteScolaireLigne Ligne(CarteScolaire c, IReadOnlyDictionary<Guid, string> emetteurs) => new(
         c.Id, c.EleveId, c.AnneeScolaireId, c.Rang, c.Numero, c.Statut, c.EmiseLe,
         c.EmiseParId is { } id && emetteurs.TryGetValue(id, out var nom) ? nom : null,
-        c.MotifFinValidite, c.FinValiditeLe);
+        c.MotifFinValidite, c.FinValiditeLe, c.Code);
 }

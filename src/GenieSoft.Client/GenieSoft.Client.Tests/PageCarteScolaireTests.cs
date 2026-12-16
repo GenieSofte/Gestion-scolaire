@@ -95,11 +95,7 @@ public class PageCarteScolaireTests
     {
         var (hote, fenetre) = Hote();
 
-        var echelles = await RenduPageBulletin.AvecPageAsync(hote, Page(), (page, _) => page.GetVisualDescendants().OfType<Viewbox>()
-            .Where(v => v.IsEffectivelyVisible && v.Child is { } enfant && enfant.Bounds.Width > 0)
-            .Select(v => (Echelle: Math.Min(v.Bounds.Width / v.Child!.Bounds.Width, v.Bounds.Height / v.Child.Bounds.Height),
-                Texte: (v.Child as TextBlock)?.Inlines?.Text ?? (v.Child as TextBlock)?.Text ?? v.Child.GetType().Name))
-            .ToList());
+        var echelles = await RenduPageBulletin.AvecPageAsync(hote, Page(), (page, _) => Reductions(page));
 
         Assert.NotEmpty(echelles);
         Assert.All(echelles, e => Assert.True(e.Echelle >= 0.999,
@@ -107,13 +103,52 @@ public class PageCarteScolaireTests
         fenetre.Close();
     }
 
+    /// <summary>2026-12-15 : nom long, né à Guidan Roumdji, matricule « WZF-2026-0003 ». Avant, ses lignes en trop faisaient réduire tout le bloc à
+    /// côté de la photo (jusqu'à 72 %, étiquettes à 3,2 pt) ; maintenant la vue ne réduit rien, et aucune valeur ne passe sous le cachet.</summary>
+    [AvaloniaFact]
+    public async Task A_cote_de_la_photo_rien_n_est_reduit_pour_un_nom_long_et_un_matricule_long()
+    {
+        var (hote, fenetre) = Hote();
+        var eleve = ConstructeurCarteScolaireTests.Aichatou(nom: "Abdourahamane Mahamadou", prenom: "Fatima Zahra", lieu: "Guidan Roumdji",
+            matricule: "WZF-2026-0003");
+        var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(eleve, ConstructeurCarteScolaireTests.Classe(),
+            ConstructeurCarteScolaireTests.Annee, ConstructeurCarteScolaireTests.Babari(), "WZF-2026-0003-26-1", null)).Document!;
+
+        var (echelles, sousLeCachet) = await RenduPageBulletin.AvecPageAsync(hote, Page(carte), (page, _) =>
+        {
+            var cachet = page.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "ZoneCachet");
+            var zone = new Rect(cachet.TranslatePoint(new Point(0, 0), page)!.Value, cachet.Bounds.Size);
+            // L'étendue du texte lui-même (DesiredSize), pas celle de sa case.
+            var textes = page.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "Donnees").GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text ?? t.Inlines?.Text))
+                .Where(t => new Rect(t.TranslatePoint(new Point(0, 0), page)!.Value,
+                    t.TranslatePoint(new Point(t.DesiredSize.Width, t.DesiredSize.Height), page)!.Value).Intersects(zone))
+                .Select(t => t.Text ?? t.Inlines!.Text).ToList();
+            return (Reductions(page), textes);
+        });
+
+        Assert.Contains(echelles, e => e.Texte == nameof(ItemsControl)); // le bloc des données est bien mesuré
+        Assert.All(echelles, e => Assert.True(e.Echelle >= 0.999, $"« {e.Texte} » est réduit (échelle {e.Echelle:0.000})."));
+        Assert.Empty(sousLeCachet);
+        fenetre.Close();
+    }
+
+    /// <summary>L'échelle de chaque Viewbox visible de la carte (1 : rien de réduit), avec son texte ou le type de son contenu.</summary>
+    private static System.Collections.Generic.List<(double Echelle, string Texte)> Reductions(Control page) =>
+        page.GetVisualDescendants().OfType<Viewbox>()
+            .Where(v => v.IsEffectivelyVisible && v.Child is { } enfant && enfant.Bounds.Width > 0)
+            .Select(v => (Echelle: Math.Min(v.Bounds.Width / v.Child!.Bounds.Width, v.Bounds.Height / v.Child.Bounds.Height),
+                Texte: (v.Child as TextBlock)?.Inlines?.Text ?? (v.Child as TextBlock)?.Text ?? v.Child.GetType().Name))
+            .ToList();
+
     // ---------- Cas limites de la nouvelle maquette (RAPPORT.md §208) ----------
 
     private const string LogoPng =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-    /// <summary>Nom de 40 caractères, en-tête très long, sans photo, avec contact : dans une couleur très claire et une très foncée, logo absent, en
-    /// filigrane ou dans l'en-tête. Rien ne sort de la carte et l'en-tête reste centré. Les rendus vont dans CAPTURES_CARTE si la variable est posée.</summary>
+    /// <summary>Nom de 40 caractères, en-tête très long, sans photo : dans une couleur très claire et une très foncée ; sans logo (pastille aux
+    /// initiales), logo en haut à gauche avec filigrane, ou sans filigrane (§230). Rien ne sort de la carte, l'en-tête reste centré, le logo est en
+    /// haut à gauche dès qu'il existe. Les rendus vont dans CAPTURES_CARTE si la variable est posée.</summary>
     [AvaloniaTheory]
     [InlineData("#FFF59D", null, "claire-sans-logo")]
     [InlineData("#0B1A2E", "filigrane", "foncee-filigrane")]
@@ -131,9 +166,9 @@ public class PageCarteScolaireTests
         var eleve = ConstructeurCarteScolaireTests.Aichatou(nom: "Abdourahamane Mahamadou Ibrahim Boubacar", lieu: "Madarounfa");
         Assert.Equal(40, eleve.Nom.Length);
         var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(eleve, ConstructeurCarteScolaireTests.Classe(),
-            ConstructeurCarteScolaireTests.Annee, ecole, "CSB-0142-26-1", null, null, "+227 90 12 34 56")).Document!;
+            ConstructeurCarteScolaireTests.Annee, ecole, "CSB-0142-26-1", null)).Document!;
 
-        var (debordements, centreEntete, png) = await RenduPageBulletin.AvecPageAsync(hote, Page(carte), (page, dessin) =>
+        var (debordements, centreEntete, png, logoEnHaut, pastille, filigrane) = await RenduPageBulletin.AvecPageAsync(hote, Page(carte), (page, dessin) =>
         {
             var hors = page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text ?? t.Inlines?.Text))
                 .Select(t => (Texte: t.Text ?? t.Inlines!.Text, Haut: t.TranslatePoint(new Avalonia.Point(0, 0), page)!.Value,
@@ -143,12 +178,19 @@ public class PageCarteScolaireTests
             // Le centre du texte lui-même (le bloc réduit en dernier recours compris), pas celui de son cadre.
             var bloc = page.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "Entete").Child!;
             var centre = bloc.TranslatePoint(new Avalonia.Point(bloc.Bounds.Width / 2, 0), page)!.Value.X;
-            return (hors, centre, RenduPageBulletin.PageEnPng(page, dessin));
+            var zoneLogo = page.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "ZoneLogo");
+            return (hors, centre, RenduPageBulletin.PageEnPng(page, dessin),
+                zoneLogo.GetVisualDescendants().OfType<Image>().Any(i => i.IsEffectivelyVisible),
+                zoneLogo.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Any(e => e.IsEffectivelyVisible),
+                page.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "Filigrane").IsEffectivelyVisible);
         });
 
         Assert.Empty(debordements);
         Assert.Equal(323.53 / 2, centreEntete, 0); // en-tête centré sur la carte, au pixel près
-        Assert.Contains(carte.Lignes, l => l.Premier.Etiquette == "Contact parent");
+        Assert.Equal(logo is not null, logoEnHaut);
+        Assert.Equal(logo is null, pastille);
+        Assert.Equal(logo == "filigrane", filigrane);
+        Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette.StartsWith("Contact"));
         var dossier = Environment.GetEnvironmentVariable("CAPTURES_CARTE");
         if (!string.IsNullOrEmpty(dossier))
         {

@@ -29,6 +29,38 @@ public static class DossierDonneesLocal
         }
     }
 
+    /// <summary>Réservé aux projets de tests du poste, appelé au chargement de leur assemblée avant tout test : base, clés, rattachement et
+    /// préférences vont dans un dossier temporaire neuf, effacé à la fin du processus, jamais dans celui de l'utilisateur (RAPPORT §226 :
+    /// les tests remplissaient la base de développement). Échoue si le dossier est déjà résolu : quelque chose aurait déjà pu écrire chez
+    /// l'utilisateur. Public : aucun InternalsVisibleTo n'existe vers les tests.</summary>
+    public static string RedirigerPourTests()
+    {
+        string dossier;
+        lock (Verrou)
+        {
+            if (_memorise is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Le dossier des données du poste est déjà résolu ({_memorise}) : la redirection des tests arrive trop tard.");
+            }
+
+            dossier = _memorise = Directory.CreateTempSubdirectory("geniesoft-tests-").FullName;
+        }
+
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(dossier, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Un fichier encore ouvert (Windows) laisse le dossier au ménage du dossier temporaire du système.
+            }
+        };
+        return dossier;
+    }
+
     /// <summary>Audit S4 : sous Linux et macOS, le dossier (base, clés, préférences) n'est ouvert qu'à son propriétaire (700) ;
     /// sans cela la base et son trousseau étaient lisibles par les autres comptes de la machine. Windows : les droits
     /// du profil utilisateur font déjà ce travail. Un échec (dossier d'un autre compte, système de fichiers sans droits Unix)

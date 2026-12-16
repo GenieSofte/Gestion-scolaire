@@ -33,6 +33,9 @@ public class ProtectionParDefautTests
         "ReferentielPaysController.Modifier",
         // Travail 14b : la version publiée des postes, lue avant toute connexion ; rien de sensible (numéro, adresse, empreinte).
         "VersionPosteController.Obtenir",
+        // Page ouverte par le QR d'une carte scolaire (RAPPORT.md §232) : rien de plus que ce qui est imprimé sur une carte valable,
+        // ni nom ni photo pour une carte qui ne l'est plus ; lecture seule, limite de débit par IP.
+        "VerificationCarteController.Verifier",
     ];
 
     private readonly GenieSoftApiFactory _fabrique;

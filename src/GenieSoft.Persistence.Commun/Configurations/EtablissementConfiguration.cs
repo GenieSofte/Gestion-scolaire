@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,9 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         // Logo de la carte : en filigrane par défaut, ou dans l'en-tête (RAPPORT.md §208).
         builder.Property(e => e.LogoCarteEnTete).HasColumnName("logo_carte_en_tete").HasDefaultValue(false).IsRequired();
         builder.Property(e => e.CleVerificationCarte).HasColumnName("cle_verification_carte").HasMaxLength(64);
+        // Code de l'école dans le lien des cartes (RAPPORT.md §231) : unique, la page publique retrouve l'école par lui.
+        builder.Property(e => e.CodeEcoleCarte).HasColumnName("code_ecole_carte").HasMaxLength(CodeVerificationCarte.LongueurCodeEcole);
+        builder.HasIndex(e => e.CodeEcoleCarte).IsUnique();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

@@ -596,12 +596,13 @@ public class ParametresGeneralViewModelTests : IDisposable
     // ---------- Couleur de la carte scolaire (RAPPORT.md §127.6-B) ----------
 
     [Fact]
-    public async Task La_couleur_de_la_carte_se_choisit_parmi_les_six_teintes_et_s_enregistre_avec_l_identite()
+    public async Task La_couleur_de_la_carte_se_choisit_parmi_les_douze_teintes_et_s_enregistre_avec_l_identite()
     {
         var (vm, etab) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { CouleurCarte = "bleu-nuit" });
 
         Assert.Equal("bleu-nuit", vm.CouleurCarte);
-        Assert.Equal(["Vert", "Bleu nuit", "Bordeaux", "Terre", "Ardoise", "Indigo"], vm.ChoixTeintes.Select(t => t.Libelle));
+        Assert.Equal(["Vert", "Pétrole", "Bleu roi", "Bleu nuit", "Indigo", "Violet", "Bordeaux", "Rouge", "Orange", "Or", "Terre", "Ardoise"],
+            vm.ChoixTeintes.Select(t => t.Libelle));
         Assert.Equal("Bleu nuit", Assert.Single(vm.ChoixTeintes, t => t.EstChoisie).Libelle);
         Assert.False(vm.AChangementsNonEnregistres);
 
@@ -615,7 +616,7 @@ public class ParametresGeneralViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Une_couleur_hors_des_six_est_ignoree_et_annuler_retablit_la_teinte_enregistree()
+    public async Task Une_couleur_hors_des_pastilles_est_ignoree_et_annuler_retablit_la_teinte_enregistree()
     {
         var (vm, _) = await CreerChargeAsync();
         Assert.Equal("vert", vm.CouleurCarte); // Aucune couleur enregistrée : le vert de la maquette.
@@ -688,5 +689,120 @@ public class ParametresGeneralViewModelTests : IDisposable
 
         Assert.Equal("vert", vm.CouleurCarte);
         Assert.NotNull(vm.CouleurLibreErreur);
+    }
+
+    // ---------- Onglet Carte scolaire (RAPPORT.md §230) ----------
+
+    [Fact]
+    public async Task Une_teinte_ajoutee_au_nuancier_s_enregistre_en_code_et_sa_coche_reste_lisible()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+
+        vm.ChoisirTeinteCommand.Execute("#F2B705");
+
+        var or = Assert.Single(vm.ChoixTeintes, t => t.EstChoisie);
+        Assert.Equal("Or", or.Libelle);
+        Assert.Equal("Or", vm.TeinteCarteLibelle);
+        Assert.Equal("#181F1C", or.Coche); // coche foncée sur l'or, blanche sur le vert
+        Assert.Equal("#FFFFFF", vm.ChoixTeintes[0].Coche);
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.Equal("#F2B705", etab.DerniereModification!.CouleurCarte);
+    }
+
+    [Fact]
+    public async Task Les_couleurs_du_logo_sont_proposees_et_se_choisissent_comme_les_teintes()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        Assert.Empty(vm.CouleursDuLogo);
+        Assert.StartsWith("Aucun logo", vm.MessageCouleursLogo);
+
+        vm.LogoUrl = LogosDeTest.DeuxCouleurs();
+
+        Assert.Equal(["#1F6F4A", "#C0392B"], vm.CouleursDuLogo.Select(c => c.Couleur));
+        Assert.Equal("2 couleurs trouvées dans votre logo.", vm.MessageCouleursLogo);
+        vm.ChoisirTeinteCommand.Execute("#C0392B");
+        Assert.Equal("#C0392B", vm.CouleurCarte);
+        Assert.Equal("#C0392B", Assert.Single(vm.CouleursDuLogo, c => c.EstChoisie).Couleur);
+
+        vm.ChoisirTeinteCommand.Execute("#FF00FF"); // ni teinte ni couleur du logo : passe par « Autre couleur… »
+        Assert.Equal("#C0392B", vm.CouleurCarte);
+    }
+
+    [Fact]
+    public async Task Le_code_couleur_reste_cache_sauf_pour_une_couleur_libre_deja_enregistree()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        Assert.False(vm.SaisieCouleurLibreOuverte);
+        vm.OuvrirSaisieCouleurLibreCommand.Execute(null);
+        Assert.True(vm.SaisieCouleurLibreOuverte);
+
+        var (libre, _) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { CouleurCarte = "#123456" });
+        Assert.True(libre.SaisieCouleurLibreOuverte);
+        var (teinte, _) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { CouleurCarte = "#F2B705" });
+        Assert.False(teinte.SaisieCouleurLibreOuverte);
+    }
+
+    [Fact]
+    public async Task Retablir_la_couleur_par_defaut_s_annule_depuis_la_notification()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        ServiceNotifications.Instance.Actives.Clear();
+        try
+        {
+            vm.ChoisirTeinteCommand.Execute("bordeaux");
+            vm.RetablirCouleurParDefautCommand.Execute(null);
+            Assert.Equal("vert", vm.CouleurCarte);
+
+            var notification = ServiceNotifications.Instance.Actives.Last(n => n.Message == "Couleur par défaut rétablie.");
+            Assert.True(notification.PeutAnnuler);
+            await notification.AnnulerCommand.ExecuteAsync(null);
+            Assert.Equal("bordeaux", vm.CouleurCarte);
+        }
+        finally { ServiceNotifications.Instance.Actives.Clear(); }
+    }
+
+    [Fact]
+    public async Task L_apercu_est_la_vraie_carte_avec_la_saisie_en_cours_et_les_eleves_pieges()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        var carte = Assert.IsType<GenieSoft.Client.ViewModels.Documents.DocumentCarteScolaire>(vm.CarteApercu);
+        Assert.Null(vm.RefusApercu);
+        Assert.Equal("#1F4D3A", carte.Accent);
+        Assert.NotNull(carte.Photo);
+        Assert.True(carte.AUnePastille); // pas de logo : les initiales
+
+        vm.ChoisirTeinteCommand.Execute("bordeaux");
+        vm.LogoUrl = LogosDeTest.DeuxCouleurs();
+        vm.LogoCarteEnFiligrane = false;
+        vm.NomEtablissement = "Lycée d'essai de Maradi";
+
+        Assert.Equal("#7A1F35", vm.CarteApercu!.Accent);
+        Assert.True(vm.CarteApercu.AUnLogoEnTete);
+        Assert.False(vm.CarteApercu.AUnFiligrane);
+        Assert.Contains("ESSAI", vm.CarteApercu.NomEcole.ToUpperInvariant());
+
+        vm.EleveApercu = ElevesApercuCarte.NomLong;
+        Assert.Contains("ABDOURAHAMANE", string.Join(" ", vm.CarteApercu!.Lignes.Select(l => l.Premier.Valeur.Avant)).ToUpperInvariant());
+
+        vm.EleveApercu = ElevesApercuCarte.SansPhoto;
+        Assert.Null(vm.CarteApercu!.Photo);
+
+        // §231 : le 4e élève n'a pas de matricule ; sa carte s'établit, sans « N° » sous la photo.
+        vm.EleveApercu = ElevesApercuCarte.SansMatricule;
+        Assert.Equal(string.Empty, vm.CarteApercu!.Numero);
+    }
+
+    [Fact]
+    public async Task Enregistrer_seulement_le_style_de_la_carte_le_dit()
+    {
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.ChoisirTeinteCommand.Execute("terre");
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.Equal("Carte scolaire enregistrée. Les prochaines cartes auront ce style.", vm.MessageSuccesIdentite);
+
+        vm.Ville = "Zinder";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.StartsWith("Les informations de l'établissement ont été enregistrées.", vm.MessageSuccesIdentite);
     }
 }

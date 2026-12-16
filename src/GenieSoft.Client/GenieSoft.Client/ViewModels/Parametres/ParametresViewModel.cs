@@ -48,6 +48,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     public bool OngletEstSecurite => OngletCle == "securite";
     public bool OngletEstApparence => OngletCle == "apparence";
 
+    /// <summary>Paramètres › Carte scolaire (§230) : couleur, filigrane et aperçu ; mêmes droits et même enregistrement que l'Identité.</summary>
+    public bool OngletEstCarte => OngletCle == "carte";
+
     // Visibilité des onglets de la nav : un onglet est visible si le rôle connecté a AU MOINS UNE
     // des permissions listées (GardeDroits.AutoriseUnDe, inchangé hors session). Le code unique
     // retenu pour « Académique » et « Sécurité » n'est pas un choix de confort : la permission
@@ -59,6 +62,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     public bool OngletVisibleFrais => GardeDroits.AutoriseUnDe(CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter);
     public bool OngletVisibleSecurite => GardeDroits.AutoriseUnDe(CodesPermission.JournalAuditConsulter);
     public bool OngletVisibleApparence => true;
+    public bool OngletVisibleCarte => OngletVisibleGeneral;
 
     /// <summary>Premier onglet visible dans l'ordre de la nav — repli quand l'onglet par défaut
     /// (« general ») ou celui posé par ContexteParametres n'est pas visible pour le rôle connecté.
@@ -71,7 +75,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
 
     private bool OngletEstVisible(string cle) => cle switch
     {
-        "general" => OngletVisibleGeneral,
+        "general" or "carte" => OngletVisibleGeneral,
         "academique" => OngletVisibleAcademique,
         "frais" => OngletVisibleFrais,
         "securite" => OngletVisibleSecurite,
@@ -85,6 +89,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         OnPropertyChanged(nameof(OngletEstFrais));
         OnPropertyChanged(nameof(OngletEstSecurite));
         OnPropertyChanged(nameof(OngletEstApparence));
+        OnPropertyChanged(nameof(OngletEstCarte));
         OnPropertyChanged(nameof(BarreIdentiteVisible));
         OnPropertyChanged(nameof(BarreReglesVisible));
     }
@@ -112,9 +117,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         Securite.EstCompact = value;
     }
 
-    /// <summary>La barre d'enregistrement n'apparaît que sur l'onglet Identité : quand des modifications attendent d'être
-    /// enregistrées, puis — après un enregistrement réussi — le temps d'afficher la confirmation, jusqu'à la saisie suivante.</summary>
-    public bool BarreIdentiteVisible => OngletEstGeneral
+    /// <summary>La barre d'enregistrement n'apparaît que sur les onglets Identité et Carte scolaire (un seul formulaire, §230) : quand des modifications
+    /// attendent d'être enregistrées, puis — après un enregistrement réussi — le temps d'afficher la confirmation, jusqu'à la saisie suivante.</summary>
+    public bool BarreIdentiteVisible => (OngletEstGeneral || OngletEstCarte)
         && (General.AChangementsNonEnregistres || General.MessageSuccesIdentite is not null || General.MessageErreurIdentite is not null);
 
     /// <summary>Barre d'enregistrement de la section « Règles » de l'onglet Académique : mêmes conditions que celle de l'Identité
@@ -196,6 +201,11 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         if (cle == "securite")
         {
             _ = Securite.ActualiserAsync();
+        }
+
+        if (cle == "carte")
+        {
+            _ = General.ChargerVisuelsApercuAsync();
         }
 
 
@@ -281,8 +291,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         IServiceVisuelsOfficiels? visuelsOfficiels = null, IServiceMatricules? matricules = null,
         IServiceOrganisationEdt? organisationEdt = null)
     {
-        General = new ParametresGeneralViewModel(serviceEtablissement);
+        General = new ParametresGeneralViewModel(serviceEtablissement, visuelsOfficiels);
         General.PropertyChanged += SurChangementGeneral;
+        General.IdentiteDemandee += () => SelectionnerOnglet("general");
         Signature = new ParametresSignatureViewModel(serviceEtablissement, visuelsOfficiels, reverification ?? new ServiceReverificationMotDePasse());
         Structure = new ParametresStructureViewModel(
             serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs, reverification ?? new ServiceReverificationMotDePasse());

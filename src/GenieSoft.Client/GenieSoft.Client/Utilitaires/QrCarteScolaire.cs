@@ -12,12 +12,14 @@ public static class QrCarteScolaire
     private const int PixelsParModule = 12;
 
     /// <summary>« data:image/png;base64,… » du QR de la carte, ou null sans clé de l'école.</summary>
-    public static string? DataUri(string? cle, string numero)
-    {
-        if (string.IsNullOrEmpty(cle) || string.IsNullOrWhiteSpace(numero)) return null;
+    public static string? DataUri(string? cle, string numero) =>
+        string.IsNullOrEmpty(cle) || string.IsNullOrWhiteSpace(numero) ? null : DataUri(CodeVerificationCarte.ContenuQr(cle, numero));
 
+    /// <summary>Le QR d'un contenu : le lien de vérification (§231, 29 × 29 modules en mode alphanumérique) ou l'ancien contenu « GSC1… ».</summary>
+    public static string DataUri(string contenu)
+    {
         using var generateur = new QRCodeGenerator();
-        using var donnees = generateur.CreateQrCode(CodeVerificationCarte.ContenuQr(cle, numero), QRCodeGenerator.ECCLevel.M);
+        using var donnees = generateur.CreateQrCode(contenu, QRCodeGenerator.ECCLevel.M);
         var png = new PngByteQRCode(donnees).GetGraphic(PixelsParModule, [0, 0, 0], [255, 255, 255], drawQuietZones: true);
         return $"data:image/png;base64,{Convert.ToBase64String(png)}";
     }

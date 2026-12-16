@@ -111,4 +111,83 @@ public class CodeVerificationCarteTests
         Assert.True(etablissement.AttribuerCleVerificationCarte(DateTime.UtcNow));
         Assert.Matches("^[0-9a-f]{64}$", etablissement.CleVerificationCarte);
     }
+
+    // ---------- Code court et lien (RAPPORT.md §231) ----------
+
+    [Fact]
+    public void L_alphabet_du_code_court_n_a_ni_0_ni_O_ni_1_ni_I_ni_L()
+    {
+        Assert.Equal(31, CodeVerificationCarte.AlphabetCode.Distinct().Count());
+        Assert.All("0O1IL", c => Assert.DoesNotContain(c, CodeVerificationCarte.AlphabetCode));
+        Assert.All(Enumerable.Range(0, 200).Select(_ => CodeVerificationCarte.NouveauCode()),
+            code => Assert.True(CodeVerificationCarte.EstCode(code, 8)));
+        Assert.True(CodeVerificationCarte.EstCode(CodeVerificationCarte.NouveauCode(4), 4));
+    }
+
+    [Fact]
+    public void Le_code_d_une_carte_vient_de_la_cle_de_l_ecole_et_change_avec_le_rang()
+    {
+        var eleve = Guid.NewGuid();
+        var annee = Guid.NewGuid();
+        var code = CodeVerificationCarte.CodeCarte(Cle, eleve, annee, 1);
+
+        Assert.True(CodeVerificationCarte.EstCode(code, 8));
+        Assert.Equal(code, CodeVerificationCarte.CodeCarte(Cle, eleve, annee, 1)); // l'aperçu et l'émission tombent sur le même code
+        Assert.NotEqual(code, CodeVerificationCarte.CodeCarte(Cle, eleve, annee, 2)); // carte remplacée : nouveau code
+        Assert.NotEqual(code, CodeVerificationCarte.CodeCarte(Cle.Replace("1f", "20"), eleve, annee, 1)); // imprévisible sans la clé
+        Assert.NotEqual(code, CodeVerificationCarte.CodeCarte(Cle, Guid.NewGuid(), annee, 1));
+    }
+
+    [Fact]
+    public void Le_lien_tient_en_51_caracteres_du_mode_alphanumerique_du_QR_et_se_relit()
+    {
+        var lien = CodeVerificationCarte.Lien("B7Q4", "K7M2QX9P");
+
+        Assert.Equal("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9P", lien);
+        Assert.Equal(51, lien.Length);
+        Assert.Matches(@"^[0-9A-Z $%*+\-./:]+$", lien); // l'alphabet alphanumérique du QR : 29 × 29 modules en correction M
+        Assert.Equal(("B7Q4", "K7M2QX9P"), CodeVerificationCarte.LireLien(lien));
+        Assert.Equal(("B7Q4", "K7M2QX9P"), CodeVerificationCarte.LireLien(" https://verification.geniesofte.com/c/b7q4/k7m2qx9p/\r\n"));
+        Assert.Equal(("B7Q4", "K7M2QX9P"), CodeVerificationCarte.LireLien("http://verification.geniesofte.com/C/B7Q4/K7M2QX9P"));
+    }
+
+    [Theory]
+    [InlineData("HTTPS://EXEMPLE.COM/C/B7Q4/K7M2QX9P")]
+    [InlineData("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4")]
+    [InlineData("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q0/K7M2QX9P")]
+    [InlineData("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9")]
+    [InlineData("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9P/X")]
+    [InlineData("FTP://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9P")]
+    [InlineData("K7M2QX9P")]
+    public void Ce_qui_n_est_pas_un_lien_de_carte_n_est_pas_lu(string saisie) => Assert.Null(CodeVerificationCarte.LireLien(saisie));
+
+    [Theory]
+    [InlineData("k7m2-qx9p", "K7M2QX9P")]
+    [InlineData(" K7M2 QX9P ", "K7M2QX9P")]
+    [InlineData("K7M2QX9P", "K7M2QX9P")]
+    [InlineData("K7M0QX9P", null)]
+    [InlineData("K7M2QX9", null)]
+    [InlineData("", null)]
+    public void Le_code_se_tape_en_minuscules_avec_ou_sans_tiret(string saisie, string? attendu) =>
+        Assert.Equal(attendu, CodeVerificationCarte.LireCode(saisie));
+
+    [Theory]
+    [InlineData("K7M0-QX9P", 4)]
+    [InlineData("k7l2qx9p", 3)]
+    [InlineData("O7M2QX9P", 1)]
+    [InlineData("K7M2QX9P", 0)]
+    public void Le_premier_signe_interdit_est_situe(string saisie, int place) =>
+        Assert.Equal(place, CodeVerificationCarte.PremierSigneInterdit(saisie));
+
+    [Fact]
+    public void Le_code_d_une_ecole_ne_s_attribue_qu_une_fois_et_reste_bien_forme()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Babari", Domain.Enums.Secteur.Prive);
+
+        Assert.Null(etablissement.CodeEcoleCarte);
+        Assert.Throws<GenieSoft.Domain.Exceptions.DomainException>(() => etablissement.AttribuerCodeEcoleCarte("B7Q0", DateTime.UtcNow));
+        Assert.True(etablissement.AttribuerCodeEcoleCarte("B7Q4", DateTime.UtcNow));
+        Assert.False(etablissement.AttribuerCodeEcoleCarte("K7M2", DateTime.UtcNow)); // imprimé dans les QR : jamais remplacé
+        Assert.Equal("B7Q4", etablissement.CodeEcoleCarte);
+    }
 }

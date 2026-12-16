@@ -35,9 +35,17 @@ public sealed record ExportCartesScolaires(
         ? $"{Cartes.Count} image{(Cartes.Count > 1 ? "s enregistrées" : " enregistrée")} dans {nomFichier}."
         : $"{Sujet} {(Cartes.Count > 1 ? "sont enregistrées" : "est enregistrée")} : {nomFichier}.";
 
-    /// <summary>L'impression d'une carte demande l'échelle exacte : réduite à la page, elle n'aurait plus le format CR80.</summary>
-    public string MessageImpression() =>
-        $"{Sujet} {(Cartes.Count > 1 ? "sont ouvertes" : "est ouverte")} dans votre lecteur PDF : imprimez à 100 %, sans « Ajuster à la page ».";
+    /// <summary>L'impression d'une carte demande l'échelle exacte : réduite à la page, elle n'aurait plus le format CR80. La planche dit son nombre de
+    /// feuilles et renvoie à son trait de contrôle de 5 cm (§233).</summary>
+    public string MessageImpression()
+    {
+        var ouvertes = $"{Sujet} {(Cartes.Count > 1 ? "sont ouvertes" : "est ouverte")} dans votre lecteur PDF";
+        if (Disposition != DispositionCartes.PlancheA4) return $"{ouvertes} : imprimez à 100 %, sans « Ajuster à la page ».";
+
+        var feuilles = Planches.Count;
+        return $"{ouvertes} sur {feuilles} feuille{(feuilles > 1 ? "s" : string.Empty)} A4 : imprimez en « Taille réelle » (100 %), "
+               + "puis vérifiez que le trait du bas mesure 5 cm.";
+    }
 
     private string Sujet => Cartes.Count == 1 ? $"La carte de {Cartes[0].NomEleve}" : $"Les {Cartes.Count} cartes de {Groupe}";
 }

@@ -45,6 +45,11 @@ var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue(
 var limitationDashboardEtablissementsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:PermitLimit", 20);
 var limitationDashboardEtablissementsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:FenetreMinutes", 10);
 
+// Page publique de vérification d'une carte scolaire (RAPPORT.md §232) : les téléphones d'un même opérateur sortent souvent par une
+// seule adresse, d'où un plafond large ; il suffit à rendre l'essai des codes au hasard sans espoir.
+var limitationVerificationCartePermitLimit = builder.Configuration.GetValue("LimitationDebit:VerificationCarte:PermitLimit", 60);
+var limitationVerificationCarteFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:VerificationCarte:FenetreMinutes", 1);
+
 // Adresse réelle de l'appelant derrière le relais de l'hébergeur (audit de sécurité du 2026-10-28, étape 4). Sans cela, toutes les
 // requêtes arrivent de l'adresse du relais et chaque limite ci-dessous est commune à toutes les écoles : 30 fausses connexions
 // bloquaient la connexion de tout le monde. "Relais:Nombre" = nombre de relais de confiance devant le serveur : 3 sur Render, relevé
@@ -75,13 +80,18 @@ builder.Services.AddRateLimiter(options =>
     // Requests (contrat documenté sur AmorcageController.AmorcerEtablissement).
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     // Travail 10f : chaque refus est tracé (adresse, route, compte) pour repérer un robot ; jamais le corps ni le jeton.
-    options.OnRejected = (contexte, _) =>
+    options.OnRejected = async (contexte, ct) =>
     {
         contexte.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Securite.LimitationDebit").LogWarning(
             "Requête refusée (trop de demandes) : {Methode} {Route} depuis {Adresse}, compte {Compte}",
             contexte.HttpContext.Request.Method, contexte.HttpContext.Request.Path.Value,
             contexte.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnue", contexte.HttpContext.User.FindFirst("sub")?.Value ?? "anonyme");
-        return ValueTask.CompletedTask;
+        // La vérification d'une carte s'ouvre sur un téléphone : une page lisible plutôt qu'une page blanche.
+        if (contexte.HttpContext.Request.Path.StartsWithSegments("/c"))
+        {
+            contexte.HttpContext.Response.ContentType = "text/html; charset=utf-8";
+            await contexte.HttpContext.Response.WriteAsync(GenieSoft.Api.Services.PageVerificationCarte.Indisponible(), ct);
+        }
     };
 
     // Travail 10e : plafond général sur TOUTES les routes (en plus des politiques ci-dessous), par compte connecté sinon par adresse.
@@ -148,6 +158,15 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationDashboardEtablissementsPermitLimit,
             Window = TimeSpan.FromMinutes(limitationDashboardEtablissementsFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("verification-carte", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationVerificationCartePermitLimit,
+            Window = TimeSpan.FromMinutes(limitationVerificationCarteFenetreMinutes),
             QueueLimit = 0,
         }));
 });

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Utilitaires;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Regles;
@@ -15,7 +16,11 @@ using GenieSoft.Domain.Regles;
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>Une des six teintes de la carte scolaire, telle que le sélecteur de l'onglet Identité l'affiche (pastille, nom, choisie ou non).</summary>
-public sealed record ChoixTeinteCarte(string Code, string Libelle, string Couleur, bool EstChoisie);
+public sealed record ChoixTeinteCarte(string Code, string Libelle, string Couleur, bool EstChoisie)
+{
+    /// <summary>La coche de la pastille choisie : blanche sur une teinte foncée, foncée sur l'or ou une couleur claire du logo.</summary>
+    public string Coche => ContrasteCarte.TexteSur(Couleur);
+}
 
 /// <summary>
 /// Onglet « Identité » de Paramètres (code : « Général ») — informations générales de l'établissement, mentions officielles
@@ -62,6 +67,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     internal const int TailleLogoMaxOctets = 2 * 1024 * 1024;
 
     private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IServiceVisuelsOfficiels? _serviceVisuels;
 
     /// <summary>État enregistré : sert à détecter les modifications en attente et à les annuler.</summary>
     private sealed record EtatEnregistre(string Nom, string Ville, string Region, string Telephone, string Email,
@@ -74,9 +80,11 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     /// qui en résultent ne sont alors ni des saisies de l'utilisateur, ni à valider.</summary>
     private bool _application;
 
-    public ParametresGeneralViewModel(IEtablissementRepository serviceEtablissement)
+    /// <param name="serviceVisuels">Signature et cachet, pour l'aperçu de la carte (§230) ; sans lui, l'aperçu laisse leur zone vide.</param>
+    public ParametresGeneralViewModel(IEtablissementRepository serviceEtablissement, IServiceVisuelsOfficiels? serviceVisuels = null)
     {
         _serviceEtablissement = serviceEtablissement;
+        _serviceVisuels = serviceVisuels;
         _ = ChargerEtablissementAsync();
         _ = ChargerEspaceAsync();
     }
@@ -220,14 +228,42 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     partial void OnDirectionRegionaleChanged(string value) => SurSaisie(nameof(DirectionRegionale));
 
-    // ---------- Couleur de la carte scolaire (RAPPORT.md §127.6-B) ----------
+    // ---------- Carte scolaire : onglet Paramètres › Carte scolaire (RAPPORT.md §127.6-B, §208, §230) ----------
 
-    /// <summary>La teinte d'accent de la carte scolaire : une des six proposées ou une couleur libre « #RRGGBB ». Le texte du bandeau et l'accent des
-    /// petits textes s'en déduisent pour rester lisibles (<see cref="ContrasteCarte"/>). Enregistrée avec le reste de l'identité.</summary>
+    /// <summary>La teinte d'accent de la carte scolaire : une des douze conseillées, une couleur du logo ou une couleur libre « #RRGGBB ». Le texte
+    /// du bandeau et l'accent des petits textes s'en déduisent pour rester lisibles (<see cref="ContrasteCarte"/>). Enregistrée avec l'identité.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoixTeintes), nameof(TeinteCarteLibelle), nameof(AccentCarte), nameof(TexteSurAccentCarte),
-        nameof(AccentTexteCarte), nameof(SecondaireCarte), nameof(MessageAjustementCouleur), nameof(EstCouleurParDefaut))]
+    [NotifyPropertyChangedFor(nameof(ChoixTeintes), nameof(CouleursDuLogo), nameof(TeinteCarteLibelle), nameof(AccentCarte),
+        nameof(TexteSurAccentCarte), nameof(AccentTexteCarte), nameof(SecondaireCarte), nameof(MessageAjustementCouleur), nameof(EstCouleurParDefaut))]
     public partial string CouleurCarte { get; set; } = CouleursCarteScolaire.Vert;
+
+    /// <summary>Les couleurs franches du logo (§230), en pastilles à côté des douze teintes ; recalculées seulement quand le logo change.</summary>
+    public IReadOnlyList<ChoixTeinteCarte> CouleursDuLogo =>
+        CouleursLogoCourantes().Select(c => new ChoixTeinteCarte(c, "Couleur du logo", c, c == CouleurCarte)).ToList();
+
+    public string MessageCouleursLogo => LogoUrl is null
+        ? "Aucun logo : ajoutez-le dans Identité pour retrouver ici ses couleurs."
+        : CouleursLogoCourantes().Count switch
+        {
+            0 => "Aucune couleur franche dans votre logo : choisissez une couleur conseillée.",
+            1 => "1 couleur trouvée dans votre logo.",
+            var n => $"{n} couleurs trouvées dans votre logo.",
+        };
+
+    private (string? Logo, IReadOnlyList<string>? Couleurs) _couleursLogo;
+
+    private IReadOnlyList<string> CouleursLogoCourantes()
+    {
+        if (_couleursLogo.Couleurs is null || _couleursLogo.Logo != LogoUrl) _couleursLogo = (LogoUrl, CouleursLogo.Extraire(LogoUrl));
+        return _couleursLogo.Couleurs!;
+    }
+
+    /// <summary>Le code couleur reste caché derrière « Autre couleur… » : on choisit sans code (§230). Ouvert d'emblée pour une couleur libre.</summary>
+    [ObservableProperty]
+    public partial bool SaisieCouleurLibreOuverte { get; set; }
+
+    [RelayCommand]
+    private void OuvrirSaisieCouleurLibre() => SaisieCouleurLibreOuverte = true;
 
     public IReadOnlyList<ChoixTeinteCarte> ChoixTeintes =>
         TeintesCarteScolaire.Toutes.Select(t => new ChoixTeinteCarte(t.Code, t.Libelle, t.Couleur, t.Code == CouleurCarte)).ToList();
@@ -292,7 +328,8 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         CouleurLibreErreur = "Code couleur incomplet ou invalide : 6 chiffres ou lettres de A à F, par exemple #1F4D3A.";
     }
 
-    /// <summary>Logo de la carte : dans l'en-tête, à gauche (vrai), ou en filigrane très léger (faux, par défaut). Enregistré avec l'identité.</summary>
+    /// <summary>Vrai : la carte n'a pas de filigrane. Le logo est toujours en haut à gauche (§230) ; ce champ date du §208, quand le logo allait soit
+    /// dans l'en-tête, soit en filigrane : son sens est gardé, donc rien à migrer (faux, par défaut : filigrane). Enregistré avec l'identité.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LogoCarteEnFiligrane))]
     public partial bool LogoCarteEnTete { get; set; }
@@ -305,22 +342,89 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
     partial void OnLogoCarteEnTeteChanged(bool value) => SurSaisie(nameof(LogoCarteEnTete));
 
+    /// <summary>Revient au vert, avec « Annuler » dans la notification (§230) : la couleur choisie n'est pas perdue sur un clic de trop.</summary>
     [RelayCommand]
     private void RetablirCouleurParDefaut()
     {
-        if (EstFormulaireModifiable) CouleurCarte = CouleursCarteScolaire.ParDefaut;
+        if (!EstFormulaireModifiable || EstCouleurParDefaut) return;
+
+        var avant = CouleurCarte;
+        CouleurCarte = CouleursCarteScolaire.ParDefaut;
+        ServiceNotifications.Instance.Succes("Couleur par défaut rétablie.", () =>
+        {
+            if (EstFormulaireModifiable) CouleurCarte = avant;
+            return Task.CompletedTask;
+        });
     }
 
     [RelayCommand]
     private void ChoisirTeinte(string? code)
     {
-        // Les pastilles ne proposent que les six teintes ; une couleur libre passe par CouleurLibre.
-        if (!EstFormulaireModifiable || CouleursCarteScolaire.Reconnaitre(code) is not { } reconnue || !CouleursCarteScolaire.Toutes.Contains(reconnue))
+        // Les pastilles proposent les douze teintes et les couleurs du logo ; toute autre couleur passe par CouleurLibre.
+        if (!EstFormulaireModifiable || CouleursCarteScolaire.Reconnaitre(code) is not { } reconnue
+            || (TeintesCarteScolaire.Toutes.All(t => t.Code != reconnue) && !CouleursLogoCourantes().Contains(reconnue)))
         {
             return;
         }
 
         CouleurCarte = reconnue;
+    }
+
+    /// <summary>« Modifier dans Identité » : le logo et le nom de l'école servent aussi aux bulletins, ils ne se modifient que là (§230).</summary>
+    public event Action? IdentiteDemandee;
+
+    [RelayCommand]
+    private void ModifierDansIdentite() => IdentiteDemandee?.Invoke();
+
+    // ---------- Aperçu de la carte (§230) ----------
+
+    public IReadOnlyList<string> ElevesApercu => ElevesApercuCarte.Tous;
+
+    /// <summary>L'élève inventé de l'aperçu : élève type, nom très long ou sans photo.</summary>
+    [ObservableProperty]
+    public partial string EleveApercu { get; set; } = ElevesApercuCarte.Type;
+
+    partial void OnEleveApercuChanged(string value) => ActualiserApercu();
+
+    private EtablissementApiDto? _etablissementCharge;
+    private VisuelsCarte? _visuelsCarte;
+    private ResultatCarteScolaire? _apercu;
+
+    /// <summary>La carte réelle de l'élève choisi, avec la saisie en cours (couleur, logo, filigrane, mentions), avant même l'enregistrement ; null
+    /// tant que l'établissement n'est pas chargé, ou si la carte est refusée (raison dans <see cref="RefusApercu"/>).</summary>
+    public DocumentCarteScolaire? CarteApercu => _apercu?.Document;
+
+    public string? RefusApercu => _apercu?.Refus;
+
+    /// <summary>Signature et cachet de l'aperçu : relus à chaque ouverture de l'onglet, car ils se changent dans Identité.</summary>
+    public async Task ChargerVisuelsApercuAsync()
+    {
+        if (_serviceVisuels is null) return;
+        try
+        {
+            _visuelsCarte = PreparationCartesScolaires.Visuels(await _serviceVisuels.ObtenirAsync(CancellationToken.None));
+        }
+        catch (Exception)
+        {
+            return; // aperçu seulement : la zone signature et cachet reste telle quelle
+        }
+
+        ActualiserApercu();
+    }
+
+    private void ActualiserApercu()
+    {
+        _apercu = _etablissementCharge is not { } etablissement ? null : ConstructeurCarteScolaire.Construire(ElevesApercuCarte.Entree(EleveApercu,
+            etablissement with
+            {
+                Nom = NomEtablissement.Trim(), Ville = ValeurOuNull(Ville), Telephone = ValeurOuNull(Telephone), LogoUrl = LogoUrl,
+                NomSignataire = ValeurOuNull(Signataire), FonctionSignataire = ValeurOuNull(FonctionSignataire),
+                IntituleEtat = ValeurOuNull(IntituleEtat), DeviseNationale = ValeurOuNull(DeviseNationale),
+                MinistereGeneral = ValeurOuNull(MinistereGeneral), MinistereProfessionnel = ValeurOuNull(MinistereProfessionnel),
+                DirectionRegionale = ValeurOuNull(DirectionRegionale), CouleurCarte = CouleurCarte, LogoCarteEnTete = LogoCarteEnTete,
+            }, _visuelsCarte));
+        OnPropertyChanged(nameof(CarteApercu));
+        OnPropertyChanged(nameof(RefusApercu));
     }
 
     /// <summary>La direction régionale proposée suit la région, tant que l'école ne l'a pas personnalisée (vide, ou encore égale
@@ -458,6 +562,9 @@ public partial class ParametresGeneralViewModel : ViewModelBase
 
             NomEtablissementEnregistre = etablissement.Nom;
             _enregistre = InstantaneCourant();
+            _etablissementCharge = etablissement;
+            SaisieCouleurLibreOuverte = TeintesCarteScolaire.Toutes.All(t => t.Code != CouleurCarte) && !CouleursLogoCourantes().Contains(CouleurCarte);
+            await ChargerVisuelsApercuAsync();
         }
         catch (Exception ex)
         {
@@ -498,6 +605,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     private void RecalculerEtat()
     {
         AChangementsNonEnregistres = _enregistre is not null && InstantaneCourant() != _enregistre;
+        ActualiserApercu();
         OnPropertyChanged(nameof(LogoEnAttente));
         OnPropertyChanged(nameof(EstFormulaireModifiable));
         EnregistrerIdentiteCommand.NotifyCanExecuteChanged();
@@ -690,9 +798,14 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 _application = false;
             }
 
+            // Seuls la couleur ou le filigrane ont changé : l'enregistrement part de l'onglet Carte scolaire (§230).
+            var carteSeule = _enregistre is { } avant
+                && instantane with { CouleurCarte = avant.CouleurCarte, LogoCarteEnTete = avant.LogoCarteEnTete } == avant;
             _enregistre = instantane;
             NomEtablissementEnregistre = instantane.Nom;
-            MessageSuccesIdentite = "Les informations de l'établissement ont été enregistrées. Elles seront synchronisées avec le serveur automatiquement.";
+            MessageSuccesIdentite = carteSeule
+                ? "Carte scolaire enregistrée. Les prochaines cartes auront ce style."
+                : "Les informations de l'établissement ont été enregistrées. Elles seront synchronisées avec le serveur automatiquement.";
         }
         catch (Exception ex)
         {
@@ -765,6 +878,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     // il est enregistré avec le reste, après validation de l'ensemble du formulaire.
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CouleursDuLogo), nameof(MessageCouleursLogo))]
     public partial string? LogoUrl { get; set; }
 
     partial void OnLogoUrlChanged(string? value) => SurSaisie(nameof(LogoUrl));

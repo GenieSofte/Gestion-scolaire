@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using GenieSoft.Client.Composition;
+using GenieSoft.Client.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.Tests;
@@ -20,10 +21,15 @@ namespace GenieSoft.Client.Tests;
 /// Avalonia réinitialise ensuite le conteneur avec un fournisseur
 /// équivalent (mêmes 33 enregistrements) — sans effet observable, les deux
 /// résolvent les mêmes types concrets.
+/// Avant tout le reste, les données du poste partent dans un dossier temporaire : aucun test n'écrit dans la base de l'utilisateur
+/// (RAPPORT §226). Dans le même initialiseur, pour que l'ordre soit garanti.
 /// </summary>
 internal static class ConteneurDeTestInitialiseur
 {
     [ModuleInitializer]
     public static void Initialiser()
-        => ConteneurApplication.Initialiser(new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider());
+    {
+        DossierDonneesLocal.RedirigerPourTests();
+        ConteneurApplication.Initialiser(new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider());
+    }
 }

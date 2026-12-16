@@ -39,7 +39,9 @@ public sealed record EtablissementApiDto(
     // Coefficient de cette conduite dans la moyenne générale ; null = 1.
     decimal? CoefficientConduite = null,
     // Logo de la carte dans l'en-tête (vrai) ou en filigrane (faux, par défaut ; RAPPORT.md §208).
-    bool LogoCarteEnTete = false);
+    bool LogoCarteEnTete = false,
+    // Code de l'école dans le lien du QR des cartes (« B7Q4 », RAPPORT.md §231), donné par le serveur ; null tant que le poste ne l'a pas reçu.
+    string? CodeEcoleCarte = null);
 
 /// <summary>Corps de la requête PUT /api/etablissement/identite. Sans <paramref name="Mentions"/>, les mentions officielles
 /// restent inchangées ; sans <paramref name="CouleurCarte"/>, la couleur de la carte scolaire aussi.</summary>

@@ -9,7 +9,7 @@ namespace GenieSoft.Client.Services;
 /// <summary>Une carte du registre d'un élève (RAPPORT.md §127.6-D) : numéro, rang, statut, émission (date, nom de l'émetteur) et fin de validité.</summary>
 public sealed record CarteScolaireLigne(
     Guid Id, Guid EleveId, Guid AnneeScolaireId, int Rang, string Numero, StatutCarteScolaire Statut, DateTime EmiseLe, string? EmisePar,
-    string? MotifFinValidite, DateTime? FinValiditeLe);
+    string? MotifFinValidite, DateTime? FinValiditeLe, string? Code = null);
 
 /// <summary>Le registre des cartes scolaires (RAPPORT.md §127.6-D, lot 2) : tout s'écrit sur le poste et part au serveur à la synchronisation, qui
 /// revalide le droit et l'unicité de la carte valable.</summary>

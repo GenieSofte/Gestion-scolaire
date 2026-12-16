@@ -92,6 +92,11 @@ public sealed class Etablissement : EntiteBase
     /// les postes, jamais modifiable depuis un poste ni affichée. Null sur un poste qui ne l'a pas encore reçue.</summary>
     public string? CleVerificationCarte { get; private set; }
 
+    /// <summary>Le code de l'école dans le lien de vérification des cartes (RAPPORT.md §231) : 4 signes sans 0, O, 1, I ni L, propre à chaque école
+    /// (« …/C/B7Q4/K7M2QX9P »). Donné par le serveur à la création de l'école (ou au démarrage pour une école plus ancienne), synchronisé vers les
+    /// postes, jamais modifiable depuis un poste : il est imprimé dans le QR de chaque carte. Null sur un poste qui ne l'a pas encore reçu.</summary>
+    public string? CodeEcoleCarte { get; private set; }
+
     public IReadOnlyList<string> ListeRegionsPays => Pays.DecouperRegions(RegionsPays);
 
     private Etablissement()
@@ -206,6 +211,19 @@ public sealed class Etablissement : EntiteBase
     {
         if (!string.IsNullOrEmpty(CleVerificationCarte)) return false;
         CleVerificationCarte = CodeVerificationCarte.NouvelleCle();
+        Version++;
+        MarquerModifie(maintenant);
+        return true;
+    }
+
+    /// <summary>Donne son code de lien à une école qui n'en a pas (le serveur l'a vérifié libre) ; ne remplace jamais un code existant, imprimé dans
+    /// le QR des cartes déjà distribuées. Rend vrai si le code a été attribué.</summary>
+    public bool AttribuerCodeEcoleCarte(string code, DateTime maintenant)
+    {
+        if (!string.IsNullOrEmpty(CodeEcoleCarte)) return false;
+        if (!CodeVerificationCarte.EstCode(code, CodeVerificationCarte.LongueurCodeEcole))
+            throw new DomainException("Le code d'une école compte 4 signes, sans 0, O, 1, I ni L.");
+        CodeEcoleCarte = code;
         Version++;
         MarquerModifie(maintenant);
         return true;

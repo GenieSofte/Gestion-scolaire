@@ -210,13 +210,17 @@ Depuis la liste, cliquez sur un élève. La fiche regroupe :
 
 - **Pour un élève** : sur sa fiche, « Générer la carte scolaire ». Exportez-la en PDF (format carte 85,6 × 54 mm) ou en image, ou imprimez-la à 100 %.
 - **Pour une classe** : Élèves › Générer les cartes. Choisissez la classe, cochez les élèves, puis exportez ou imprimez, sur planche A4 de 10 cartes à découper ou sur imprimante à cartes.
-- Une carte abîmée se remplace (« Remplacer la carte… »), une carte perdue se déclare (« Déclarer perdue… ») : l'ancienne n'est alors plus valable.
+- **Avant d'imprimer**, GénieSchool signale les élèves cochés sans photo : « Imprimer sans eux » les décoche, « Imprimer quand même » sort leur carte avec un cadre vide.
+- **Planche A4** : imprimez en « Taille réelle » (100 %), puis mesurez le trait du bas de la feuille : il doit faire 5 cm. Sinon, les cartes ne sont pas au bon format ; réimprimez sans « Ajuster à la page ».
+- Une carte abîmée se remplace (« Remplacer la carte… »), une carte perdue se déclare (« Déclarer perdue… ») : l'ancienne n'est alors plus valable, et la nouvelle carte reçoit un nouveau code.
+- Chaque carte porte un code de 8 caractères sous son QR (par exemple K7M2-QX9P). Un élève sans matricule a quand même sa carte : son code lui sert de numéro.
 
 Si une carte ne peut pas sortir, GénieSchool dit ce qui manque : photo, informations de la fiche, ou identité de l'établissement à compléter dans Paramètres.
 
 ### Vérifier une carte présentée
 
-Élèves › Vérifier une carte. Visez le QR de la carte avec la douchette : la vérification se fait toute seule. Sans douchette, saisissez le numéro de la carte (sous la photo) et le code de contrôle (sous le QR), puis « Vérifier ». La photo enregistrée s'affiche pour comparaison.
+- **Avec un téléphone** : scannez le QR avec l'appareil photo. La page de vérification s'ouvre, sans application à installer : elle dit si la carte est valide, annulée ou expirée.
+- **Dans GénieSchool** : Élèves › Vérifier une carte. Visez le QR avec la douchette : la vérification se fait toute seule. Sans douchette, saisissez le code imprimé sous le QR, puis « Vérifier » ; pour une carte plus ancienne, ajoutez son numéro (sous la photo). La photo enregistrée s'affiche pour comparaison.
 
 ### Certificats et documents
 

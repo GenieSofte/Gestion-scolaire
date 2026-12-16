@@ -58,6 +58,31 @@ public class EfCarteScolaireRepositoryTests
         }
     }
 
+    /// <summary>RAPPORT.md §231 : le code court se cherche dans l'école seulement ; la carte elle-même ne compte pas.</summary>
+    [Fact]
+    public async Task Un_code_deja_porte_dans_l_ecole_est_detecte()
+    {
+        var (etablissementId, eleveId, inscriptionId, anneeId) = await CreerPrerequisAsync("3");
+        var (autreEcoleId, autreEleveId, autreInscriptionId, autreAnneeId) = await CreerPrerequisAsync("4");
+        var existante = CarteScolaire.Emettre(etablissementId, eleveId, inscriptionId, anneeId, "CSB-3", 2026, 1, null, Maintenant, "K7M2QX9P");
+        await using (var contexte = _fixture.CreerContexte())
+        {
+            contexte.CartesScolaires.Add(existante);
+            contexte.CartesScolaires.Add(CarteScolaire.Emettre(autreEcoleId, autreEleveId, autreInscriptionId, autreAnneeId, "CSB-4", 2026, 1, null,
+                Maintenant, "P4WX7HKD"));
+            await contexte.SaveChangesAsync();
+        }
+
+        await using (var contexte = _fixture.CreerContexte())
+        {
+            var depot = new EfCarteScolaireRepository(contexte);
+
+            Assert.True(await depot.ExisteCodeAsync(etablissementId, "K7M2QX9P", Guid.NewGuid(), CancellationToken.None));
+            Assert.False(await depot.ExisteCodeAsync(etablissementId, "K7M2QX9P", existante.Id, CancellationToken.None));
+            Assert.False(await depot.ExisteCodeAsync(etablissementId, "P4WX7HKD", Guid.NewGuid(), CancellationToken.None));
+        }
+    }
+
     [Fact]
     public async Task Une_carte_remplacee_ne_compte_plus_comme_carte_valable()
     {

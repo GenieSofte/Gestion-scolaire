@@ -176,8 +176,10 @@ public static class MigrationsLocales
     /// script généré par le modèle courant, colonnes de synchro incluses.</summary>
     private static void Etape6(DbConnection cx, string scriptCreation)
     {
-        // Sans les colonnes posées par des migrations postérieures : chacune les ajoute elle-même (même raison qu'Etape17, RAPPORT.md §128).
-        CreerTableSiAbsente(cx, scriptCreation, "etablissement", RetirerColonnes(ColonnesPosterieuresEtablissement));
+        // Sans les colonnes posées par des migrations postérieures : chacune les ajoute elle-même (même raison qu'Etape17, RAPPORT.md §128),
+        // index compris : CodeCourtCarteScolaire (§231) pose celui du code d'école.
+        CreerTableSiAbsente(cx, scriptCreation, "etablissement", RetirerColonnes(ColonnesPosterieuresEtablissement),
+            indexesAIgnorer: ["IX_etablissement_code_ecole_carte"]);
     }
 
     /// <summary>Colonnes ajoutées à "etablissement" après InitialCreate par une migration qui les pose elle-même :
@@ -188,6 +190,7 @@ public static class MigrationsLocales
         "nom_pays", "couleurs_drapeau", "regions_pays", "libelle_direction_regionale_pays", "intitule_etat", "devise_nationale",
         "ministere_general", "ministere_professionnel", "direction_regionale", "couleur_carte", "signature_numerique_carte",
         "cle_verification_carte",
+        "code_ecole_carte",
         "matricule_annee", "matricule_automatique_verrouille", "matricule_chiffres", "matricule_numero_depart", "matricule_prefixe",
         "matricule_remise_annuelle",
         "note_conduite_par_defaut",

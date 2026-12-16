@@ -12,6 +12,7 @@ using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.Views.Documents;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
@@ -61,18 +62,6 @@ public class CarteScolaireViewModelTests
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FauxLiens(IReadOnlyList<EleveTuteurApiDto> liens) : IEleveTuteurRepository
-    {
-        public Task<IReadOnlyList<EleveTuteurApiDto>> ObtenirElevesTuteursAsync(CancellationToken ct) => Task.FromResult(liens);
-        public Task<Guid> CreerEleveTuteurAsync(CreerEleveTuteurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    private sealed class FauxTuteurs(IReadOnlyList<TuteurApiDto> tuteurs) : ITuteurRepository
-    {
-        public Task<IReadOnlyList<TuteurApiDto>> ObtenirTuteursAsync(CancellationToken ct) => Task.FromResult(tuteurs);
-        public Task<Guid> CreerTuteurAsync(CreerTuteurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-    }
-
     /// <summary>Le registre en mémoire, avec les mêmes règles que le service du poste : une carte valable par année, rang suivant, motif obligatoire.</summary>
     private sealed class FauxCartes(string matricule) : IServiceCartesScolaires
     {
@@ -117,7 +106,8 @@ public class CarteScolaireViewModelTests
             Emissions++;
             var rang = Cartes.Where(c => c.AnneeScolaireId == anneeId).Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1;
             var carte = new CarteScolaireLigne(Guid.NewGuid(), Guid.Empty, anneeId, rang, CarteScolaire.ComposerNumero(matricule, 2026, rang),
-                StatutCarteScolaire.Valable, new DateTime(2026, 10, 26, 9, 0, 0, DateTimeKind.Utc), "Moussa Garba", null, null);
+                StatutCarteScolaire.Valable, new DateTime(2026, 10, 26, 9, 0, 0, DateTimeKind.Utc), "Moussa Garba", null, null,
+                CodeVerificationCarte.NouveauCode());
             Cartes.Add(carte);
             return carte;
         }
@@ -221,7 +211,7 @@ public class CarteScolaireViewModelTests
         var carte = vm.Document!;
         Assert.Equal("N° CSB-0142-26-1", carte.Numero);
         Assert.Equal("COMPLEXE SCOLAIRE BABARI", carte.NomEcole);
-        Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette == "Contact d'urgence" || l.Second?.Etiquette == "Contact d'urgence");
+        Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette.StartsWith("Contact") || l.Second?.Etiquette.StartsWith("Contact") == true);
         Assert.Equal("Pas encore établie : la carte n° CSB-0142-26-1 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
         Assert.True(vm.RegistreVide);
         Assert.Equal(["Élèves", Nom, "Carte scolaire"], vm.FilAriane.Select(m => m.Texte));
@@ -242,10 +232,10 @@ public class CarteScolaireViewModelTests
     [Fact]
     public Task La_carte_ne_porte_aucun_contact_d_urgence() => AvecSessionAsync(async () =>
     {
-        // RAPPORT.md §150 : aucun numéro de parent sur une carte qui se perd et se montre.
+        // RAPPORT.md §150, puis §230 (2026-12-16, après l'essai du §208) : aucun numéro de parent sur une carte qui se perd et se montre.
         var vm = (await OuvrirAsync()).Vm;
 
-        Assert.DoesNotContain(vm.Document!.Lignes, l => l.Premier.Etiquette == "Contact d'urgence" || l.Second?.Etiquette == "Contact d'urgence");
+        Assert.DoesNotContain(vm.Document!.Lignes, l => l.Premier.Etiquette.StartsWith("Contact") || l.Second?.Etiquette.StartsWith("Contact") == true);
     });
 
     [Fact]
@@ -476,7 +466,8 @@ public class CarteScolaireViewModelTests
 
         await vm.ConfirmerSaisieCommand.ExecuteAsync(null);
 
-        Assert.Equal("La carte n° CSB-0142-26-2 remplace la n° CSB-0142-26-1, qui n'est plus valable. "
+        var nouveauCode = cartes.Cartes.Single(c => c.Statut == StatutCarteScolaire.Valable).Code!;
+        Assert.Equal($"Ancienne carte annulée. Nouveau code : {CodeVerificationCarte.Afficher(nouveauCode)}. "
                      + "Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation.", vm.MessageConfirmation);
         Assert.False(vm.EstSaisieOuverte);
         Assert.Equal("N° CSB-0142-26-2", vm.Document!.Numero);
@@ -503,6 +494,24 @@ public class CarteScolaireViewModelTests
         Assert.False(vm.AfficherRemplacement);
         Assert.Equal("Pas encore établie : la carte n° CSB-0142-26-2 sera établie à son premier export ou à sa première impression.", vm.EtatCarte);
         Assert.Equal("Perdue", Assert.Single(vm.Registre).Statut);
+    });
+
+    /// <summary>§231 : avec la clé de l'école, le code de la carte suivante est déjà connu ; la carte de l'écran le porte déjà.</summary>
+    [Fact]
+    public Task Declarer_perdue_annonce_le_nouveau_code() => AvecSessionAsync(async () =>
+    {
+        const string cle = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        var eleve = ConstructeurCarteScolaireTests.Aichatou();
+        var vm = (await OuvrirAsync(eleve, etablissement: ConstructeurCarteScolaireTests.Babari() with { CleVerificationCarte = cle, CodeEcoleCarte = "B7Q4" },
+            registre: c => c.Ajouter(Annee.Id))).Vm;
+        vm.DemanderPerteCommand.Execute(null);
+
+        await vm.ConfirmerSaisieCommand.ExecuteAsync(null);
+
+        var code = CodeVerificationCarte.Afficher(CodeVerificationCarte.CodeCarte(cle, eleve.Id, Annee.Id, 2));
+        Assert.Equal($"Ancienne carte annulée. Nouveau code : {code}. La nouvelle carte sera établie à son premier export ou à sa première impression. "
+                     + "Enregistré sur ce poste : envoyé au serveur à la prochaine synchronisation.", vm.MessageConfirmation);
+        Assert.Equal(code, vm.Document!.CodeVerification);
     });
 
     [Fact]

@@ -34,7 +34,7 @@ public class VerificationCarteScolaireTests
         var verdict = VerificationCarteScolaire.DepuisQr(CodeVerificationCarte.ContenuQr(Cle, Numero), Donnees(cartes: Carte()));
 
         Assert.Equal(EtatVerification.Valable, verdict.Etat);
-        Assert.Equal("Carte authentique", verdict.Titre);
+        Assert.Equal("Carte valide", verdict.Titre);
         Assert.Equal(Aichatou, verdict.Eleve);
         Assert.Equal("4e B", verdict.Classe);
         Assert.Equal("2026-2027", verdict.Annee);
@@ -136,6 +136,68 @@ public class VerificationCarteScolaireTests
 
     [Fact]
     public void Une_saisie_incomplete_dit_quoi_saisir() =>
-        Assert.Equal("Saisissez le numéro de la carte (« N° … » sous la photo) et le code de contrôle (sous le QR).",
+        Assert.Equal("Saisissez le code imprimé sous le QR (« K7M2-QX9P »).",
             VerificationCarteScolaire.DepuisSaisie(Numero, " ", Donnees(cartes: Carte())).Message);
+
+    // ---------- Code court et lien du QR (RAPPORT.md §231) ----------
+
+    private const string Lien = "HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9P";
+
+    private static CarteScolaireLigne CarteACode(string code = "K7M2QX9P") => Carte("K7M2QX9P") with { Code = code };
+
+    private static DonneesVerificationCarte AvecEcole(params CarteScolaireLigne[] cartes) => Donnees(cartes: cartes) with { CodeEcole = "B7Q4" };
+
+    [Theory]
+    [InlineData(Lien)]
+    [InlineData("https://verification.geniesofte.com/c/b7q4/k7m2qx9p/")]
+    [InlineData("K7M2QX9P")]
+    public void Le_lien_du_QR_ou_le_code_seul_retrouvent_la_carte(string saisie)
+    {
+        var verdict = VerificationCarteScolaire.DepuisQr(saisie, AvecEcole(CarteACode()));
+
+        Assert.Equal(EtatVerification.Valable, verdict.Etat);
+        Assert.Equal(Aichatou, verdict.Eleve);
+    }
+
+    /// <summary>Une douchette réglée en QWERTY sur un poste AZERTY tape les chiffres, A/Q, Z/W, M et la ponctuation de travers.</summary>
+    [Theory]
+    [InlineData("HTTPSM!!VERIFICQTION:GENIESOFTE:CO?!C!BèA'!Kè?éAXçP")]
+    [InlineData("Kè?éAXçP")]
+    public void Une_douchette_reglee_en_QWERTY_est_comprise(string tape) =>
+        Assert.Equal(EtatVerification.Valable, VerificationCarteScolaire.DepuisQr(tape, AvecEcole(CarteACode())).Etat);
+
+    [Fact]
+    public void Le_QR_d_une_carte_d_une_autre_ecole_est_signale()
+    {
+        var verdict = VerificationCarteScolaire.DepuisQr("HTTPS://VERIFICATION.GENIESOFTE.COM/C/ZZZZ/K7M2QX9P", AvecEcole(CarteACode()));
+
+        Assert.Equal(EtatVerification.AutreEcole, verdict.Etat);
+        Assert.Null(verdict.Eleve);
+    }
+
+    [Fact]
+    public void Le_code_seul_tape_a_la_main_suffit() =>
+        Assert.Equal(EtatVerification.Valable, VerificationCarteScolaire.DepuisSaisie("", "k7m2-qx9p", AvecEcole(CarteACode())).Etat);
+
+    [Theory]
+    [InlineData("K7O2QX9P", "Un code n'a jamais de 0, O, 1, I ni L : vérifiez le 3ᵉ caractère.")]
+    [InlineData("L7M2-QX9P", "Un code n'a jamais de 0, O, 1, I ni L : vérifiez le 1ᵉʳ caractère.")]
+    [InlineData("K7M2QX9", "Un code compte 8 caractères, comme K7M2-QX9P : vérifiez-le.")]
+    public void Un_code_mal_saisi_dit_ou_est_l_erreur(string saisie, string message)
+    {
+        var verdict = VerificationCarteScolaire.DepuisSaisie(null, saisie, AvecEcole(CarteACode()));
+
+        Assert.Equal(EtatVerification.Illisible, verdict.Etat);
+        Assert.Equal(message, verdict.Message);
+    }
+
+    [Fact]
+    public void Un_code_absent_du_registre_donne_les_deux_causes_possibles()
+    {
+        var verdict = VerificationCarteScolaire.DepuisSaisie(null, "P4WX7HKD", AvecEcole(CarteACode()));
+
+        Assert.Equal(EtatVerification.Inconnue, verdict.Etat);
+        Assert.Equal("Aucune carte du registre de ce poste ne porte le code P4WX-7HKD. Si elle vient d'être établie sur un autre poste, synchronisez "
+                     + "puis vérifiez de nouveau. Sinon, cette carte n'est peut-être pas authentique.", verdict.Message);
+    }
 }

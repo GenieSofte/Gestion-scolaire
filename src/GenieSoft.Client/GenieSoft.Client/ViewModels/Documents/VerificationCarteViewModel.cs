@@ -14,7 +14,7 @@ namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>
 /// Écran « Vérifier une carte » (RAPPORT.md §127.7, lot 6), sous Élèves. La douchette USB tape le contenu du QR dans le champ puis Entrée ; sans
-/// douchette, on saisit le numéro et le code imprimés sur la carte. Le registre est relu à chaque vérification (une synchronisation a pu l'enrichir) ;
+/// douchette, on saisit le code imprimé sous le QR (§231), et le numéro en plus pour une carte d'avant. Le registre est relu à chaque vérification (une synchronisation a pu l'enrichir) ;
 /// le verdict vient de <see cref="VerificationCarteScolaire"/>, la photo enregistrée de la base. Tout fonctionne hors ligne.
 /// </summary>
 public sealed partial class VerificationCarteViewModel : ViewModelBase, IDemandeNavigation
@@ -133,7 +133,7 @@ public sealed partial class VerificationCarteViewModel : ViewModelBase, IDemande
 
             var verdict = verifier(new DonneesVerificationCarte(
                 tacheEtablissement.Result.CleVerificationCarte, tacheCartes.Result, tacheEleves.Result, tacheInscriptions.Result,
-                tacheClasses.Result.Where(c => !c.EstSupprime).ToList(), tacheAnnees.Result, _aujourdhui()));
+                tacheClasses.Result.Where(c => !c.EstSupprime).ToList(), tacheAnnees.Result, _aujourdhui(), tacheEtablissement.Result.CodeEcoleCarte));
             Verdict = verdict;
             if (verdict.Eleve is { } eleve) Photo = await _photos.ObtenirAsync(eleve.Id, ct);
         }

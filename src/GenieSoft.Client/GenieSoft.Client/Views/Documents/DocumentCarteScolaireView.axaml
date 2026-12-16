@@ -58,13 +58,14 @@
   <Border CornerRadius="12.02" ClipToBounds="True" Background="White">
     <Grid>
 
-      <!-- Filigrane (§208, par défaut) : le logo de l'école à 8 %, centré sur le corps de la carte, derrière les données ; absent sans logo. -->
+      <!-- Filigrane (§208 ; case cochée par défaut, §230) : le logo de l'école à 8 %, centré sur le corps de la carte, derrière les données, en plus
+           du logo en haut à gauche ; absent sans logo. -->
       <Image x:Name="Filigrane" IsVisible="{Binding AUnFiligrane}" Width="110" Height="110" Margin="0,92,0,0" Opacity="0.08"
              HorizontalAlignment="Center" VerticalAlignment="Top" Stretch="Uniform" IsHitTestVisible="False"
              Source="{Binding Logo, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
 
-      <!-- ② Colonne gauche de l'en-tête (52 px, comme la droite) : le logo s'il est choisi « dans l'en-tête », sinon la pastille ronde de 10,6 mm
-           à la couleur de la carte, aux initiales de l'école. Jamais de case vide. -->
+      <!-- ② Colonne gauche de l'en-tête (52 px, comme la droite) : le logo de l'école, toujours (exigence de l'école, §230) ; sans logo, la
+           pastille ronde de 10,6 mm à la couleur de la carte, aux initiales de l'école. Jamais de case vide. -->
       <Panel x:Name="ZoneLogo" Width="40.06" Height="40.06" Margin="11.94,12.47,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
         <Panel IsVisible="{Binding AUnePastille}">
           <Ellipse Fill="{Binding Accent, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}" />
@@ -167,12 +168,13 @@
       <TextBlock Text="{Binding Fonction}" FontSize="5.87" Foreground="{StaticResource Gris}" Margin="0,148.31,12.09,0"
                  HorizontalAlignment="Right" VerticalAlignment="Top" />
       <!-- Signature et cachet numériques (RAPPORT.md §127.5, lot 4), sinon zones vides, à signer et tamponner à la main. Le cachet est posé comme
-           une encre (mode produit : le blanc ne couvre rien, le trait de signature reste visible dessous) et tourné de 8° : il paraît tamponné. -->
+           une encre (mode produit : le blanc ne couvre rien, le trait de signature reste visible dessous) et tourné de 8° : il paraît tamponné.
+           Il commence à 59,65 mm (2026-12-15) : 1,15 mm après la fin des données (58,5 mm), pour qu'aucune valeur ne passe sous son anneau. -->
       <Panel x:Name="ZoneSignature" Width="50" Height="22" Margin="0,156,12.09,0" HorizontalAlignment="Right" VerticalAlignment="Top">
         <Image Stretch="Uniform" IsVisible="{Binding AUneSignature}"
                Source="{Binding Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" />
       </Panel>
-      <Panel x:Name="ZoneCachet" Width="40.44" Height="40.44" Margin="219.78,150.99,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Panel x:Name="ZoneCachet" Width="40.44" Height="40.44" Margin="225.45,150.99,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
         <Image Stretch="Uniform" IsVisible="{Binding AUnCachet}" Opacity="0.92" RenderOptions.BitmapBlendingMode="Multiply"
                RenderTransformOrigin="50%,50%" Source="{Binding Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}">
           <Image.RenderTransform>

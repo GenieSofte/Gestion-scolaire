@@ -1,4 +1,5 @@
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
@@ -94,6 +95,27 @@ public class AmorcerEtablissementHandlerTests
         Assert.NotNull(code);
         Assert.Equal(resultat.EtablissementId, code.EtablissementId);
         Assert.Equal(code.Code, resultat.CodeRattachement);
+    }
+
+    /// <summary>RAPPORT.md §231 : le code d'école du lien imprimé sur les cartes, unique, tiré de nouveau s'il est pris.</summary>
+    [Fact]
+    public async Task Handle_donne_a_l_ecole_un_code_de_carte_libre()
+    {
+        var roleAdministrateur = new Role("ADMINISTRATEUR", "Administrateur", systeme: true, etablissementId: null);
+        var handler = CreerHandler(Niger(), roleAdministrateur, out var etablissements, out _, out _, out _);
+        Etablissement? cree = null;
+        etablissements.Setup(r => r.Ajouter(It.IsAny<Etablissement>())).Callback<Etablissement>(e => cree = e);
+        var essais = new List<string>();
+        etablissements.Setup(r => r.ExisteCodeEcoleCarteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, CancellationToken>((code, _) => essais.Add(code))
+            .ReturnsAsync(() => essais.Count == 1);
+
+        await handler.Handle(new AmorcerEtablissementCommand("NE", "Complexe Scolaire Le Sahel", Secteur.Prive, "admin.sahel",
+            "MotDePasseSolide123!", "Aminata Souleymane"), CancellationToken.None);
+
+        Assert.Equal(2, essais.Count);
+        Assert.Equal(essais[1], cree?.CodeEcoleCarte);
+        Assert.True(CodeVerificationCarte.EstCode(essais[1], CodeVerificationCarte.LongueurCodeEcole));
     }
 
     [Fact]

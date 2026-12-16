@@ -129,6 +129,57 @@ public class PousserChangementsCarteScolaireTests
     }
 
     [Fact]
+    public async Task Un_code_court_deja_porte_par_une_autre_carte_est_refuse()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        var creation = Creation(id);
+        var champs = new Dictionary<string, JsonElement>(creation.Champs) { [nameof(CarteScolaire.Code)] = Json("K7M2QX9P") };
+        var horodatages = new Dictionary<string, DateTime>(creation.HorodatagesChamps) { [nameof(CarteScolaire.Code)] = Maintenant };
+        c.Cartes.Setup(r => r.ExisteCodeAsync(EtablissementId, "K7M2QX9P", id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var resultats = await c.Handler.Handle(
+            Commande(creation with { Champs = champs, HorodatagesChamps = horodatages }, "carte_scolaire.emettre"), CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+        Assert.Equal("Le code K7M2QX9P est déjà porté par une autre carte : établissez de nouveau la carte de cet élève.", resultats[0].Motif);
+        c.Registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Le_code_d_une_carte_ne_change_jamais()
+    {
+        var c = new Contexte();
+        var carte = CarteScolaire.Emettre(EtablissementId, EleveId, Guid.NewGuid(), AnneeId, "CSB-0142", 2026, 1, null, Maintenant, "K7M2QX9P");
+        c.Registre.Setup(r => r.ObtenirParIdAsync("cartescolaire", carte.Id, It.IsAny<CancellationToken>())).ReturnsAsync(carte);
+        var champs = new Dictionary<string, JsonElement> { [nameof(CarteScolaire.Code)] = Json("P4WX7HKD") };
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "cartescolaire", carte.Id, "Modification", champs,
+            new Dictionary<string, DateTime> { [nameof(CarteScolaire.Code)] = Maintenant.AddMinutes(5) });
+
+        var resultats = await c.Handler.Handle(Commande(changement, "carte_scolaire.remplacer", "carte_scolaire.emettre"), CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+        Assert.Equal("Le code de la carte n° CSB-0142-26-1 ne peut pas changer : il est imprimé sur la carte.", resultats[0].Motif);
+    }
+
+    [Fact]
+    public async Task Un_poste_ne_peut_pas_changer_le_code_de_l_ecole()
+    {
+        var c = new Contexte();
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Babari", Secteur.Prive);
+        typeof(EntiteBase).GetProperty(nameof(EntiteBase.Id))!.SetValue(etablissement, EtablissementId); // l'école du poste qui pousse
+        etablissement.AttribuerCodeEcoleCarte("B7Q4", Maintenant);
+        c.Registre.Setup(r => r.ObtenirParIdAsync("etablissement", EtablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var champs = new Dictionary<string, JsonElement> { [nameof(Etablissement.CodeEcoleCarte)] = Json("ZZZZ") };
+        var changement = new ChangementEntrantDto(Guid.NewGuid(), "etablissement", EtablissementId, "Modification", champs,
+            new Dictionary<string, DateTime> { [nameof(Etablissement.CodeEcoleCarte)] = Maintenant.AddMinutes(5) });
+
+        await c.Handler.Handle(Commande(changement, "etablissement.modifier"), CancellationToken.None);
+
+        Assert.Equal("B7Q4", etablissement.CodeEcoleCarte);
+    }
+
+    [Fact]
     public async Task Remplacer_une_carte_exige_le_droit_de_remplacement()
     {
         var c = new Contexte();

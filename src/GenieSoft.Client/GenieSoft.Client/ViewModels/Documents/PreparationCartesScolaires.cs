@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 
@@ -27,8 +28,7 @@ public sealed record DonneesCartesScolaires(
     EtablissementApiDto Etablissement,
     IReadOnlyList<CarteScolaireLigne> Cartes,
     Func<EleveApiDto, string?> CheminPhoto,
-    VisuelsCarte? Visuels = null,
-    Func<EleveApiDto, string?>? ContactParent = null);
+    VisuelsCarte? Visuels = null);
 
 /// <summary>La carte d'un élève telle qu'elle sortira, ou la raison pour laquelle elle ne sortira pas. <see cref="Numero"/> : celui de la carte
 /// valable de l'année, sinon celui qu'aura la prochaine ; <see cref="CarteValable"/> : null si la carte sera établie à l'export.</summary>
@@ -95,21 +95,33 @@ public static class PreparationCartesScolaires
 
         var cartesAnnee = donnees.Cartes.Where(c => c.EleveId == eleve.Id && c.AnneeScolaireId == annee.Id).ToList();
         var valable = cartesAnnee.FirstOrDefault(c => c.Statut == StatutCarteScolaire.Valable);
-        // Sans matricule (§221), pas de numéro : la carte est refusée plus bas avec la marche à suivre.
-        var numero = valable?.Numero ?? (eleve.NumeroMatricule is { Length: > 0 } matricule
-            ? CarteScolaire.ComposerNumero(matricule, annee.DateDebut.Year, cartesAnnee.Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1)
-            : "—");
+        var (numero, code) = NumeroEtCode(eleve, annee, donnees.Etablissement.CleVerificationCarte, cartesAnnee, valable);
         var photo = donnees.CheminPhoto(eleve);
 
         var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            eleve, classe, annee, donnees.Etablissement, numero, photo,
-            donnees.Visuels, donnees.ContactParent?.Invoke(eleve)));
+            eleve, classe, annee, donnees.Etablissement, numero, photo, donnees.Visuels, code));
         var etat = resultat.Document is null ? EtatCartePreparee.Incomplete
             : photo is null ? EtatCartePreparee.SansPhoto
             : EtatCartePreparee.Prete;
 
         return new CartePreparee(eleve, nom, classe.Nom, inscription.Id, annee.Id, etat, resultat.Refus, resultat.RefusParametres, numero, valable,
             resultat.Document);
+    }
+
+    /// <summary>Le numéro et le code court de la carte de l'élève pour l'année (§231) : ceux de sa carte valable, sinon ceux qu'aura la prochaine,
+    /// calculés comme à l'émission (code tiré de la clé de l'école ; sans clé, il sera tiré au hasard à l'émission). Sans matricule, le numéro est le
+    /// code (« — » tant qu'il n'est pas connu).</summary>
+    public static (string Numero, string? Code) NumeroEtCode(
+        EleveApiDto eleve, AnneeScolaireApiDto annee, string? cle, IEnumerable<CarteScolaireLigne> cartesAnnee, CarteScolaireLigne? valable)
+    {
+        if (valable is not null) return (valable.Numero, valable.Code);
+
+        var rang = cartesAnnee.Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1;
+        var code = string.IsNullOrEmpty(cle) ? null : CodeVerificationCarte.CodeCarte(cle, eleve.Id, annee.Id, rang);
+        // Même règle que CarteScolaire.Emettre : un matricule blanc est absent.
+        return (string.IsNullOrWhiteSpace(eleve.NumeroMatricule)
+            ? code ?? "—"
+            : CarteScolaire.ComposerNumero(eleve.NumeroMatricule, annee.DateDebut.Year, rang), code);
     }
 
     /// <summary>« 38 cartes prêtes · 3 sans photo · 1 incomplète » ; les élèves non inscrits comptent parmi les incomplètes.</summary>

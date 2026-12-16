@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -61,6 +62,12 @@ public class ExportCartesScolairesTests
         Assert.Equal("42 images enregistrées dans cartes.zip.", images.MessageConfirmation("cartes.zip"));
         Assert.Equal("Les 42 cartes de 4e B sont ouvertes dans votre lecteur PDF : imprimez à 100 %, sans « Ajuster à la page ».",
             classe.MessageImpression());
+        // §233 : la planche compte ses feuilles et renvoie au trait de contrôle de 5 cm.
+        Assert.Equal("Les 5 cartes de la sélection sont ouvertes dans votre lecteur PDF sur 1 feuille A4 : imprimez en « Taille réelle » (100 %), "
+                     + "puis vérifiez que le trait du bas mesure 5 cm.", selection.MessageImpression());
+        Assert.Equal("Les 23 cartes de 4e B sont ouvertes dans votre lecteur PDF sur 3 feuilles A4 : imprimez en « Taille réelle » (100 %), "
+                     + "puis vérifiez que le trait du bas mesure 5 cm.",
+            ExportsCartesScolaires.Pour(FormatExportBulletin.Pdf, DispositionCartes.PlancheA4, Cartes(23), "4e B").MessageImpression());
     }
 
     [Fact]
@@ -106,6 +113,33 @@ public class ExportCartesScolairesTests
         });
     }
 
+    /// <summary>§233 : le trait de contrôle mesure 5 cm, dans la marge du bas, entre deux traits de coupe ; l'en-tête et la consigne tiennent dans la
+    /// marge du haut sans croiser un trait de coupe.</summary>
+    [Fact]
+    public void Le_trait_de_controle_et_les_textes_de_marge_restent_hors_des_cartes_et_des_traits_de_coupe()
+    {
+        const double mm = 96 / 25.4;
+        var trait = GeometriePlanche.TraitDeControle;
+        var bas = GeometriePlanche.Haut + GeometriePlanche.Rangees * GeometriePlanche.HauteurCarte;
+
+        Assert.Equal(trait.Y1, trait.Y2);
+        Assert.Equal(50 * mm, trait.X2 - trait.X1, 6);
+        Assert.InRange(trait.Y1, bas + 2 * mm, GeometriePlanche.HauteurPage - 5 * mm);
+        Assert.True(trait.X1 > GeometriePlanche.Gauche + mm && trait.X2 < GeometriePlanche.Gauche + GeometriePlanche.LargeurCarte - mm);
+        var legende = GeometriePlanche.ZoneLegendeControle;
+        Assert.True(legende.Y > bas && legende.Bottom < trait.Y1 - mm, "La légende « 5 cm » doit être entre les cartes et le trait.");
+
+        var coupesVerticales = GeometriePlanche.TraitsDeCoupe.Where(t => t.X1 == t.X2).Select(t => t.X1).Distinct().ToList();
+        Assert.Equal(3, coupesVerticales.Count);
+        Assert.All(new[] { GeometriePlanche.ZoneEnTete, GeometriePlanche.ZoneConsigne, legende }, zone =>
+            Assert.DoesNotContain(coupesVerticales, x => x > zone.X - 0.5 * mm && x < zone.Right + 0.5 * mm));
+        Assert.All(new[] { GeometriePlanche.ZoneEnTete, GeometriePlanche.ZoneConsigne }, zone =>
+        {
+            Assert.True(zone.Y >= 5 * mm, "Le texte du haut tomberait dans la zone non imprimable.");
+            Assert.True(zone.Bottom <= GeometriePlanche.Haut - 0.5 * mm, "Le texte du haut touche les cartes.");
+        });
+    }
+
     [AvaloniaFact]
     public async Task Le_PDF_d_une_carte_par_page_a_autant_de_pages_CR80_que_de_cartes()
     {
@@ -144,6 +178,55 @@ public class ExportCartesScolairesTests
         Assert.Equal(FormatPagePdf.A4.Hauteur * 4 / 3, taille.Height, 2);
         var pdf = Encoding.Latin1.GetString(memoire.ToArray());
         Assert.Equal(2, Regex.Matches(pdf, @"/MediaBox\s*\[0 0 595 842\]").Count);
+        fenetre.Close();
+    }
+
+    /// <summary>§233 : chaque feuille dit l'école, la classe et son numéro en haut à gauche, la consigne « Taille réelle » en haut à droite, et porte
+    /// le trait de 5 cm légendé. Avec un nom d'école très long, l'en-tête est raccourci, mais le numéro de la feuille reste entier dans la marge.
+    /// Les rendus vont dans CAPTURES_CARTE si la variable est posée.</summary>
+    [AvaloniaFact]
+    public async Task La_feuille_dit_l_ecole_la_classe_son_numero_et_la_consigne_meme_avec_un_nom_d_ecole_tres_long()
+    {
+        var (hote, fenetre) = Hote();
+        var plan = PlanExport.Depuis(ExportsCartesScolaires.Pour(FormatExportBulletin.Pdf, DispositionCartes.PlancheA4, Cartes(12), "4e B"));
+
+        // Les textes de la feuille, hors des cartes.
+        static System.Collections.Generic.List<TextBlock> Marges(UserControl page) => page.GetLogicalDescendants().OfType<TextBlock>()
+            .Where(t => !t.GetLogicalAncestors().OfType<DocumentCarteScolaireView>().Any()).ToList();
+
+        var (textes, png) = await RenduPageBulletin.AvecPageAsync(hote, plan.Pages[1](), (page, dessin) =>
+            (Marges(page).Select(t => t.Text).ToList(), RenduPageBulletin.PageEnPng(page, dessin, 150)));
+
+        Assert.Equal([Cartes(1)[0].NomEcole, " · 4e B · feuille 2 sur 2", PlancheCartesView.Consigne, "5 cm"], textes);
+
+        const string nomLong = "COMPLEXE SCOLAIRE PRIVÉ LAÏC BILINGUE LES ÉTOILES DU SAHEL DE NIAMEY ET DE SA RÉGION";
+        var longues = Cartes(3).Select(c => c with { NomEcole = nomLong }).ToArray();
+        var planLong = PlanExport.Depuis(ExportsCartesScolaires.Pour(FormatExportBulletin.Pdf, DispositionCartes.PlancheA4, longues, "Terminale D2"));
+        var pngLong = await RenduPageBulletin.AvecPageAsync(hote, planLong.Pages[0](), (page, dessin) =>
+        {
+            var marges = Marges(page);
+            var numero = marges.Single(t => t.Text == " · Terminale D2 · feuille 1 sur 1");
+            var enTete = marges.Single(t => t.Text == nomLong);
+            var zone = GeometriePlanche.ZoneEnTete;
+            var gaucheNumero = numero.TranslatePoint(new Point(0, 0), page)!.Value.X;
+            var gaucheEnTete = enTete.TranslatePoint(new Point(0, 0), page)!.Value.X;
+
+            Assert.True(numero.Bounds.Width >= numero.DesiredSize.Width - 0.5, "La classe et le numéro de la feuille sont raccourcis.");
+            Assert.True(gaucheNumero + numero.Bounds.Width <= zone.Right + 0.5,
+                $"Le numéro de la feuille sort de la marge : {gaucheNumero + numero.Bounds.Width} > {zone.Right}.");
+            Assert.True(gaucheEnTete >= zone.X - 0.5 && gaucheEnTete + enTete.Bounds.Width <= gaucheNumero + 0.5,
+                "L'en-tête déborde de la marge ou chevauche le numéro de la feuille.");
+            return RenduPageBulletin.PageEnPng(page, dessin, 150);
+        });
+
+        var dossier = Environment.GetEnvironmentVariable("CAPTURES_CARTE");
+        if (!string.IsNullOrEmpty(dossier))
+        {
+            Directory.CreateDirectory(dossier);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, "planche-a4-feuille-2.png"), png);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, "planche-a4-nom-long.png"), pngLong);
+        }
+
         fenetre.Close();
     }
 

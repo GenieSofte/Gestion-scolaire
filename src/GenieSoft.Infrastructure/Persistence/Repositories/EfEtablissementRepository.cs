@@ -17,4 +17,7 @@ public sealed class EfEtablissementRepository : IEtablissementRepository, IEtabl
         await _contexte.Etablissements.Where(e => e.PaysId == paysId).ToListAsync(ct);
 
     public void Ajouter(Etablissement etablissement) => _contexte.Etablissements.Add(etablissement);
+
+    public Task<bool> ExisteCodeEcoleCarteAsync(string code, CancellationToken ct) =>
+        _contexte.Etablissements.IgnoreQueryFilters().AnyAsync(e => e.CodeEcoleCarte == code, ct);
 }

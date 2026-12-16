@@ -73,8 +73,10 @@ public sealed record PlanExport(
     /// cartes avec traits de coupe, ou les images PNG à 300 ppp dans un ZIP, chacune sous le nom de fichier de sa carte.</summary>
     public static PlanExport Depuis(ExportCartesScolaires export)
     {
+        var planches = export.Planches;
         IReadOnlyList<Func<UserControl>> pages = export.Disposition == DispositionCartes.PlancheA4
-            ? [.. export.Planches.Select(planche => (Func<UserControl>)(() => new PlancheCartesView(planche)))]
+            ? [.. planches.Select((planche, i) => (Func<UserControl>)(() => new PlancheCartesView(
+                planche, planche[0].NomEcole, $" · {export.Groupe} · feuille {i + 1} sur {planches.Count}")))]
             : [.. export.Cartes.Select(carte => (Func<UserControl>)(() => new DocumentCarteScolaireView { DataContext = carte }))];
         return new PlanExport(
             export.Format, export.NomFichier, export.Extension, export.Titre,

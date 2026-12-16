@@ -13,6 +13,7 @@ public sealed class CarteScolaire : EntiteEtablissement
 {
     public const int LongueurNumeroMax = 80;
     public const int LongueurMotifMax = 300;
+    public const int LongueurCode = CodeVerificationCarte.LongueurCode;
 
     public Guid EleveId { get; private set; }
     public Guid InscriptionId { get; private set; }
@@ -28,13 +29,19 @@ public sealed class CarteScolaire : EntiteEtablissement
 
     public DateTime? FinValiditeLe { get; private set; }
 
+    /// <summary>Le code court de la carte (RAPPORT.md §231) : 8 signes sans 0, O, 1, I ni L, imprimé sous le QR et dans son lien
+    /// (<see cref="CodeVerificationCarte.Lien"/>). Null pour une carte établie avant : elle garde son ancien QR et son code de contrôle.</summary>
+    public string? Code { get; private set; }
+
     private CarteScolaire()
     {
     }
 
+    /// <summary>Établit une carte. Sans matricule (facultatif depuis §221), le numéro est le code de la carte, unique dans l'école lui aussi.
+    /// <paramref name="code"/> : celui de l'aperçu (<see cref="CodeVerificationCarte.CodeCarte"/>) ; à défaut, un code tiré au hasard.</summary>
     public static CarteScolaire Emettre(
         Guid etablissementId, Guid eleveId, Guid inscriptionId, Guid anneeScolaireId, string? matricule, int anneeDebut, int rang,
-        Guid? emiseParId, DateTime maintenant)
+        Guid? emiseParId, DateTime maintenant, string? code = null)
     {
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
@@ -42,12 +49,14 @@ public sealed class CarteScolaire : EntiteEtablissement
             throw new DomainException("L'inscription est obligatoire.");
         if (anneeScolaireId == Guid.Empty)
             throw new DomainException("L'année scolaire est obligatoire.");
-        if (string.IsNullOrWhiteSpace(matricule))
-            throw new DomainException("L'élève n'a pas de matricule : attribuez-lui un matricule avant d'établir sa carte.");
         if (rang < 1)
             throw new DomainException("Le rang d'émission d'une carte commence à 1.");
 
-        var numero = ComposerNumero(matricule, anneeDebut, rang);
+        code ??= CodeVerificationCarte.NouveauCode();
+        if (!CodeVerificationCarte.EstCode(code, LongueurCode))
+            throw new DomainException("Le code d'une carte compte 8 signes, sans 0, O, 1, I ni L.");
+
+        var numero = string.IsNullOrWhiteSpace(matricule) ? code : ComposerNumero(matricule, anneeDebut, rang);
         Garde.Longueur(numero, LongueurNumeroMax, "Le numéro de carte");
 
         return new CarteScolaire
@@ -59,6 +68,7 @@ public sealed class CarteScolaire : EntiteEtablissement
             AnneeScolaireId = anneeScolaireId,
             Rang = rang,
             Numero = numero,
+            Code = code,
             Statut = StatutCarteScolaire.Valable,
             EmiseLe = maintenant,
             EmiseParId = emiseParId,

@@ -75,10 +75,6 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
     /// <summary>L'export en cours : ses cartes, les élèves écartés (carte incomplète), le nombre de cartes sans photo.</summary>
     private (IReadOnlyList<Guid> Cartes, IReadOnlyList<string> Ecartes, int SansPhoto)? _enSortie;
 
-    private readonly ITuteurRepository? _serviceTuteurs;
-    private readonly IEleveTuteurRepository? _serviceLiensTuteurs;
-    private IReadOnlyDictionary<Guid, string> _contacts = new Dictionary<Guid, string>();
-
     public CartesClasseViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -87,9 +83,7 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
-               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
-               ConteneurApplication.Fournisseur.GetService<ITuteurRepository>(),
-               ConteneurApplication.Fournisseur.GetService<IEleveTuteurRepository>())
+               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
     {
     }
 
@@ -97,11 +91,8 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
         IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
         IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
-        IServiceVisuelsOfficiels? serviceVisuels = null, ITuteurRepository? serviceTuteurs = null,
-        IEleveTuteurRepository? serviceLiensTuteurs = null)
+        IServiceVisuelsOfficiels? serviceVisuels = null)
     {
-        _serviceTuteurs = serviceTuteurs;
-        _serviceLiensTuteurs = serviceLiensTuteurs;
         _serviceEleves = serviceEleves;
         _serviceInscriptions = serviceInscriptions;
         _serviceClasses = serviceClasses;
@@ -286,6 +277,66 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
 
     public bool PeutExporter => AfficherCorps && PeutEtablir && Cochees().Count > 0 && !EstExportEnCours && !EstOperationEnCours;
 
+    // ---------------------------------------------------------------------------------------------------- Avant d'imprimer (§233)
+
+    /// <summary>L'impression qui attend une réponse : des élèves cochés n'ont pas de photo, leur carte sortirait avec un cadre vide.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AfficherVerificationImpression))]
+    public partial DispositionCartes? ImpressionEnAttente { get; set; }
+
+    public bool AfficherVerificationImpression => ImpressionEnAttente is not null;
+
+    /// <summary>« 28 cartes prêtes (3 feuilles). »</summary>
+    [ObservableProperty]
+    public partial string? TitreVerificationImpression { get; set; }
+
+    /// <summary>« 2 élèves sans photo : Hadiza MOUSSA, Mariama SALEY. »</summary>
+    [ObservableProperty]
+    public partial string? TexteVerificationImpression { get; set; }
+
+    /// <summary>« Imprimer sans eux » n'a de sens que s'il reste une carte prête.</summary>
+    [ObservableProperty]
+    public partial bool PeutImprimerSansEux { get; set; }
+
+    /// <summary>« Imprimer » : vrai si l'impression peut partir ; faux si des élèves cochés n'ont pas de photo, la question est alors posée.</summary>
+    public bool VerifierAvantImpression(DispositionCartes disposition)
+    {
+        var cochees = Cochees();
+        var sansPhoto = cochees.Where(l => l.EstSansPhoto).Select(l => l.Carte.NomEleve).ToList();
+        if (sansPhoto.Count == 0) return true;
+
+        var pretes = cochees.Count(l => l.EstPrete);
+        var feuilles = (pretes + ExportCartesScolaires.CartesParPlanche - 1) / ExportCartesScolaires.CartesParPlanche;
+        TitreVerificationImpression = pretes == 0
+            ? "Aucune carte prête."
+            : $"{pretes} carte{(pretes > 1 ? "s prêtes" : " prête")}"
+              + (disposition == DispositionCartes.PlancheA4 ? $" ({feuilles} feuille{(feuilles > 1 ? "s" : string.Empty)})." : ".");
+        TexteVerificationImpression = $"{sansPhoto.Count} élève{(sansPhoto.Count > 1 ? "s" : string.Empty)} sans photo : {string.Join(", ", sansPhoto)}.";
+        PeutImprimerSansEux = pretes > 0;
+        ImpressionEnAttente = disposition;
+        return false;
+    }
+
+    /// <summary>« Imprimer sans eux » : décoche les élèves sans photo et rend l'impression qui attendait.</summary>
+    public DispositionCartes? ImprimerSansEux()
+    {
+        var disposition = ImpressionEnAttente;
+        foreach (var ligne in Cochees().Where(l => l.EstSansPhoto)) ligne.EstCochee = false;
+        ImpressionEnAttente = null;
+        return disposition;
+    }
+
+    /// <summary>« Imprimer quand même » : les cartes sans photo sortent avec un cadre vide.</summary>
+    public DispositionCartes? ImprimerQuandMeme()
+    {
+        var disposition = ImpressionEnAttente;
+        ImpressionEnAttente = null;
+        return disposition;
+    }
+
+    [RelayCommand]
+    private void AnnulerImpression() => ImpressionEnAttente = null;
+
     /// <summary>« Exporter » et « Imprimer » : établit les cartes manquantes des élèves cochés et prêts, puis rend les cartes à écrire ; null si rien
     /// ne peut sortir, la raison étant alors affichée.</summary>
     public async Task<ExportCartesScolaires?> PreparerExportAsync(FormatExportBulletin format, DispositionCartes disposition)
@@ -450,13 +501,11 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
             await Task.WhenAll(tacheEleves, tacheInscriptions, tacheClasses, tacheAnnees, tacheEtablissement, tacheCartes,
                 tacheVisuels);
 
-            _contacts = await ContactParentCarte.ChargerAsync(_serviceTuteurs, _serviceLiensTuteurs, ct);
             _eleves = tacheEleves.Result;
             _inscriptions = tacheInscriptions.Result;
             _toutesClasses = tacheClasses.Result.Where(c => !c.EstSupprime).ToList();
             _donnees = new DonneesCartesScolaires(_toutesClasses, tacheAnnees.Result, tacheEtablissement.Result,
-                tacheCartes.Result, e => _photos.GetValueOrDefault(e.Id), PreparationCartesScolaires.Visuels(tacheVisuels.Result),
-                e => _contacts.GetValueOrDefault(e.Id));
+                tacheCartes.Result, e => _photos.GetValueOrDefault(e.Id), PreparationCartesScolaires.Visuels(tacheVisuels.Result));
 
             _misEnPlace = true;
             Annees = tacheAnnees.Result.OrderByDescending(a => a.DateDebut).ToList();
@@ -596,6 +645,7 @@ public sealed partial class CartesClasseViewModel : ViewModelBase, IDemandeNavig
 
     private void NotifierSelection()
     {
+        ImpressionEnAttente = null; // la question portait sur l'ancienne sélection : « Imprimer » la repose
         OnPropertyChanged(nameof(Resume));
         OnPropertyChanged(nameof(TexteCompteur));
         OnPropertyChanged(nameof(PeutExporter));

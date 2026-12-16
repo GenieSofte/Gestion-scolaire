@@ -1,4 +1,5 @@
 using GenieSoft.Client.Data;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace GenieSoft.Client.Data.Tests;
@@ -33,5 +34,18 @@ public sealed class DossierDonneesLocalTests : IDisposable
 
         Assert.Equal(_programme, DossierDonneesLocal.Choisir(_programme, _utilisateur));
         Assert.False(Directory.Exists(_utilisateur));
+    }
+
+    /// <summary>RAPPORT §226 : échoue si les tests visent de nouveau le dossier de l'utilisateur, celui de sa base de développement.</summary>
+    [Fact]
+    public void Les_tests_n_ecrivent_jamais_dans_le_dossier_de_l_utilisateur()
+    {
+        var personnel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GenieSoft");
+        var dossier = DossierDonneesLocal.Resoudre();
+        using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+
+        Assert.StartsWith(Path.Combine(Path.GetTempPath(), "geniesoft-tests-"), dossier, StringComparison.Ordinal);
+        Assert.False(dossier.StartsWith(personnel, StringComparison.Ordinal), $"Les tests visent le dossier de l'utilisateur : {dossier}");
+        Assert.StartsWith(dossier, contexte.Database.GetDbConnection().DataSource, StringComparison.Ordinal);
     }
 }

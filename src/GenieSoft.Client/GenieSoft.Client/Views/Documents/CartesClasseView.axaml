@@ -145,6 +145,17 @@
             </Button>
           </Grid>
 
+          <!-- Avant d'imprimer (RAPPORT.md §233) : des élèves cochés n'ont pas de photo, leur carte sortirait avec un cadre vide. -->
+          <StackPanel x:Name="VerificationImpression" IsVisible="{Binding AfficherVerificationImpression}" Spacing="{DynamicResource Space2}">
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}"
+                              Title="{Binding TitreVerificationImpression}" Text="{Binding TexteVerificationImpression}" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="primary sm" Content="Imprimer sans eux" Click="SurClicImprimerSansEux" IsVisible="{Binding PeutImprimerSansEux}" />
+              <Button Classes="secondary sm" Content="Imprimer quand même" Click="SurClicImprimerQuandMeme" />
+              <Button Classes="ghost sm" Content="Annuler" Command="{Binding AnnulerImpressionCommand}" />
+            </WrapPanel>
+          </StackPanel>
+
           <StackPanel IsVisible="{Binding EstExportEnCours}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
             <controls:Spinner />
             <TextBlock Classes="small" Text="{Binding AvancementExport}" VerticalAlignment="Center" />

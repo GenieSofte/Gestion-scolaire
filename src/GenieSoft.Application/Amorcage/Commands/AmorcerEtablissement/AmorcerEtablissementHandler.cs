@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
@@ -46,6 +47,11 @@ public sealed class AmorcerEtablissementHandler : IRequestHandler<AmorcerEtablis
 
         var etablissement = new Etablissement(pays.Id, request.NomEtablissement, request.Secteur);
         etablissement.AppliquerPays(pays, initialiserMentions: true, DateTime.UtcNow);
+        // Code de l'école dans le lien des cartes (RAPPORT.md §231) : tiré au hasard jusqu'à en trouver un libre, avant la toute première carte.
+        string codeEcole;
+        do codeEcole = CodeVerificationCarte.NouveauCode(CodeVerificationCarte.LongueurCodeEcole);
+        while (await _etablissements.ExisteCodeEcoleCarteAsync(codeEcole, ct));
+        etablissement.AttribuerCodeEcoleCarte(codeEcole, DateTime.UtcNow);
         _etablissements.Ajouter(etablissement);
 
         var utilisateur = new Utilisateur(

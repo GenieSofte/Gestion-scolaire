@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using GenieSoft.Client.Services;
@@ -744,6 +745,28 @@ public class ParametresViewModelTests
         Assert.True(vm.ADesChangementsNonEnregistres);
     }
 
+    /// <summary>§230 : l'onglet Carte scolaire partage le formulaire de l'Identité (même barre d'enregistrement) ; « Modifier dans Identité » y
+    /// ramène.</summary>
+    [Fact]
+    public async Task L_onglet_Carte_scolaire_partage_la_barre_de_l_Identite_et_ramene_a_l_Identite()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+
+        vm.SelectionnerOngletCommand.Execute("carte");
+        Assert.True(vm.OngletEstCarte);
+        Assert.True(vm.OngletVisibleCarte);
+        Assert.False(vm.BarreIdentiteVisible);
+
+        vm.General.ChoisirTeinteCommand.Execute("bordeaux");
+        Assert.True(vm.BarreIdentiteVisible);
+
+        vm.General.ModifierDansIdentiteCommand.Execute(null);
+        Assert.True(vm.OngletEstGeneral);
+        Assert.True(vm.BarreIdentiteVisible);
+    }
+
     [Fact]
     public async Task Apres_un_enregistrement_reussi_la_barre_reste_le_temps_de_confirmer_puis_se_retire_a_la_saisie_suivante()
     {
@@ -794,6 +817,49 @@ public class ParametresViewModelTests
             Assert.Single(vue.GetVisualDescendants().OfType<ParametresIdentiteView>());
             Assert.Single(vue.GetVisualDescendants().OfType<ParametresDecisionsView>());
             Assert.Contains("Décisions définitives", textes);
+        }
+        finally { fenetre.Close(); }
+    }
+
+    /// <summary>§230 : le bouton « Carte scolaire » de la navigation ouvre l'onglet, et la barre d'enregistrement de l'Identité y apparaît dès qu'on
+    /// change la couleur. Capture de la page entière dans CAPTURES_PARAMETRES si la variable est posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1440, 1000)]
+    [InlineData(1100, 1500)]
+    public async Task L_onglet_Carte_scolaire_s_ouvre_depuis_la_navigation_et_garde_la_barre_d_enregistrement(double largeur, double hauteur)
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, etab, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        etab.Etablissement = etab.Etablissement with
+        {
+            IntituleEtat = "République du Niger", DeviseNationale = "Fraternité – Travail – Progrès",
+            MinistereGeneral = "Ministère de l'Éducation Nationale", DirectionRegionale = "D.R.E.S / Niamey", LogoUrl = LogosDeTest.Ecusson(),
+        };
+        await vm.General.ChargerEtablissementAsync();
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue, largeur, hauteur);
+        try
+        {
+            var bouton = vue.GetVisualDescendants().OfType<Button>()
+                .First(b => Equals(b.CommandParameter, "carte") && b.IsEffectivelyVisible);
+            bouton.Command!.Execute(bouton.CommandParameter);
+            vm.General.ChoisirTeinteCommand.Execute("bleu-nuit");
+            RemesurerParametres(fenetre);
+
+            var onglet = Assert.Single(vue.GetVisualDescendants().OfType<ParametresCarteScolaireView>());
+            Assert.True(onglet.IsEffectivelyVisible);
+            Assert.False(Assert.Single(vue.GetVisualDescendants().OfType<ParametresIdentiteView>()).IsEffectivelyVisible);
+            var enregistrer = vue.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.General.EnregistrerIdentiteCommand));
+            Assert.True(enregistrer.IsEffectivelyVisible && enregistrer.IsEffectivelyEnabled);
+            Assert.Null(vm.General.RefusApercu);
+            Assert.True(vm.General.CarteApercu!.AUnLogoEnTete);
+
+            var dossier = Environment.GetEnvironmentVariable("CAPTURES_PARAMETRES");
+            if (!string.IsNullOrEmpty(dossier))
+            {
+                System.IO.Directory.CreateDirectory(dossier);
+                fenetre.CaptureRenderedFrame()!.Save(System.IO.Path.Combine(dossier, $"parametres-carte-scolaire-{largeur:0}.png"));
+            }
         }
         finally { fenetre.Close(); }
     }

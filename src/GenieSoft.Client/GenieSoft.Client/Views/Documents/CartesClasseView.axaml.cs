@@ -56,11 +56,29 @@ public partial class CartesClasseView : UserControl
     private async void SurClicExporterImages(object? sender, RoutedEventArgs e) =>
         await ExporterAsync(sender, FormatExportBulletin.Archive, DispositionCartes.UneParPage, imprimer: false);
 
-    private async void SurClicImprimerPlanche(object? sender, RoutedEventArgs e) =>
-        await ExporterAsync(sender, FormatExportBulletin.Pdf, DispositionCartes.PlancheA4, imprimer: true);
+    private async void SurClicImprimerPlanche(object? sender, RoutedEventArgs e) => await ImprimerAsync(sender, DispositionCartes.PlancheA4);
 
-    private async void SurClicImprimerCartes(object? sender, RoutedEventArgs e) =>
-        await ExporterAsync(sender, FormatExportBulletin.Pdf, DispositionCartes.UneParPage, imprimer: true);
+    private async void SurClicImprimerCartes(object? sender, RoutedEventArgs e) => await ImprimerAsync(sender, DispositionCartes.UneParPage);
+
+    // Avant d'imprimer (RAPPORT.md §233) : si des élèves cochés n'ont pas de photo, la question s'affiche et l'impression attend la réponse.
+    private async Task ImprimerAsync(object? element, DispositionCartes disposition)
+    {
+        EnregistrementExportBulletins.FermerMenu(element);
+        if (DataContext is CartesClasseViewModel viewModel && viewModel.VerifierAvantImpression(disposition))
+            await ExporterAsync(element, FormatExportBulletin.Pdf, disposition, imprimer: true);
+    }
+
+    private async void SurClicImprimerSansEux(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is CartesClasseViewModel viewModel && viewModel.ImprimerSansEux() is { } disposition)
+            await ExporterAsync(sender, FormatExportBulletin.Pdf, disposition, imprimer: true);
+    }
+
+    private async void SurClicImprimerQuandMeme(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is CartesClasseViewModel viewModel && viewModel.ImprimerQuandMeme() is { } disposition)
+            await ExporterAsync(sender, FormatExportBulletin.Pdf, disposition, imprimer: true);
+    }
 
     private async Task ExporterAsync(object? element, FormatExportBulletin format, DispositionCartes disposition, bool imprimer)
     {

@@ -27,14 +27,17 @@ public class ServiceCartesScolairesLocalTests : IDisposable
 
     /// <summary>Un vrai élève inscrit pour 2026-2027 dans la base locale de test (les clés étrangères de la carte l'exigent), et la session d'un
     /// utilisateur qui a les droits donnés.</summary>
-    private static async Task<Eleve> PreparerAsync(params string[] permissions)
+    private static Task<Eleve> PreparerAsync(params string[] permissions) => PreparerAsync("CSB-0142", avecCle: false, permissions);
+
+    private static async Task<Eleve> PreparerAsync(string? matricule, bool avecCle, string[] permissions)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Babari", Secteur.Prive);
+        if (avecCle) etablissement.AttribuerCleVerificationCarte(DateTime.UtcNow);
         var utilisateur = new Utilisateur(etablissement.Id, $"u{Guid.NewGuid():N}"[..20], new LocalPasswordHasher().Hacher("x"), "Moussa Garba");
         var statut = new StatutEleve($"INSCRIT-{Guid.NewGuid():N}"[..20], "Inscrit", systeme: true, etablissementId: null);
-        var eleve = new GenieSoft.Domain.Entities.Eleve(etablissement.Id, "CSB-0142", "Aïchatou", "Mahamadou Ibrahim",
+        var eleve = new GenieSoft.Domain.Entities.Eleve(etablissement.Id, matricule, "Aïchatou", "Mahamadou Ibrahim",
             new DateTime(2011, 3, 14, 0, 0, 0, DateTimeKind.Utc), statut.Id);
         var niveau = new NiveauClasse(etablissement.Id, "4e", Cycle.College);
         var annee = new AnneeScolaire(etablissement.Id, "2026-2027", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
@@ -80,9 +83,32 @@ public class ServiceCartesScolairesLocalTests : IDisposable
         var carte = await EmettreAsync(service, e);
 
         Assert.Equal("CSB-0142-26-1", carte.Numero);
+        Assert.True(CodeVerificationCarte.EstCode(carte.Code!, CodeVerificationCarte.LongueurCode)); // sans clé : tiré au hasard
         Assert.Equal(StatutCarteScolaire.Valable, carte.Statut);
         Assert.Equal("Moussa Garba", carte.EmisePar);
         Assert.Equal(carte, Assert.Single(await service.ObtenirCartesEleveAsync(e.EleveId, TestContext.Current.CancellationToken)));
+    }
+
+    /// <summary>§231 : sans matricule, la carte s'établit ; son numéro est son code court, tiré de la clé de l'école comme dans l'aperçu, et le code
+    /// part au serveur avec la carte. Un remplacement donne un nouveau code.</summary>
+    [Fact]
+    public async Task Sans_matricule_la_carte_a_pour_numero_le_code_tire_de_la_cle_de_l_ecole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var e = await PreparerAsync(null, avecCle: true, [CodesPermission.CarteScolaireEmettre, CodesPermission.CarteScolaireRemplacer]);
+        var service = new ServiceCartesScolairesLocal();
+
+        var carte = await EmettreAsync(service, e);
+        var nouvelle = await service.RemplacerAsync(carte.Id, "Carte perdue", ct);
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var cle = (await contexte.Etablissements.AsNoTracking().SingleAsync(x => x.Id == e.EtablissementId, ct)).CleVerificationCarte!;
+        Assert.Equal(CodeVerificationCarte.CodeCarte(cle, e.EleveId, e.AnneeId, 1), carte.Code);
+        Assert.Equal(carte.Code, carte.Numero);
+        Assert.Equal(CodeVerificationCarte.CodeCarte(cle, e.EleveId, e.AnneeId, 2), nouvelle.Code);
+        var creation = await contexte.ChangementsSortants.AsNoTracking()
+            .SingleAsync(c => c.EnregistrementId == carte.Id && c.TypeOperation == "Creation", ct);
+        Assert.Contains($"\"{carte.Code}\"", creation.ChampsJson);
     }
 
     [Fact]

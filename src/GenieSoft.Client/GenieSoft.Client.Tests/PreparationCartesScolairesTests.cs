@@ -48,6 +48,27 @@ public class PreparationCartesScolairesTests
         Assert.Equal(Annee.Id, carte.AnneeScolaireId);
     }
 
+    /// <summary>§231 : sans matricule, la carte est prête ; son numéro est le code qu'elle aura, tiré de la clé de l'école comme à l'émission.</summary>
+    [Fact]
+    public void Un_eleve_sans_matricule_a_sa_carte_prete_sous_son_code()
+    {
+        const string cle = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        var classe = Classe();
+        var eleve = ConstructeurCarteScolaireTests.Aichatou(matricule: " ");
+        var donnees = Donnees(classe) with
+        {
+            Etablissement = ConstructeurCarteScolaireTests.Babari() with { CleVerificationCarte = cle, CodeEcoleCarte = "B7Q4" },
+        };
+
+        var carte = Assert.Single(PreparationCartesScolaires.Preparer([new(eleve, Inscrire(eleve, classe))], donnees));
+
+        var code = GenieSoft.Domain.Common.CodeVerificationCarte.CodeCarte(cle, eleve.Id, Annee.Id, 1);
+        Assert.Equal(EtatCartePreparee.Prete, carte.Etat);
+        Assert.Equal(code, carte.Numero);
+        Assert.Equal(string.Empty, carte.Document!.Numero);
+        Assert.Equal(GenieSoft.Domain.Common.CodeVerificationCarte.Afficher(code), carte.Document.CodeVerification);
+    }
+
     [Fact]
     public void Un_eleve_qui_a_deja_une_carte_valable_garde_son_numero()
     {

@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:docs="using:GenieSoft.Client.Views.Documents"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresCarteScolaireView"
+             x:DataType="vm:ParametresGeneralViewModel">
+  <!-- Onglet « Carte scolaire » de Paramètres (RAPPORT.md §230). DataContext : ParametresGeneralViewModel, le même que l'Identité : la couleur et
+       le filigrane s'enregistrent avec elle, par la barre d'enregistrement de la vue parente. Le logo et le nom se changent dans Identité (ils
+       servent aussi aux bulletins). À gauche le style, à droite la vraie carte d'un élève inventé ; l'un sous l'autre sur un écran étroit. -->
+  <UserControl.Resources>
+    <conv:DataUriEnBitmapConverter x:Key="DataUriEnBitmapConverter" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border.pastille">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.pastille.choisie">
+      <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+
+    <controls:Banner Classes="info"
+                     IsVisible="{Binding EstEnLectureSeule}"
+                     Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut changer le style de la carte scolaire. Vous pouvez le consulter, mais pas le modifier." />
+
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChargementEchoue}">
+      <controls:Banner Classes="danger"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Title="Informations de l'établissement indisponibles"
+                       Text="{Binding ErreurChargement}" />
+      <Button Classes="secondary sm" Content="Réessayer" HorizontalAlignment="Left"
+              Command="{Binding ReessayerChargementCommand}" />
+    </StackPanel>
+
+    <Grid Classes="form-grid">
+
+      <!-- ===================== Style de la carte ===================== -->
+      <Border Grid.Column="0" Grid.Row="0" Classes="card card-pad" VerticalAlignment="Top">
+        <StackPanel Spacing="{DynamicResource Space5}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" Text="Style de la carte scolaire" />
+            <TextBlock Classes="xs" TextWrapping="Wrap"
+                       Text="La couleur et le filigrane de toutes les cartes de l'école. Le nom, le logo et les mentions officielles viennent de l'Identité." />
+          </StackPanel>
+
+          <!-- Le logo est toujours en haut à gauche de la carte (exigence de l'école, §230) ; sans logo, les initiales de l'école prennent sa place. -->
+          <Grid x:Name="LogoCarte" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+            <Border Classes="avatar avatar-lg avatar-square" VerticalAlignment="Top">
+              <Panel>
+                <controls:Icon Data="{DynamicResource IconBuilding}"
+                               IsVisible="{Binding LogoUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <Image Source="{Binding LogoUrl, Converter={StaticResource DataUriEnBitmapConverter}}" Stretch="Uniform"
+                       IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </Panel>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding ApercuEcole}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Votre logo s'affiche toujours en haut à gauche de la carte."
+                         IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Pas encore de logo : la carte affiche les initiales de l'école à sa place."
+                         IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Button Classes="ghost sm" Content="Modifier dans Identité" HorizontalAlignment="Left"
+                      Command="{Binding ModifierDansIdentiteCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Couleur : douze teintes conseillées et les couleurs du logo, en pastilles de 44 px (cible tactile) ; le code couleur reste caché
+               derrière « Autre couleur… ». Le texte du bandeau et l'accent des petits textes s'en déduisent pour rester lisibles. -->
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <TextBlock FontWeight="SemiBold" Text="Couleur" />
+              <TextBlock Classes="xs" TextWrapping="Wrap"
+                         Text="{Binding TeinteCarteLibelle, StringFormat='{}{0} : le bandeau, la pastille et la direction régionale de la carte.'}" />
+            </StackPanel>
+            <ItemsControl x:Name="ChoixTeintes" ItemsSource="{Binding ChoixTeintes}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="{DynamicResource Space1}" LineSpacing="{DynamicResource Space1}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChoixTeinteCarte">
+                  <Button Classes="ghost icon" Width="44" Height="44" Padding="0"
+                          Command="{Binding ((vm:ParametresGeneralViewModel)DataContext).ChoisirTeinteCommand, ElementName=ChoixTeintes}"
+                          CommandParameter="{Binding Code}"
+                          IsEnabled="{Binding ((vm:ParametresGeneralViewModel)DataContext).EstFormulaireModifiable, ElementName=ChoixTeintes}"
+                          ToolTip.Tip="{Binding Libelle}"
+                          AutomationProperties.Name="{Binding Libelle, StringFormat='Couleur de la carte : {0}'}">
+                    <Border Classes="pastille" Classes.choisie="{Binding EstChoisie}" Width="34" Height="34" CornerRadius="17"
+                            BorderThickness="2" Padding="2" Background="Transparent">
+                      <Border CornerRadius="13" Background="{Binding Couleur, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}"
+                                       Foreground="{Binding Coche, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EstChoisie}" />
+                      </Border>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="xs" FontWeight="SemiBold" Text="Couleurs de votre logo" />
+              <ItemsControl x:Name="CouleursDuLogo" ItemsSource="{Binding CouleursDuLogo}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="{DynamicResource Space1}" LineSpacing="{DynamicResource Space1}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ChoixTeinteCarte">
+                    <Button Classes="ghost icon" Width="44" Height="44" Padding="0"
+                            Command="{Binding ((vm:ParametresGeneralViewModel)DataContext).ChoisirTeinteCommand, ElementName=CouleursDuLogo}"
+                            CommandParameter="{Binding Code}"
+                            IsEnabled="{Binding ((vm:ParametresGeneralViewModel)DataContext).EstFormulaireModifiable, ElementName=CouleursDuLogo}"
+                            ToolTip.Tip="{Binding Couleur, StringFormat='Couleur du logo ({0})'}"
+                            AutomationProperties.Name="{Binding Couleur, StringFormat='Couleur de la carte : couleur du logo {0}'}">
+                      <Border Classes="pastille" Classes.choisie="{Binding EstChoisie}" Width="34" Height="34" CornerRadius="17"
+                              BorderThickness="2" Padding="2" Background="Transparent">
+                        <Border CornerRadius="13" Background="{Binding Couleur, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}">
+                          <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}"
+                                         Foreground="{Binding Coche, Converter={x:Static conv:CouleurHexEnPinceauConverter.Instance}}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EstChoisie}" />
+                        </Border>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding MessageCouleursLogo}" />
+
+            <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button x:Name="AutreCouleur" Classes="ghost sm" Content="Autre couleur…" VerticalAlignment="Center"
+                      Command="{Binding OuvrirSaisieCouleurLibreCommand}" IsVisible="{Binding !SaisieCouleurLibreOuverte}"
+                      IsEnabled="{Binding EstFormulaireModifiable}" />
+              <TextBox x:Name="CouleurLibre" Text="{Binding CouleurLibre}" Width="120" MaxLength="7" PlaceholderText="#1F4D3A"
+                       IsVisible="{Binding SaisieCouleurLibreOuverte}" IsReadOnly="{Binding !EstFormulaireModifiable}"
+                       AutomationProperties.Name="Code de la couleur de la carte" />
+              <Button Classes="secondary sm" Content="Rétablir la couleur par défaut" VerticalAlignment="Center"
+                      Command="{Binding RetablirCouleurParDefautCommand}"
+                      IsEnabled="{Binding EstFormulaireModifiable}" IsVisible="{Binding !EstCouleurParDefaut}" />
+            </WrapPanel>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" Text="{Binding CouleurLibreErreur}"
+                       IsVisible="{Binding CouleurLibreErreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="help" TextWrapping="Wrap" Text="{Binding MessageAjustementCouleur}"
+                       IsVisible="{Binding MessageAjustementCouleur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+
+          <!-- Filigrane : en plus du logo en haut à gauche, jamais à sa place (§230). Coché par défaut. -->
+          <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <CheckBox x:Name="FiligraneCarte" IsChecked="{Binding LogoCarteEnFiligrane}" IsEnabled="{Binding EstFormulaireModifiable}">
+              <TextBlock TextWrapping="Wrap" Text="Ajouter aussi le logo en filigrane, très pâle, derrière les informations" />
+            </CheckBox>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="Recommandé : une carte photocopiée ou refaite se repère plus facilement." />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- ===================== Aperçu ===================== -->
+      <Border Grid.Column="1" Grid.Row="0" Classes="card card-pad" VerticalAlignment="Top">
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" Text="Aperçu" />
+            <TextBlock Classes="xs" TextWrapping="Wrap"
+                       Text="La vraie carte, avec un élève inventé et vos choix, même avant l'enregistrement." />
+          </StackPanel>
+
+          <!-- Élèves pièges : un nom très long et un élève sans photo, pour voir la carte dans les cas difficiles. -->
+          <WrapPanel x:Name="ElevesApercu" ItemSpacing="{DynamicResource Space1}" LineSpacing="{DynamicResource Space1}">
+            <RadioButton Classes="segment" GroupName="EleveApercuCarte" Content="{x:Static vm:ElevesApercuCarte.Type}"
+                         IsChecked="{Binding EleveApercu, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:ElevesApercuCarte.Type}}" />
+            <RadioButton Classes="segment" GroupName="EleveApercuCarte" Content="{x:Static vm:ElevesApercuCarte.NomLong}"
+                         IsChecked="{Binding EleveApercu, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:ElevesApercuCarte.NomLong}}" />
+            <RadioButton Classes="segment" GroupName="EleveApercuCarte" Content="{x:Static vm:ElevesApercuCarte.SansPhoto}"
+                         IsChecked="{Binding EleveApercu, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:ElevesApercuCarte.SansPhoto}}" />
+          </WrapPanel>
+
+          <Viewbox x:Name="ApercuCarte" Stretch="Uniform" MaxWidth="480" HorizontalAlignment="Left"
+                   IsVisible="{Binding CarteApercu, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border CornerRadius="12.02" BoxShadow="0 2 10 0 #33000000" Margin="6">
+              <docs:DocumentCarteScolaireView DataContext="{Binding CarteApercu}" />
+            </Border>
+          </Viewbox>
+          <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertCircle}" Title="Carte impossible pour le moment"
+                           Text="{Binding RefusApercu}"
+                           IsVisible="{Binding RefusApercu, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <Button x:Name="ImprimerCarteEssai" Classes="secondary" HorizontalAlignment="Left" Click="SurClicImprimerCarteEssai"
+                  IsEnabled="{Binding CarteApercu, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Imprimer une carte d'essai" />
+            </StackPanel>
+          </Button>
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Sur votre imprimante habituelle, à 100 % : vérifiez les couleurs et la taille (8,56 × 5,4 cm) avant d'imprimer les cartes de l'école." />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Hôte invisible de l'impression : la carte y est dessinée le temps de produire le PDF. -->
+    <Canvas x:Name="HoteExport" Width="0" Height="0" ClipToBounds="True" IsHitTestVisible="False" HorizontalAlignment="Left" />
+  </StackPanel>
+</UserControl>

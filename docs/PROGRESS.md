@@ -51,7 +51,8 @@ Avancement chiffré : non mesuré (aucun découpage pondéré n'existe ; à fixe
 
 ## Restant à faire 📋
 Voir `ROADMAP.md` pour l'ordre. En bref :
-- Migrations serveur à appliquer en production : `RestreindreLectureEtablissementDashboard`, `InformationsEnseignant`, `SalairesEnseignants`.
+- Migrations serveur à appliquer en production : `RestreindreLectureEtablissementDashboard`, `InformationsEnseignant`, `SalairesEnseignants`, `CodeCourtCarteScolaire`.
+- Page de vérification des cartes : DNS `verification.geniesofte.com` vers l'Api avec TLS, `AllowedHosts`, `Relais:Nombre` (RAPPORT §232) ; essai du QR sur de vrais téléphones et de la planche sur une vraie imprimante.
 - Photos et fichiers des élèves : à chiffrer et à synchroniser (aujourd'hui fichiers en clair, sur un seul poste).
 - Sécurité : fin de Y8 (auteur = compte connecté), fin de Z11 (changement de mot de passe imposé côté serveur), Z12 (re-hachage), Z8 (déconnexion serveur, jeton renouvelable).
 - Textes juridiques : compléter les crochets et faire relire par un juriste nigérien.
@@ -132,3 +133,12 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-15 — Changement de classe, suites : notes de l'ancienne classe comptées au bulletin (poste et serveur), capacité revérifiée au serveur, message des frais précis, année clôturée testée (RAPPORT §224).
 - 2026-12-15 — Changement de classe, refus et notes : le refus du serveur nomme l'élève, le détail des notes dit « (4e A) », la fenêtre n'avertit plus que d'un changement de niveau (RAPPORT §224 suite).
 - 2026-12-15 — La fenêtre « Changer de classe » nomme les matières dont les notes ne compteront plus ; l'écran des anomalies affiche le nom de l'élève ou de l'enregistrement au lieu d'un identifiant ; tests du poste isolés de la vraie base (RAPPORT §225).
+- 2026-12-15 — Les tests du poste écrivent toujours dans un dossier temporaire (garde au chargement des 2 projets de tests, 2 tests de garde) ; suppression de la base de développement à faire par l'utilisateur (RAPPORT §226).
+- 2026-12-15 — Carte scolaire v2 : recommandation et 7 maquettes, en attente de validation, rien de codé (RAPPORT §227).
+- 2026-12-15 — Carte scolaire v3 : en-tête officiel du bulletin, étiquettes Nom / Prénom(s), lieu de naissance, « Valable jusqu'au », QR de 16 mm avec sa marge ; 7 maquettes, refusées comme la v2 : la carte actuelle reste la référence (RAPPORT §228).
+- 2026-12-15 — Carte scolaire : à côté de la photo, plus de bloc réduit à 72 % ; la seconde valeur d'une paire peut descendre à 6 pt (matricule « WZF-2026-0001 », « Guidan Roumdji »), le cachet est décalé de 1,5 mm pour ne rien recouvrir ; 2 tests (RAPPORT §229).
+- 2026-12-16 — Carte scolaire : rendu §229 validé comme dessin de référence ; points de la recommandation v2 validés sur cette carte (sans son dessin), page publique confirmée ; domaine du QR à fournir par l'utilisateur ; téléphone du parent à trancher (RAPPORT §227).
+- 2026-12-16 — Carte scolaire, partie 1 : téléphone du parent retiré ; logo toujours en haut à gauche (filigrane en plus, au choix) ; domaine du QR `verification.geniesofte.com` (pour la partie 2) ; nouvel onglet Paramètres › Carte scolaire (12 teintes, couleurs du logo, « Autre couleur… », filigrane, aperçu avec élèves pièges, carte d'essai). Rien de commité (RAPPORT §230).
+- 2026-12-16 — Carte scolaire, partie 2 : code court de 8 caractères (sans 0, O, 1, I, L) sous le QR, QR vers `verification.geniesofte.com/c/{école}/{code}`, code d'école donné par le serveur, carte possible sans matricule, vérification au poste par lien, code ou ancien QR. Rien de commité (RAPPORT §231).
+- 2026-12-16 — Carte scolaire, partie 3 : page publique de vérification par téléphone (valide, annulée, expirée, introuvable), sans script, limitée à 60 demandes par minute et par adresse ; mise en service du domaine à faire. Rien de commité (RAPPORT §232).
+- 2026-12-16 — Carte scolaire, partie 4 : planche A4 avec école, classe et numéro de feuille, consigne « Taille réelle » et trait de contrôle de 5 cm ; question avant impression pour les élèves sans photo. Suites complètes vertes, après correction d'un défaut de la partie 2 : un très vieux fichier de poste ne s'ouvrait plus. Rien de commité (RAPPORT §233).

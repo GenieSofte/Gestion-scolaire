@@ -10,6 +10,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +56,9 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
     private Guid _inscriptionId;
     private string? _cheminPhoto;
     private IReadOnlyList<CarteScolaireLigne> _cartes = [];
+
+    /// <summary>Le code court de la carte affichée (§231) : celui de la carte valable, ou celui qu'aura la prochaine ; null s'il n'est pas connu.</summary>
+    private string? _codeCarte;
 
     /// <summary>La carte établie par cet écran et pas encore sortie (export annulé ou échoué) : sa prochaine sortie n'est pas une réimpression.</summary>
     private Guid? _carteNonSortie;
@@ -369,17 +373,24 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             if (perte)
             {
                 await _serviceCartes.DeclarerPerdueAsync(carte.Id, Motif, CancellationToken.None);
-                message = $"La carte n° {carte.Numero} est déclarée perdue : elle n'est plus valable. La suivante sera établie à son premier export "
-                          + $"ou à sa première impression. {PhraseHorsLigne}";
+                await RechargerRegistreAsync();
+                // §231 : le code de la suivante est déjà connu (tiré de la clé de l'école), même si elle n'est établie qu'à sa première sortie.
+                message = _codeCarte is { } prochain
+                    ? $"Ancienne carte annulée. Nouveau code : {CodeVerificationCarte.Afficher(prochain)}. La nouvelle carte sera établie à son premier "
+                      + $"export ou à sa première impression. {PhraseHorsLigne}"
+                    : $"La carte n° {carte.Numero} est déclarée perdue : elle n'est plus valable. La suivante sera établie à son premier export "
+                      + $"ou à sa première impression. {PhraseHorsLigne}";
             }
             else
             {
                 var nouvelle = await _serviceCartes.RemplacerAsync(carte.Id, Motif, CancellationToken.None);
                 _carteNonSortie = nouvelle.Id;
-                message = $"La carte n° {nouvelle.Numero} remplace la n° {carte.Numero}, qui n'est plus valable. {PhraseHorsLigne}";
+                await RechargerRegistreAsync();
+                message = nouvelle.Code is { } nouveauCode
+                    ? $"Ancienne carte annulée. Nouveau code : {CodeVerificationCarte.Afficher(nouveauCode)}. {PhraseHorsLigne}"
+                    : $"La carte n° {nouvelle.Numero} remplace la n° {carte.Numero}, qui n'est plus valable. {PhraseHorsLigne}";
             }
 
-            await RechargerRegistreAsync();
             EstSaisieRemplacement = false;
             EstSaisiePerte = false;
             MessageConfirmation = message;
@@ -398,10 +409,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
     // Chargement
     // =====================================================================================================
 
-    private readonly ITuteurRepository? _serviceTuteurs;
-    private readonly IEleveTuteurRepository? _serviceLiensTuteurs;
-    private IReadOnlyDictionary<Guid, string> _contacts = new Dictionary<Guid, string>();
-
     public CarteScolaireViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -410,9 +417,7 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
                ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IServiceCartesScolaires>(),
-               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>(),
-               ConteneurApplication.Fournisseur.GetService<ITuteurRepository>(),
-               ConteneurApplication.Fournisseur.GetService<IEleveTuteurRepository>())
+               ConteneurApplication.Fournisseur.GetService<IServiceVisuelsOfficiels>())
     {
     }
 
@@ -420,11 +425,8 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IClasseRepository serviceClasses,
         IAnneeScolaireRepository serviceAnneesScolaires, IEtablissementRepository serviceEtablissement,
         IServicePhotoEleve servicePhotos, IServiceCartesScolaires serviceCartes,
-        IServiceVisuelsOfficiels? serviceVisuels = null, ITuteurRepository? serviceTuteurs = null,
-        IEleveTuteurRepository? serviceLiensTuteurs = null)
+        IServiceVisuelsOfficiels? serviceVisuels = null)
     {
-        _serviceTuteurs = serviceTuteurs;
-        _serviceLiensTuteurs = serviceLiensTuteurs;
         _serviceEleves = serviceEleves;
         _serviceInscriptions = serviceInscriptions;
         _serviceClasses = serviceClasses;
@@ -507,7 +509,6 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
             _annee = annee;
             _etablissement = tacheEtablissement.Result;
             _visuels = PreparationCartesScolaires.Visuels(tacheVisuels.Result);
-            _contacts = await ContactParentCarte.ChargerAsync(_serviceTuteurs, _serviceLiensTuteurs, ct);
             _inscriptionId = inscription.Id;
             _cheminPhoto = await _servicePhotos.ObtenirAsync(eleve.Id, CancellationToken.None);
             AvertissementPhoto = _cheminPhoto is null
@@ -540,19 +541,16 @@ public sealed partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavi
         if (_eleve is null || _classe is null || _annee is null || _etablissement is null) return;
 
         var valable = CarteValable();
-        // Sans matricule (§221), pas de numéro : la carte est refusée plus bas avec la marche à suivre.
-        var numero = valable?.Numero ?? (_eleve.NumeroMatricule is { Length: > 0 } matricule
-            ? CarteScolaire.ComposerNumero(matricule, _annee.DateDebut.Year,
-                cartes.Where(c => c.AnneeScolaireId == _annee.Id).Select(c => c.Rang).DefaultIfEmpty(0).Max() + 1)
-            : "—");
+        var (numero, code) = PreparationCartesScolaires.NumeroEtCode(_eleve, _annee, _etablissement.CleVerificationCarte,
+            cartes.Where(c => c.AnneeScolaireId == _annee.Id), valable);
+        _codeCarte = code;
         ACarteValable = valable is not null;
         EtatCarte = valable is null
             ? $"Pas encore établie : la carte n° {numero} sera établie à son premier export ou à sa première impression."
             : $"Carte n° {valable.Numero}, établie le {Date(valable.EmiseLe)}" + (valable.EmisePar is { } par ? $" par {par}." : ".");
 
         var resultat = ConstructeurCarteScolaire.Construire(
-            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _cheminPhoto, _visuels,
-                _contacts.GetValueOrDefault(_eleve.Id)));
+            new EntreeCarteScolaire(_eleve, _classe, _annee, _etablissement, numero, _cheminPhoto, _visuels, code));
         Document = resultat.Document;
         RefusCarte = resultat.Refus;
         RefusVersParametres = resultat.RefusParametres;

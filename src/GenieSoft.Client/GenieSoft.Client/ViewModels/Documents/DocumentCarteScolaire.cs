@@ -73,10 +73,11 @@ public sealed record DocumentCarteScolaire(
     /// <summary>Corps (px) de chaque ligne de l'en-tête, déjà réduits pour tenir dans la colonne centrale (§208).</summary>
     public TaillesEnteteCarte TaillesEntete => Entete ?? TaillesEnteteCarte.Nominales;
 
-    /// <summary>Logo dans l'en-tête (à gauche) ou en filigrane au centre ; sans logo, la pastille aux initiales tient la place à gauche.</summary>
-    public bool AUnLogoEnTete => Logo is not null && !LogoEnFiligrane;
+    /// <summary>Le logo toujours en haut à gauche (exigence de l'école, 2026-12-16), et en plus en filigrane au centre si l'école le choisit ; sans
+    /// logo, la pastille aux initiales tient sa place.</summary>
+    public bool AUnLogoEnTete => Logo is not null;
     public bool AUnFiligrane => Logo is not null && LogoEnFiligrane;
-    public bool AUnePastille => !AUnLogoEnTete;
+    public bool AUnePastille => Logo is null;
 
     /// <summary>Le texte du bandeau et de la pastille (blanc ou encre), l'accent des petits textes sur le blanc, et les filets clairs.</summary>
     public string TexteSurAccent => ContrasteCarte.TexteSur(Accent);
@@ -90,8 +91,8 @@ public sealed record DocumentCarteScolaire(
     public bool AUneSignature => Signature is not null;
     public bool AUnCachet => Cachet is not null;
 
-    /// <summary>QR de vérification (RAPPORT.md §127.7, lot 6), en data URI PNG, et le code imprimé dessous (« ABCD-EFGH ») ; null tant que le poste n'a
-    /// pas reçu la clé de l'école : la zone reste vide.</summary>
+    /// <summary>QR de vérification (RAPPORT.md §127.7, lot 6), en data URI PNG, et le code imprimé dessous (« K7M2-QX9P ») : le lien de la page de
+    /// vérification (§231), ou l'ancien QR « GSC1 » ; null sans code ni clé de l'école : la zone reste vide.</summary>
     public bool AUnQr => Qr is not null;
 }
 
@@ -111,8 +112,8 @@ public sealed record ResultatCarteScolaire(DocumentCarteScolaire? Document, stri
 }
 
 /// <summary>Ce qu'il faut pour écrire une carte : l'élève, la classe et l'année de son inscription, l'établissement, le numéro de la carte
-/// (« CSB-0142-26-1 ») et la photo du poste, si elle existe. <paramref name="ContactParent"/> : le téléphone du tuteur à joindre, ajouté à la
-/// demande de l'école le 2026-12-11 (RAPPORT.md §208, revient sur le §150) ; null : la ligne disparaît.</summary>
+/// (« CSB-0142-26-1 ») et la photo du poste, si elle existe. Aucun téléphone de parent : retiré à la demande de l'école le 2026-12-16 (RAPPORT.md
+/// §230 ; une carte perdue ne doit pas donner à un inconnu le numéro du parent, le contact de l'école est déjà dans l'en-tête).</summary>
 public sealed record EntreeCarteScolaire(
     EleveApiDto Eleve,
     ClasseApiDto Classe,
@@ -121,36 +122,8 @@ public sealed record EntreeCarteScolaire(
     string NumeroCarte,
     string? CheminPhoto,
     VisuelsCarte? Visuels = null,
-    string? ContactParent = null);
-
-/// <summary>Le téléphone du parent à imprimer sur la carte (§208) : le tuteur « contact d'urgence » d'abord, puis l'ordre de priorité.</summary>
-public static class ContactParentCarte
-{
-    public static IReadOnlyDictionary<Guid, string> ParEleve(IReadOnlyList<EleveTuteurApiDto> liens, IReadOnlyList<TuteurApiDto> tuteurs)
-    {
-        var parId = tuteurs.Where(t => !string.IsNullOrWhiteSpace(t.TelephonePrincipal)).ToDictionary(t => t.Id);
-        return liens.Where(l => parId.ContainsKey(l.TuteurId))
-            .GroupBy(l => l.EleveId)
-            .ToDictionary(g => g.Key, g => parId[g.OrderByDescending(l => l.ContactUrgence).ThenBy(l => l.OrdrePriorite ?? int.MaxValue).First().TuteurId]
-                .TelephonePrincipal.Trim());
-    }
-
-    /// <summary>Lit les tuteurs du poste ; sans service ou en cas d'échec de lecture, aucune carte ne porte de contact (la ligne disparaît, la carte
-    /// reste établie : le contact est facultatif).</summary>
-    public static async System.Threading.Tasks.Task<IReadOnlyDictionary<Guid, string>> ChargerAsync(
-        ITuteurRepository? tuteurs, IEleveTuteurRepository? liens, System.Threading.CancellationToken ct)
-    {
-        if (tuteurs is null || liens is null) return new Dictionary<Guid, string>();
-        try
-        {
-            return ParEleve(await liens.ObtenirElevesTuteursAsync(ct), await tuteurs.ObtenirTuteursAsync(ct));
-        }
-        catch (Exception)
-        {
-            return new Dictionary<Guid, string>();
-        }
-    }
-}
+    // Code court de la carte (« K7M2QX9P », RAPPORT.md §231) ; null pour une carte d'avant, qui garde son QR « GSC1 ».
+    string? CodeCarte = null);
 
 /// <summary>La signature et le cachet de l'établissement (RAPPORT.md §127.5, lot 4), en data URI PNG ; chacun null s'il n'est pas déposé.</summary>
 public sealed record VisuelsCarte(string? Signature, string? Cachet)
@@ -161,23 +134,31 @@ public sealed record VisuelsCarte(string? Signature, string? Cachet)
     public static string? DataUri(byte[]? png) => png is { Length: > 0 } ? $"data:image/png;base64,{Convert.ToBase64String(png)}" : null;
 }
 
-/// <summary>Une des six teintes de la carte (RAPPORT.md §127.6-B) : son code rangé dans l'établissement, son nom à l'écran, sa valeur.</summary>
+/// <summary>Une teinte conseillée de la carte (RAPPORT.md §127.6-B, §230) : son code rangé dans l'établissement, son nom à l'écran, sa valeur.</summary>
 public sealed record TeinteCarte(string Code, string Libelle, string Couleur);
 
-/// <summary>Les six teintes d'accent de la carte, chacune à plus de 7:1 de contraste avec le blanc (vert et bleu nuit : ceux de la maquette).</summary>
+/// <summary>Les douze teintes conseillées de la carte (§230, recommandation validée le 2026-12-16) : les six d'origine sous leur nom (« vert »…, vert
+/// et bleu nuit : ceux de la maquette), et six autres rangées en « #RRGGBB » comme une couleur libre, donc sans rien changer au serveur. Sur une
+/// teinte claire (orange, or), le bandeau passe en texte foncé et les petits textes sont foncés juste assez (<see cref="ContrasteCarte"/>).</summary>
 public static class TeintesCarteScolaire
 {
     public static readonly IReadOnlyList<TeinteCarte> Toutes =
     [
         new(CouleursCarteScolaire.Vert, "Vert", "#1F4D3A"),
+        new("#0F5E6B", "Pétrole", "#0F5E6B"),
+        new("#1F4FA3", "Bleu roi", "#1F4FA3"),
         new(CouleursCarteScolaire.BleuNuit, "Bleu nuit", "#1D3557"),
+        new(CouleursCarteScolaire.Indigo, "Indigo", "#3B3B8C"),
+        new("#6B3FA0", "Violet", "#6B3FA0"),
         new(CouleursCarteScolaire.Bordeaux, "Bordeaux", "#7A1F35"),
+        new("#B3261E", "Rouge", "#B3261E"),
+        new("#E06A1B", "Orange", "#E06A1B"),
+        new("#F2B705", "Or", "#F2B705"),
         new(CouleursCarteScolaire.Terre, "Terre", "#7B4321"),
         new(CouleursCarteScolaire.Ardoise, "Ardoise", "#37474F"),
-        new(CouleursCarteScolaire.Indigo, "Indigo", "#3B3B8C"),
     ];
 
-    /// <summary>La teinte d'un code : une des six, une couleur libre « #RRGGBB » (« Personnalisée »), ou le vert pour un code absent ou inconnu.</summary>
+    /// <summary>La teinte d'un code : une des douze, une couleur libre « #RRGGBB » (« Personnalisée »), ou le vert pour un code absent ou inconnu.</summary>
     public static TeinteCarte Depuis(string? code) =>
         CouleursCarteScolaire.Reconnaitre(code) is { } reconnu
             ? Toutes.FirstOrDefault(t => t.Code == reconnu) ?? new TeinteCarte(reconnu, "Personnalisée", reconnu)
@@ -253,9 +234,13 @@ public static partial class ConstructeurCarteScolaire
     public const double CorpsMinimal = 5.5;
     public const double CorpsEtiquette = 4.4;
 
+    /// <summary>Corps le plus petit de la seconde valeur d'une paire (87 % du corps normal) : un peu réduite, comme « 2 novembre 2008 à Madarounfa » sur
+    /// la maquette, elle garde sa paire sur une ligne au lieu d'en ajouter une qui ferait réduire tout le bloc à côté de la photo.</summary>
+    public const double CorpsMinimalPaire = 6.0;
+
     // Grille de la carte en millimètres (maquette) : la colonne des données part de 23,6 mm. Le nom et les prénoms vont jusqu'au code de
-    // vérification (70,6 mm) ; les lignes suivantes s'arrêtent au cachet, à 58,5 mm (la maquette réduit « 2 novembre 2008 à Madarounfa » à
-    // 6,55 pt pour cela). La seconde valeur d'une ligne double commence 17,5 mm plus loin.
+    // vérification (70,6 mm) ; les lignes suivantes s'arrêtent à 58,5 mm, 1,15 mm avant le cachet (la maquette réduit « 2 novembre 2008 à
+    // Madarounfa » à 6,55 pt pour cela). La seconde valeur d'une ligne double commence 17,5 mm plus loin.
     private const double LargeurHaut = 45.4;
     private const double LargeurBas = 34.9;
     private const double LargeurColonne = 16.5;
@@ -273,9 +258,8 @@ public static partial class ConstructeurCarteScolaire
         var prenoms = Prenoms(eleve.Prenom);
         var nomEleve = NomEleve(eleve);
 
-        if (EnteteEtablissementDocument.Texte(eleve.NumeroMatricule) is not { } matricule)
-            return ResultatCarteScolaire.Refusee(
-                $"{nomEleve} n'a pas de matricule : attribuez-lui un matricule dans sa fiche avant d'établir sa carte.");
+        // §231 : sans matricule, la carte s'établit quand même ; son numéro est alors son code court.
+        var matricule = EnteteEtablissementDocument.Texte(eleve.NumeroMatricule);
 
         if (eleve.DateNaissance is not { } naissance)
             return ResultatCarteScolaire.Refusee($"La date de naissance de {nomEleve} manque : complétez sa fiche avant d'établir la carte.");
@@ -288,10 +272,9 @@ public static partial class ConstructeurCarteScolaire
             return ResultatCarteScolaire.Refusee("Les mentions officielles (État, ministère, direction régionale) ne sont pas renseignées : "
                                                  + "complétez-les dans Paramètres › Identité.", parametres: true);
 
-        // §208 : la date toujours en JJ/MM/AAAA ; le lieu, le contact du parent : chacun sa case, absente s'il est vide.
+        // §208 : la date toujours en JJ/MM/AAAA ; le lieu : sa case, absente s'il est vide.
         var dateNaissance = naissance.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var lieu = EnteteEtablissementDocument.Texte(eleve.LieuNaissance);
-        var contact = EnteteEtablissementDocument.Texte(entree.ContactParent);
 
         string TropLong(string quoi) => $"{quoi} est trop long pour tenir sur la carte, même en petits caractères : abrégez-le dans sa fiche.";
 
@@ -300,8 +283,8 @@ public static partial class ConstructeurCarteScolaire
         (string Etiquette, string Valeur, bool Gras, bool Ordinal, string Refus)? Donnee(string etiquette, string? valeur, string refus,
             bool gras = false, bool ordinal = false) => valeur is null ? null : (etiquette, valeur, gras, ordinal, refus);
 
-        // Les paires de la maquette (§208) : nom et prénoms, date et lieu de naissance, classe et matricule, puis le contact du parent. Une paire
-        // partage sa ligne si les deux valeurs y tiennent, sinon chacune prend la sienne ; une donnée absente disparaît.
+        // Les paires de la maquette (§208) : nom et prénoms, date et lieu de naissance, classe et matricule. Une paire partage sa ligne si les deux
+        // valeurs y tiennent, sinon chacune prend la sienne ; une donnée absente disparaît.
         var paires = new[]
         {
             (Donnee("Nom", nom, TropLong($"Le nom de {nomEleve}"), gras: true), Donnee("Prénom(s)", prenoms, TropLong($"Le prénom de {nomEleve}"))),
@@ -310,7 +293,6 @@ public static partial class ConstructeurCarteScolaire
             (Donnee(etiquetteClasse, nomClasse,
                 $"Le nom de la classe « {nomClasse} » est trop long pour tenir sur la carte, même en petits caractères : raccourcissez-le dans la fiche de la classe.",
                 ordinal: true), Donnee("Matricule", matricule, TropLong($"Le matricule de {nomEleve}"))),
-            (Donnee("Contact parent", contact, TropLong($"Le téléphone du parent de {nomEleve}")), null),
         };
 
         // Les deux premières lignes vont jusqu'au code de vérification, les suivantes s'arrêtent au cachet.
@@ -320,10 +302,10 @@ public static partial class ConstructeurCarteScolaire
             if (premier is { } a && second is { } b)
             {
                 var largeur = lignes.Count < 2 ? LargeurHaut : LargeurBas;
-                if (TientEn(a.Valeur, LargeurColonne, a.Gras) && TientEn(b.Valeur, largeur - LargeurColonne - 1, b.Gras))
+                if (TientEn(a.Valeur, LargeurColonne, a.Gras) && CorpsEnPaire(b.Valeur, largeur - LargeurColonne - 1, b.Gras) is { } corps)
                 {
                     lignes.Add(new LigneCarte(Champ(a.Etiquette, a.Valeur, gras: a.Gras, ordinal: a.Ordinal),
-                        Champ(b.Etiquette, b.Valeur, gras: b.Gras, ordinal: b.Ordinal), largeur));
+                        Champ(b.Etiquette, b.Valeur, corps, b.Gras, b.Ordinal), largeur));
                     continue;
                 }
             }
@@ -342,6 +324,15 @@ public static partial class ConstructeurCarteScolaire
         var telephone = EnteteEtablissementDocument.Texte(etablissement.Telephone) is { } tel ? $"Tél. {tel}" : null;
         var coordonnees = string.Join(" | ", new[] { ville, telephone }.Where(t => t is not null));
 
+        // §231 : le QR porte le lien de vérification dès que la carte a son code court et que le poste a reçu le code de l'école ; sinon l'ancien
+        // QR « GSC1 » (cartes d'avant, ou poste pas encore synchronisé), vérifiable dans le logiciel seulement.
+        var numeroCarte = entree.NumeroCarte.Trim();
+        var codeCarte = EnteteEtablissementDocument.Texte(entree.CodeCarte);
+        var lien = codeCarte is not null && EnteteEtablissementDocument.Texte(etablissement.CodeEcoleCarte) is { } codeEcole
+            ? CodeVerificationCarte.Lien(codeEcole, codeCarte)
+            : null;
+        var cle = etablissement.CleVerificationCarte;
+
         return ResultatCarteScolaire.Etablie(new DocumentCarteScolaire(
             accent,
             EnteteEtablissementDocument.Texte(etablissement.LogoUrl),
@@ -355,7 +346,8 @@ public static partial class ConstructeurCarteScolaire
             "CARTE D'IDENTITÉ SCOLAIRE",
             AnneeScolaire(entree.Annee.Libelle),
             EnteteEtablissementDocument.Texte(entree.CheminPhoto),
-            $"N° {entree.NumeroCarte.Trim()}",
+            // Sans matricule, le numéro est le code, déjà imprimé sous le QR : pas de « N° » sous la photo.
+            numeroCarte == codeCarte ? string.Empty : $"N° {numeroCarte}",
             lignes,
             Fonction(etablissement.FonctionSignataire),
             EnteteEtablissementDocument.Texte(etablissement.NomSignataire),
@@ -364,10 +356,9 @@ public static partial class ConstructeurCarteScolaire
             // Signature et cachet numériques seulement si l'école les a choisis ; sinon la zone vide, signée et tamponnée à la main (§127.5).
             etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Signature : null,
             etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Cachet : null,
-            QrCarteScolaire.DataUri(etablissement.CleVerificationCarte, entree.NumeroCarte),
-            string.IsNullOrEmpty(etablissement.CleVerificationCarte)
-                ? null
-                : CodeVerificationCarte.Afficher(CodeVerificationCarte.Calculer(etablissement.CleVerificationCarte, entree.NumeroCarte)),
+            lien is not null ? QrCarteScolaire.DataUri(lien) : QrCarteScolaire.DataUri(cle, numeroCarte),
+            lien is not null ? CodeVerificationCarte.Afficher(codeCarte!)
+                : string.IsNullOrEmpty(cle) ? null : CodeVerificationCarte.Afficher(CodeVerificationCarte.Calculer(cle, numeroCarte)),
             !etablissement.LogoCarteEnTete,
             TaillesEntete(intitule.ToUpper(Francais), EnteteEtablissementDocument.Texte(etablissement.DeviseNationale), ministere,
                 EnteteEtablissementDocument.Texte(etablissement.DirectionRegionale), etablissement.Nom.Trim().ToUpper(Francais),
@@ -430,6 +421,19 @@ public static partial class ConstructeurCarteScolaire
     }
 
     private static bool TientEn(string valeur, double largeur, bool gras) => !valeur.Contains('\n') && LargeurMm(valeur, CorpsValeur, gras) <= largeur;
+
+    /// <summary>Le plus grand corps, de <see cref="CorpsValeur"/> à <see cref="CorpsMinimalPaire"/>, où la seconde valeur d'une paire tient sur une
+    /// ligne ; null : elle prend sa propre ligne.</summary>
+    private static double? CorpsEnPaire(string valeur, double largeur, bool gras)
+    {
+        if (valeur.Contains('\n')) return null;
+        for (var corps = CorpsValeur; corps >= CorpsMinimalPaire - 1e-9; corps -= PasCorps)
+        {
+            if (LargeurMm(valeur, corps, gras) <= largeur) return Math.Round(corps, 2);
+        }
+
+        return null;
+    }
 
     /// <summary>Largeur de la plus longue ligne, en millimètres : exacte, puisque la carte est dessinée sans crénage (<see cref="ChassePublicSans"/>) ;
     /// les valeurs sont en demi-gras, le nom en gras. La vue réduit encore le texte, sans jamais le couper, s'il dépassait malgré tout.</summary>

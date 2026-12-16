@@ -71,14 +71,19 @@
 
             <StackPanel Spacing="{DynamicResource Space1}">
               <TextBlock Classes="sm" FontWeight="SemiBold" Text="Sans douchette" />
-              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Saisissez le numéro (sous la photo) et le code de contrôle (sous le QR)." />
+              <TextBlock Classes="xs" TextWrapping="Wrap"
+                         Text="Saisissez le code imprimé sous le QR. Pour une carte plus ancienne, ajoutez son numéro (« N° … » sous la photo)." />
             </StackPanel>
             <WrapPanel ItemSpacing="12" LineSpacing="12">
-              <controls:Field Label="Numéro de la carte" Width="260">
-                <TextBox Text="{Binding NumeroSaisi}" PlaceholderText="ex. CSB-0142 · 26 · 1" AutomationProperties.Name="Numéro de la carte" />
+              <controls:Field Label="Code de la carte" Width="180">
+                <TextBox Text="{Binding CodeSaisi}" PlaceholderText="ex. K7M2-QX9P" MaxLength="12" AutomationProperties.Name="Code de la carte">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding VerifierSaisieCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
               </controls:Field>
-              <controls:Field Label="Code de contrôle" Width="180">
-                <TextBox Text="{Binding CodeSaisi}" PlaceholderText="ex. K7QM-3XRA" MaxLength="12" AutomationProperties.Name="Code de contrôle">
+              <controls:Field Label="Numéro (cartes anciennes)" Width="260">
+                <TextBox Text="{Binding NumeroSaisi}" PlaceholderText="ex. CSB-0142 · 26 · 1" AutomationProperties.Name="Numéro de la carte, pour une carte ancienne">
                   <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter" Command="{Binding VerifierSaisieCommand}" />
                   </TextBox.KeyBindings>

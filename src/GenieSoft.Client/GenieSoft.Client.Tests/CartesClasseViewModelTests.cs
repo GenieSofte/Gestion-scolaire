@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using GenieSoft.Client.Services;
@@ -57,18 +59,6 @@ public class CartesClasseViewModelTests
         public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    private sealed class FauxLiens : IEleveTuteurRepository
-    {
-        public Task<IReadOnlyList<EleveTuteurApiDto>> ObtenirElevesTuteursAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EleveTuteurApiDto>>([]);
-        public Task<Guid> CreerEleveTuteurAsync(CreerEleveTuteurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    private sealed class FauxTuteurs : ITuteurRepository
-    {
-        public Task<IReadOnlyList<TuteurApiDto>> ObtenirTuteursAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<TuteurApiDto>>([]);
-        public Task<Guid> CreerTuteurAsync(CreerTuteurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>Le registre en mémoire, avec les règles du service du poste : une carte valable par élève et par année, rang suivant.</summary>
@@ -391,6 +381,56 @@ public class CartesClasseViewModelTests
         Assert.True(vm.PeutExporter);
     });
 
+    // ---------------------------------------------------------------------------------------------------- Avant d'imprimer (§233)
+
+    [Fact]
+    public Task Avant_d_imprimer_les_eleves_sans_photo_sont_signales_et_peuvent_etre_ecartes() => AvecSessionAsync(async () =>
+    {
+        var (vm, _) = await OuvrirSurLaClasseAAsync();
+
+        Assert.False(vm.VerifierAvantImpression(DispositionCartes.PlancheA4));
+
+        Assert.True(vm.AfficherVerificationImpression);
+        Assert.Equal("1 carte prête (1 feuille).", vm.TitreVerificationImpression);
+        Assert.Equal("1 élève sans photo : Zara ABDOU.", vm.TexteVerificationImpression);
+        Assert.True(vm.PeutImprimerSansEux);
+
+        Assert.Equal(DispositionCartes.PlancheA4, vm.ImprimerSansEux());
+        Assert.False(vm.Lignes[1].EstCochee);
+        Assert.False(vm.AfficherVerificationImpression);
+        Assert.True(vm.VerifierAvantImpression(DispositionCartes.PlancheA4));
+        var export = await vm.PreparerExportAsync(FormatExportBulletin.Pdf, DispositionCartes.PlancheA4);
+        Assert.Equal(["Adam ABDOU"], export!.Cartes.Select(c => c.NomEleve));
+    });
+
+    [Fact]
+    public Task Imprimer_quand_meme_garde_les_eleves_sans_photo_et_annuler_n_imprime_rien() => AvecSessionAsync(async () =>
+    {
+        var (vm, _) = await OuvrirSurLaClasseAAsync();
+
+        Assert.False(vm.VerifierAvantImpression(DispositionCartes.UneParPage));
+        Assert.Equal("1 carte prête.", vm.TitreVerificationImpression);
+        Assert.Equal(DispositionCartes.UneParPage, vm.ImprimerQuandMeme());
+        Assert.True(vm.Lignes[1].EstCochee);
+        Assert.False(vm.AfficherVerificationImpression);
+
+        Assert.False(vm.VerifierAvantImpression(DispositionCartes.UneParPage));
+        vm.AnnulerImpressionCommand.Execute(null);
+        Assert.False(vm.AfficherVerificationImpression);
+        Assert.True(vm.Lignes.All(l => l.EstCochee));
+
+        // Seule Zara, sans photo, est cochée : aucune carte prête, « Imprimer sans eux » n'est pas proposé.
+        vm.ToutDecocherCommand.Execute(null);
+        vm.Lignes[1].EstCochee = true;
+        Assert.False(vm.VerifierAvantImpression(DispositionCartes.PlancheA4));
+        Assert.Equal("Aucune carte prête.", vm.TitreVerificationImpression);
+        Assert.False(vm.PeutImprimerSansEux);
+
+        // La question portait sur l'ancienne sélection : la changer la retire.
+        vm.Lignes[0].EstCochee = true;
+        Assert.False(vm.AfficherVerificationImpression);
+    });
+
     // ---------------------------------------------------------------------------------------------------- Écrans
 
     private static async Task<(Window Fenetre, CartesClasseView Vue)> MontrerAsync(double largeur)
@@ -456,6 +496,41 @@ public class CartesClasseViewModelTests
         Assert.Equal(1, Grid.GetRow(actions));
         Assert.True(actions.Bounds.Right <= barre.Bounds.Width + 0.5, $"Actions hors de l'écran : {actions.Bounds.Right} > {barre.Bounds.Width}.");
         VerifierApercu(vue);
+        fenetre.Close();
+    });
+
+    /// <summary>§233 : la question avant impression et ses trois boutons tiennent dans la largeur, du poste de bureau à l'écran étroit. Les rendus
+    /// vont dans CAPTURES_CARTE si la variable est posée.</summary>
+    [AvaloniaTheory]
+    [InlineData(1366)]
+    [InlineData(420)]
+    public Task La_question_avant_impression_tient_dans_la_largeur(int largeur) => AvecSessionAsync(async () =>
+    {
+        var (fenetre, vue) = await MontrerAsync(largeur);
+        var vm = (CartesClasseViewModel)vue.DataContext!;
+        var question = vue.FindControl<StackPanel>("VerificationImpression")!;
+        Assert.False(question.IsVisible);
+
+        Assert.False(vm.VerifierAvantImpression(DispositionCartes.PlancheA4));
+        Dispatcher.UIThread.RunJobs();
+        fenetre.UpdateLayout();
+
+        Assert.True(question.IsEffectivelyVisible);
+        var boutons = question.Children.OfType<WrapPanel>().Single().Children.OfType<Button>().ToList();
+        Assert.Equal(["Imprimer sans eux", "Imprimer quand même", "Annuler"], boutons.Select(b => (string)b.Content!));
+        Assert.All(boutons, b =>
+        {
+            Assert.True(b.IsVisible);
+            var droite = b.TranslatePoint(new Point(b.Bounds.Width, 0), fenetre)!.Value.X;
+            Assert.True(droite <= largeur + 0.5, $"« {b.Content} » sort de l'écran : {droite} > {largeur} px.");
+        });
+
+        if (Environment.GetEnvironmentVariable("CAPTURES_CARTE") is { Length: > 0 } dossier)
+        {
+            Directory.CreateDirectory(dossier);
+            fenetre.CaptureRenderedFrame()!.Save(Path.Combine(dossier, $"cartes-classe-avant-impression-{largeur}.png"));
+        }
+
         fenetre.Close();
     });
 }

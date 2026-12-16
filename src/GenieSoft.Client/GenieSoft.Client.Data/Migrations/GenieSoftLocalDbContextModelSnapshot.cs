@@ -930,6 +930,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("annee_scolaire_id");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
@@ -1010,11 +1015,11 @@ namespace GenieSoft.Client.Data.Migrations
 
                     b.HasIndex("EmiseParId");
 
-                    b.HasIndex("EtablissementId");
-
                     b.HasIndex("InscriptionId");
 
                     b.HasIndex("EleveId", "AnneeScolaireId");
+
+                    b.HasIndex("EtablissementId", "Code");
 
                     b.ToTable("carte_scolaire", (string)null);
                 });
@@ -2371,6 +2376,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cle_verification_carte");
 
+                    b.Property<string>("CodeEcoleCarte")
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("code_ecole_carte");
+
                     b.Property<decimal?>("CoefficientConduite")
                         .HasColumnType("decimal(4,2)")
                         .HasColumnName("coefficient_conduite");
@@ -2598,6 +2608,9 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnName("ville");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CodeEcoleCarte")
+                        .IsUnique();
 
                     b.HasIndex("PaysId");
 

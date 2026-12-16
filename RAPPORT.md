@@ -13499,3 +13499,295 @@ matières manquent (changement de niveau) 2. Remplacer l'identifiant tronqué pa
 - **Résultats** : ciblés 60/60 ; poste complet 3448/3449 (1 ignoré, déjà avant), sur une base neuve dans un dossier temporaire. La base
   réelle est restée à 15:24:58. Domaine, Application et Api non relancés : pas modifiés depuis §224 (1382/1382, 945/945, 146/146).
   Avant le commit, relancés car pas notés depuis §221 : Persistence.Commun 6/6, Infrastructure 65/65 (PostgreSQL en conteneur).
+
+## §226 — Les tests du poste n'écrivent plus jamais dans la base de développement (2026-12-15)
+
+Demande : « fais le point 3 uniquement […] tu empêches que ça recommence […] tu écris un test […] Et puis tu effaces toute la base de
+données ». Cause rappelée en §225 : sans base à côté du programme, `DossierDonneesLocal.Resoudre()` prenait `~/.local/share/GenieSoft`,
+le dossier du Client lancé par `dotnet run` (base, clés, rattachement `poste.json`, préférences). Au moins 36 fichiers de tests y écrivaient.
+
+- **Garde** : `DossierDonneesLocal.RedirigerPourTests()` fixe le dossier sur un dossier temporaire neuf `geniesoft-tests-*`, effacé à la fin
+  du processus. Elle échoue si le dossier est déjà résolu : quelque chose aurait déjà pu écrire chez l'utilisateur.
+  - Appelée par un `[ModuleInitializer]` dans les deux projets de tests du poste, avant tout test : `ConteneurDeTestInitialiseur`
+    (Client.Tests, avant le conteneur) et le nouveau `DossierDonneesDeTestInitialiseur` (Client.Data.Tests).
+  - Ne dépend plus de la commande tapée ni de `XDG_DATA_HOME`. L'application ne change pas : seuls les tests l'appellent.
+- **2 tests** `Les_tests_n_ecrivent_jamais_dans_le_dossier_de_l_utilisateur` (`DossierDonneesLocalTests`, nouveau
+  `IsolementDossierDonneesTests`) : le dossier résolu est sous `geniesoft-tests-`, jamais sous le `GenieSoft` de l'utilisateur, et la base
+  ouverte par `OuvrirBaseParDefaut` est dedans.
+- **Vérification** : photo du dossier de l'utilisateur (noms, tailles, dates) avant, suites lancées **sans** le réglage manuel, photo après :
+  identique (15 entrées). Aucun dossier `geniesoft-tests-*` restant.
+  - Client.Tests 3449/3450 (1 ignoré, déjà avant).
+  - Client.Data.Tests 226 réussis, 29 échecs : tous `SynchronisationBoutEnBoutTests`. Docker n'a pas créé le conteneur PostgreSQL à temps
+    (Testcontainers, `TaskCanceledException` dans `CreateContainerAsync`) : environnement, pas la redirection. Relancés seuls : 29/29.
+- **Base de développement** : la suppression de `~/.local/share/GenieSoft` (625 Mo : base de 250 Mo, 4 sauvegardes, clés, `poste.json`) a
+  été refusée par le système d'autorisations de la session. **À faire par l'utilisateur**, Client fermé : `rm -rf ~/.local/share/GenieSoft`.
+  Le Client repart ensuite comme sur un PC neuf : nouveau rattachement, base recréée par les migrations. La base PostgreSQL du serveur
+  n'est pas touchée.
+- **Document** : `docs/INCIDENT-TESTS-BASE-DE-DEV.md` (symptôme, causes dans le code et côté IA, solution, mesures pour d'autres projets,
+  règle à donner à l'IA).
+- **Limites** :
+  - Le dossier des impressions (`FichiersImpressionBulletins.DossierRacine`, `~/.local/share/GenieSoft/impressions`) n'est pas redirigé.
+    Aucun test ne l'a créé pendant les suites.
+  - Pas lancé sous Windows (même code, chemin `%LOCALAPPDATA%\GenieSoft`).
+  - Chaque processus de tests migre une base neuve : environ 1 min de plus.
+
+## §227 — Carte scolaire v2 : recommandation et maquettes (2026-12-15)
+
+Demande : brief « Genie School : la carte d'identité scolaire » (couleurs sans code, réglages en un seul endroit, zones fixes, QR avec un
+code court et une page de vérification), avec une maquette en image. Recommandation seulement : **rien n'est codé, rien n'est validé**.
+
+- **Maquettes** (`docs/maquettes/2026-12-15-carte-v2-*`) : 1 présentation annotée, 2 cotes en mm, 3 quatre variantes (couleurs, nom long,
+  sans photo ni matricule), 4 et 5 écran Paramètres › Carte scolaire à 1440 et 700 px, 6 page de vérification sur téléphone (valide,
+  annulée, expirée, introuvable), 7 planche A4 de 10 cartes. Rendu HTML/Chrome dans le scratchpad, police Public Sans, école fictive.
+- **Écarts recommandés par rapport au brief** : police Public Sans (déjà embarquée et mesurée) au lieu de Poppins ou Inter ; couleur
+  secondaire limitée à un filet ; QR toujours avec le lien, même hors ligne ; page publique sans données si la carte n'est plus valable ;
+  aucune saisie de code sur la page publique.
+- **Points à trancher par l'utilisateur** : la page publique revient sur la décision du lot 6 (« pas de vérification publique par
+  téléphone ») ; le téléphone du parent sur la carte (§208), que nous déconseillons ; le nom de domaine court, imprimé dans chaque QR et
+  impossible à changer ensuite.
+- **Constats dans le code** : `CarteScolaire.Numero` exige un matricule, alors qu'il est facultatif depuis §221 ; le QR actuel fait
+  11,8 mm, en correction M et en image ; `CleVerificationCarte` sert aussi à `ServiceImportNotesLocal` et doit rester.
+- **Décision (2026-12-16)** : l'utilisateur valide les points de cette recommandation, appliqués à la carte actuelle (§229), sans son
+  dessin (§1 design et gabarit restent écartés, verdict §228) ; l'en-tête officiel, le lieu de naissance et les étiquettes restent. La
+  page publique de vérification par téléphone est confirmée (remplace la décision 2 du lot 6). Le nom de domaine du QR : l'utilisateur le
+  réserve et le donnera plus tard. En attente : le téléphone du parent (la v2 conseille de le retirer, la carte validée l'affiche).
+  Tranché le 2026-12-16 (§230) : téléphone retiré ; domaine `verification.geniesofte.com`.
+
+## §228 — Carte scolaire v3 : en-tête officiel obligatoire, étiquettes, lieu de naissance (2026-12-15)
+
+Demande de l'utilisateur : les mentions renseignées dans les paramètres (République du Niger, « Fraternité – Travail – Progrès »,
+Ministère de l'Éducation Nationale, D.R.E.S / Maradi, ville et contact de l'école) sont **obligatoires** sur la carte, sinon elle n'est
+pas reconnue comme officielle ; le lieu de naissance aussi ; « Nom » et « Prénom(s) » doivent être écrits. Nouvelle recommandation
+d'équipe d'experts et nouvelle maquette demandées. Recommandation seulement : **rien n'est codé, rien n'est validé** ; elle remplace la v2
+(§227) sur ces points, le reste de la v2 est repris.
+
+- **Maquettes** (`docs/maquettes/2026-12-15-carte-v3-*`) : les 7 planches de la v2, refaites. Source HTML dans le scratchpad.
+- **En-tête** : celui du bulletin, déjà validé : logo ; État ; devise seule (sans « Devise : », comme sur les documents officiels) ;
+  « ministère · direction régionale » ; nom de l'école à sa couleur ; « Ville : … · Contact école : … ». À droite, « Année scolaire » et
+  l'année en gras, sans pastille : la pastille masquait un nom de ministère long (enseignement professionnel).
+- **Données** : chacune avec son étiquette : Nom, Prénom(s), Né(e) le … à …, Classe (ou Section), Matricule.
+- **Ajouts** : ruban « Carte d'identité scolaire » à la couleur de l'école ; « Valable jusqu'au » (dernier jour de l'année scolaire) ;
+  QR de 16 mm (29 × 29 modules de 0,55 mm) pour garder la marge blanche de 4 modules sur les quatre côtés, que la v2 perdait côté code.
+- **Écarté après essai** : un fond de sécurité en lignes ondulées, qui chargeait les données sans rien embellir.
+- **Constat** : le code (§208) affiche déjà ces mentions et refuse la carte sans État ni ministère (`ConstructeurCarteScolaire`). La
+  direction régionale, la devise, la ville, le contact et le lieu de naissance y restent facultatifs : à rendre obligatoires (refus avant
+  impression, avec la liste des élèves ou le réglage à compléter) si l'utilisateur valide.
+- **Toujours à trancher** : page publique (lot 6), téléphone du parent (§208), nom de domaine court.
+- **Limites** : maquettes HTML, pas l'affichage Avalonia ; QR vers une adresse fictive en `.invalid` ; le vrai numéro de l'école figure
+  dans les images ; rien d'essayé sur imprimante ni sur téléphone.
+- **Verdict (2026-12-15)** : v2 et v3 **refusées** par l'utilisateur, moins bien structurées et moins belles que la carte du logiciel. La
+  carte actuelle (lots 1-6, §208) reste la référence : on corrige son rendu là où quelque chose est caché, sans refonte (§229). Les 14
+  images v2/v3 de `docs/maquettes/` ne sont pas commitées.
+
+## §229 — Carte scolaire : les informations à côté de la photo ne sont plus réduites ni cachées (2026-12-15)
+
+Demande : relire la carte actuelle de A à Z et améliorer seulement son rendu là où il est caché, « proche de la photo », pour que toutes les
+informations soient claires.
+
+**Constat** (rendus du vrai code avec des données réalistes : en-tête de Maradi, photo, signature, cachet, QR, contact parent) :
+- Avec un matricule de la forme de l'école (« WZF-2026-0001 », 19 mm à 6,9 pt), « Classe » et « Matricule » ne tenaient jamais côte à côte
+  (17,4 mm de place) ; un lieu comme « Guidan Roumdji » non plus. Chacun prenait sa ligne : 6 à 7 lignes au lieu de 5, et la vue réduisait
+  tout le bloc à côté de la photo à 84 % ou 72 % (étiquettes à 3,7 ou 3,2 pt, presque illisibles à l'impression).
+
+**Corrections** (structure et dessin inchangés) :
+1. `ConstructeurCarteScolaire` : la seconde valeur d'une paire peut être un peu réduite, jusqu'à `CorpsMinimalPaire` = 6 pt (87 %), pour
+   rester à côté de la première, comme la maquette le faisait déjà (« 2 novembre 2008 à Madarounfa » à 6,55 pt). Au-delà, elle prend sa
+   ligne comme avant (« NE-LSA-2026-0107 »). Résultat : 5 lignes au plus en taille normale, 4 pour un nom court.
+2. `DocumentCarteScolaireView` : le cachet commence 1,5 mm plus à droite (59,65 mm). Une valeur réduite au plus juste finissait sur son
+   anneau (les cachets sont rognés au trait, l'anneau touche le bord de la zone) ; il reste 1,15 mm d'écart, et le cachet chevauche un
+   peu plus le trait de signature, comme prévu.
+
+**Tests** : `Une_valeur_a_peine_trop_longue_reste_dans_sa_paire_un_peu_reduite` (5 lignes, paires gardées, corps entre 6 et 6,9 pt) et
+`A_cote_de_la_photo_rien_n_est_reduit_pour_un_nom_long_et_un_matricule_long` (rendu : aucune réduction par la vue, aucun texte dans la
+zone du cachet). Les deux échouaient avant la correction (7 lignes, échelle 0,720 ; avec l'ancienne place du cachet, « Guidan Roumdji » et
+« WZF-2026-0003 » dans sa zone). Les 196 tests de la carte passent ; suite Client complète : 3451 réussis, 1 ignoré, 0 échec (10 min 34 s).
+Data.Tests non relancés (rien de touché côté données).
+
+**Pas fait / limites** : rien d'imprimé ni de vu dans le logiciel en marche (rendus headless, données fictives) ; le filigrane (logo à 8 %
+derrière les données) n'est pas touché ; une valeur de plus de 15 % trop longue (classe ou lieu très long) prend encore sa ligne, et au-delà de
+5 lignes le bloc est encore réduit (jamais coupé).
+
+**Validé par l'utilisateur le 2026-12-16** : ce rendu est le dessin de référence de la carte (voir la décision en §227).
+
+## §230 — Carte scolaire : téléphone du parent retiré, logo toujours en haut à gauche, onglet Paramètres › Carte scolaire (2026-12-16)
+
+Demande : « oui le numéro du parent On le retire et n'oubli pas de logo qui s'affiche en haut à gauche obligatoire; nom domaine
+verification.geniesofte..com : fait ça ». C'est la partie 1 du plan validé (§227) : l'écran unique de réglage de la carte. Les parties 2
+(code court et QR), 3 (page publique) et 4 (planche A4) viennent après validation de celle-ci.
+
+**Décisions**
+- Le téléphone du parent quitte la carte (risque d'arnaque ; le contact de l'école est déjà dans l'en-tête).
+- Le logo est **toujours** en haut à gauche. Le filigrane s'ajoute en plus, au choix de l'école (coché par défaut). Sans logo, la pastille
+  aux initiales prend sa place (point v2 validé) : à confirmer, ou refuser la carte d'une école sans logo.
+- Domaine du QR : `verification.geniesofte.com`. Le double point du message est une faute de frappe : le dépôt utilise déjà
+  `api.geniesofte.com`. Il servira à la partie 2 ; aucune carte ne l'imprime encore.
+
+**Code**
+1. Carte : `EntreeCarteScolaire.ContactParent` et `ContactParentCarte` sont supprimés. La carte d'un élève, celles d'une classe et
+   `PreparationCartesScolaires` ne lisent plus les tuteurs. Dans `DocumentCarteScolaire`, `AUnLogoEnTete` est vrai dès qu'il y a un logo,
+   et `AUnFiligrane` exige le logo et le choix de l'école. Le champ enregistré `LogoCarteEnTete` (§208) garde son sens « pas de
+   filigrane » : aucune migration.
+2. Nuancier de 12 teintes : Vert, Pétrole, Bleu roi, Bleu nuit, Indigo, Violet, Bordeaux, Rouge, Orange, Or, Terre, Ardoise. Les 6
+   nouvelles s'enregistrent en « #RRGGBB », que le serveur accepte déjà : rien à changer côté serveur.
+3. Onglet **Paramètres › Carte scolaire** (`ParametresCarteScolaireView`). Il a le même ViewModel et la même barre d'enregistrement que
+   l'Identité, et les mêmes droits. Il contient :
+   - le logo et le nom de l'école, avec « Modifier dans Identité » ;
+   - les 12 pastilles et les couleurs du logo (`CouleursLogo` : jusqu'à 3 couleurs franches ; ni blanc, ni noir, ni gris, ni tache de
+     moins de 3 %). La coche est blanche ou foncée selon la teinte ;
+   - le code couleur, caché derrière « Autre couleur… ». Il est ouvert d'emblée si l'école a déjà une couleur libre ;
+   - « Rétablir la couleur par défaut », avec « Annuler » dans la notification ;
+   - la case « Ajouter aussi le logo en filigrane… », visible quand il y a un logo ;
+   - l'aperçu : la vraie carte (`ConstructeurCarteScolaire`) avec la saisie en cours, pour 3 élèves inventés (élève type, nom très long,
+     sans photo). Un refus s'affiche avec sa raison ;
+   - « Imprimer une carte d'essai » : le PDF au format de la carte, ouvert dans le lecteur, comme pour une vraie carte.
+   Quand seuls la couleur ou le filigrane ont changé, l'enregistrement affiche « Carte scolaire enregistrée. Les prochaines cartes auront
+   ce style. ». Dans l'Identité, les boutons « En filigrane / Dans l'en-tête » et le champ couleur sont partis ; une ligne renvoie à
+   l'onglet.
+4. Défaut trouvé par les tests : sur un logo illisible, `SKBitmap.Decode` (SkiaSharp 3) lève une exception au lieu de rendre null. Sans
+   le `catch` ajouté, le chargement de l'Identité aurait échoué.
+
+**Tests**
+- `CouleursLogoTests` : 3 tests.
+- `ParametresGeneralViewModelTests` : 6 tests de plus, et le test du nuancier passe à 12 teintes.
+- `ParametresViewModelTests` : l'onglet, et la page entière à 1440 et 1100 px.
+- `ParametresCarteScolaireVuesTests` : 4 largeurs, sans logo, lecture seule.
+- Les tests de la carte sont mis à jour : contact retiré, logo toujours en haut.
+
+Filtre Carte, Parametres et CouleursLogo : 441 réussis sur 441. Suite Client complète : 3463 réussis, 1 ignoré, 0 échec (10 min 13 s).
+GuideCaptures compile. Data.Tests non relancés (rien de touché côté données).
+
+**Pas fait / limites**
+- Rien n'a été vu dans le logiciel en marche ni imprimé : seulement des rendus headless.
+- L'aperçu se reconstruit à chaque frappe dans l'Identité (même ViewModel), images comprises. Ce n'est pas mesuré sur un vrai poste.
+- La signature et le cachet de l'aperçu sont relus à chaque ouverture de l'onglet.
+- Le 4e élève piège (sans matricule) viendra avec la partie 2.
+- Partie 2 : le lien `HTTPS://VERIFICATION.GENIESOFTE.COM/C/<école>/<code>` fait 51 caractères. Il tient dans un QR 29 × 29 en
+  correction M (comme aujourd'hui) ou 33 × 33 en Q. La taille imprimée est à essayer sur de vrais téléphones.
+- Rien de commité.
+
+## §231 — Carte scolaire, partie 2 : code court de 8 caractères, QR vers la page de vérification (2026-12-16)
+
+Demande : « continu juaqu'a tu termine tout ça » : les parties 2, 3 et 4 du plan validé (§227, §230), à la suite, sans validation entre
+elles.
+
+**Code**
+1. `CodeVerificationCarte` (domaine) :
+   - alphabet de 31 caractères, sans 0, O, 1, I ni L, qui se confondent à la lecture ;
+   - code de carte de 8 caractères, tiré de la clé secrète de l'école (HMAC-SHA256 de l'élève, de l'année et du rang). Il ne se devine pas
+     sans la clé et il est connu avant l'émission : l'aperçu montre le code qui sera imprimé. Tant que le poste n'a pas la clé, il est
+     tiré au hasard. Un remplacement change le rang, donc le code ;
+   - code d'école de 4 caractères ;
+   - lien du QR `HTTPS://VERIFICATION.GENIESOFTE.COM/C/{école}/{code}` : 51 caractères, en majuscules pour que le QR reste en mode
+     alphanumérique (29 × 29 modules, correction M, comme avant) ;
+   - lecture tolérante du lien (casse, http ou https, barre finale) et du code (tirets, espaces) ; `PremierSigneInterdit` dit quel
+     caractère est faux.
+2. `CarteScolaire.Code` : null pour une carte d'avant, qui garde son QR « GSC1 » et son code de contrôle. Un élève sans matricule
+   (facultatif depuis §221) a maintenant sa carte : son numéro est son code, et le « N° » sous la photo disparaît (il ferait doublon).
+3. `Etablissement.CodeEcoleCarte` : donné par le serveur une seule fois, jamais remplacé (il est imprimé dans les QR déjà distribués),
+   toujours libre (index unique). Il est tiré à la création de l'école (`AmorcerEtablissementHandler`) et, pour une école plus ancienne,
+   au démarrage du serveur avec la clé (`AttributionClesVerificationCartes`). Il descend vers les postes ; un poste ne peut pas le changer.
+4. Synchronisation (`PousserChangementsHandler`) : refus qu'une carte déjà émise change de code, et qu'une nouvelle carte prenne le code
+   d'une autre carte de l'école.
+5. Migrations `CodeCourtCarteScolaire` (serveur et poste) : colonnes `carte_scolaire.code` et `etablissement.code_ecole_carte`, index
+   (école, code), index unique du code d'école.
+6. Poste :
+   - la carte imprime le code sous le QR (« K7M2-QX9P ») et le lien dans le QR ;
+   - l'écran « Vérifier une carte » lit le lien du QR, le code seul ou l'ancien QR. Une douchette réglée en QWERTY sur un poste AZERTY
+     (« Kè?éAXçP ») est relue remise à l'endroit. Le QR d'une autre école renvoie au téléphone ; une faute de saisie nomme le caractère
+     (« vérifiez le 3ᵉ caractère »).
+
+**Tests** : Domaine 1407 sur 1407 ; Application 949 sur 949 ; Infrastructure 66 sur 66 ; poste, filtre Carte, Verification,
+Preparation et Parametres : 477 sur 477.
+
+**Limites**
+- Le QR reste une image PNG en correction M ; le QR vectoriel n'est pas fait.
+- La carte d'exemple de Paramètres › Signature garde l'ancien QR « GSC1 ».
+- La taille imprimée du QR n'est pas essayée sur de vrais téléphones.
+
+## §232 — Carte scolaire, partie 3 : page publique de vérification par téléphone (2026-12-16)
+
+**Code**
+1. Route `GET /c/{école}/{code}` de l'Api (`VerificationCarteController`), sans compte. Le QR y mène une fois
+   `verification.geniesofte.com` branché sur l'Api.
+2. `VerifierCartePubliqueQuery` rend l'un de ces verdicts :
+   - **valide** : nom, prénoms, classe, année et photo ;
+   - **annulée** : carte remplacée ou perdue, ou élève plus inscrit. Rien sur l'élève, pour qu'une carte perdue n'expose pas son
+     porteur ;
+   - **expirée** : l'année est terminée ; seule l'année s'affiche ;
+   - **introuvable** : école ou code inconnus.
+   L'heure de la vérification est celle du Niger (UTC+1 ; raccourci noté dans le code pour une école d'un autre pays).
+3. `PageVerificationCarte` : une page HTML seule, d'après la maquette v2-6, logo de l'école en haut à gauche (ses initiales sans logo).
+   - Politique de contenu : ni script, ni ressource externe, ni formulaire, ni cadre ; textes de la base échappés ; `no-store`, `noindex`.
+   - Réponses : 200 (valide, annulée, expirée), 404 (introuvable), 503 (panne) et 429 (trop de demandes), chacune avec une page lisible.
+4. Limite de 60 demandes par minute et par adresse IP (politique `verification-carte`, réglable dans `LimitationDebit:VerificationCarte`).
+5. `ProtectionParDefautTests` : la route figure parmi les routes publiques.
+
+**Tests** : `VerifierCartePubliqueHandlerTests` (13) et `VerificationCarteControllerTests` ; Api, filtre VerificationCarte et
+ProtectionParDefaut : 14 sur 14. Rendus Chrome sans écran à 360 et 390 px des 7 cas (valide, annulée, expirée, introuvable, panne, sans
+photo ni logo, école inconnue), envoyés à l'utilisateur.
+
+**Mise en service (à faire)**
+- DNS `verification.geniesofte.com` vers l'Api (domaine personnalisé Render ou proxy du VPS), avec certificat TLS.
+- Ajouter ce nom à `AllowedHosts`.
+- Vérifier `Relais:Nombre`, pour que la limite compte l'adresse du téléphone et non celle du proxy.
+- Si possible, ne transmettre que `/c/` sous ce nom.
+- Appliquer la migration serveur `CodeCourtCarteScolaire`.
+
+**Risque** : les codes d'école (4 caractères) peuvent être essayés à raison de 60 par minute et par adresse. La page « introuvable »
+d'une école existante donne son nom, sa ville et son téléphone, déjà imprimés sur ses cartes. Le code d'une carte, lui, a 31⁸ valeurs
+(environ 850 milliards).
+
+## §233 — Carte scolaire, partie 4 : planche A4 et vérification avant impression (2026-12-16)
+
+D'après la maquette `docs/maquettes/2026-12-15-carte-v2-7-planche-a4.png`.
+
+**Code**
+1. Planche (`PlancheCartesView`, `GeometriePlanche`). Les textes sont dans les marges, hors des cartes et des traits de coupe, en
+   Public Sans 6,5 pt :
+   - en haut à gauche : « COMPLEXE SCOLAIRE BABARI · 4e B · feuille 2 sur 3 ». Si la ligne ne tient pas, seul le nom de l'école est
+     raccourci par « … » : la classe et le numéro servent à trier les feuilles ;
+   - en haut à droite : « Imprimez en « Taille réelle » (100 %) : le trait du bas mesure 5 cm. » ;
+   - en bas, sous la colonne de gauche : un trait de 5 cm à taquets, légendé « 5 cm ». Mesuré à la règle, il dit si la feuille est
+     sortie à 100 %.
+2. Message après « Imprimer » sur planche : « Les 23 cartes de 4e B sont ouvertes dans votre lecteur PDF sur 3 feuilles A4 : imprimez en
+   « Taille réelle » (100 %), puis vérifiez que le trait du bas mesure 5 cm. ». **Écart voulu avec la maquette** (« 3 feuilles envoyées à
+   l'imprimante ») : le logiciel ouvre le PDF dans le lecteur du poste et n'envoie rien lui-même à l'imprimante.
+3. Avant d'imprimer (`CartesClasseViewModel.VerifierAvantImpression`), si des élèves cochés n'ont pas de photo, l'écran pose la question
+   au lieu d'imprimer : « 28 cartes prêtes (3 feuilles). » et « 2 élèves sans photo : … ». Trois boutons :
+   - « Imprimer sans eux » décoche ces élèves puis imprime. Il disparaît s'il ne reste aucune carte prête ;
+   - « Imprimer quand même » : leurs cartes sortent avec un cadre vide ;
+   - « Annuler ».
+   Changer la sélection retire la question. L'export (PDF, images) ne la pose pas.
+4. Guide d'utilisation : deux lignes (la question avant impression, le trait de 5 cm).
+
+**Tests**
+- `ExportCartesScolairesTests` :
+  - messages de la planche (1 et 3 feuilles) ;
+  - géométrie : trait de 50 mm dans la marge du bas, entre deux traits de coupe ; en-tête et consigne au-dessus des cartes, à 6,5 mm
+    du bord, sans croiser un trait de coupe ;
+  - rendu : les quatre textes de la feuille ; avec un nom d'école très long, la classe et le numéro restent entiers et rien ne sort de
+    la marge.
+- `CartesClasseViewModelTests` : deux tests de la question (sans eux, quand même, annuler, aucune carte prête, sélection changée) et son
+  affichage à 1366 et 420 px (les trois boutons dans la largeur).
+- Filtre ExportCartesScolaires et CartesClasse : 32 sur 32. Captures envoyées à l'utilisateur : planche à 150 ppp (normale et nom long),
+  écran à 1366 et 420 px. La capture « nom long » est renvoyée une fois l'en-tête corrigé : la première montrait la classe coupée.
+
+**Suites complètes après les parties 1 à 4 (une à la fois)**
+- Domaine 1407 sur 1407 ; Application 962 sur 962 ; Infrastructure 66 sur 66 ; Persistence.Commun 6 sur 6 ; Api 157 sur 157 ; poste
+  3484 réussis, 1 ignoré, aucun échec.
+- Données du poste (Client.Data) : 250 réussis, 1 ignoré, 5 échecs, tous dans `GenieSoftLocalDbContextMigrationTests` :
+  - 4 tests comptaient 55 migrations locales ; `CodeCourtCarteScolaire` est la 56ᵉ ;
+  - **vrai défaut de la partie 2** : un très vieux fichier de poste, rattrapé par `MigrationsLocales`, ne s'ouvrait plus (« index
+    IX_etablissement_code_ecole_carte already exists »). L'étape 6 crée la table `etablissement` d'après le modèle actuel avec tous ses
+    index, puis la migration `CodeCourtCarteScolaire` reposait le sien. L'étape 6 lui laisse maintenant cet index (`indexesAIgnorer`),
+    comme elle lui laissait déjà la colonne.
+  - Après correction, `GenieSoftLocalDbContextMigrationTests` et `MigrationsLocalesTests` : 36 sur 36.
+- MiseAJour.Service.Tests non relancés (rien n'y a changé).
+
+**Pas fait / limites**
+- Rien d'imprimé : le trait et les textes ne sont vérifiés qu'au calcul et sur rendu. Les taquets du trait descendent à 6,8 mm du bord du
+  bas, les traits de coupe à 7,5 mm : une imprimante à marge plus large les couperait.
+- Les photos sont lues après l'ouverture de l'écran (`ChargerPhotosAsync`) : un clic sur « Imprimer » avant la fin de cette lecture
+  compte des élèves « sans photo » à tort. La question le montre, rien ne sort sans réponse, et elle se retire quand les photos arrivent
+  (les états changent) : « Imprimer » la repose à jour. Pas essayé dans le logiciel en marche.
+- Rien de commité.

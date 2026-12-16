@@ -47,11 +47,35 @@ public class CarteScolaireTests
     }
 
     [Fact]
-    public void Emettre_refuse_un_eleve_sans_matricule_avec_un_message_clair()
+    public void Sans_matricule_la_carte_s_etablit_et_son_numero_est_son_code()
     {
-        var erreur = Assert.Throws<DomainException>(() => Emettre(matricule: "  "));
+        var carte = CarteScolaire.Emettre(EtablissementId, EleveId, InscriptionId, AnneeId, "  ", 2026, 1, AuteurId, Maintenant, "K7M2QX9P");
 
-        Assert.Equal("L'élève n'a pas de matricule : attribuez-lui un matricule avant d'établir sa carte.", erreur.Message);
+        Assert.Equal("K7M2QX9P", carte.Code);
+        Assert.Equal("K7M2QX9P", carte.Numero);
+    }
+
+    [Fact]
+    public void Emettre_garde_le_code_de_l_apercu_ou_en_tire_un_au_hasard()
+    {
+        var donne = CarteScolaire.Emettre(EtablissementId, EleveId, InscriptionId, AnneeId, "CSB-0142", 2026, 1, AuteurId, Maintenant, "K7M2QX9P");
+        var tire = Emettre();
+
+        Assert.Equal("K7M2QX9P", donne.Code);
+        Assert.Equal("CSB-0142-26-1", donne.Numero);
+        Assert.True(GenieSoft.Domain.Common.CodeVerificationCarte.EstCode(tire.Code!, 8));
+    }
+
+    [Theory]
+    [InlineData("K7M2QX9")]
+    [InlineData("K7M2QX0P")]
+    [InlineData("k7m2qx9p")]
+    public void Emettre_refuse_un_code_mal_forme(string code)
+    {
+        var erreur = Assert.Throws<DomainException>(() =>
+            CarteScolaire.Emettre(EtablissementId, EleveId, InscriptionId, AnneeId, "CSB-0142", 2026, 1, AuteurId, Maintenant, code));
+
+        Assert.Equal("Le code d'une carte compte 8 signes, sans 0, O, 1, I ni L.", erreur.Message);
     }
 
     [Fact]

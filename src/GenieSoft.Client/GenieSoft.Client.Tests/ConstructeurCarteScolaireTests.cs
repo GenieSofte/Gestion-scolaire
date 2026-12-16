@@ -69,7 +69,7 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("Moussa Garba", carte.NomSignataire);
         Assert.Equal("Aïchatou MAHAMADOU IBRAHIM", carte.NomEleve);
 
-        // §208 : les paires de la maquette ; sans tuteur, pas de ligne « Contact parent ».
+        // §208 : les paires de la maquette ; jamais de téléphone du parent (§230).
         Assert.Equal(["Nom", "Prénom(s)", "Date de naissance", "Lieu de naissance", "Classe", "Matricule"],
             carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Where(c => c is not null).Select(c => c!.Etiquette));
         // « MAHAMADOU IBRAHIM » est trop large pour partager sa ligne : nom et prénoms prennent chacun la leur.
@@ -126,41 +126,6 @@ public class ConstructeurCarteScolaireTests
         var carte = Carte(Aichatou() with { DateNaissance = new DateTime(annee, mois, jour) });
 
         Assert.Equal(attendue, Texte(carte.Lignes.SelectMany(l => new[] { l.Premier, l.Second }).Single(c => c?.Etiquette == "Date de naissance")!.Valeur));
-    }
-
-    [Fact]
-    public void Le_contact_du_parent_s_ajoute_en_derniere_ligne_et_disparait_sans_tuteur()
-    {
-        var avec = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(
-            Aichatou(), Classe(), Annee, Babari(), "CSB-0142-26-1", null, null, "+227 90 12 34 56")).Document!;
-
-        Assert.Equal("Contact parent", avec.Lignes[^1].Premier.Etiquette);
-        Assert.Equal("+227 90 12 34 56", Texte(avec.Lignes[^1].Premier.Valeur));
-        Assert.DoesNotContain(Carte().Lignes, l => l.Premier.Etiquette == "Contact parent");
-    }
-
-    [Fact]
-    public void Le_contact_retenu_est_le_tuteur_d_urgence_puis_l_ordre_de_priorite()
-    {
-        var eleve = Guid.NewGuid();
-        Guid pere = Guid.NewGuid(), mere = Guid.NewGuid(), oncle = Guid.NewGuid();
-        var tuteurs = new[]
-        {
-            new TuteurApiDto(pere, "Ali", "Issa", "Père", "90 00 00 01", null, true),
-            new TuteurApiDto(mere, "Awa", "Issa", "Mère", "90 00 00 02", null, false),
-            new TuteurApiDto(oncle, "Moussa", "Issa", "Oncle", " ", null, false),
-        };
-        var liens = new[]
-        {
-            new EleveTuteurApiDto(Guid.NewGuid(), eleve, pere, false, 1),
-            new EleveTuteurApiDto(Guid.NewGuid(), eleve, mere, true, 2),
-            new EleveTuteurApiDto(Guid.NewGuid(), Guid.NewGuid(), oncle, true, 1), // sans téléphone : ignoré
-        };
-
-        var contacts = ContactParentCarte.ParEleve(liens, tuteurs);
-
-        Assert.Equal("90 00 00 02", contacts[eleve]); // la mère est le contact d'urgence
-        Assert.Single(contacts);
     }
 
     [Theory]
@@ -221,6 +186,24 @@ public class ConstructeurCarteScolaireTests
         Assert.All(carte.Lignes.TakeLast(2), l => Assert.Null(l.Second));
     }
 
+    /// <summary>2026-12-15 : un matricule « WZF-2026-0003 » ou un lieu « Guidan Roumdji » dépassent à peine leur case. Un peu réduits, ils restent à côté
+    /// de la classe et de la date : 4 lignes au lieu de 6, et le bloc à côté de la photo n'est plus réduit (étiquettes à 3,2 pt avant).</summary>
+    [Fact]
+    public void Une_valeur_a_peine_trop_longue_reste_dans_sa_paire_un_peu_reduite()
+    {
+        var eleve = Aichatou(nom: "Abdourahamane Mahamadou", prenom: "Fatima Zahra", lieu: "Guidan Roumdji", matricule: "WZF-2026-0003");
+
+        var carte = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(eleve, Classe(), Annee, Babari(), "WZF-2026-0003-26-1", null))
+            .Document!;
+
+        Assert.Equal(["Nom", "Prénom(s)", "Date de naissance", "Classe"], carte.Lignes.Select(l => l.Premier.Etiquette));
+        Assert.Equal("Lieu de naissance", carte.Lignes[2].Second!.Etiquette);
+        Assert.Equal("Matricule", carte.Lignes[3].Second!.Etiquette);
+        Assert.All([carte.Lignes[2].Second!, carte.Lignes[3].Second!], c =>
+            Assert.InRange(c.Corps, ConstructeurCarteScolaire.CorpsMinimalPaire, ConstructeurCarteScolaire.CorpsValeur - 0.01));
+        Assert.All([carte.Lignes[2].Premier, carte.Lignes[3].Premier], c => Assert.Equal(ConstructeurCarteScolaire.CorpsValeur, c.Corps));
+    }
+
     [Fact]
     public void Un_nom_long_est_reduit_puis_passe_sur_deux_lignes()
     {
@@ -251,13 +234,36 @@ public class ConstructeurCarteScolaireTests
         Assert.Equal("La date de naissance de Aïchatou MAHAMADOU IBRAHIM manque : complétez sa fiche avant d'établir la carte.", resultat.Refus);
     }
 
+    /// <summary>§231 : sans matricule, la carte s'établit ; son numéro est son code court, déjà imprimé sous le QR : ni « N° » sous la photo, ni
+    /// ligne « Matricule ».</summary>
     [Fact]
-    public void Sans_matricule_la_carte_est_refusee()
+    public void Sans_matricule_la_carte_s_etablit_et_son_numero_est_son_code()
     {
-        var resultat = Construire(Aichatou(matricule: " "));
+        var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(Aichatou(matricule: " "), Classe(), Annee,
+            Babari() with { CodeEcoleCarte = "B7Q4" }, "K7M2QX9P", null, CodeCarte: "K7M2QX9P"));
 
-        Assert.Equal("Aïchatou MAHAMADOU IBRAHIM n'a pas de matricule : attribuez-lui un matricule dans sa fiche avant d'établir sa carte.",
-            resultat.Refus);
+        Assert.Null(resultat.Refus);
+        var carte = resultat.Document!;
+        Assert.Equal(string.Empty, carte.Numero);
+        Assert.DoesNotContain(carte.Lignes, l => l.Premier.Etiquette == "Matricule" || l.Second?.Etiquette == "Matricule");
+        Assert.Equal("K7M2-QX9P", carte.CodeVerification);
+    }
+
+    /// <summary>§231 : le QR porte le lien de la page de vérification, en mode alphanumérique : 29 × 29 modules (version 3, correction M), soit
+    /// 37 modules de 12 px avec la marge blanche.</summary>
+    [Fact]
+    public void Avec_le_code_de_l_ecole_le_QR_porte_le_lien_de_verification()
+    {
+        var resultat = ConstructeurCarteScolaire.Construire(new EntreeCarteScolaire(Aichatou(), Classe(), Annee,
+            Babari() with { CodeEcoleCarte = "B7Q4", CleVerificationCarte = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" },
+            "CSB-0142-26-1", null, CodeCarte: "K7M2QX9P"));
+
+        var carte = resultat.Document!;
+        Assert.Equal("N° CSB-0142-26-1", carte.Numero);
+        Assert.Equal("K7M2-QX9P", carte.CodeVerification);
+        Assert.Equal(GenieSoft.Client.Utilitaires.QrCarteScolaire.DataUri("HTTPS://VERIFICATION.GENIESOFTE.COM/C/B7Q4/K7M2QX9P"), carte.Qr);
+        using var image = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(carte.Qr!["data:image/png;base64,".Length..]));
+        Assert.Equal(37 * 12, image.Width);
     }
 
     [Theory]
@@ -378,19 +384,20 @@ public class ConstructeurCarteScolaireTests
     // ---------- Logo et en-tête (RAPPORT.md §208) ----------
 
     [Fact]
-    public void Le_logo_est_en_filigrane_par_defaut_dans_l_en_tete_sur_choix_et_sans_logo_la_pastille_reste()
+    public void Le_logo_est_toujours_en_haut_a_gauche_le_filigrane_s_ajoute_sur_choix_et_sans_logo_la_pastille_reste()
     {
+        // §230 (2026-12-16) : « le logo qui s'affiche en haut à gauche, obligatoire ». LogoCarteEnTete vrai veut dire désormais « sans filigrane ».
         const string logo = "data:image/png;base64,iVBORw0KGgo=";
-        var filigrane = Carte(etablissement: Babari() with { LogoUrl = logo });
-        var enTete = Carte(etablissement: Babari() with { LogoUrl = logo, LogoCarteEnTete = true });
+        var avecFiligrane = Carte(etablissement: Babari() with { LogoUrl = logo });
+        var sansFiligrane = Carte(etablissement: Babari() with { LogoUrl = logo, LogoCarteEnTete = true });
         var sans = Carte();
 
-        Assert.True(filigrane.AUnFiligrane);
-        Assert.False(filigrane.AUnLogoEnTete);
-        Assert.True(filigrane.AUnePastille);
-        Assert.True(enTete.AUnLogoEnTete);
-        Assert.False(enTete.AUnFiligrane);
-        Assert.False(enTete.AUnePastille);
+        Assert.True(avecFiligrane.AUnLogoEnTete);
+        Assert.True(avecFiligrane.AUnFiligrane);
+        Assert.False(avecFiligrane.AUnePastille);
+        Assert.True(sansFiligrane.AUnLogoEnTete);
+        Assert.False(sansFiligrane.AUnFiligrane);
+        Assert.False(sansFiligrane.AUnePastille);
         Assert.False(sans.AUnFiligrane);
         Assert.False(sans.AUnLogoEnTete);
         Assert.True(sans.AUnePastille); // jamais de case vide

@@ -37,7 +37,7 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
             etablissement.LibelleDirectionRegionalePays, etablissement.IntituleEtat, etablissement.DeviseNationale,
             etablissement.MinistereGeneral, etablissement.MinistereProfessionnel, etablissement.DirectionRegionale,
             etablissement.CouleurCarte, etablissement.SignatureNumeriqueCarte, etablissement.CleVerificationCarte, etablissement.NoteConduiteParDefaut,
-            etablissement.CoefficientConduite, etablissement.LogoCarteEnTete);
+            etablissement.CoefficientConduite, etablissement.LogoCarteEnTete, etablissement.CodeEcoleCarte);
     }
 
     public async Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct)

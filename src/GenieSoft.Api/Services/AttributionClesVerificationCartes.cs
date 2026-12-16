@@ -1,3 +1,4 @@
+using GenieSoft.Domain.Common;
 using GenieSoft.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,13 +18,26 @@ public sealed class AttributionClesVerificationCartes(IServiceScopeFactory scope
         {
             await using var scope = scopes.CreateAsyncScope();
             var contexte = scope.ServiceProvider.GetRequiredService<GenieSoftDbContext>();
-            var sansCle = await contexte.Etablissements.Where(e => e.CleVerificationCarte == null).ToListAsync(cancellationToken);
-            if (sansCle.Count == 0) return;
+            // §231 : le code de l'école dans le lien des cartes, avec la clé ; tiré au hasard jusqu'à en trouver un libre.
+            var aServir = await contexte.Etablissements.Where(e => e.CleVerificationCarte == null || e.CodeEcoleCarte == null)
+                .ToListAsync(cancellationToken);
+            if (aServir.Count == 0) return;
 
             var maintenant = DateTime.UtcNow;
-            foreach (var etablissement in sansCle) etablissement.AttribuerCleVerificationCarte(maintenant);
+            var pris = (await contexte.Etablissements.Where(e => e.CodeEcoleCarte != null).Select(e => e.CodeEcoleCarte!)
+                .ToListAsync(cancellationToken)).ToHashSet();
+            foreach (var etablissement in aServir)
+            {
+                etablissement.AttribuerCleVerificationCarte(maintenant);
+                if (etablissement.CodeEcoleCarte is not null) continue;
+                string code;
+                do code = CodeVerificationCarte.NouveauCode(CodeVerificationCarte.LongueurCodeEcole);
+                while (!pris.Add(code));
+                etablissement.AttribuerCodeEcoleCarte(code, maintenant);
+            }
+
             await contexte.SaveChangesAsync(cancellationToken);
-            journal.LogInformation("Clé de vérification des cartes attribuée à {Nombre} établissement(s).", sansCle.Count);
+            journal.LogInformation("Clé et code des cartes attribués à {Nombre} établissement(s).", aServir.Count);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

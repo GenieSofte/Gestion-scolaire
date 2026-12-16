@@ -59,6 +59,8 @@ public sealed class PousserChangementsHandler
             nameof(Etablissement.LibelleDirectionRegionalePays),
             // Clé du code de contrôle des cartes (RAPPORT.md §127.7, lot 6) : un poste qui la changerait ferait passer ses propres fausses cartes.
             nameof(Etablissement.CleVerificationCarte),
+            // Code de l'école dans le lien des cartes (RAPPORT.md §231) : unique, donné par le serveur, imprimé dans chaque QR.
+            nameof(Etablissement.CodeEcoleCarte),
             // Matricules (RAPPORT.md §139) : posé par le serveur à la première plage attribuée ; un poste qui le retirerait rouvrirait la saisie manuelle.
             nameof(Etablissement.MatriculeAutomatiqueVerrouille),
         },
@@ -255,11 +257,23 @@ public sealed class PousserChangementsHandler
 
     /// <summary>Revalide une carte scolaire poussée (RAPPORT.md §127.6-D, lot 2) : une carte qui n'est plus valable ne change plus de statut,
     /// et un élève n'a qu'une carte valable par année, même quand deux postes hors ligne en ont établi une chacun.</summary>
-    private async Task VerifierCarteScolaireAsync(CarteScolaire carte, StatutCarteScolaire? statutAvant, CancellationToken ct)
+    private async Task VerifierCarteScolaireAsync(CarteScolaire carte, StatutCarteScolaire? statutAvant, CancellationToken ct, string? codeAvant = null)
     {
         if (statutAvant is { } avant && avant != StatutCarteScolaire.Valable && carte.Statut != avant)
         {
             throw new DomainException($"La carte n° {carte.Numero} n'est plus valable : elle ne peut plus changer de statut.");
+        }
+
+        // §231 : le code est imprimé sur la carte et dans son QR ; le changer ferait passer une autre carte pour celle-ci.
+        if (statutAvant is not null && carte.Code != codeAvant)
+        {
+            throw new DomainException($"Le code de la carte n° {carte.Numero} ne peut pas changer : il est imprimé sur la carte.");
+        }
+
+        if (statutAvant is null && carte.Code is { } code && _cartesScolaires is not null
+            && await _cartesScolaires.ExisteCodeAsync(carte.EtablissementId, code, carte.Id, ct))
+        {
+            throw new DomainException($"Le code {code} est déjà porté par une autre carte : établissez de nouveau la carte de cet élève.");
         }
 
         if (statutAvant is null && _cartesScolaires is not null
@@ -873,6 +887,7 @@ public sealed class PousserChangementsHandler
             await VerifierPerimetreEnseignantAsync(request, entite, ct);
             if (entite is Note noteAvant) await VerifierNoteModifiableAsync(request.Permissions, noteAvant, ct);
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
+            var codeCarteAvant = (entite as CarteScolaire)?.Code;
             var matriculeAvant = (entite as Eleve)?.NumeroMatricule;
             var inscriptionAvant = entite is Inscription ins0 ? (ins0.EleveId, ins0.AnneeScolaireId, ins0.TypeInscription, ins0.StatutInscription, ins0.EstSupprime, ins0.ClasseId) : default;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
@@ -883,7 +898,7 @@ public sealed class PousserChangementsHandler
             var archiveAvant = entite.EstSupprime;
             var recuAvant = entite is Recu r0 ? (r0.NumeroRecu, r0.EleveId, r0.PaiementId, r0.Montant, r0.DateEmission, r0.Annule) : default;
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
-            if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct);
+            if (entite is CarteScolaire carteModifiee) await VerifierCarteScolaireAsync(carteModifiee, statutCarteAvant, ct, codeCarteAvant);
             if (entite is VisuelOfficiel visuelModifie) await VerifierVisuelOfficielAsync(visuelModifie, creation: false, ct);
             if (entite is PhotoEleve photoModifiee) await VerifierPhotoEleveAsync(photoModifiee, creation: false, ct);
             if (entite is Etablissement etablissementModifie) VerifierNumerotationMatricule(etablissementModifie);

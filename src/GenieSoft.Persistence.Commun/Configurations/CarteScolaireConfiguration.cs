@@ -29,7 +29,11 @@ public sealed class CarteScolaireConfiguration : IEntityTypeConfiguration<CarteS
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
+        // Code court (RAPPORT.md §231) : null pour une carte d'avant ; la page publique cherche une carte par (école, code).
+        builder.Property(c => c.Code).HasColumnName("code").HasMaxLength(CarteScolaire.LongueurCode);
+
         builder.HasIndex(c => new { c.EleveId, c.AnneeScolaireId });
+        builder.HasIndex(c => new { c.EtablissementId, c.Code });
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(c => c.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Eleve>().WithMany().HasForeignKey(c => c.EleveId).OnDelete(DeleteBehavior.Restrict);
