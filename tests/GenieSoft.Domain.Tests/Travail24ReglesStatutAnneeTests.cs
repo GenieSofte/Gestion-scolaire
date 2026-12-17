@@ -34,6 +34,9 @@ public class Travail24ReglesStatutAnneeTests
         Assert.Equal(AnneeScolaire.MessageAnneeCloturee, ReglesStatutAnnee.Refus(StatutAnneeScolaire.Cloturee, "note", creation: false));
         Assert.Equal(AnneeScolaire.MessageAnneeCloturee, ReglesStatutAnnee.Refus(StatutAnneeScolaire.Cloturee, "classe", creation: true));
         Assert.Null(ReglesStatutAnnee.Refus(StatutAnneeScolaire.Cloturee, "paiement", creation: true));
+        // Une année passée se crée (historique), mais ne se modifie plus.
+        Assert.Null(ReglesStatutAnnee.Refus(StatutAnneeScolaire.Cloturee, "anneescolaire", creation: true));
+        Assert.Equal(AnneeScolaire.MessageAnneeCloturee, ReglesStatutAnnee.Refus(StatutAnneeScolaire.Cloturee, "anneescolaire", creation: false));
     }
 
     [Fact]

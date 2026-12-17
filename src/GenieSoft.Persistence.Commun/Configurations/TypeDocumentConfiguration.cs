@@ -21,20 +21,7 @@ public sealed class TypeDocumentConfiguration : IEntityTypeConfiguration<TypeDoc
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(t => t.EtablissementId).OnDelete(DeleteBehavior.Restrict);
 
-        // Pièce fournie d'office à toutes les écoles (RAPPORT.md §159), posée par migration sur le serveur et sur le poste.
-        builder.HasData(new
-        {
-            Id = TypeDocument.IdCertificatNationalite,
-            Nom = TypeDocument.NomCertificatNationalite,
-            Obligatoire = true,
-            Systeme = true,
-            EtablissementId = (Guid?)null,
-            DateCreation = new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc),
-            DateModification = (DateTime?)null,
-            EstSupprime = false,
-            SupprimeLe = (DateTime?)null,
-            SupprimeParId = (Guid?)null,
-            HorodatagesChamps = "{}",
-        });
+        // Aucune pièce d'office : chaque école enregistre les siennes. L'ancien certificat de nationalité (§159) est archivé par la
+        // migration RetraitPieceParDefaut, pas effacé : des dossiers d'élèves peuvent y renvoyer.
     }
 }

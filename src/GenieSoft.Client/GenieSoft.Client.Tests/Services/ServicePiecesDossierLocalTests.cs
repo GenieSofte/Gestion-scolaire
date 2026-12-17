@@ -33,7 +33,7 @@ public class ServicePiecesDossierLocalTests : IDisposable
     }
 
     [Fact]
-    public async Task Ajouter_modifier_puis_retirer_une_piece_avec_le_certificat_de_nationalite_verrouille()
+    public async Task Ajouter_modifier_puis_retirer_une_piece_sans_aucune_piece_d_office()
     {
         await NouvelleEcoleAsync(CodesPermission.TypeDocumentCreer);
 
@@ -41,16 +41,16 @@ public class ServicePiecesDossierLocalTests : IDisposable
         var pieces = await _service.ObtenirAsync(Ct);
         var extrait = pieces.Single(p => p.Nom == "Extrait de naissance");
         Assert.True(extrait.Obligatoire);
-        Assert.Contains(pieces, p => p.Id == TypeDocument.IdCertificatNationalite && p.Systeme);
+        Assert.DoesNotContain(pieces, p => p.Systeme); // aucune pièce d'office
 
-        // Pas de doublon, ni face à une pièce de GénieSchool.
+        // Pas de doublon ; le certificat de nationalité, l'école l'enregistre elle-même.
         await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("extrait de naissance", false, Ct));
-        await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("Certificat de nationalité", false, Ct));
+        await _service.AjouterAsync("Certificat de nationalité", true, Ct);
+        Assert.Contains(await _service.ObtenirAsync(Ct), p => p.Nom == "Certificat de nationalité" && !p.Systeme);
 
         await _service.ModifierAsync(extrait.Id, "Acte de naissance", false, Ct);
         Assert.False((await _service.ObtenirAsync(Ct)).Single(p => p.Id == extrait.Id).Obligatoire);
 
-        await Assert.ThrowsAsync<DomainException>(() => _service.RetirerAsync(TypeDocument.IdCertificatNationalite, Ct));
         await _service.RetirerAsync(extrait.Id, Ct);
         Assert.DoesNotContain(await _service.ObtenirAsync(Ct), p => p.Id == extrait.Id);
     }
@@ -60,7 +60,8 @@ public class ServicePiecesDossierLocalTests : IDisposable
     {
         await NouvelleEcoleAsync(CodesPermission.TypeDocumentConsulter);
 
-        Assert.NotEmpty(await _service.ObtenirAsync(Ct));
+        Assert.Empty(await _service.ObtenirAsync(Ct)); // école neuve : aucune pièce d'office, la lecture est permise
+
         await Assert.ThrowsAsync<DomainException>(() => _service.AjouterAsync("Photo", true, Ct));
     }
 }

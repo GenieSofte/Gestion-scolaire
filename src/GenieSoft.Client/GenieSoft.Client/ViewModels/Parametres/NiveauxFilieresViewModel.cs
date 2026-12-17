@@ -109,8 +109,12 @@ public sealed partial class NiveauxFilieresViewModel : SectionParametresViewMode
     {
         OnPropertyChanged(nameof(FormulairesModifiables));
         OnPropertyChanged(nameof(PeutAjouterNiveau));
+        OnPropertyChanged(nameof(AjoutNiveauActif));
         OnPropertyChanged(nameof(PeutAjouterFiliere));
         OnPropertyChanged(nameof(PeutAjouterTypeFiliere));
+        // Les boutons lisent ces propriétés dérivées : sans ces avis, ils restent grisés après le chargement.
+        OnPropertyChanged(nameof(AjoutFiliereActif));
+        OnPropertyChanged(nameof(AjoutTypeFiliereActif));
         OnPropertyChanged(nameof(AucunCycleActif));
         OnPropertyChanged(nameof(AucuneFiliere));
     }

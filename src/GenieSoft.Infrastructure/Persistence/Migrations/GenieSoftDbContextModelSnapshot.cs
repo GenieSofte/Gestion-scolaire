@@ -10921,18 +10921,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId");
 
                     b.ToTable("type_document", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("00000000-0000-0000-0009-000000000001"),
-                            DateCreation = new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EstSupprime = false,
-                            HorodatagesChamps = "{}",
-                            Nom = "Certificat de nationalité",
-                            Obligatoire = true,
-                            Systeme = true
-                        });
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.TypeEvaluation", b =>

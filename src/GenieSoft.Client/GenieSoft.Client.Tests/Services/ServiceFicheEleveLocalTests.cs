@@ -254,10 +254,10 @@ public class ServiceFicheEleveLocalTests : IDisposable
     }
 
     [Fact]
-    public async Task Le_certificat_de_nationalite_est_propose_a_toutes_les_ecoles_sans_doublon_avec_une_piece_du_meme_nom()
+    public async Task Aucune_piece_n_est_imposee_l_ecole_cree_elle_meme_son_certificat_de_nationalite()
     {
         var monde = await CreerMondeAsync();
-        Assert.Contains(await Service.ObtenirDocumentsAsync(monde.EleveId, Ct), p => p.TypeDocumentId == TypeDocument.IdCertificatNationalite && p.Obligatoire);
+        Assert.DoesNotContain(await Service.ObtenirDocumentsAsync(monde.EleveId, Ct), p => p.TypeDocumentId == TypeDocument.IdCertificatNationalite);
 
         var propre = await EcrireAsync(c =>
         {

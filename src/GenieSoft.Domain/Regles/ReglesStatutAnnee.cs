@@ -62,7 +62,9 @@ public static class ReglesStatutAnnee
     /// <returns>Le message du refus, ou null si l'écriture est permise.</returns>
     public static string? Refus(StatutAnneeScolaire statut, string nomTable, bool creation, bool autreAnneeEnCours = true) => statut switch
     {
-        StatutAnneeScolaire.Cloturee when !TablesHorsVerrouCloture.Contains(nomTable) => AnneeScolaire.MessageAnneeCloturee,
+        // Créer une année passée (pour l'historique) reste permis : c'est son contenu et ses modifications qui sont verrouillés.
+        StatutAnneeScolaire.Cloturee when !(creation && nomTable == "anneescolaire") && !TablesHorsVerrouCloture.Contains(nomTable)
+            => AnneeScolaire.MessageAnneeCloturee,
         StatutAnneeScolaire.EnPreparation when creation && autreAnneeEnCours && TablesFermeesEnPreparation.Contains(nomTable) => MessageEnPreparation,
         _ => null,
     };

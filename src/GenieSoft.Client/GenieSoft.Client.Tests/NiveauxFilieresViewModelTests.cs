@@ -68,6 +68,26 @@ public class NiveauxFilieresViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Les_boutons_Ajouter_sont_reactives_a_la_fin_du_chargement()
+    {
+        var cycles = new FauxCycles();
+        cycles.Preactiver(CycleApi.College);
+        var structure = new ParametresStructureViewModel(new FauxEtablissement(), new FauxTypesEnseignement(), cycles, new FauxReverification(), new FauxServiceModal());
+        await structure.ChargerAsync();
+        var vm = new NiveauxFilieresViewModel(new FauxNiveaux(), cycles, new FauxTypesFilieres(), new FauxFilieres(), structure, new FauxDependants(), new FauxServiceModal());
+        var avis = new List<string?>();
+        vm.PropertyChanged += (_, e) => avis.Add(e.PropertyName);
+
+        await vm.ChargerAsync();
+
+        // Un bouton lié à ces propriétés reste grisé s'il n'est pas prévenu qu'elles ont changé.
+        Assert.True(vm.AjoutNiveauActif);
+        Assert.Contains(nameof(vm.AjoutNiveauActif), avis);
+        Assert.Contains(nameof(vm.AjoutFiliereActif), avis);
+        Assert.Contains(nameof(vm.AjoutTypeFiliereActif), avis);
+    }
+
+    [Fact]
     public async Task Seuls_les_cycles_actives_sont_proposes_pour_un_nouveau_niveau()
     {
         var c = await CreerAsync((_, cy, _, _, _) => { cy.Preactiver(CycleApi.Primaire); cy.Preactiver(CycleApi.Lycee); });

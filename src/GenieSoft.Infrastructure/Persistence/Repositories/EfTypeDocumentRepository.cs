@@ -14,7 +14,7 @@ public sealed class EfTypeDocumentRepository : ITypeDocumentRepository
         _contexte.TypesDocument.SingleOrDefaultAsync(t => t.Id == id, ct);
 
     public async Task<IReadOnlyList<TypeDocument>> ObtenirTousAsync(Guid? etablissementId, CancellationToken ct) =>
-        await _contexte.TypesDocument.Where(t => t.EtablissementId == null || t.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.TypesDocument.Where(t => !t.EstSupprime && (t.EtablissementId == null || t.EtablissementId == etablissementId)).ToListAsync(ct);
 
     public void Ajouter(TypeDocument typeDocument) => _contexte.TypesDocument.Add(typeDocument);
 }

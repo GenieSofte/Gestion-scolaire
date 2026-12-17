@@ -13791,3 +13791,37 @@ D'après la maquette `docs/maquettes/2026-12-15-carte-v2-7-planche-a4.png`.
   compte des élèves « sans photo » à tort. La question le montre, rien ne sort sans réponse, et elle se retire quand les photos arrivent
   (les états changent) : « Imprimer » la repose à jour. Pas essayé dans le logiciel en marche.
 - Rien de commité.
+
+## §234 — Trois corrections dans Paramètres (2026-12-17)
+
+**Niveaux et filières : « Ajouter le niveau » restait grisé.** `NiveauxFilieresViewModel.SurChargementTermine` ne prévenait pas l'écran
+que `AjoutNiveauActif`, `AjoutFiliereActif` et `AjoutTypeFiliereActif` avaient changé à la fin du chargement. C'est corrigé, avec le test
+`Les_boutons_Ajouter_sont_reactives_a_la_fin_du_chargement`.
+
+**Année scolaire : une année passée (2025-2026) ne se créait pas.** Le verrou des années clôturées refusait aussi la création de la ligne
+`anneescolaire` elle-même. `ReglesStatutAnnee.Refus` laisse maintenant passer cette création. Le reste du contenu de l'année reste
+verrouillé : il faut « Rouvrir » l'année pour le saisir. 2 vérifications ont été ajoutées à `Travail24ReglesStatutAnneeTests`.
+
+**Pièces du dossier : plus aucune pièce par défaut.** Le « Certificat de nationalité » fourni par GénieSchool (§159) est retiré : chaque
+école enregistre ses propres pièces.
+- La pièce n'est plus créée d'office (`TypeDocumentConfiguration`).
+- La migration `RetraitPieceParDefaut` (serveur et poste) l'archive au lieu de l'effacer (`est_supprime`), car des documents d'élèves
+  peuvent pointer vers elle (FK Restrict).
+- Les listes du serveur et du poste ignorent désormais les pièces archivées.
+- Une école peut créer sa propre pièce « Certificat de nationalité ».
+
+**Tests**
+- Domain : 1407/1407.
+- Infrastructure : 66/66 (migration appliquée sur PostgreSQL).
+- Client.Data, LocalTypeDocument et migrations : 13/13.
+- Client, filtres NiveauxFilieres|ParametresAcademique : 41/41.
+- Client, filtre Annee|Verrou : 246/246.
+- Client, filtre PiecesDossier|FicheEleve|TypesDocument : 71 réussis et 2 échecs. Les 2 échecs sont dans `ContexteFicheEleveTests` :
+  `client.settings.json` est introuvable quand on lance ce sous-ensemble seul, sans lien avec la pièce. Non vérifié en suite complète.
+
+**Pas fait / limites**
+- Les suites Application et Api et la suite Client complète n'ont pas été relancées.
+- Rien n'a été essayé dans le logiciel en marche.
+- Un document d'élève de type certificat est conservé en base, mais n'apparaît plus.
+- La migration serveur est à appliquer en production.
+- Rien n'est commité.
