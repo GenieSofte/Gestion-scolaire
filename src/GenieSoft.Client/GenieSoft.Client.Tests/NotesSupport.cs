@@ -44,6 +44,8 @@ internal sealed class BancNotes
     public DateTime Maintenant { get; set; } = new(2026, 10, 16, 10, 42, 0);
     public bool? DerniereSynchroReussie { get; set; }
 
+    public CauseEchecSynchro? CauseEchec { get; set; }
+
     public FauxReferentielsNotes Referentiels { get; }
     public FausseEvaluationsNotes Evaluations { get; }
     public FausseNotesNotes Notes { get; }
@@ -104,7 +106,7 @@ internal sealed class BancNotes
     {
         Vm = new NotesViewModel(
             Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Referentiels, Evaluations, Notes, Referentiels, Referentiels, Bulletins, Syntheses,
-            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie, Documents, Choix);
+            Historique, Changements, new FauxAnneesNotes(this), () => Maintenant, () => DerniereSynchroReussie, Documents, Choix, causeDernierEchec: () => CauseEchec);
         await Vm.Initialisation;
         await Vm.ChargementContexte;
     }

@@ -137,6 +137,7 @@
                     <ComboBoxItem Content="Primaire" />
                     <ComboBoxItem Content="Collège" />
                     <ComboBoxItem Content="Lycée" />
+                    <ComboBoxItem Content="Jardin d'enfants" />
                   </ComboBox>
                 </controls:Field>
 
@@ -148,7 +149,7 @@
                 <controls:Field Grid.Column="0" Grid.Row="1" Label="Niveau de classe" Error="{Binding NiveauErreur}" IsRequired="True">
                   <ComboBox ItemsSource="{Binding NiveauxDisponibles}"
                             SelectedItem="{Binding NiveauSelectionne}"
-                            PlaceholderText="Sélectionner…"
+                            PlaceholderText="{Binding TexteChoixNiveau}"
                             HorizontalAlignment="Stretch">
                     <ComboBox.ItemTemplate>
                       <DataTemplate>

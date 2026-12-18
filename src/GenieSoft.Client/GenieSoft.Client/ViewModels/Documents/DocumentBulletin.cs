@@ -30,9 +30,6 @@ public sealed record RangDocument(string Nombre, string Suffixe, bool ExAequo)
 /// <summary>Un texte avec un nombre ordinal en exposant au milieu (« Calculée à la fin du 2ᵉ semestre »).</summary>
 public sealed record TexteExposant(string Avant, string Nombre = "", string Exposant = "", string Apres = "");
 
-/// <summary>Un texte dont une partie est en gras (légende sous le tableau).</summary>
-public sealed record TexteGras(string Debut, string Gras, string Fin);
-
 /// <summary>Une case du bulletin : ☐ ou ☒ et son libellé.</summary>
 public sealed record CaseACocher(string Libelle, bool Cochee);
 
@@ -58,13 +55,18 @@ public sealed record LigneDocumentBulletin(
 /// RAPPORT.md §127.10), vide s'il n'est pas renseigné ; <paramref name="LigneDevise"/> : la devise nationale ; <paramref name="LigneTutelle"/> :
 /// « ministère · direction régionale ». <paramref name="LignesEntete"/> : les lignes du modèle (organisme de tutelle, type d'établissement…),
 /// écrites au-dessus du nom de l'école dans la mise en page « Formation professionnelle » — à défaut, <paramref name="LignesOfficielles"/>
-/// (intitulé, ministère de l'enseignement professionnel, direction régionale) ; <paramref name="LigneAgrement"/> : « Agrément n° … ».</summary>
+/// (intitulé, ministère de l'enseignement professionnel, direction régionale) ; <paramref name="LigneAgrement"/> : « Agrément n° … ».
+/// Le bulletin écrit une information par ligne (RAPPORT.md §238) : <paramref name="LigneMinistere"/>, <paramref name="LigneDirection"/>,
+/// puis <paramref name="LignesCoordonnees"/> (lieu, téléphone, e-mail, agrément) ; le reçu et le certificat gardent leurs lignes groupées.</summary>
 public sealed record EnteteDocumentBulletin(
     string? Logo, string LignePays, string LigneDetails, string NomEcole, string AnneeScolaire,
     IReadOnlyList<string>? LignesEntete = null, string LigneAgrement = "",
-    string LigneDevise = "", string LigneTutelle = "", IReadOnlyList<string>? LignesOfficielles = null)
+    string LigneDevise = "", string LigneTutelle = "", IReadOnlyList<string>? LignesOfficielles = null,
+    string LigneMinistere = "", string LigneDirection = "", IReadOnlyList<string>? LignesCoordonnees = null)
 {
     public IReadOnlyList<string> Lignes => LignesEntete is { Count: > 0 } ? LignesEntete : LignesOfficielles ?? [];
+
+    public IReadOnlyList<string> Coordonnees => LignesCoordonnees ?? [];
 
     public bool AUneLigneAgrement => LigneAgrement.Length > 0;
 
@@ -97,7 +99,6 @@ public sealed record TableauDocumentBulletin(
     string PlusFaible,
     string MoyenneAnnuelle,
     TexteExposant NoteAnnuelle,
-    TexteGras Legende,
     string LibelleMoyenneAnnuelle = "MOYENNE ANNUELLE",
     string FormulePeriode = "",
     string FormuleAnnuelle = "",

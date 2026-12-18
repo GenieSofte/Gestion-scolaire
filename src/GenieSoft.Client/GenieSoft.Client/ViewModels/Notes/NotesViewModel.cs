@@ -73,6 +73,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private readonly IFabriqueConseilClasse? _fabriqueConseil;
     private readonly Func<DateTime> _maintenant;
     private readonly Func<bool?> _derniereSynchroReussie;
+    private readonly Func<CauseEchecSynchro?> _causeDernierEchec;
 
     private IReadOnlyList<ClasseApiDto> _classes = [];
     private IReadOnlyList<MatiereApiDto> _matieres = [];
@@ -612,8 +613,20 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     /// <summary>« Période : Trimestre 1 », rappelé dans l'onglet Bulletins (la période se change là aussi).</summary>
     public string RappelPeriode => PeriodeSelectionnee is { } p ? $"Période : {p.Nom}" : "Aucune période sélectionnée";
 
+    public const string MessageHorsLigne = "Hors ligne : la génération des bulletins demande une connexion. Vos notes restent enregistrées sur ce poste et partiront à la prochaine synchronisation.";
+
+    public const string MessageSessionExpiree = "Session expirée : reconnectez-vous pour générer les bulletins (en bas du menu, « Session expirée » puis « Se reconnecter »). Vos notes restent enregistrées sur ce poste et partiront après la reconnexion.";
+
+    /// <summary>Le bandeau au-dessus de « Générer » grisé : une session expirée (jeton de 8 h) ne se règle pas en attendant le réseau, il faut se reconnecter.</summary>
+    [ObservableProperty]
+    public partial string MessageGenerationImpossible { get; set; } = MessageHorsLigne;
+
     /// <summary>L'état de la connexion n'est lu qu'à l'affichage : l'écran demande sa relecture quand l'état de synchronisation change.</summary>
-    public void ActualiserConnexion() => GenerationHorsLigne = _derniereSynchroReussie() == false;
+    public void ActualiserConnexion()
+    {
+        GenerationHorsLigne = _derniereSynchroReussie() == false;
+        MessageGenerationImpossible = _causeDernierEchec() == CauseEchecSynchro.Session ? MessageSessionExpiree : MessageHorsLigne;
+    }
 
     /// <summary>ServiceAffectationsEnseignants/ServiceBulletins sont locaux (lecture) ; la GÉNÉRATION des bulletins reste serveur par conception (calcul inter-élèves, voir ServiceBulletinsLocal).</summary>
     public NotesViewModel()
@@ -643,8 +656,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         IAnneeScolaireRepository? serviceAnnees = null, Func<DateTime>? maintenant = null, Func<bool?>? derniereSynchroReussie = null,
         IServiceDocumentsBulletin? serviceDocumentsBulletin = null, IChoixNotesRepository? serviceChoixNotes = null,
         IFabriqueConseilClasse? fabriqueConseil = null, IServiceReouvertureEvaluation? serviceReouverture = null,
-        IServiceApercuBulletin? serviceApercu = null)
+        IServiceApercuBulletin? serviceApercu = null, Func<CauseEchecSynchro?>? causeDernierEchec = null)
     {
+        _causeDernierEchec = causeDernierEchec ?? (() => EtatSynchronisation.CauseDernierEchec);
         _serviceReouverture = serviceReouverture;
         _serviceApercu = serviceApercu;
         _serviceDocumentsBulletin = serviceDocumentsBulletin;

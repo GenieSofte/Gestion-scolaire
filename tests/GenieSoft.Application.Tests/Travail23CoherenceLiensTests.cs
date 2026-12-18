@@ -45,6 +45,10 @@ public class Travail23CoherenceLiensTests
         Assert.Contains("Cette période ne fait pas partie", CoherenceLiens.Evaluation(_annee, Guid.NewGuid(), "6e A", true, "Maths"));
         Assert.Contains("« Maths » n'est pas enseignée en 6e A", CoherenceLiens.Evaluation(_annee, _annee, "6e A", false, "Maths"));
         Assert.Contains("n'appartient pas à l'année scolaire de l'inscription", CoherenceLiens.Inscription(_annee, Guid.NewGuid(), "6e A"));
+        Assert.Null(CoherenceLiens.Classe(Cycle.College, Cycle.College, "3e"));
+        Assert.Equal("Le niveau « 3e » appartient au cycle Collège : la classe doit être dans ce cycle, pas dans le cycle Primaire.",
+            CoherenceLiens.Classe(Cycle.Primaire, Cycle.College, "3e"));
+        Assert.Contains("appartient au cycle Jardin d'enfants", CoherenceLiens.Classe(Cycle.Primaire, Cycle.Prescolaire, "Petite section"));
     }
 
     // ── Les commandes de l'Api ──
@@ -188,7 +192,12 @@ public class Travail23CoherenceLiensTests
             champs.ToDictionary(c => c.Key, c => JsonSerializer.SerializeToElement(c.Value)),
             champs.ToDictionary(c => c.Key, _ => DateTime.UtcNow.AddMinutes(1)));
 
-    private async Task<ResultatChangementDto> PousserAsync(ChangementEntrantDto changement, params AffectationEnseignant[] affectations)
+    private readonly List<Classe> _classesServeur = [];
+
+    private async Task<ResultatChangementDto> PousserAsync(ChangementEntrantDto changement, params AffectationEnseignant[] affectations) =>
+        (await PousserPlusieursAsync([changement], affectations)).Single();
+
+    private async Task<IReadOnlyList<ResultatChangementDto>> PousserPlusieursAsync(ChangementEntrantDto[] changements, params AffectationEnseignant[] affectations)
     {
         _registre.Setup(r => r.ObtenirParIdAsync("classe", _classe.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_classe);
         _registre.Setup(r => r.ObtenirParIdAsync("matiere", _maths.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_maths);
@@ -201,14 +210,16 @@ public class Travail23CoherenceLiensTests
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.EntitesSynchroniseesEnCours).Returns(new HashSet<EntiteBase>());
+        var classes = new Mock<IClasseRepository>();
+        classes.Setup(r => r.ObtenirToutesAsync(_etab, It.IsAny<CancellationToken>())).ReturnsAsync(_classesServeur);
         var handler = new PousserChangementsHandler(
             _registre.Object, new Mock<IChangementServeurRepository>().Object, new Mock<IJournalConflitRepository>().Object,
-            new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object, affectations: depot.Object, enseignantsMatieres: fiche.Object);
-        var resultats = await handler.Handle(
-            new PousserChangementsCommand(_etab, Guid.NewGuid(), [changement], VersionProtocole: 2, UtilisateurId: Guid.NewGuid(),
-                Permissions: ["creneau_edt.creer", "creneau_edt.modifier", "affectation_enseignant.creer"]),
+            new Mock<IJournalAuditRepository>().Object, uow.Object, horloge.Object, affectations: depot.Object, enseignantsMatieres: fiche.Object,
+            classes: classes.Object);
+        return await handler.Handle(
+            new PousserChangementsCommand(_etab, Guid.NewGuid(), changements, VersionProtocole: 2, UtilisateurId: Guid.NewGuid(),
+                Permissions: ["creneau_edt.creer", "creneau_edt.modifier", "affectation_enseignant.creer", "classe.creer", "classe.modifier"]),
             CancellationToken.None);
-        return resultats.Single();
     }
 
     private Dictionary<string, object?> ChampsCreneau() => new()
@@ -258,5 +269,103 @@ public class Travail23CoherenceLiensTests
 
         Assert.Equal("Rejete", resultat.Statut);
         Assert.Contains("Awa Diallo n'enseigne pas « Mathématiques »", resultat.Motif);
+    }
+
+    private NiveauClasse NiveauTroisieme()
+    {
+        var niveau = new NiveauClasse(_etab, "3e", Cycle.College);
+        _registre.Setup(r => r.ObtenirParIdAsync("niveauclasse", niveau.Id, It.IsAny<CancellationToken>())).ReturnsAsync(niveau);
+        return niveau;
+    }
+
+    private Dictionary<string, object?> ChampsClasse(Guid niveauId, Cycle cycle, string nom = "3e B") => new()
+    {
+        [nameof(Classe.Nom)] = nom, [nameof(Classe.NiveauClasseId)] = niveauId, [nameof(Classe.AnneeScolaireId)] = _annee,
+        [nameof(Classe.Cycle)] = cycle, [nameof(Classe.TypeEnseignement)] = TypeEnseignement.General,
+    };
+
+    [Fact]
+    public async Task Une_classe_poussee_dans_un_autre_cycle_que_son_niveau_est_rejetee()
+    {
+        var resultat = await PousserAsync(Changement("classe", Guid.NewGuid(), "Creation", ChampsClasse(NiveauTroisieme().Id, Cycle.Primaire)));
+
+        Assert.Equal("Rejete", resultat.Statut);
+        Assert.Contains("Le niveau « 3e » appartient au cycle Collège", resultat.Motif);
+    }
+
+    [Fact]
+    public async Task Une_classe_poussee_dans_le_cycle_de_son_niveau_est_appliquee()
+    {
+        var resultat = await PousserAsync(Changement("classe", Guid.NewGuid(), "Creation", ChampsClasse(NiveauTroisieme().Id, Cycle.College)));
+
+        Assert.Equal("Applique", resultat.Statut);
+    }
+
+    [Fact]
+    public async Task Une_classe_ancienne_mal_rangee_reste_modifiable_et_se_corrige_mais_ne_change_pas_de_cycle_a_tort()
+    {
+        var ancienne = new Classe(_etab, "3e B", NiveauTroisieme().Id, _annee, Cycle.Primaire, TypeEnseignement.General);
+        _registre.Setup(r => r.ObtenirParIdAsync("classe", ancienne.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ancienne);
+
+        Assert.NotEqual("Rejete", (await PousserAsync(Changement("classe", ancienne.Id, "Modification", new() { [nameof(Classe.Salle)] = "B12" }))).Statut);
+        Assert.NotEqual("Rejete", (await PousserAsync(Changement("classe", ancienne.Id, "Modification", new() { [nameof(Classe.Cycle)] = Cycle.College }))).Statut);
+        Assert.Equal(Cycle.College, ancienne.Cycle);
+
+        var deplacee = await PousserAsync(Changement("classe", ancienne.Id, "Modification", new() { [nameof(Classe.Cycle)] = Cycle.Lycee }));
+        Assert.Equal("Rejete", deplacee.Statut);
+        Assert.Contains("appartient au cycle Collège", deplacee.Motif);
+    }
+
+    // ── §237 : un nom de classe est unique dans son année, toutes écritures confondues ──
+
+    [Fact]
+    public async Task Une_classe_poussee_avec_un_nom_deja_pris_dans_l_annee_est_rejetee()
+    {
+        var niveau = NiveauTroisieme();
+        _classesServeur.Add(new Classe(_etab, "3ème A", niveau.Id, _annee, Cycle.College, TypeEnseignement.General));
+
+        var resultat = await PousserAsync(Changement("classe", Guid.NewGuid(), "Creation", ChampsClasse(niveau.Id, Cycle.College, "3e A")));
+
+        Assert.Equal("Rejete", resultat.Statut);
+        Assert.Contains("Une classe « 3ème A » existe déjà dans cette année scolaire : « 3e A » est le même nom écrit autrement", resultat.Motif);
+    }
+
+    [Fact]
+    public async Task Deux_classes_du_meme_nom_poussees_ensemble_la_seconde_est_rejetee()
+    {
+        var niveau = NiveauTroisieme();
+
+        var resultats = await PousserPlusieursAsync([
+            Changement("classe", Guid.NewGuid(), "Creation", ChampsClasse(niveau.Id, Cycle.College, "3ème A")),
+            Changement("classe", Guid.NewGuid(), "Creation", ChampsClasse(niveau.Id, Cycle.College, "3 ème A")),
+        ]);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        Assert.Equal("Rejete", resultats[1].Statut);
+        Assert.Contains("Une classe « 3ème A » existe déjà", resultats[1].Motif);
+    }
+
+    [Fact]
+    public async Task D_anciennes_classes_en_double_restent_modifiables_mais_un_renommage_ou_une_reactivation_vers_un_nom_pris_est_rejete()
+    {
+        var niveau = NiveauTroisieme();
+        var premiere = new Classe(_etab, "3ème A", niveau.Id, _annee, Cycle.College, TypeEnseignement.General);
+        var seconde = new Classe(_etab, "3ème A", niveau.Id, _annee, Cycle.College, TypeEnseignement.General);
+        var archivee = new Classe(_etab, "3e A", niveau.Id, _annee, Cycle.College, TypeEnseignement.General);
+        archivee.MarquerSupprime(null, DateTime.UtcNow);
+        var autre = new Classe(_etab, "3ème C", niveau.Id, _annee, Cycle.College, TypeEnseignement.General);
+        _classesServeur.AddRange([premiere, seconde, archivee, autre]);
+        foreach (var c in _classesServeur)
+            _registre.Setup(r => r.ObtenirParIdAsync("classe", c.Id, It.IsAny<CancellationToken>())).ReturnsAsync(c);
+
+        Assert.NotEqual("Rejete", (await PousserAsync(Changement("classe", seconde.Id, "Modification", new() { [nameof(Classe.Salle)] = "B12" }))).Statut);
+
+        var reactivee = await PousserAsync(Changement("classe", archivee.Id, "Modification", new() { [nameof(Classe.EstSupprime)] = false }));
+        Assert.Equal("Rejete", reactivee.Statut);
+        Assert.Contains("Une classe « 3ème A » existe déjà", reactivee.Motif);
+
+        var renommee = await PousserAsync(Changement("classe", autre.Id, "Modification", new() { [nameof(Classe.Nom)] = "Troisième A" }));
+        Assert.Equal("Rejete", renommee.Statut);
+        Assert.Contains("« Troisième A » est le même nom écrit autrement", renommee.Motif);
     }
 }

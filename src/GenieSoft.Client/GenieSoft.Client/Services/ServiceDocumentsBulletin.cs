@@ -116,7 +116,7 @@ public sealed class ServiceDocumentsBulletin : IServiceDocumentsBulletin
             }
 
             pages.Add(ConstructeurDocumentBulletin.Construire(new EntreeDocumentBulletin(
-                apercu, bulletin.EleveId, eleve, classe, periode, annee, tacheEtablissement.Result, professeur, bulletin.Version,
+                apercu, bulletin.EleveId, eleve, classe, periode, annee, tacheEtablissement.Result, professeur,
                 bulletin.Synthese?.CommentaireDirection, bulletin.Synthese?.Decision, aujourdhui, visuels)));
         }
 

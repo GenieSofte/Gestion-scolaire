@@ -4,7 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
@@ -46,6 +48,20 @@ public static class CoherenceLocale
     {
         var classe = await contexte.Classes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classeId, ct);
         if (classe is not null) Refuser(CoherenceLiens.Inscription(classe.AnneeScolaireId, anneeId, classe.Nom));
+    }
+
+    public static async Task VerifierClasseAsync(GenieSoftLocalDbContext contexte, Guid niveauId, Cycle cycle, CancellationToken ct)
+    {
+        var niveau = await contexte.NiveauxClasses.AsNoTracking().FirstOrDefaultAsync(n => n.Id == niveauId, ct);
+        if (niveau is not null) Refuser(CoherenceLiens.Classe(cycle, niveau.Cycle, niveau.Nom));
+    }
+
+    /// <summary>Nom de classe unique dans son année, toutes écritures confondues (« 3e A » = « 3ème A ») : même règle qu'à la
+    /// synchronisation (RAPPORT.md §237). Les classes archivées et la classe elle-même (<paramref name="ignorerId"/>) ne comptent pas.</summary>
+    public static async Task VerifierNomClasseAsync(GenieSoftLocalDbContext contexte, Guid anneeId, string nom, Guid ignorerId, CancellationToken ct)
+    {
+        var classesDeLAnnee = await contexte.Classes.AsNoTracking().Where(c => c.AnneeScolaireId == anneeId).ToListAsync(ct);
+        Refuser(ReglesNomClasse.Doublon(nom, anneeId, ignorerId, classesDeLAnnee));
     }
 
     private static void Refuser(string? refus)

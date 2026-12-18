@@ -156,6 +156,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         ClassesPrimaire.Clear();
         ClassesCollege.Clear();
         ClassesLycee.Clear();
+        ClassesPrescolaire.Clear();
         foreach (var carte in visiblesListe)
         {
             switch (carte.Cycle)
@@ -163,12 +164,14 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;
                 case CycleApi.College: ClassesCollege.Add(carte); break;
                 case CycleApi.Lycee: ClassesLycee.Add(carte); break;
+                case CycleApi.Prescolaire: ClassesPrescolaire.Add(carte); break;
             }
         }
 
         GroupePrimaireVisible = ClassesPrimaire.Count > 0;
         GroupeCollegeVisible = ClassesCollege.Count > 0;
         GroupeLyceeVisible = ClassesLycee.Count > 0;
+        GroupePrescolaireVisible = ClassesPrescolaire.Count > 0;
     }
 
     /// <summary>Classe actuellement consultée dans le volet latéral — posée
@@ -498,6 +501,10 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     public ObservableCollection<ClasseCarte> ClassesPrimaire { get; } = [];
     public ObservableCollection<ClasseCarte> ClassesCollege { get; } = [];
     public ObservableCollection<ClasseCarte> ClassesLycee { get; } = [];
+    public ObservableCollection<ClasseCarte> ClassesPrescolaire { get; } = [];
+
+    [ObservableProperty]
+    public partial bool GroupePrescolaireVisible { get; set; }
 
     [ObservableProperty]
     public partial bool GroupePrimaireVisible { get; set; }

@@ -442,6 +442,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
                 CycleApi.Primaire => "Primaire",
                 CycleApi.College => "Collège",
                 CycleApi.Lycee => "Lycée",
+                CycleApi.Prescolaire => "Jardin d'enfants",
                 _ => string.Empty,
             };
             EffectifAffiche = vm.EffectifMaximum is { } capacite

@@ -12,9 +12,10 @@ public class CreerClasseHandlerTests
 {
     private static (CreerClasseHandler handler, Mock<IClasseRepository> classes, Mock<IUnitOfWork> uow) CreerHandler(
         Guid etablissementId, Guid niveauClasseId, Guid anneeScolaireId, Guid? filiereId,
-        bool niveauClasseTrouve = true, bool anneeScolaireTrouvee = true, bool filiereTrouvee = true)
+        bool niveauClasseTrouve = true, bool anneeScolaireTrouvee = true, bool filiereTrouvee = true, Classe[]? existantes = null)
     {
         var classes = new Mock<IClasseRepository>();
+        classes.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(existantes ?? []);
 
         var niveauxClasses = new Mock<INiveauClasseRepository>();
         niveauxClasses.Setup(r => r.ObtenirParIdAsync(niveauClasseId, etablissementId, It.IsAny<CancellationToken>()))
@@ -100,5 +101,57 @@ public class CreerClasseHandlerTests
             CancellationToken.None));
 
         classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_classe_dans_un_autre_cycle_que_son_niveau()
+    {
+        var etablissementId = Guid.NewGuid();
+        var niveauClasseId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var (handler, classes, _) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null);
+
+        var ex = await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
+            new CreerClasseCommand(etablissementId, "6ème B", niveauClasseId, anneeScolaireId, Cycle.Primaire, TypeEnseignement.General, null, null, null),
+            CancellationToken.None));
+
+        Assert.Equal("Le niveau « 6ème » appartient au cycle Collège : la classe doit être dans ce cycle, pas dans le cycle Primaire.", Assert.Single(ex.Erreurs));
+        classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_classe_dont_le_nom_existe_deja_dans_l_annee_meme_ecrit_autrement()
+    {
+        var etablissementId = Guid.NewGuid();
+        var niveauClasseId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var existante = new Classe(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General);
+        var (handler, classes, uow) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null, existantes: [existante]);
+
+        var ex = await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
+            new CreerClasseCommand(etablissementId, "6e A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null),
+            CancellationToken.None));
+
+        Assert.Equal("Une classe « 6ème A » existe déjà dans cette année scolaire : « 6e A » est le même nom écrit autrement, et deux classes ne peuvent pas porter le même nom.", Assert.Single(ex.Erreurs));
+        classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_accepte_un_nom_pris_dans_une_autre_annee_ou_par_une_classe_archivee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var niveauClasseId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var autreAnnee = new Classe(etablissementId, "6ème A", niveauClasseId, Guid.NewGuid(), Cycle.College, TypeEnseignement.General);
+        var archivee = new Classe(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General);
+        archivee.MarquerSupprime(null, DateTime.UtcNow);
+        var (handler, classes, _) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null, existantes: [autreAnnee, archivee]);
+
+        await handler.Handle(
+            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null),
+            CancellationToken.None);
+
+        classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Once);
     }
 }

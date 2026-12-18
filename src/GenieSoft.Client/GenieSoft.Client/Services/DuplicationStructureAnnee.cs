@@ -165,5 +165,6 @@ public sealed class DuplicationStructureAnnee(IClasseRepository classes, IAffect
         return new ResultatDuplicationAnnee(copiees, dejaPresentes, affectationsCopiees, affectationsNonReprises, echecs, creees);
     }
 
-    private static string Normaliser(string nom) => nom.Trim().ToUpperInvariant();
+    // Même clé que la règle d'unicité (RAPPORT.md §237) : « 3e A » et « 3ème A » sont la même classe, donc « déjà présente ».
+    private static string Normaliser(string nom) => ReglesNomClasse.Cle(nom);
 }

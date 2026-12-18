@@ -109,6 +109,7 @@ public sealed partial class ClasseCarte : ObservableObject
         CycleApi.Primaire => "Primaire",
         CycleApi.College => "Collège",
         CycleApi.Lycee => "Lycée",
+        CycleApi.Prescolaire => "Jardin d'enfants",
         _ => string.Empty,
     };
 

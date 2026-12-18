@@ -8,6 +8,7 @@ using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -32,6 +33,8 @@ public sealed class ServiceClassesLocal : IClasseRepository
         GardeDroits.Exiger(CodesPermission.ClasseCreer, GardeDroits.MessageRefus("créer une classe"));
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        await CoherenceLocale.VerifierClasseAsync(contexte, requete.NiveauClasseId, (Cycle)requete.Cycle, ct);
+        await CoherenceLocale.VerifierNomClasseAsync(contexte, requete.AnneeScolaireId, requete.Nom, Guid.Empty, ct);
         var repository = new LocalClasseRepository(contexte);
         var classe = new Classe(
             ConfigurationClient.Actuelle.EtablissementId,
@@ -53,6 +56,12 @@ public sealed class ServiceClassesLocal : IClasseRepository
         var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Classe introuvable.");
 
+        // Contrôle seulement si le cycle change : une ancienne classe mal rangée reste modifiable, et se corrige en choisissant le cycle de son niveau.
+        if (classe.Cycle != (Cycle)requete.Cycle)
+            await CoherenceLocale.VerifierClasseAsync(contexte, classe.NiveauClasseId, (Cycle)requete.Cycle, ct);
+        // Contrôle seulement si le nom change : de deux anciennes classes en double, chacune reste modifiable le temps d'en renommer une.
+        if (ReglesNomClasse.Cle(classe.Nom) != ReglesNomClasse.Cle(requete.Nom))
+            await CoherenceLocale.VerifierNomClasseAsync(contexte, classe.AnneeScolaireId, requete.Nom, classe.Id, ct);
         classe.Modifier(requete.Nom, (Cycle)requete.Cycle, requete.Capacite, requete.Salle, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
@@ -83,6 +92,9 @@ public sealed class ServiceClassesLocal : IClasseRepository
         var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Classe introuvable.");
 
+        // Pendant l'archivage, une autre classe a pu prendre ce nom : on ne la double pas.
+        if (classe.EstSupprime)
+            await CoherenceLocale.VerifierNomClasseAsync(contexte, classe.AnneeScolaireId, classe.Nom, classe.Id, ct);
         classe.Restaurer(DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }

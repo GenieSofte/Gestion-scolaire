@@ -1,5 +1,6 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Classes.Commands.ReactiverClasse;
@@ -27,6 +28,11 @@ public sealed class ReactiverClasseHandler : IRequestHandler<ReactiverClasseComm
         var classe = await _classes.ObtenirParIdAsync(request.ClasseId, request.EtablissementId, ct);
         if (classe is null)
             throw new RessourceReferenceeIntrouvableException("classe");
+
+        // Pendant l'archivage, une autre classe a pu prendre ce nom : on ne la double pas.
+        if (classe.EstSupprime
+            && ReglesNomClasse.Doublon(classe.Nom, classe.AnneeScolaireId, classe.Id, await _classes.ObtenirToutesAsync(request.EtablissementId, ct)) is { } doublon)
+            throw new ErreurValidationException([doublon]);
 
         classe.Restaurer(_horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);

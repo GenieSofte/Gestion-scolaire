@@ -541,7 +541,7 @@ public class AppShell : TemplatedControl
     private string? _changementsEnAttenteTexte;
     private string? _anomaliesTexte;
     private string? _erreurSynchroManuelle;
-    private bool _sessionSynchroExpiree;
+    private bool _sessionSynchroExpiree = EtatSynchronisation.CauseDernierEchec == CauseEchecSynchro.Session;
 
     private string _nomUtilisateurAffiche = CalculerNomAffiche();
     private string? _roleUtilisateurAffiche = CalculerRoleAffiche();
@@ -1188,6 +1188,7 @@ public class AppShell : TemplatedControl
         EstSynchroDisponible = !EtatSynchronisation.EstEnCours;
         EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
         EtatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe, EtatSynchronisation.EstEnCours);
+        SessionSynchroExpiree = EtatSynchronisation.CauseDernierEchec == CauseEchecSynchro.Session; // « Se reconnecter » sans devoir d'abord cliquer « Synchroniser maintenant »
         _ = ChargerCompteursAsync();
     }
 
@@ -1281,6 +1282,8 @@ public class AppShell : TemplatedControl
         return dernierCycleReussi switch
         {
             true => $"Synchronisé à {derniereSynchroReussieLe!.Value.ToLocalTime():HH:mm}",
+            // Jeton expiré (8 h) : rien ne repart tant qu'on ne se reconnecte pas, « Hors ligne » laissait attendre le réseau pour rien.
+            false when EtatSynchronisation.CauseDernierEchec == CauseEchecSynchro.Session => "Session expirée · reconnectez-vous",
             false => "Hors ligne · vos données sont en sécurité",
             null => "Jamais synchronisé",
         };

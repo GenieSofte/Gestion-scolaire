@@ -33,6 +33,24 @@ public sealed class ServicePassageAnneeLocal
 
         var r = PassageAnnee.Preparer(source, classes, periodes, annees, libelle, debut, fin, DateTime.UtcNow);
 
+        // Même règle qu'à la synchronisation (CoherenceLiens.Classe) : une copie mal rangée y serait rejetée, on arrête avant d'écrire.
+        var niveaux = await contexte.NiveauxClasses.AsNoTracking().Where(n => n.EtablissementId == etablissementId).ToDictionaryAsync(n => n.Id, ct);
+        var malRangees = r.Classes
+            .Where(c => niveaux.TryGetValue(c.NiveauClasseId, out var n) && CoherenceLiens.Classe(c.Cycle, n.Cycle, n.Nom) is not null)
+            .Select(c => $"« {c.Nom} »")
+            .ToList();
+        if (malRangees.Count > 0)
+            throw new DomainException($"Classe(s) dans un autre cycle que leur niveau : {string.Join(", ", malRangees)}. Corrigez leur cycle (Classes › Modifier), puis préparez l'année suivante.");
+
+        // Même règle qu'à la synchronisation (ReglesNomClasse, §237) : la seconde copie d'un même nom y serait rejetée.
+        var doublons = r.Classes
+            .GroupBy(c => ReglesNomClasse.Cle(c.Nom))
+            .Where(g => g.Count() > 1)
+            .Select(g => string.Join(" et ", g.Select(c => $"« {c.Nom} »")))
+            .ToList();
+        if (doublons.Count > 0)
+            throw new DomainException($"Plusieurs classes portent le même nom : {string.Join(" ; ", doublons)}. Renommez ou archivez l'une d'elles (Classes), puis préparez l'année suivante.");
+
         contexte.AnneesScolaires.Add(r.Annee);
         contexte.Classes.AddRange(r.Classes);
         contexte.PeriodesNotation.AddRange(r.Periodes);

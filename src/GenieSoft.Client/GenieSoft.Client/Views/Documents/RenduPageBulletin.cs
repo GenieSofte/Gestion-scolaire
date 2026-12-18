@@ -24,11 +24,17 @@ public static class RenduPageBulletin
     public static Task<T> AvecPageAsync<T>(Panel hote, DocumentBulletin document, Func<UserControl, SKPicture, T> utiliser) =>
         AvecPageAsync(hote, CreerPage(document), utiliser);
 
-    /// <summary>La page de l'écran d'un bulletin : la maquette est celle du modèle de bulletin, « Collège / lycée » ou « Formation
-    /// professionnelle » (RAPPORT.md §119).</summary>
-    public static UserControl CreerPage(DocumentBulletin document) => document.EstProfessionnel
-        ? new DocumentBulletinProView { DataContext = document }
-        : new DocumentBulletinView { DataContext = document };
+    /// <summary>La page papier d'un bulletin (export, impression) : la maquette est celle du modèle de bulletin, « Collège / lycée » ou
+    /// « Formation professionnelle » (RAPPORT.md §119). La classe « papier » retire les repères de l'écran, comme le cercle
+    /// « CACHET de l'établissement » (RAPPORT.md §238).</summary>
+    public static UserControl CreerPage(DocumentBulletin document)
+    {
+        UserControl page = document.EstProfessionnel
+            ? new DocumentBulletinProView { DataContext = document }
+            : new DocumentBulletinView { DataContext = document };
+        page.Classes.Add("papier");
+        return page;
+    }
 
     /// <summary>Même chose pour toute autre page de document (reçu, certificat de scolarité : RAPPORT.md §124) : le moteur d'export
     /// du bulletin sert à tous les documents, seule la page change.</summary>
@@ -101,7 +107,7 @@ public static class RenduPageBulletin
     }
 
     /// <summary>Une zone de la page (par son nom dans DocumentBulletinView) en PNG, à <paramref name="facteur"/> fois la
-    /// résolution de l'écran ; null si la zone est absente ou masquée.</summary>
+    /// résolution de l'écran ; null si la zone est absente, masquée ou toute blanche.</summary>
     public static byte[]? ZoneEnPng(UserControl page, SKPicture dessin, string nomZone, int facteur = 4)
     {
         // Une zone placée dans un modèle (le reçu en deux exemplaires) n'est pas dans la portée de noms de la page : la première trouvée suffit.
@@ -122,6 +128,13 @@ public static class RenduPageBulletin
         toile.Translate((float)-origine.X, (float)-origine.Y);
         toile.DrawPicture(dessin);
         using var image = surface.Snapshot();
+
+        // Rien de dessiné (bulletin sans cachet : le cercle de repère n'est pas sur le papier, RAPPORT.md §238) : pas d'image vide dans le Word.
+        using (var pixels = image.PeekPixels())
+        {
+            if (pixels is not null && !pixels.GetPixelSpan().ContainsAnyExcept((byte)255)) return null;
+        }
+
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
         return png.ToArray();
     }

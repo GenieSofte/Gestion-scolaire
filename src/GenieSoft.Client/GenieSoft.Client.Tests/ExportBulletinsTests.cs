@@ -81,11 +81,9 @@ public class ExportBulletinsTests
         Assert.Contains("☒ Passe", texte);
         Assert.Contains("APPRÉCIATION DU CHEF D'ÉTABLISSEMENT", texte);
 
-        // Pied de page : la plupart des élèves partagent le même (« Version 1 »).
+        // Pied de page : « Fait à …, le … » seul, le même pour toute la classe ; ni version ni numéro de page (RAPPORT.md §238).
         var pied = docx.MainDocumentPart.FooterParts.Single().Footer.InnerText;
-        Assert.Contains("Fait à Mirriah", pied);
-        Assert.Contains("Version 1", pied);
-        Assert.Contains("Page 1 / 1", pied);
+        Assert.Equal("Fait à Mirriah, le 15/02/2026", pied);
 
         // Le logo (ou son emplacement) et le cachet sont des images.
         Assert.Equal(2, docx.MainDocumentPart.ImageParts.Count());
@@ -103,10 +101,12 @@ public class ExportBulletinsTests
         using var docx = WordprocessingDocument.Open(memoire, false);
         Assert.Empty(new OpenXmlValidator(FileFormatVersions.Office2013).Validate(docx));
         Assert.Empty(docx.MainDocumentPart!.ImageParts);
-        Assert.Contains("CACHET", docx.MainDocumentPart.Document.Body!.InnerText);
+        // Sans cachet, sa case reste blanche : le repère « CACHET » n'existe qu'à l'écran (RAPPORT.md §238).
+        Assert.DoesNotContain("CACHET", docx.MainDocumentPart.Document.Body!.InnerText);
     }
 
-    /// <summary>Conduite automatique : la ligne grisée « CONDUITE » est écrite juste avant le TOTAL, et le fichier reste conforme.</summary>
+    /// <summary>Conduite automatique : la ligne grisée « CONDUITE » est écrite juste avant le TOTAL, sans texte qui explique le calcul
+    /// (RAPPORT.md §238), et le fichier reste conforme.</summary>
     [Fact]
     public void La_conduite_automatique_est_ecrite_au_dessus_du_total_dans_le_Word()
     {
@@ -123,7 +123,7 @@ public class ExportBulletinsTests
         var conduite = textes.IndexOf("CONDUITE");
         Assert.True(conduite >= 0, "Ligne CONDUITE absente du Word.");
         Assert.Equal("TOTAL", textes.Skip(conduite).First(t => t is "TOTAL" or "Conduite"));
-        Assert.Contains("note par défaut de l'école", textes);
+        Assert.DoesNotContain(textes, t => t.Contains("par défaut") || t.Contains("somme des") || t.Contains("multipliée"));
     }
 
     /// <summary>15 matières aux noms longs : comme le PDF réduit la page entière, le Word réduit ses mesures verticales pour que
@@ -209,16 +209,18 @@ public class ExportBulletinsTests
         fenetre.Close();
     }
 
-    /// <summary>Le logo (ou son emplacement) et le cachet du Word sont pris sur la page de l'écran, à 4 fois sa résolution.</summary>
+    /// <summary>Le logo (ou son emplacement) et le cachet du Word sont pris sur la page imprimée, à 4 fois sa résolution. Sans cachet,
+    /// le cercle de repère n'est pas sur le papier (il reste à l'écran) : pas d'image de cachet (RAPPORT.md §238).</summary>
     [AvaloniaFact]
-    public async Task Les_images_du_Word_sont_prises_sur_la_page_de_lecran()
+    public async Task Les_images_du_Word_sont_prises_sur_la_page_imprimee()
     {
         var hote = new Canvas { Width = 0, Height = 0, ClipToBounds = true };
         var fenetre = new Window { Width = 400, Height = 300, Content = new Grid { Children = { hote } } };
         fenetre.Show();
+        var page = DeuxPages()[0];
 
-        var images = await RenduPageBulletin.AvecPageAsync(hote, DeuxPages()[0], (page, dessin) => new ImagesBulletinWord(
-            RenduPageBulletin.ZoneEnPng(page, dessin, "ZoneLogo"), RenduPageBulletin.ZoneEnPng(page, dessin, "ZoneCachet")));
+        Task<ImagesBulletinWord> Images(DocumentBulletin document) => RenduPageBulletin.AvecPageAsync(hote, document, (vue, dessin) =>
+            new ImagesBulletinWord(RenduPageBulletin.ZoneEnPng(vue, dessin, "ZoneLogo"), RenduPageBulletin.ZoneEnPng(vue, dessin, "ZoneCachet")));
 
         static (int Largeur, int Hauteur, int Encre) Lire(byte[]? png)
         {
@@ -227,15 +229,30 @@ public class ExportBulletinsTests
             return (image.Width, image.Height, encre);
         }
 
-        var logo = Lire(images.Logo);
-        var cachet = Lire(images.Cachet);
+        var sansCachet = await Images(page);
+        var avecCachet = await Images(page with { Signatures = page.Signatures with { Cachet = CachetEnDataUri() } });
+
+        var logo = Lire(sansCachet.Logo);
         Assert.Equal((272, 272), (logo.Largeur, logo.Hauteur)); // 68 px × 4
-        Assert.InRange(cachet.Largeur, 634, 636); // 158,7 px × 4 (la mise en page arrondit au pixel : 159 px)
-        Assert.Equal(cachet.Largeur, cachet.Hauteur);
         Assert.True(logo.Encre > 500, $"Emplacement du logo vide : {logo.Encre} pixels dessinés.");
-        Assert.True(cachet.Encre > 500, $"Emplacement du cachet vide : {cachet.Encre} pixels dessinés.");
+        Assert.Null(sansCachet.Cachet);
+        var cachet = Lire(avecCachet.Cachet);
+        Assert.Equal((420, 420), (cachet.Largeur, cachet.Hauteur)); // 105 px × 4
+        Assert.True(cachet.Encre > 500, $"Cachet absent de l'image : {cachet.Encre} pixels dessinés.");
         Assert.Empty(hote.Children);
         fenetre.Close();
+    }
+
+    /// <summary>Un cachet de test (disque rouge sur fond transparent), en data URI comme ceux de l'établissement.</summary>
+    internal static string CachetEnDataUri()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(200, 200));
+        surface.Canvas.Clear(SKColors.Transparent);
+        using var pinceau = new SKPaint { Color = SKColors.DarkRed, IsAntialias = true };
+        surface.Canvas.DrawCircle(100, 100, 90, pinceau);
+        using var image = surface.Snapshot();
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return "data:image/png;base64," + Convert.ToBase64String(png.ToArray());
     }
 
     // =====================================================================================================
@@ -302,7 +319,8 @@ public class ExportBulletinsTests
         Assert.Equal("6ème A", classe.Classe);
         Assert.Equal("Semestre 1", classe.Periode);
         Assert.Equal(new[] { "ABDOU Ali", "ABDOU Binta", "MOUSSA Zara" }, classe.Pages.Select(p => p.Identite.NomPrenom));
-        Assert.Equal("Version 2", classe.Pages[0].Pied.Version);
+        // La version n'est plus écrite au pied (RAPPORT.md §238) : la dernière (la 2e d'Ali) se reconnaît à sa décision « Passe ».
+        Assert.Empty(classe.Pages[0].Pied.Version);
         Assert.True(classe.Pages[0].Blocs.Observations.Single(o => o.Libelle == "Passe").Cochee);
         Assert.Equal(new[] { "Kader Issa" }, classe.ElevesNonRecalcules); // inscrit au bulletin, absent du calcul de la classe
     }

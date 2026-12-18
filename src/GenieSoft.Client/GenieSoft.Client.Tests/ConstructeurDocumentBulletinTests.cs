@@ -125,7 +125,6 @@ public class ConstructeurDocumentBulletinTests
             MinistereGeneral: "Ministère de l'Éducation Nationale",
             MinistereProfessionnel: "Ministère de l'Enseignement Professionnel et Technique", DirectionRegionale: "D.R.E.S / Zinder"),
         new EnseignantApiDto(Guid.NewGuid(), "Issa", "Garba", Guid.NewGuid(), true, null, "M", null, null, null),
-        1,
         "Résultats passables. Doit fournir plus d'efforts en mathématiques et en histoire-géographie.",
         decision,
         new DateTime(2026, 2, 15));
@@ -140,6 +139,9 @@ public class ConstructeurDocumentBulletinTests
         Assert.Equal("RÉPUBLIQUE DU NIGER", document.Entete.LignePays);
         Assert.Equal("CES IBIL", document.Entete.NomEcole);
         Assert.Equal("Mirriah  ·  Zinder  ·  Tél. +227 20 00 00 00", document.Entete.LigneDetails);
+        // Une information par ligne (RAPPORT.md §238) : le ministère, la direction régionale, puis le lieu et le téléphone.
+        Assert.Equal(("Ministère de l'Éducation Nationale", "D.R.E.S / Zinder"), (document.Entete.LigneMinistere, document.Entete.LigneDirection));
+        Assert.Equal(["Mirriah, Zinder", "Tél. +227 20 00 00 00"], document.Entete.Coordonnees);
         Assert.Equal("2025-2026", document.Entete.AnneeScolaire);
         Assert.Equal("BULLETIN SEMESTRIEL", document.Titre);
         Assert.Equal("Premier semestre", document.SousTitre);
@@ -184,8 +186,6 @@ public class ConstructeurDocumentBulletinTests
         Assert.Equal("4,10", tableau.PlusFaible);
         Assert.Equal("—", tableau.MoyenneAnnuelle);
         Assert.Equal(new TexteExposant("Calculée à la fin du ", "2", "e", " semestre"), tableau.NoteAnnuelle);
-        Assert.Equal("multipliées par le coefficient", tableau.Legende.Gras);
-        Assert.Contains("Moyenne de la matière = (notes de classe + composition) ÷ 2", tableau.Legende.Fin);
 
         var blocs = document.Blocs;
         Assert.Equal(["Bien", "Passable", "Mal"], blocs.ConduiteGauche.Select(c => c.Libelle));
@@ -201,7 +201,8 @@ public class ConstructeurDocumentBulletinTests
         Assert.Equal("Moussa Hamidou", document.Signatures.Nom);
         Assert.StartsWith("Résultats passables.", document.Signatures.AppreciationChef);
         Assert.Equal("Fait à Mirriah, le 15/02/2026", document.Pied.FaitA);
-        Assert.Equal("Version 1", document.Pied.Version);
+        // Ni version ni numéro de page au pied du bulletin (RAPPORT.md §238).
+        Assert.Equal((string.Empty, string.Empty), (document.Pied.Version, document.Pied.Page));
     }
 
     [Fact]
@@ -234,7 +235,8 @@ public class ConstructeurDocumentBulletinTests
     }
 
     /// <summary>Note de conduite par défaut (16, coefficient 2) : la conduite quitte les matières pour une ligne grisée au-dessus du
-    /// TOTAL, comptée dans le total (27 − 1 + 2 coefficients ; 296,625 − 18 + 32 points).</summary>
+    /// TOTAL, comptée dans le total (27 − 1 + 2 coefficients ; 296,625 − 18 + 32 points), sans texte qui explique le calcul
+    /// (RAPPORT.md §238).</summary>
     [Fact]
     public void La_conduite_automatique_est_une_ligne_a_part_au_dessus_du_total()
     {
@@ -244,7 +246,7 @@ public class ConstructeurDocumentBulletinTests
 
         Assert.DoesNotContain(tableau.Lignes, l => l.Discipline == "Conduite");
         Assert.NotNull(tableau.Conduite);
-        Assert.Equal(("CONDUITE", "2", "32,00", "32,00", "note par défaut de l'école"),
+        Assert.Equal(("CONDUITE", "2", "32,00", "32,00", string.Empty),
             (tableau.Conduite.Discipline, tableau.Conduite.Coefficient, tableau.Conduite.Moyenne, tableau.Conduite.Points, tableau.Conduite.Appreciation));
         Assert.True(tableau.AUneConduite);
         Assert.Equal("28", tableau.TotalCoefficients);

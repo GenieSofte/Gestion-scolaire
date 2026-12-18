@@ -230,7 +230,7 @@ public class DuplicationStructureAnneeTests
         var resultat = await service.DupliquerAsync(
             Annee2526, Annee2627,
             [
-                Classe(Guid.NewGuid(), "6ème A", Annee2526.Id),
+                Classe(Guid.NewGuid(), "6e A", Annee2526.Id), // §237 : même nom que « 6ÈME a », écrit autrement
                 Classe(Guid.NewGuid(), "6ème B", Annee2526.Id),
                 Classe(Guid.NewGuid(), "  6ÈME a ", Annee2627.Id),
             ],

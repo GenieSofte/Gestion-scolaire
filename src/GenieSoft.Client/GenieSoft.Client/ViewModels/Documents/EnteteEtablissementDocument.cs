@@ -22,7 +22,7 @@ public static class EnteteEtablissementDocument
                 Texte(e.Ville), Texte(e.Region),
                 Texte(e.Telephone) is { } tel ? $"Tél. {tel}" : null,
                 Texte(e.Email),
-                Texte(e.NumeroAgrement) is { } agrement ? $"Agrément n° {agrement}" : null,
+                Texte(e.NumeroAgrement) is { } numeroAgrement ? $"Agrément n° {numeroAgrement}" : null,
             }
             .Where(t => t is not null)
             .Distinct(StringComparer.OrdinalIgnoreCase);
@@ -31,10 +31,19 @@ public static class EnteteEtablissementDocument
         // ouvre la ligne de tutelle des documents généraux ; celui de l'enseignement professionnel, les lignes du bulletin professionnel.
         var intitule = Texte(e.IntituleEtat)?.ToUpper(Francais) ?? string.Empty;
         var direction = Texte(e.DirectionRegionale);
-        var tutelle = new[] { Texte(e.MinistereGeneral) ?? Texte(e.MinistereProfessionnel), direction }.Where(t => t is not null);
+        var ministere = Texte(e.MinistereGeneral) ?? Texte(e.MinistereProfessionnel);
+        var tutelle = new[] { ministere, direction }.Where(t => t is not null);
         var lignesOfficielles = new[] { intitule.Length > 0 ? intitule : null, Texte(e.MinistereProfessionnel) ?? Texte(e.MinistereGeneral), direction }
             .Where(t => t is not null)
             .Select(t => t!)
+            .ToList();
+        var agrement = Texte(e.NumeroAgrement) is { } numero ? $"Agrément n° {numero}" : string.Empty;
+
+        // Bulletin (RAPPORT.md §238) : une information par ligne — le lieu (« Mirriah, Zinder », la ville seule si c'est aussi la
+        // région), le téléphone, l'e-mail, l'agrément.
+        var lieu = string.Join(", ", new[] { Texte(e.Ville), Texte(e.Region) }.Where(t => t is not null).Distinct(StringComparer.OrdinalIgnoreCase));
+        var coordonnees = new[] { lieu, Texte(e.Telephone) is { } telephone ? $"Tél. {telephone}" : string.Empty, Texte(e.Email) ?? string.Empty, agrement }
+            .Where(t => t.Length > 0)
             .ToList();
 
         return new EnteteDocumentBulletin(
@@ -44,10 +53,13 @@ public static class EnteteEtablissementDocument
             e.Nom.Trim().ToUpper(Francais),
             anneeScolaire,
             lignesEntete,
-            Texte(e.NumeroAgrement) is { } numero ? $"Agrément n° {numero}" : string.Empty,
+            agrement,
             Texte(e.DeviseNationale) ?? string.Empty,
             string.Join("  ·  ", tutelle),
-            lignesOfficielles);
+            lignesOfficielles,
+            ministere ?? string.Empty,
+            direction ?? string.Empty,
+            coordonnees);
     }
 
     /// <summary>« Fait à Niamey, le 23/10/2026 » ; « Fait le … » quand la ville de l'établissement n'est pas renseignée.</summary>

@@ -1,3 +1,6 @@
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Regles;
+
 namespace GenieSoft.Domain.Common;
 
 /// <summary>Travail 23 : les combinaisons qu'aucun écran ne doit proposer et que le poste hors ligne comme le serveur refusent
@@ -28,4 +31,10 @@ public static class CoherenceLiens
     /// <summary>Inscription : la classe est de l'année de l'inscription.</summary>
     public static string? Inscription(Guid anneeClasse, Guid anneeInscription, string classe) =>
         anneeClasse == anneeInscription ? null : $"La classe « {classe} » n'appartient pas à l'année scolaire de l'inscription.";
+
+    /// <summary>Classe : elle est dans le cycle de son niveau (un niveau « 3e » du collège ne fait pas une classe du primaire).</summary>
+    public static string? Classe(Cycle cycleClasse, Cycle cycleNiveau, string niveau) =>
+        cycleClasse == cycleNiveau
+            ? null
+            : $"Le niveau « {niveau} » appartient au cycle {ReglesNiveauClasse.LibelleCycle(cycleNiveau)} : la classe doit être dans ce cycle, pas dans le cycle {ReglesNiveauClasse.LibelleCycle(cycleClasse)}.";
 }

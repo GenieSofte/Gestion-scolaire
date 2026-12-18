@@ -28,7 +28,9 @@ public class ClassesNouveauViewModelTests
         public Guid IdARenvoyer { get; set; } = Guid.NewGuid();
         public Exception? ExceptionACreer { get; set; }
 
-        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => throw new NotSupportedException();
+        public List<ClasseApiDto> Existantes { get; } = [];
+
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>(Existantes);
 
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
         {
@@ -51,7 +53,8 @@ public class ClassesNouveauViewModelTests
     private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
     {
         public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>([new NiveauClasseApiDto(IdNiveau, "6ème", CycleApi.College)]);
+            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>(
+                [new NiveauClasseApiDto(IdNiveau, "6ème", CycleApi.College), new NiveauClasseApiDto(Guid.NewGuid(), "CM2", CycleApi.Primaire)]);
         public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
@@ -125,10 +128,36 @@ public class ClassesNouveauViewModelTests
         {
             var vm = await CreerEtAttendreChargementAsync();
 
-            Assert.Single(vm.NiveauxDisponibles);
+            Assert.Empty(vm.NiveauxDisponibles); // rien tant que le cycle n'est pas choisi
+            vm.CycleIndex = 1;
+            Assert.Equal("6ème", Assert.Single(vm.NiveauxDisponibles).Nom);
             Assert.Single(vm.AnneesDisponibles);
             Assert.Equal(["Français", "Mathématiques"], vm.Matieres.Lignes.Select(l => l.Matiere.Nom));
             Assert.All(vm.Matieres.Lignes, l => Assert.Single(l.Enseignants));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task SeulsLesNiveauxDuCycleChoisiSontProposes()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var vm = await CreerEtAttendreChargementAsync();
+            Assert.Equal("Choisissez d'abord le cycle", vm.TexteChoixNiveau);
+
+            vm.CycleIndex = 1; // Collège
+            vm.NiveauSelectionne = vm.NiveauxDisponibles.Single();
+            Assert.Equal("Sélectionner…", vm.TexteChoixNiveau);
+
+            vm.CycleIndex = 0; // Primaire : la « 6ème » du collège n'y est ni proposée ni gardée
+            Assert.Equal(["CM2"], vm.NiveauxDisponibles.Select(n => n.Nom));
+            Assert.Null(vm.NiveauSelectionne);
+
+            vm.CycleIndex = 3; // Jardin d'enfants : aucun niveau créé
+            Assert.Empty(vm.NiveauxDisponibles);
+            Assert.Equal("Aucun niveau dans ce cycle (Paramètres › Niveaux et filières)", vm.TexteChoixNiveau);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -297,6 +326,54 @@ public class ClassesNouveauViewModelTests
             // La classe existe : le formulaire repart vide pour ne pas la créer une seconde fois.
             Assert.Equal(string.Empty, vm.Nom);
             Assert.All(vm.Matieres.Lignes, l => Assert.False(l.EstCochee));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    private static ClasseApiDto ClasseExistante(string nom, Guid anneeId, bool archivee = false) =>
+        new(Guid.NewGuid(), nom, IdNiveau, null, anneeId, 30, CycleApi.College, TypeEnseignementApi.General, null, archivee);
+
+    [Fact]
+    public async Task UnNomDejaPrisDansLAnneeEstSignaleSousToutesSesEcrituresEtBloqueLaCreation()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var classes = new FakeClasseRepository();
+            classes.Existantes.Add(ClasseExistante("4ème C", IdAnnee));
+            var vm = await CreerFormulaireValideAsync(classes); // le nom est saisi avant l'année : le choix de l'année revérifie
+
+            Assert.Equal("Une classe « 4ème C » existe déjà dans cette année scolaire : deux classes ne peuvent pas porter le même nom.", vm.NomErreur);
+            vm.Nom = "4e C";
+            Assert.Equal("Une classe « 4ème C » existe déjà dans cette année scolaire : « 4e C » est le même nom écrit autrement, et deux classes ne peuvent pas porter le même nom.", vm.NomErreur);
+
+            await vm.CreerCommand.ExecuteAsync(null);
+            Assert.Empty(classes.Creations);
+
+            vm.Nom = "4ème D";
+            Assert.Null(vm.NomErreur);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task UneClasseArchiveeOuDUneAutreAnneeNeBloquePasLeNomMaisLaClasseQuOnVientDeCreerLeBloque()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var classes = new FakeClasseRepository();
+            classes.Existantes.Add(ClasseExistante("4ème C", Guid.NewGuid()));
+            classes.Existantes.Add(ClasseExistante("4ème C", IdAnnee, archivee: true));
+            var vm = await CreerFormulaireValideAsync(classes);
+            Assert.Null(vm.NomErreur);
+
+            await vm.CreerCommand.ExecuteAsync(null);
+            Assert.Single(classes.Creations);
+
+            vm.Nom = "4e C";
+            vm.AnneeSelectionnee = vm.AnneesDisponibles[0];
+            Assert.Equal("Une classe « 4ème C » existe déjà dans cette année scolaire : « 4e C » est le même nom écrit autrement, et deux classes ne peuvent pas porter le même nom.", vm.NomErreur);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

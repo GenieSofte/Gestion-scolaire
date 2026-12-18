@@ -1,6 +1,8 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Classes.Commands.CreerClasse;
@@ -43,6 +45,12 @@ public sealed class CreerClasseHandler : IRequestHandler<CreerClasseCommand, Gui
             if (filiere is null)
                 throw new RessourceReferenceeIntrouvableException("filière");
         }
+
+        if (CoherenceLiens.Classe(request.Cycle, niveauClasse.Cycle, niveauClasse.Nom) is { } refus)
+            throw new ErreurValidationException([refus]);
+
+        if (ReglesNomClasse.Doublon(request.Nom, request.AnneeScolaireId, Guid.Empty, await _classes.ObtenirToutesAsync(request.EtablissementId, ct)) is { } doublon)
+            throw new ErreurValidationException([doublon]);
 
         var classe = new Classe(
             request.EtablissementId,

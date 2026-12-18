@@ -951,7 +951,7 @@
                 </Border>
 
                 <controls:Banner Classes="warn" Icon="{DynamicResource IconWifiOff}" IsVisible="{Binding GenerationHorsLigne}"
-                                 Text="Hors ligne : la génération des bulletins demande une connexion. Vos notes restent enregistrées sur ce poste et partiront à la prochaine synchronisation." />
+                                 Text="{Binding MessageGenerationImpossible}" />
 
                 <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding ErreurBulletins, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding ErreurBulletins}" />

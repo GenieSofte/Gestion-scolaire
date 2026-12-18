@@ -66,6 +66,7 @@
             <ComboBoxItem Content="Primaire" />
             <ComboBoxItem Content="Collège" />
             <ComboBoxItem Content="Lycée" />
+            <ComboBoxItem Content="Jardin d'enfants" />
           </ComboBox>
         </controls:Field>
 

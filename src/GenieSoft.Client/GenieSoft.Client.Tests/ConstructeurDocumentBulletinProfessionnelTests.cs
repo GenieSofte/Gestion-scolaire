@@ -125,9 +125,6 @@ public class ConstructeurDocumentBulletinProfessionnelTests
         Assert.Equal("MOYENNE ANNUELLE (MA)", tableau.LibelleMoyenneAnnuelle);
         Assert.Equal("6,79", tableau.MoyenneAnnuelle);
         Assert.Equal("(MS1 + MS2) ÷ 2 = (9,14 + 4,44) ÷ 2", tableau.FormuleAnnuelle);
-        Assert.Equal(
-            "Points = moyenne × coefficient  ·  NC : aucune note (non classé), compte 0 point, coefficient maintenu  ·  0,00 : note réellement obtenue.",
-            tableau.Legende.Debut + tableau.Legende.Gras + tableau.Legende.Fin);
 
         // Appréciations : conduite et travail du modèle, décision cochée, observation de la direction.
         Assert.Equal(["Mauvaise", "Assez bonne", "Passable", "Bonne"], document.Blocs.ConduiteComplete.Select(c => c.Libelle));

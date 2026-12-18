@@ -13825,3 +13825,326 @@ verrouillé : il faut « Rouvrir » l'année pour le saisir. 2 vérifications on
 - Un document d'élève de type certificat est conservé en base, mais n'apparaît plus.
 - La migration serveur est à appliquer en production.
 - Rien n'est commité.
+
+## §235 — Bulletins : « Générer » grisé à cause d'une session expirée affichée comme « Hors ligne » (2026-12-17)
+
+**Signalement.** Dans Notes & bulletins, les boutons « Générer » restaient grisés alors que les notes de la 3ème A étaient saisies et
+l'évaluation verrouillée.
+
+**Cause, constatée sur le poste et le serveur de développement** (journal `journal_synchronisation`, `utilisateur.derniere_connexion`) :
+- Le poste tournait depuis le 16/12 à 22 h 17 et la connexion datait de 22 h 18. Le jeton dure 8 h : il a expiré vers 6 h 18.
+- À partir de là, chaque cycle de synchronisation s'arrête sur `CauseEchecSynchro.Session`, sans rien envoyer au serveur. Aucune
+  synchronisation n'est enregistrée entre 00 h 31 et 11 h 00, alors que l'API répondait depuis 8 h 10.
+- `DernierCycleReussi = false` met `GenerationHorsLigne` à vrai, et tous les « Générer » sont grisés. C'est voulu : le serveur refuserait
+  la génération avec un jeton expiré.
+- Le défaut : le bandeau de Notes et le pied du menu affichaient « Hors ligne », ce qui laissait attendre le réseau. Le bouton
+  « Se reconnecter » n'apparaissait qu'après un clic sur « Synchroniser maintenant ».
+- Après une nouvelle connexion à 11 h 00 min 50 s, la synchronisation de 11 h 00 min 56 s a envoyé les 22 changements en attente. Sur le
+  serveur, la 3ème A (2026-2027, Semestre 1) a 1 évaluation `Validee` avec 1 note : la génération est possible.
+
+**Correction**
+- `NotesViewModel.MessageGenerationImpossible` remplace le texte fixe du bandeau. Il vaut `MessageSessionExpiree` quand la cause est
+  `Session`, sinon le texte « Hors ligne » d'avant. La cause est injectable (`causeDernierEchec`) pour les tests.
+- `AppShell` : le pied du menu affiche « Session expirée · reconnectez-vous » au lieu de « Hors ligne · vos données sont en sécurité ».
+  « Se reconnecter » apparaît dans son panneau dès que la cause est `Session`.
+- « Se reconnecter » efface seulement la session : les changements en attente restent sur le poste et partent après la reconnexion.
+
+**Tests**
+- Nouveau test : `Session_expiree_le_bandeau_demande_de_se_reconnecter_au_lieu_de_dire_hors_ligne`.
+- Client, filtres Notes|AppShell|Travail17|EtatSynchronisation|Synchro : 347/347.
+
+**Pas fait / limites**
+- Le jeton n'est toujours pas renouvelé automatiquement : un poste ouvert plus de 8 h doit se reconnecter.
+- Les causes `Refus`, `PosteTropAncien` et `Autre` affichent encore « Hors ligne » dans le bandeau et le pied du menu.
+- L'icône du bandeau reste le wifi barré.
+- Rien n'a été essayé dans le logiciel en marche : le poste ouvert depuis le 16/12 n'a ni ce changement ni ceux du §234.
+- La suite Client complète n'a pas été relancée.
+- Rien n'est commité.
+
+## §236 — Classes : une classe pouvait être créée dans un autre cycle que son niveau (2026-12-17)
+
+**Signalement.** Le niveau « 3 ème » a été créé dans le cycle Collège (Paramètres › Niveaux et filières). Une classe « 3ème B » créée
+avec le cycle Primaire et ce niveau a été acceptée, et elle s'affichait sous Primaire.
+
+**Cause**
+- Une classe garde son cycle et son niveau dans deux champs séparés, et aucune couche ne vérifiait qu'ils vont ensemble :
+  - le formulaire « Nouvelle classe » proposait tous les niveaux, quel que soit le cycle choisi ;
+  - ni le poste, ni l'API, ni la synchronisation ne contrôlaient l'accord ;
+  - la fenêtre « Modifier » laissait changer le cycle sans regarder le niveau.
+- La liste range les classes selon le cycle de la classe, d'où « 3ème B » sous Primaire.
+- Base de développement : 3 classes sur 3 423 sont dans ce cas, toutes en 2026-2027, une par école. À chaque fois, le niveau est juste
+  et c'est le cycle qui est faux :
+  - « 3ème B » (CSP Les Génies) : Primaire, avec le niveau « 3 ème » du Collège (l'essai du 17/12) ;
+  - « Terminal D1 » (CSP Wazifa) : Collège, avec le niveau « Terminal » du Lycée (04/12) ;
+  - « CIB » (École de test) : Collège, avec le niveau « CI » du Primaire (16/09).
+- Défaut trouvé en chemin : le module Classes ne connaissait que 3 cycles. Les 4 classes « Jardin d'enfants » de la base de
+  développement n'apparaissaient pas dans la liste, et ce cycle ne se choisissait pas à la création.
+
+**Correction**
+- Nouvelle règle commune `CoherenceLiens.Classe` (Domain) : une classe est dans le cycle de son niveau. Message : « Le niveau « 3 ème »
+  appartient au cycle Collège : la classe doit être dans ce cycle, pas dans le cycle Primaire. »
+- La règle s'applique à chaque couche :
+  - « Nouvelle classe » : le choix du niveau ne montre que les niveaux du cycle choisi. Il affiche « Choisissez d'abord le cycle »,
+    ou « Aucun niveau dans ce cycle (Paramètres › Niveaux et filières) ». Un niveau qui n'est plus dans le cycle est désélectionné ;
+  - poste, même hors ligne (`CoherenceLocale.VerifierClasseAsync`, à la création et à la modification) ;
+  - API (`CreerClasseHandler`, `ModifierClasseHandler`) ;
+  - synchronisation (`PousserChangementsHandler`) : une classe poussée dans le mauvais cycle est rejetée avec ce message ;
+  - « Préparer l'année suivante » (`ServicePassageAnneeLocal`) recopie les classes sans passer par la création. Une copie mal rangée
+    aurait été rejetée à la synchronisation, et seul le poste l'aurait gardée. La préparation est maintenant refusée avant toute
+    écriture, avec la liste de toutes les classes à corriger : « Classe(s) dans un autre cycle que leur niveau : « 3ème B ». Corrigez
+    leur cycle (Classes › Modifier), puis préparez l'année suivante. »
+- En modification, le contrôle ne joue que si le cycle change (à la synchronisation : le cycle ou le niveau). Une ancienne classe mal
+  rangée reste donc modifiable, et se corrige en choisissant le cycle de son niveau.
+- « Jardin d'enfants » est ajouté au module Classes : choix du cycle dans « Nouvelle classe » et « Modifier », groupe de la liste après
+  Lycée, libellé de la carte, de la fiche et de l'export CSV.
+- Aucune migration de données : les 3 classes ci-dessus restent telles quelles jusqu'à leur correction à la main.
+
+**Corriger les 3 classes.** Sur la carte de la classe (ou sa fiche), « Modifier », choisir le cycle de son niveau, Enregistrer : la
+synchronisation suit. La « 3ème B » d'essai peut aussi être archivée. Tant qu'elles ne sont pas corrigées, la copie de structure vers
+une autre année les signale en échec avec le message ci-dessus, sans bloquer les autres classes. Dans ces 3 écoles, « Préparer l'année
+suivante » depuis 2026-2027 est refusé jusqu'à la correction.
+
+**Tests**
+- Application : `CreerClasseHandlerTests.Handle_refuse_une_classe_dans_un_autre_cycle_que_son_niveau` ; nouveau fichier
+  `ModifierClasseHandlerTests` (2 tests : refus, ancienne classe corrigeable) ; `Travail23CoherenceLiensTests` (messages de la règle,
+  et 3 tests de synchronisation : rejet, acceptation, ancienne classe corrigeable sans changement de cycle à tort).
+- Client : `ClassesNouveauViewModelTests.SeulsLesNiveauxDuCycleChoisiSontProposes` (et le test de chargement adapté) ;
+  `Travail23CoherenceLocaleTests.Hors_ligne_une_classe_dans_un_autre_cycle_que_son_niveau_est_refusee` et
+  `Hors_ligne_preparer_l_annee_suivante_refuse_une_classe_dans_un_autre_cycle_que_son_niveau_sans_rien_ecrire` (premier test direct
+  de `ServicePassageAnneeLocal`).
+- Résultats : Application 968/968, Api 157/157, Domain 1 407/1 407, Infrastructure 66/66, Persistence.Commun 6/6.
+- Client complet : 3 488 réussis, 1 ignoré, 0 échec (10 min 40 s). Cette suite couvre aussi le §235, mais elle a tourné avant le
+  contrôle de « Préparer l'année suivante ». Après ce contrôle, seuls les filtres Travail23CoherenceLocale|Travail12dPassageAnnee|
+  AnneesScolaires ont été relancés : 25/25.
+
+**Pas fait / limites**
+- Statistiques et Matières (calculs par cycle) ignorent encore « Jardin d'enfants ».
+- `ServiceClassesLocal` n'est pas testé directement ; la règle du poste l'est par `CoherenceLocale`.
+- Une classe mal rangée créée hors ligne avant la mise à jour et pas encore synchronisée sera rejetée par le serveur mis à jour.
+- Rien n'a été vu dans le logiciel en marche : le poste et l'API doivent être redémarrés pour avoir la correction.
+- Rien n'est commité.
+
+## §237 — Classes : deux classes pouvaient porter le même nom dans la même année (2026-12-17)
+
+**Signalement.** Dans le Collège de CSP Les Génies, une classe « 3e A » (enregistrée « 3ème A ») a été créée deux fois en
+2026-2027, et les deux ont été acceptées. Demande :
+- un nom de classe unique ; 3e A, 3e B, 3e C… restent possibles ;
+- « 3e », « 3ème », « 3 ème », avec ou sans espace, et toute autre écriture de ce genre comptent pour le même nom ;
+- un autre niveau (quatrième, cinquième, terminale…) donne une autre classe.
+
+**Cause**
+- Aucune couche ne contrôlait le nom d'une classe :
+  - le formulaire « Nouvelle classe » vérifiait seulement que le nom n'est pas vide et fait au plus 100 caractères ;
+  - ni le poste, ni l'API (créer, modifier, réactiver), ni la synchronisation ne cherchaient une autre classe du même nom ;
+  - la base n'a pas d'index unique sur l'école, l'année et le nom.
+- La copie de structure vers une autre année comparait les noms seulement sans les espaces autour et en majuscules : « 3e A » et
+  « 3ème A » y passaient pour deux classes différentes.
+- Base de développement, avec la règle ci-dessous appliquée aux 3 424 classes actives : 2 doublons, tous deux à CSP Les Génies
+  en 2026-2027, sans aucun élève inscrit :
+  - « 3ème A » deux fois (créées le 16/12 à 21 h 29 et le 17/12 à 15 h 02) ;
+  - « 3ème B » (17/12 à 10 h 00, rangée en Primaire : la classe du §236) et « 3 ème B » (17/12 à 11 h 13, Collège). Une simple
+    comparaison des noms ne voit pas ce doublon, à cause de l'espace ;
+  - aucune autre école n'a deux classes du même nom dans une année, même écrites autrement (par exemple « 6ème A » et « 6e A »).
+
+**Règle commune `ReglesNomClasse` (Domain)**
+- Dans une année scolaire, deux classes actives ne peuvent pas porter le même nom. Une classe archivée ne compte pas. Le même nom
+  dans une autre année reste permis.
+- Deux noms sont « le même » s'ils ont la même clé (`ReglesNomClasse.Cle`). La clé ignore les accents, les majuscules, les espaces
+  et la ponctuation, et ramène le niveau à sa forme courte :
+  - 3e, 3è, 3ème, 3eme, 3 ème, 3ième, 3em, 3me, 3°, 3ᵉ, Troisième → 3 (de même pour 4e à 6e, Quatrième à Sixième) ;
+  - 1re, 1ère, 1er, Première → 1 ; 2nde, 2de, 2nd, Seconde, Deuxième → 2 ;
+  - Tle, Term, Terminal, Terminale → Tle ; Petite, Moyenne, Grande section → PS, MS, GS.
+- Restent des classes différentes : 3e A et 3e B, 3e A et 4e A, CM1 A et CM2 A, 6e1 et 6e2, Tle D1 et Tle D2, 2nde et 2nde E
+  (« Seconde E » garde son E).
+- Messages :
+  - même écriture : « Une classe « 3ème A » existe déjà dans cette année scolaire : deux classes ne peuvent pas porter le même
+    nom. »
+  - autre écriture : « Une classe « 3ème A » existe déjà dans cette année scolaire : « 3e A » est le même nom écrit autrement, et
+    deux classes ne peuvent pas porter le même nom. »
+
+**Correction : la règle s'applique à chaque couche**
+- « Nouvelle classe » : le message s'affiche sous le nom dès que le nom et l'année sont choisis, et « Créer » est bloqué. Une
+  classe que l'on vient de créer compte aussitôt.
+- Poste, même hors ligne (`CoherenceLocale.VerifierNomClasseAsync`, appelé par `ServiceClassesLocal`) : création, renommage,
+  réactivation.
+- API : `CreerClasseHandler`, `ModifierClasseHandler`, `ReactiverClasseHandler`.
+- Synchronisation (`PousserChangementsHandler`) : une classe poussée avec un nom déjà pris est rejetée avec ce message. Cela vaut
+  aussi pour deux classes du même nom poussées ensemble, pour un renommage et pour une réactivation.
+- En modification, le contrôle ne joue que si le nom change (au sens de la clé) ou si la classe est réactivée. Deux anciennes
+  classes en double restent donc modifiables, le temps d'en renommer ou d'en archiver une.
+- « Préparer l'année suivante » (`ServicePassageAnneeLocal`) est refusé avant toute écriture s'il y a des classes du même nom, avec
+  leur liste : « Plusieurs classes portent le même nom : « 3ème A » et « 3ème A ». Renommez ou archivez l'une d'elles (Classes),
+  puis préparez l'année suivante. »
+- Copie de structure vers une autre année (`DuplicationStructureAnnee`) : même clé. « 3e A » n'est plus recopiée si « 3ème A »
+  existe déjà dans l'année cible.
+- Aucune migration, aucun index unique.
+
+**Corriger CSP Les Génies (2026-2027).** Aucun élève n'est inscrit dans ces classes.
+- Archiver la « 3ème B » rangée en Primaire : cela règle à la fois le §236 et le doublon avec « 3 ème B ».
+- Archiver l'une des deux « 3ème A », ou la renommer, par exemple en « 3ème C », qui n'existe pas encore.
+- Tant que ce n'est pas fait, « Préparer l'année suivante » depuis 2026-2027 est refusé dans cette école.
+
+**Rectification : niveaux, filières, matières.** Pendant l'analyse, j'ai d'abord dit que les niveaux et les filières n'avaient
+aucun contrôle de nom. C'est faux :
+- le poste en a un (`ReglesNiveauClasse`, nom unique par cycle ; `ReglesFiliere`), mais ni l'API ni la synchronisation ne
+  l'appliquent ;
+- aucune règle n'a été trouvée pour les matières.
+
+Dans la base de développement, certaines écoles ont beaucoup de doublons :
+- niveaux : 110 groupes, 4 489 en trop (par exemple CSP Wazifa : 1 123 « 6ème ») ;
+- matières : 41 groupes, 4 318 en trop (par exemple CSP Marina : 1 093 « Mathématiques ») ;
+- filières : 7 groupes, 41 en trop.
+
+L'origine de ces doublons n'est pas connue. Ils ne viennent pas des tests Api, qui ont leur propre base, et CSP Les Génies n'en a
+pas. C'est la prochaine correction proposée ; elle n'est pas faite.
+
+**Tests**
+- Domain : `ReglesNomClasseTests` (40 cas : écritures équivalentes, noms différents, messages). Domain 1 447/1 447.
+- Application : 976/976.
+  - `CreerClasseHandlerTests` (+2 : nom écrit autrement refusé ; nom libre dans une autre année ou pris par une classe archivée).
+  - `ModifierClasseHandlerTests` (+2 : renommage refusé ; anciennes classes en double modifiables).
+  - `ReactiverClasseHandlerTests` (+1).
+  - `Travail23CoherenceLiensTests` (+3 en synchronisation : nom déjà pris ; deux classes poussées ensemble ; renommage et
+    réactivation).
+- Api 157/157 : aucun test ne crée deux classes du même nom dans une même école et une même année. Infrastructure 66/66.
+- Client :
+  - `ClassesNouveauViewModelTests` (+2).
+  - `Travail23CoherenceLocaleTests` (+2), premiers tests directs de `ServiceClassesLocal` : création, renommage et réactivation
+    refusés hors ligne ; anciennes classes en double modifiables ; « Préparer l'année suivante » refusé sans rien écrire.
+  - `DuplicationStructureAnneeTests` (1 test adapté : « 6e A » face à « 6ÈME a »).
+  - Filtre Classes|ModifierClasse|Travail23CoherenceLocale|DuplicationStructure|AnneesScolaires|Travail12dPassageAnnee|
+    ServiceClassesLocal|ImportClasse : 204/204.
+  - Client complet : 3 493 réussis, 1 ignoré, 0 échec (8 min 47 s).
+- Persistence.Commun 6/6. Base de développement contrôlée avec la vraie règle (petit programme hors dépôt qui appelle
+  `ReglesNomClasse.Cle`).
+
+**Pas fait / limites**
+- Pas d'index unique en base. Un index ne connaît pas la clé (3e = 3ème), et les 2 doublons existants feraient échouer sa
+  création. Le contrôle est dans le code de chaque couche.
+- Deux écritures sont mal lues par la clé : « 6 E » (section E, sans « e ») est lu « 6e » ; « 1ES » est lu « 1e S ».
+- La fenêtre « Modifier » ne prévient pas pendant la saisie. Le refus arrive à l'enregistrement : « Impossible de modifier … : »
+  suivi du message.
+- Synchronisation : une classe rejetée plus loin dans la même requête compte quand même pour les suivantes. Les autres contrôles
+  fonctionnent déjà ainsi, et le cas est presque impossible maintenant que le poste bloque.
+- Une classe en double créée sur un poste pas encore mis à jour sera rejetée par le serveur mis à jour ; ce poste la garde.
+- Niveaux, filières et matières : non traités (voir la rectification ci-dessus).
+- Rien n'a été vu dans le logiciel en marche. Le poste ouvert depuis 15 h 40 tourne avec l'ancien code : le poste et l'API doivent
+  être redémarrés.
+- Rien n'est commité (§235, §236 et §237).
+
+## §238 — Bulletins : le bas ne bouge plus d'un élève à l'autre, cadre du chef simplifié, mentions de calcul retirées (2026-12-17)
+
+**Demande**
+- Imprimer, réimprimer ou exporter les bulletins d'une classe doit donner des pages identiques, sans décalage d'un élève à l'autre.
+  - Les deux premières grilles (identité, tableau des notes) suivent les données.
+  - Les deux dernières gardent la même place et la même taille sur chaque bulletin :
+    - les blocs CONDUITE, TABLEAU D'HONNEUR, TRAVAIL, ASSIDUITÉ, OBSERVATIONS ;
+    - le cadre APPRÉCIATION DU CHEF D'ÉTABLISSEMENT.
+- Cadre du chef compact et simple, cachet et signature compris. « Visa des parents » retiré : les parents ne signent pas.
+- En-tête : une information par ligne (République du Niger, devise, ministère, direction régionale…).
+- Retirer les explications de calcul, que les parents n'ont pas à connaître :
+  - « note par défaut / fixée au conseil » sur la ligne Conduite ;
+  - « somme des moyennes × coeff. » sur la ligne Total ;
+  - la légende « Note affichée multipliée par le coefficient ».
+- Pied de page : retirer « Version N » et « Page 1 / 1 ».
+- Le cercle pointillé « CACHET de l'établissement » : dans le logiciel seulement, jamais à l'impression ni à l'export.
+- Des tests pour que rien ne se décale. Maquettes PNG demandées pour validation.
+
+**Cause des décalages**
+- Page (écran, PDF, impression) :
+  - les blocs du bas suivaient directement le tableau des notes : un tableau plus long les poussait vers le bas ;
+  - le cadre du chef grandissait avec l'appréciation.
+- Word : les hauteurs estimées étaient trop basses.
+  - Le retour à la ligne était compté au caractère, pas au mot : « Bon travail d'ensemble, des efforts à faire à l'écrit. »
+    estimé sur 3 lignes, en fait 4.
+  - Les lignes de cases ☐ étaient comptées comme du texte, alors que le symbole est plus haut.
+  - Bulletin pro : la rangée du rang manquait dans l'identité.
+  - Résultat dans LibreOffice : 8 pages pour 6 bulletins de collège, 4 pages pour 2 bulletins pro.
+
+**Correction : la page (écran, PDF, impression)**
+- Page A4 fixe (794 × 1 123 px). Une rangée élastique sépare le tableau des notes des blocs du bas : blocs, cadre du chef et pied
+  sont collés en bas de la page, à la même place sur chaque bulletin.
+- Collège : cadre du chef de hauteur fixe (corps de 113 px) :
+  - à gauche, l'appréciation ;
+  - au milieu, la fonction, la signature, le trait et le nom ;
+  - à droite, le cachet (105 px).
+- Pro : cadre fixe de 210 px :
+  - à gauche, APPRÉCIATIONS (CONDUITE, TRAVAIL, DÉCISION, OBSERVATION) ;
+  - à droite, CACHET ET SIGNATURE (cachet de 120 px avec la signature posée dessus, trait, nom, fonction).
+- Appréciation du chef (300 caractères au plus) : nouveau contrôle `TexteAjuste`. La police descend par pas de 0,25 jusqu'à ce
+  que tout le texte tienne dans la case : de 12,67 px (13,2 px en pro) jusqu'à 9,5 px au plus petit. 300 caractères tiennent :
+  12,67 px en collège, 11,45 px en pro.
+- Cases à cocher : le libellé coché passe en gras sans rien pousser. Une copie invisible en gras réserve la largeur.
+- En-tête : pays, devise, ministère, direction régionale, nom de l'école, puis chaque coordonnée sur sa propre ligne (ville,
+  téléphone, courriel, agrément).
+- Retirés : l'explication de la note de conduite, la formule du total, la légende « × coefficient », « Version N », « Page 1 / 1 ».
+  Le pied ne garde que « Fait à …, le … ».
+- Repère du cachet (cercle pointillé) : la page imprimée ou exportée porte la classe « papier » (`RenduPageBulletin.CreerPage`), et
+  le style `.papier Panel.repere` cache le repère. À l'écran, il reste. Une zone toute blanche n'est plus reprise en image dans le
+  Word (`ZoneEnPng` rend null).
+
+**Correction : Word**
+- Mêmes retraits et même en-tête que la page.
+- Collège : le corps du cadre du chef a une hauteur exacte (1 695 twips = 113 px). Une appréciation longue se resserre au lieu de
+  grandir le cadre.
+- Pro : cadre APPRÉCIATIONS / CACHET ET SIGNATURE refait comme la page ; OBSERVATION a une hauteur exacte.
+- Estimations corrigées :
+  - `GenerateurWordBulletins.Lignes` : retour à la ligne au mot, avec 5 % de marge ;
+  - lignes de cases à la hauteur du symbole ☐ (`LigneCase`) ;
+  - rangée du rang ajoutée dans l'identité pro.
+- Case fusionnée CACHET ET SIGNATURE calée en haut :
+  - calée en bas, LibreOffice la plaçait 13 px plus bas sur un bulletin sur deux, avec un contenu identique dans le fichier ;
+    « Proviseur » était alors coupé ;
+  - sans cachet, un blanc de 120 px garde le nom à la même place.
+- Contrôle avec LibreOffice 24.2 :
+  - pages : 6 pour 6 bulletins de collège, 2 pour 2 bulletins pro ;
+  - collège : les blocs du bas tombent entre 787,6 et 789,2 px, et le cadre du chef 134 px plus bas sur chaque page ;
+  - pro : cadre, cachet, nom et fonction au même pixel sur les deux pages ;
+  - pied à 1 085,35 px partout.
+
+**Tests**
+- Nouveau `BulletinStabiliteTests` (8 tests). Bulletins comparés, aussi différents que possible : 7 en collège, 6 en pro.
+  - Cas couverts : décisions, conseil de classe, appréciation de 300 caractères, cachet et signature, classe de cinq matières.
+  - Bas du bulletin identique d'un élève à l'autre, en collège et en pro : position et taille de chaque bloc et de chaque case.
+  - Appréciation de 300 caractères entière dans sa case.
+  - Repère du cachet à l'écran, jamais sur le papier.
+  - Aucune mention retirée : calcul, visa des parents, version, page.
+  - Une information par ligne dans l'en-tête.
+  - Word :
+    - hauteur exacte du cadre du chef ;
+    - cadre pro identique sur chaque bulletin ;
+    - case du cachet calée en haut ;
+    - place du cachet blanche quand il n'y a pas de cachet.
+- Adaptés : `ConstructeurDocumentBulletinTests`, `ConstructeurDocumentBulletinProfessionnelTests`, `ExportBulletinsTests`.
+- Suite client complète : 3 502 réussis, 1 ignoré, 0 échec (9 min 51 s).
+- Course entre threads dans les tests, trouvée en route :
+  - un premier passage de la suite a donné 570 échecs, tous des `[AvaloniaFact]` : l'application Avalonia partagée ne démarrait
+    plus (« The calling thread cannot access this object because a different thread owns it »). Relancée sans rien changer, la
+    suite passait (3 501 réussis) ;
+  - cause : Avalonia 12 prend pour thread UI celui qui crée le premier dispatcher, et la session partagée
+    (`AvaloniaTestIsolationLevel.PerAssembly`) ne le remet pas à zéro. Un `[Fact]` ordinaire qui touchait Avalonia sur un autre
+    thread avant le premier `[AvaloniaFact]` empêchait l'application de démarrer. Rien à voir avec les bulletins : l'ordre des
+    tests en parallèle décidait ;
+  - correction : une fixture d'assemblage xUnit (`ApplicationAvaloniaDemarree`, dans `TestAppBuilder.cs`) démarre l'application
+    avant le premier test. Nouveau test `ApplicationAvaloniaDemarreeTests` : lancé seul, il échoue sans la fixture
+    (`Application.Current` nul) et passe avec.
+- Rendus contrôlés à l'œil avec le logo et le cachet de CSP Les Génies : PNG papier, PNG écran, Word passé par LibreOffice.
+  Maquettes envoyées à l'utilisateur pour validation. Le test de rendu qui les a produites n'est pas dans le dépôt.
+
+**Pas fait / limites**
+- Bulletin pro : les formules (« 115,50 ÷ 26 », « (MS1 + MS2) ÷ 2 = … ») et les sous-titres « × coeff. » des colonnes restent.
+  Ils font partie de la maquette pro validée. À retirer aussi ? Question posée.
+- La colonne « VISA du professeur » du tableau des notes reste : seul le visa des parents était visé.
+- Reçu et certificat : inchangés.
+- Sans logo, le cadre « LOGO » s'imprime encore.
+- Une appréciation trop longue même à 9,5 px finit par « … » sur la page ; dans le Word, la hauteur exacte la coupe. La saisie est
+  limitée à 300 caractères, qui tiennent.
+- Word :
+  - les hauteurs restent des estimations, contrôlées avec LibreOffice sous Linux seulement, pas avec Microsoft Word ;
+  - dans LibreOffice, les blocs du bas bougent encore de 1,6 px au plus (0,4 mm) d'un bulletin à l'autre ;
+  - collège : pas d'image de signature dans le cadre du chef, seul le cachet est repris (déjà le cas avant).
+- Course entre threads : une seule suite complète passée après la correction. Le mécanisme est fermé (l'application démarre
+  avant tout test), pas seulement rendu rare.
+- L'exemple de bulletin annoncé par l'utilisateur n'est pas arrivé.
+- Rien n'a été vu dans le logiciel en marche. Le poste et l'API doivent être redémarrés.
+- Rien n'est commité (§235 à §238).

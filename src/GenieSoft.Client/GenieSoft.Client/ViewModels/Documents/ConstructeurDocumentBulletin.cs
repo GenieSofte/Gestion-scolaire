@@ -21,7 +21,6 @@ public sealed record EntreeDocumentBulletin(
     AnneeScolaireApiDto? Annee,
     EtablissementApiDto Etablissement,
     EnseignantApiDto? ProfesseurPrincipal,
-    int Version,
     string? CommentaireDirection,
     string? Decision,
     DateTime DateDocument,
@@ -63,12 +62,13 @@ public static class ConstructeurDocumentBulletin
                 Texte(entree.Etablissement.NomSignataire) ?? string.Empty,
                 entree.Etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Signature : null,
                 entree.Etablissement.SignatureNumeriqueCarte ? entree.Visuels?.Cachet : null),
+            // Le pied ne garde que « Fait à …, le … » : ni numéro de version ni « Page 1 / 1 » sur le papier (RAPPORT.md §238).
             new PiedDocumentBulletin(
                 Texte(entree.Etablissement.Ville) is { } ville
                     ? $"Fait à {ville}, le {entree.DateDocument:dd/MM/yyyy}"
                     : $"Fait le {entree.DateDocument:dd/MM/yyyy}",
-                $"Version {entree.Version}",
-                "Page 1 / 1"),
+                string.Empty,
+                string.Empty),
             presentation.Disposition);
     }
 
@@ -139,11 +139,11 @@ public static class ConstructeurDocumentBulletin
             })
             .ToList();
 
-        // Conduite automatique (note de conduite par défaut de l'école) : hors des matières, ligne grisée au-dessus du TOTAL.
+        // Conduite automatique (note de conduite par défaut de l'école) : hors des matières, ligne grisée au-dessus du TOTAL. Aucune
+        // explication du calcul sur le papier (RAPPORT.md §238) : la ligne n'a pas d'appréciation.
         LigneDocumentBulletin? conduite = null;
         if (calcul.Conduite is { Moyenne: { } noteConduite } ligneConduite)
         {
-            var fixee = ConseilDe(entree)?.NoteConduite is not null;
             conduite = new LigneDocumentBulletin(
                 "CONDUITE",
                 ReglesNote.FormaterNombre(ligneConduite.Coefficient),
@@ -151,19 +151,10 @@ public static class ConstructeurDocumentBulletin
                 LigneDocumentBulletin.Vide,
                 MoteurBulletin.Format(multiplie ? ligneConduite.Points : noteConduite),
                 RangDocument.Aucun,
-                fixee ? "fixée au conseil de classe" : "note par défaut de l'école",
+                string.Empty,
                 MoteurBulletin.Format(ligneConduite.Points));
         }
 
-        var formule = composantes.Count > 1 && composantes.All(c => c.Poids == composantes[0].Poids)
-            ? $"Moyenne de la matière = ({string.Join(" + ", composantes.Select(c => c.Libelle.ToLower(Francais)))}) ÷ {composantes.Count}"
-            : "Moyenne de la matière = moyenne pondérée de ses composantes";
-        var absente = apercu.Modele.Calcul.ComposanteAbsente == RegleComposanteAbsente.Ignoree
-            ? "« — » : composante sans note, non comptée."
-            : "« — » : composante sans note, comptée 0.";
-        var legende = multiplie
-            ? new TexteGras("Notes affichées ", "multipliées par le coefficient", $"  ·  {formule}  ·  {absente}")
-            : new TexteGras("Notes sur 20", string.Empty, $"  ·  {formule}  ·  {absente}");
         var annuelleConnue = apercu.MoyennesAnnuelles.TryGetValue(entree.EleveId, out var moyenneAnnuelle) && moyenneAnnuelle.HasValue;
 
         string libellePeriode = $"Moyenne {(periode == "période" ? "de la" : "du")} {periode}".ToUpper(Francais);
@@ -184,9 +175,6 @@ public static class ConstructeurDocumentBulletin
                 ? $"{MoteurBulletin.Format(calcul.TotalPoints)} ÷ {ReglesNote.FormaterNombre(calcul.TotalCoefficients)}"
                 : string.Empty;
             formuleAnnuelle = FormuleAnnuelle(entree, apercu, sigle, periode, annuelleConnue);
-            legende = apercu.Modele.Calcul.MatiereSansNote == RegleMatiereSansNote.CompteZero
-                ? new TexteGras("Points = moyenne × coefficient  ·  ", "NC", " : aucune note (non classé), compte 0 point, coefficient maintenu  ·  0,00 : note réellement obtenue.")
-                : new TexteGras("Points = moyenne × coefficient  ·  ", "NC", " : aucune note (non classé), coefficient retiré du total.");
         }
 
         return new TableauDocumentBulletin(
@@ -205,7 +193,6 @@ public static class ConstructeurDocumentBulletin
             resultat.PlusFaible is { } pb ? MoteurBulletin.Format(pb) : "—",
             annuelleConnue ? MoteurBulletin.Format(moyenneAnnuelle!.Value) : "—",
             NoteAnnuelle(apercu, moyenneAnnuelle, periode),
-            legende,
             libelleAnnuelle,
             formulePeriode,
             formuleAnnuelle,

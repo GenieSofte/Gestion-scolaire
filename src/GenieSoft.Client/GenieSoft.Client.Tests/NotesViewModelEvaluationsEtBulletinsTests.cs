@@ -570,6 +570,20 @@ public class NotesViewModelEvaluationsEtBulletinsTests : IDisposable
     }
 
     [Fact]
+    public async Task Session_expiree_le_bandeau_demande_de_se_reconnecter_au_lieu_de_dire_hors_ligne()
+    {
+        var banc = await BancNotes.CreerAsync(preparer: b => { b.DerniereSynchroReussie = false; b.CauseEchec = CauseEchecSynchro.Session; });
+        await banc.Vm.ChargementBulletins;
+
+        Assert.True(banc.Vm.GenerationHorsLigne);
+        Assert.Equal(NotesViewModel.MessageSessionExpiree, banc.Vm.MessageGenerationImpossible);
+
+        banc.CauseEchec = CauseEchecSynchro.HorsLigne;
+        banc.Vm.ActualiserConnexion();
+        Assert.Equal(NotesViewModel.MessageHorsLigne, banc.Vm.MessageGenerationImpossible);
+    }
+
+    [Fact]
     public async Task Sans_aucune_evaluation_verrouillee_il_n_y_a_rien_a_calculer_et_on_ne_genere_pas_de_bulletins_vides()
     {
         var banc = await BancNotes.CreerAsync(preparer: b => b.ChangerStatut(b.IdDevoir, StatutEvaluationApi.Brouillon));

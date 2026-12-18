@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:controls="using:GenieSoft.Client.Controls"
              x:Class="GenieSoft.Client.Views.Documents.DocumentBulletinProView"
              x:DataType="vm:DocumentBulletin"
              Width="794" MinHeight="1123" Background="White">
@@ -146,10 +147,17 @@
       <Setter Property="FontSize" Value="10" />
       <Setter Property="Foreground" Value="{StaticResource EncrePale}" />
     </Style>
+
+    <!-- Repères de mise en page (cercle « CACHET de l'établissement ») : à l'écran seulement. La page exportée ou imprimée porte la
+         classe « papier » (RenduPageBulletin.CreerPage) et ne les dessine pas (RAPPORT.md §238). -->
+    <Style Selector=".papier Panel.repere">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
 
   <UserControl.DataTemplates>
-    <!-- Une case ☐ / ☒ et son libellé (gras quand elle est cochée). -->
+    <!-- Une case ☐ / ☒ et son libellé (gras quand elle est cochée). La largeur du libellé en gras est toujours réservée (copie
+         transparente) : cocher une autre case ne décale rien d'un bulletin à l'autre (RAPPORT.md §238). -->
     <DataTemplate DataType="vm:CaseACocher">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Panel Width="12.5" Height="12.5" VerticalAlignment="Center">
@@ -157,12 +165,17 @@
           <Path IsVisible="{Binding Cochee}" Data="M0.6,0.6 L11.9,11.9 M11.9,0.6 L0.6,11.9"
                 Stroke="{StaticResource Encre}" StrokeThickness="1.07" />
         </Panel>
-        <TextBlock Classes="case" Classes.coche="{Binding Cochee}" Text="{Binding Libelle}" />
+        <Panel>
+          <TextBlock Classes="case coche" Text="{Binding Libelle}" Opacity="0" />
+          <TextBlock Classes="case" Classes.coche="{Binding Cochee}" Text="{Binding Libelle}" />
+        </Panel>
       </StackPanel>
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="9">
+  <!-- Les quatre premières rangées suivent le contenu ; la rangée vide (4) prend le reste de la page et pousse le bas du bulletin
+       (appréciations, cachet, pied), de hauteur fixe, toujours au même endroit (RAPPORT.md §238). -->
+  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" RowSpacing="9">
 
     <!-- ① En-tête centré : lignes du modèle (organisme, type d'établissement), nom de l'école entre guillemets, coordonnées,
          agrément. Le logo est posé à gauche. ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word. -->
@@ -194,12 +207,15 @@
                      HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0">
             <Run Text="« " /><Run Text="{Binding Entete.NomEcole, Mode=OneWay}" /><Run Text=" »" />
           </TextBlock>
-          <TextBlock Text="{Binding Entete.LigneDetails}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" TextAlignment="Center"
-                     HorizontalAlignment="Center" TextWrapping="Wrap"
-                     IsVisible="{Binding Entete.LigneDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Text="{Binding Entete.LigneAgrement}" FontSize="11" Foreground="{StaticResource EncrePale}" TextAlignment="Center"
-                     HorizontalAlignment="Center" TextWrapping="Wrap"
-                     IsVisible="{Binding Entete.AUneLigneAgrement}" />
+          <!-- Coordonnées de l'école : le lieu, le téléphone, l'e-mail, l'agrément, chacun sa ligne (RAPPORT.md §238). -->
+          <ItemsControl ItemsSource="{Binding Entete.Coordonnees}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource EncreDouce}" TextAlignment="Center"
+                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Panel>
     </Border>
@@ -350,13 +366,8 @@
       </StackPanel>
     </Border>
 
-    <!-- Légende, collée sous le tableau -->
-    <TextBlock Grid.Row="4" Margin="0,-6.8,0,0" FontSize="9.6" Foreground="{StaticResource EncrePale}" TextWrapping="Wrap">
-      <Run Text="{Binding Tableau.Legende.Debut, Mode=OneWay}" /><Run Text="{Binding Tableau.Legende.Gras, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource EncreDouce}" /><Run Text="{Binding Tableau.Legende.Fin, Mode=OneWay}" />
-    </TextBlock>
-
-    <!-- ⑤ Appréciations (conduite, travail, décision, observation) et cachet ; occupe le reste de la page -->
-    <Border Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" MinHeight="230">
+    <!-- ⑤ Appréciations (conduite, travail, décision, observation) et cachet : un cadre de hauteur fixe (210 px, 56 mm), calé en bas -->
+    <Border x:Name="BlocChef" Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" Height="210">
       <Grid ColumnDefinitions="1.9*,*">
         <DockPanel Grid.Column="0">
           <Border DockPanel.Dock="Top" Classes="bh" BorderThickness="0,0,0.67,0.67">
@@ -390,8 +401,8 @@
             <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0.67,0" Padding="11.3,10" VerticalAlignment="Stretch">
               <TextBlock Classes="titre-bloc" Text="OBSERVATION" VerticalAlignment="Top" />
             </Border>
-            <TextBlock Grid.Column="1" Text="{Binding Signatures.AppreciationChef}" Margin="11.3,9" FontSize="13.2" LineHeight="19"
-                       TextWrapping="Wrap" VerticalAlignment="Top" />
+            <controls:TexteAjuste Grid.Column="1" Text="{Binding Signatures.AppreciationChef}" Margin="11.3,9" TailleMax="13.2" TailleMin="9.5"
+                                  TextWrapping="Wrap" TextTrimming="WordEllipsis" VerticalAlignment="Top" />
           </Grid>
         </DockPanel>
         <Border Grid.Column="1">
@@ -404,29 +415,29 @@
               <TextBlock Text="{Binding Signatures.Nom}" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" />
               <TextBlock Text="{Binding Signatures.Fonction}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
-            <Grid x:Name="ZoneCachet" Width="158.7" Height="158.7" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" IsVisible="{Binding !Signatures.ACachet}" />
+            <Grid x:Name="ZoneCachet" Width="120" Height="120" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Panel Classes="repere">
+                <Panel IsVisible="{Binding !Signatures.ACachet}">
+                  <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
+                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+                    <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+                    <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Panel>
+              </Panel>
               <!-- Signature et cachet numériques (RAPPORT.md §149) : la signature est posée sur le cachet, comme à la main. -->
               <Image Source="{Binding Signatures.Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" IsVisible="{Binding Signatures.ACachet}" />
-              <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="18,40"
+              <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="14,30"
                      IsVisible="{Binding Signatures.ASignature}" />
-              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2" IsVisible="{Binding !Signatures.ACachet}">
-                <TextBlock Text="CACHET" FontSize="8.8" FontWeight="SemiBold" LetterSpacing="1.41" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
-                <TextBlock Text="de l'établissement" FontSize="7.73" FontWeight="Medium" Foreground="{StaticResource Pointille}" HorizontalAlignment="Center" />
-              </StackPanel>
             </Grid>
           </DockPanel>
         </Border>
       </Grid>
     </Border>
 
-    <!-- ⑥ Pied de page -->
-    <Border Grid.Row="6" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
-      <Grid ColumnDefinitions="*,Auto,*">
-        <TextBlock Grid.Column="0" Classes="pied" Text="{Binding Pied.FaitA}" />
-        <TextBlock Grid.Column="1" Classes="pied" Text="{Binding Pied.Version}" />
-        <TextBlock Grid.Column="2" Classes="pied" Text="{Binding Pied.Page}" HorizontalAlignment="Right" />
-      </Grid>
+    <!-- ⑥ Pied de page : le lieu et la date seulement -->
+    <Border x:Name="Pied" Grid.Row="6" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
+      <TextBlock Classes="pied" Text="{Binding Pied.FaitA}" />
     </Border>
   </Grid>
 </UserControl>

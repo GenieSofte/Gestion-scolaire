@@ -259,7 +259,6 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
                 periode is null ? null : tacheAnnees.Result.FirstOrDefault(a => a.Id == periode.AnneeScolaireId),
                 tacheEtablissement.Result,
                 ServiceDocumentsBulletin.TrouverProfesseurPrincipal(bulletin.ClasseId, tacheAffectations.Result, tacheEnseignants.Result),
-                bulletin.Version,
                 bulletin.Synthese?.CommentaireDirection,
                 bulletin.Synthese?.Decision,
                 DateTime.Today,

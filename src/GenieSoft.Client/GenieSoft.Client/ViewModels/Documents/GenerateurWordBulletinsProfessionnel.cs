@@ -16,7 +16,7 @@ public static partial class GenerateurWordBulletins
 {
     private static IReadOnlyList<XElement> PageProfessionnelle(DocumentBulletin page, Contexte contexte)
     {
-        var (hauteurObservation, echelle) = ProportionsProfessionnelles(page);
+        var (espace, echelle) = Proportions(page);
         var blocs = new List<XElement>
         {
             EnteteProfessionnel(page.Entete, contexte),
@@ -27,11 +27,9 @@ public static partial class GenerateurWordBulletins
             IdentiteProfessionnelle(page),
             Espace(9),
             TableauProfessionnel(page.Tableau),
-            Paragraphe(new Para(Avant: 2, Apres: 9),
-                Texte(page.Tableau.Legende.Debut, new Typo(9.6, Couleur: EncrePale)),
-                Texte(page.Tableau.Legende.Gras, new Typo(9.6, Gras: true, Couleur: EncreDouce)),
-                Texte(page.Tableau.Legende.Fin, new Typo(9.6, Couleur: EncrePale))),
-            AppreciationsProfessionnelles(page, hauteurObservation, contexte),
+            // Le reste de la page va ici : le cadre du bas, de hauteur fixe, tombe au même endroit sur chaque bulletin (RAPPORT.md §238).
+            Espace(EcartSousTableauPro + espace),
+            AppreciationsProfessionnelles(page, contexte),
         };
 
         if (echelle < 1)
@@ -42,8 +40,8 @@ public static partial class GenerateurWordBulletins
         return blocs;
     }
 
-    /// <summary>① Logo à gauche ; au centre les lignes du modèle, le nom de l'école entre guillemets, les coordonnées et l'agrément ;
-    /// filet clair dessous.</summary>
+    /// <summary>① Logo à gauche ; au centre les lignes du modèle, le nom de l'école entre guillemets, puis ses coordonnées (lieu,
+    /// téléphone, e-mail, agrément), une par ligne (RAPPORT.md §238) ; filet clair dessous.</summary>
     private static XElement EnteteProfessionnel(EnteteDocumentBulletin entete, Contexte contexte)
     {
         var grille = Grille(87, 530, Reste);
@@ -57,15 +55,7 @@ public static partial class GenerateurWordBulletins
 
         centre.Add(Paragraphe(new Para("center", Avant: 2),
             Texte($"« {entete.NomEcole} »", new Typo(22, Gras: true, Couleur: SaugeFonce, Espacement: 3))));
-        if (!string.IsNullOrEmpty(entete.LigneDetails))
-        {
-            centre.Add(Paragraphe(new Para("center"), Texte(entete.LigneDetails, new Typo(11.5, Couleur: EncreDouce))));
-        }
-
-        if (entete.AUneLigneAgrement)
-        {
-            centre.Add(Paragraphe(new Para("center"), Texte(entete.LigneAgrement, new Typo(11, Couleur: EncrePale))));
-        }
+        centre.AddRange(entete.Coordonnees.Select(c => Paragraphe(new Para("center"), Texte(c, new Typo(11, Couleur: EncreDouce)))));
 
         return Table(grille, new Cadre(Bas: new Bord(TraitLeger, 0.67)),
         [
@@ -224,8 +214,11 @@ public static partial class GenerateurWordBulletins
         return Table(grille, Cadre.Tout(CadreEpais), rangees);
     }
 
-    /// <summary>⑤ Appréciations (conduite, travail, décision, observation) à gauche ; cachet et signature à droite.</summary>
-    private static XElement AppreciationsProfessionnelles(DocumentBulletin page, double hauteurObservation, Contexte contexte)
+    /// <summary>⑤ Appréciations (conduite, travail, décision, observation) à gauche ; cachet et signature à droite, dans une case
+    /// fusionnée calée en haut. Un cadre de hauteur fixe (<see cref="CadrePro"/>), le même sur chaque bulletin, comme DocumentBulletinProView
+    /// (RAPPORT.md §238) : chaque ligne de cases a la hauteur de tous ses libellés en gras, l'observation prend le reste. Sans cachet,
+    /// sa place reste blanche.</summary>
+    private static XElement AppreciationsProfessionnelles(DocumentBulletin page, Contexte contexte)
     {
         var blocs = page.Blocs;
         var signatures = page.Signatures;
@@ -251,23 +244,28 @@ public static partial class GenerateurWordBulletins
             }
         }
 
-        XElement Ligne(string libelle, IReadOnlyList<CaseACocher> choix, XElement cachet) =>
-            Rangee(null,
+        // Largeur utile de la colonne des cases (px) : sa largeur moins ses marges.
+        var largeurCases = grille[1] / 15.0 - 22.6;
+        XElement Ligne(string libelle, IReadOnlyList<CaseACocher> choix, XElement droite) =>
+            Rangee(HauteurLigneCases(choix, largeurCases),
                 Cellule(new CaseTableau(grille[0], etiquette, Bas: TraitFin, Droite: TraitFin), Paragraphe(new Para(), Texte(libelle, titre))),
                 Cellule(new CaseTableau(grille[1], contenu, Bas: TraitFin, Droite: TraitFin), Paragraphe(new Para(), Cases(choix).ToArray())),
-                cachet);
+                droite);
 
-        var cachetImage = contexte.Cachet is { } image
-            ? Paragraphe(new Para("center"), Image(image, 158.7, 158.7, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
-            : Paragraphe(new Para("center"), Texte("CACHET", new Typo(8.8, Gras: true, Couleur: Pointille, Espacement: 1.41)));
+        // Cachet (avec la signature posée dessus, pris en image sur la page), puis le filet, le nom et la fonction. Sans cachet, un
+        // blanc de sa hauteur garde le nom en bas.
+        var cachet = contexte.Cachet is { } image
+            ? Paragraphe(new Para("center", Apres: 10), Image(image, 120, 120, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
+            : Paragraphe(new Para(Interligne: 120, Apres: 10));
 
-        XElement Cachet(Fusion fusion, params XElement?[] paragraphes) =>
-            Cellule(new CaseTableau(grille[2], new Marges(14, 12, 14, 10), FusionVerticale: fusion), paragraphes);
+        // Calée en haut : calée en bas, cette case fusionnée était placée 13 px plus bas sur un bulletin sur deux par LibreOffice,
+        // qui coupait alors la fonction (RAPPORT.md §238).
+        XElement Droite(Fusion fusion, params XElement?[] paragraphes) =>
+            Cellule(new CaseTableau(grille[2], new Marges(14, 0, 14, 10), FusionVerticale: fusion, Vertical: "top"), paragraphes);
 
-        var observation = signatures.AppreciationChef
-            .Split('\n')
-            .Select(l => Paragraphe(new Para(Interligne: 19), Texte(l.TrimEnd('\r'), new Typo(13.2))))
-            .ToArray();
+        var hauteurObservation = HauteurObservationPro(blocs, largeurCases);
+        var lignes = signatures.AppreciationChef.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        var taille = TailleAjustee(lignes, largeurCases, hauteurObservation - 18, depart: 13.2);
 
         return Table(grille, Cadre.Tout(CadreEpais),
         [
@@ -276,42 +274,61 @@ public static partial class GenerateurWordBulletins
                     Paragraphe(new Para(), Texte("APPRÉCIATIONS", titre))),
                 Cellule(new CaseTableau(grille[2], enTete, Fond: SaugeTeinte, Bas: TraitFin),
                     Paragraphe(new Para(), Texte("CACHET ET SIGNATURE", titre)))),
-            Ligne("CONDUITE", blocs.ConduiteComplete, Cachet(Fusion.Debut, cachetImage)),
-            Ligne("TRAVAIL", blocs.Travail, Cachet(Fusion.Suite)),
-            Ligne("DÉCISION", blocs.Observations, Cachet(Fusion.Suite)),
-            Rangee(hauteurObservation,
-                Cellule(new CaseTableau(grille[0], etiquette, Droite: TraitFin, Vertical: "top"),
-                    Paragraphe(new Para(), Texte("OBSERVATION", titre))),
-                Cellule(new CaseTableau(grille[1], contenu, Droite: TraitFin, Vertical: "top"), observation),
-                Cellule(new CaseTableau(grille[2], new Marges(14, 6, 14, 10), Vertical: "bottom"),
+            Ligne("CONDUITE", blocs.ConduiteComplete,
+                Droite(Fusion.Debut,
+                    cachet,
                     Paragraphe(new Para("center", TraitHaut: new Bord(Encre, 0.8), EcartTrait: 4),
                         Texte(signatures.Nom, new Typo(12.5, Gras: true))),
                     Paragraphe(new Para("center"), Texte(signatures.Fonction, new Typo(11.5, Couleur: EncreDouce))))),
+            Ligne("TRAVAIL", blocs.Travail, Droite(Fusion.Suite)),
+            Ligne("DÉCISION", blocs.Observations, Droite(Fusion.Suite)),
+            RangeeExacte(hauteurObservation,
+                Cellule(new CaseTableau(grille[0], etiquette, Droite: TraitFin, Vertical: "top"),
+                    Paragraphe(new Para(), Texte("OBSERVATION", titre))),
+                Cellule(new CaseTableau(grille[1], contenu, Droite: TraitFin, Vertical: "top"),
+                    lignes.Select(l => Paragraphe(new Para(), Texte(l, new Typo(taille)))).ToArray()),
+                Droite(Fusion.Suite)),
         ]);
     }
 
-    /// <summary>Hauteur de la ligne « observation » (px) et échelle de la page, comme <see cref="Proportions"/> pour la mise en
-    /// page « Collège / lycée » : elle prend le reste de la page, ou son minimum et toute la page est réduite d'autant.</summary>
-    private static (double Observation, double Echelle) ProportionsProfessionnelles(DocumentBulletin page)
+    /// <summary>Hauteur du cadre des appréciations et du cachet (px), comme à l'écran (56 mm).</summary>
+    private const double CadrePro = 210;
+
+    /// <summary>Écart minimal entre le tableau et le cadre du bas (px) : les deux écarts de la rangée vide de la vue.</summary>
+    private const double EcartSousTableauPro = 18;
+
+    /// <summary>Hauteur d'une ligne de cases dans Word (px) : ☐ en Segoe UI Symbol à 12,67 px (1,33 fois le corps), arrondie au-dessus.</summary>
+    private const double LigneCase = 17;
+
+    /// <summary>Hauteur d'une ligne de cases (px) : ses marges et autant de lignes qu'il en faut quand tous les libellés sont en gras,
+    /// pour qu'une autre case cochée ne la change jamais (RAPPORT.md §238).</summary>
+    private static double HauteurLigneCases(IReadOnlyList<CaseACocher> choix, double largeur)
     {
-        var disponible = HauteurCorps - Securite;
-        var reste = HauteurSansObservation(page);
+        var separateur = Largeur("    ", 11.8);
+        var lignes = 1;
+        var position = 0.0;
+        foreach (var largeurCase in choix.Select(c => (12.67 * 0.9 + Largeur(" " + c.Libelle, 11.2, gras: true)) * 1.1))
+        {
+            if (position > 0 && position + separateur + largeurCase > largeur)
+            {
+                lignes++;
+                position = 0;
+            }
 
-        // Une longue observation agrandit sa ligne : lignes de 19 px, 328 px de large.
-        var lignesObservation = page.Signatures.AppreciationChef.Split('\n').Sum(l => Lignes(l.TrimEnd('\r'), 13.2, 328));
-        var minimum = Math.Max(ObservationMin, 18 + lignesObservation * 19);
+            position += (position > 0 ? separateur : 0) + largeurCase;
+        }
 
-        return disponible - reste >= minimum
-            ? (disponible - reste, 1)
-            : (minimum, Math.Max(EchelleMin, disponible / (reste + minimum)));
+        return 18 + lignes * LigneCase;
     }
 
-    /// <summary>Hauteur minimale de la ligne « observation » (px) : avec le cachet au-dessus, la colonne de droite tient alors sur
-    /// sa hauteur (cachet de 158,7 px, filet, nom et fonction).</summary>
-    private const double ObservationMin = 70;
+    /// <summary>Hauteur de la ligne « observation » (px) : le cadre moins ses filets, sa ligne de titre et les trois lignes de cases ;
+    /// au moins une ligne de texte au plus petit corps.</summary>
+    private static double HauteurObservationPro(BlocsDocumentBulletin blocs, double largeurCases) =>
+        Math.Max(30, CadrePro - 2 * 1.33 - (10.6 + 9.6 * 1.15 + 0.67)
+                     - new[] { blocs.ConduiteComplete, blocs.Travail, blocs.Observations }.Sum(c => HauteurLigneCases(c, largeurCases) + 0.67));
 
-    /// <summary>Hauteur estimée de tout le bulletin sauf la ligne « observation » (px).</summary>
-    private static double HauteurSansObservation(DocumentBulletin page)
+    /// <summary>Hauteur estimée de tout le bulletin « Formation professionnelle », sans l'espace libre (px).</summary>
+    private static double HauteurContenuProfessionnel(DocumentBulletin page)
     {
         static double L(double taille) => taille * 1.15;
 
@@ -320,11 +337,10 @@ public static partial class GenerateurWordBulletins
                           68,
                           entete.Lignes.Sum(l => Lignes(l, 14.5, 530, gras: true) * L(14.5)) + 2
                           + Lignes($"« {entete.NomEcole} »", 22, 530, gras: true) * L(22)
-                          + Lignes(entete.LigneDetails, 11.5, 530) * L(11.5)
-                          + (entete.AUneLigneAgrement ? Lignes(entete.LigneAgrement, 11, 530) * L(11) : 0))
+                          + entete.Coordonnees.Sum(c => Lignes(c, 11, 530) * L(11)))
                       + 10 + 0.7;
         hauteur += 9 + L(22) + 2.5 + L(13) + 9;
-        hauteur += 2 * 48 + 2.7 + 9;
+        hauteur += (page.Identite.Rang.EstAucun ? 2 : 3) * 48 + 2.7 + 9; // moyennes de la période et de l'année, puis le rang
 
         var tableau = page.Tableau;
         hauteur += 12 + 2 * L(9.6) + 1.3;
@@ -334,11 +350,6 @@ public static partial class GenerateurWordBulletins
         }
 
         hauteur += (tableau.AUneConduite ? 4 : 3) * (9.2 + L(13.2) + 0.7) + 1.3;
-        hauteur += 2 + Lignes(tableau.Legende.Debut + tableau.Legende.Gras + tableau.Legende.Fin, 9.6, 704) * L(9.6) + 9;
-
-        // Appréciations : le titre, puis conduite, travail et décision, au moins aussi hautes que le cachet (158,7 px) qu'elles portent.
-        hauteur += 10.6 + L(9.6) + 0.7;
-        hauteur += Math.Max(3 * (18 + L(12.5) + 0.7), 158.7 + 22 + 1.4);
-        return hauteur + 2.7;
+        return hauteur + EcartSousTableauPro + CadrePro;
     }
 }

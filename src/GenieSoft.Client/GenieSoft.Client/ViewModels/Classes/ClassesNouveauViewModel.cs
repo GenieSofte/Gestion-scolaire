@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 using GenieSoft.Client.Composition;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,8 +74,18 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
         new("Nouvelle classe", true),
     ];
 
+    /// <summary>Tous les niveaux chargés ; <see cref="NiveauxDisponibles"/> ne montre que ceux du cycle choisi
+    /// (un niveau « 3e » du collège ne fait pas une classe du primaire).</summary>
+    private IReadOnlyList<NiveauClasseApiDto> _tousLesNiveaux = [];
+    private List<ClasseApiDto> _classesExistantes = [];
+
     public ObservableCollection<NiveauClasseApiDto> NiveauxDisponibles { get; } = [];
     public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
+
+    public string TexteChoixNiveau =>
+        CycleIndex < 0 ? "Choisissez d'abord le cycle"
+        : NiveauxDisponibles.Count == 0 ? "Aucun niveau dans ce cycle (Paramètres › Niveaux et filières)"
+        : "Sélectionner…";
 
     /// <summary>« Matières enseignées » (Point 7.2) : une ligne par matière avec son enseignant, et le
     /// titulaire choisi parmi elles. Alimentée au chargement des références.</summary>
@@ -95,7 +106,7 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     public partial string? NomErreur { get; set; }
 
     /// <summary>Index sélectionné du ComboBox Cycle (-1=aucune sélection).
-    /// L'ordre des 3 ComboBoxItem (Primaire/Collège/Lycée) correspond
+    /// L'ordre des 4 ComboBoxItem (Primaire/Collège/Lycée/Jardin d'enfants) correspond
     /// exactement à celui de CycleApi : l'index se caste donc directement,
     /// sans table de correspondance.</summary>
     [ObservableProperty]
@@ -161,9 +172,22 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     // ---------- Validation vivante (2026-10-04) ----------
 
     partial void OnNomChanged(string value) { ValiderNom(); MarquerModifie(); }
-    partial void OnCycleIndexChanged(int value) { ValiderCycle(); MarquerModifie(); }
+    partial void OnCycleIndexChanged(int value) { ValiderCycle(); FiltrerNiveaux(); MarquerModifie(); }
+
+    private void FiltrerNiveaux()
+    {
+        NiveauxDisponibles.Clear();
+        foreach (var niveau in _tousLesNiveaux.Where(n => (int)n.Cycle == CycleIndex)) NiveauxDisponibles.Add(niveau);
+        if (NiveauSelectionne is { } choisi && !NiveauxDisponibles.Contains(choisi)) NiveauSelectionne = null;
+        OnPropertyChanged(nameof(TexteChoixNiveau));
+    }
     partial void OnNiveauSelectionneChanged(NiveauClasseApiDto? value) { ValiderNiveau(); MarquerModifie(); }
-    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) { ValiderAnnee(); MarquerModifie(); }
+    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value)
+    {
+        ValiderAnnee();
+        if (!string.IsNullOrWhiteSpace(Nom)) ValiderNom(); // le doublon dépend de l'année
+        MarquerModifie();
+    }
     partial void OnTypeEnseignementIndexChanged(int value) => MarquerModifie();
     partial void OnSalleHabituelleChanged(string value) { ValiderSalleHabituelle(); MarquerModifie(); }
 
@@ -190,7 +214,9 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private void ValiderNom() =>
         NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la classe est obligatoire."
             : Nom.Trim().Length > 100 ? "Le nom de la classe ne doit pas dépasser 100 caractères."
-            : null;
+            : AnneeSelectionnee is { } annee
+                ? ReglesNomClasse.Doublon(Nom, _classesExistantes.Where(c => c.AnneeScolaireId == annee.Id && !c.EstSupprime).Select(c => c.Nom))
+                : null;
 
     private void ValiderCycle() =>
         CycleErreur = CycleIndex < 0 ? "Le cycle est obligatoire." : null;
@@ -257,10 +283,12 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
             var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
             var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
-            await Task.WhenAll(tacheNiveaux, tacheAnnees, tacheEnseignants, tacheMatieres);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            await Task.WhenAll(tacheNiveaux, tacheAnnees, tacheEnseignants, tacheMatieres, tacheClasses);
 
-            NiveauxDisponibles.Clear();
-            foreach (var niveau in tacheNiveaux.Result) NiveauxDisponibles.Add(niveau);
+            _tousLesNiveaux = tacheNiveaux.Result;
+            _classesExistantes = tacheClasses.Result.ToList();
+            FiltrerNiveaux();
 
             AnneesDisponibles.Clear();
             foreach (var annee in tacheAnnees.Result) AnneesDisponibles.Add(annee);
@@ -323,6 +351,8 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 Capacite: (int)EffectifMaximum!.Value,
                 Salle: string.IsNullOrWhiteSpace(SalleHabituelle) ? null : SalleHabituelle);
             var classeId = await _serviceClasses.CreerClasseAsync(requete, CancellationToken.None);
+            _classesExistantes.Add(new ClasseApiDto(classeId, requete.Nom, requete.NiveauClasseId, null, requete.AnneeScolaireId,
+                requete.Capacite, requete.Cycle, requete.TypeEnseignement, requete.Salle));
 
             var nombreMatieres = Matieres.Lignes.Count(l => l.EstComplete);
             IReadOnlyList<string> echecs = nombreMatieres == 0

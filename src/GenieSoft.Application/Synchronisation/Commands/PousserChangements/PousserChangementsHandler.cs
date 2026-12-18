@@ -127,6 +127,7 @@ public sealed class PousserChangementsHandler
     private readonly IPeriodeEdtRepository? _periodesEdt;
     private readonly IAnneeScolaireRepository? _anneesScolaires;
     private readonly IEleveRepository? _eleves;
+    private readonly IClasseRepository? _classes;
     private readonly IEcheancierRepository? _echeanciers;
     private readonly IPaiementRepository? _paiements;
     private readonly IGrilleTarifaireRepository? _grilles;
@@ -162,8 +163,10 @@ public sealed class PousserChangementsHandler
         IGrilleTarifaireRepository? grilles = null,
         IEtablissementTypeEnseignementActifRepository? typesEnseignement = null,
         IEnseignantMatiereRepository? enseignantsMatieres = null,
-        IEleveRepository? eleves = null)
+        IEleveRepository? eleves = null,
+        IClasseRepository? classes = null)
     {
+        _classes = classes;
         _eleves = eleves;
         _enseignantsMatieres = enseignantsMatieres;
         _typesEnseignement = typesEnseignement;
@@ -621,11 +624,29 @@ public sealed class PousserChangementsHandler
                 if (await _registre.ObtenirParIdAsync("classe", i.ClasseId, ct) is Classe classeI)
                     refus = CoherenceLiens.Inscription(classeI.AnneeScolaireId, i.AnneeScolaireId, classeI.Nom);
                 break;
+            case Classe { EstSupprime: false } classeCreee:
+                refus = await RefusCycleClasseAsync(classeCreee, ct) ?? await RefusNomClasseAsync(classeCreee, ct);
+                break;
         }
 
         if (refus is not null) throw new DomainException(refus); // son texte remonte tel quel au poste (MotifCourt)
         _creesDansCetteRequete.Add(entite);
     }
+
+    /// <summary>La classe est dans le cycle de son niveau. Un niveau d'une autre école n'est pas jugé ici (VerifierLiensDansLEcoleAsync
+    /// le refuse, sans dévoiler son nom).</summary>
+    private async Task<string?> RefusCycleClasseAsync(Classe classe, CancellationToken ct) =>
+        await _registre.ObtenirParIdAsync("niveauclasse", classe.NiveauClasseId, ct) is NiveauClasse niveau && niveau.EtablissementId == classe.EtablissementId
+            ? CoherenceLiens.Classe(classe.Cycle, niveau.Cycle, niveau.Nom)
+            : null;
+
+    /// <summary>RAPPORT.md §237 : nom unique dans l'année, toutes écritures confondues (« 3e A » = « 3ème A »). Une classe créée
+    /// plus tôt dans la même requête compte, même pas encore enregistrée.</summary>
+    private async Task<string?> RefusNomClasseAsync(Classe classe, CancellationToken ct) =>
+        _classes is null
+            ? null
+            : ReglesNomClasse.Doublon(classe.Nom, classe.AnneeScolaireId, classe.Id,
+                (await _classes.ObtenirToutesAsync(classe.EtablissementId, ct)).Concat(_creesDansCetteRequete.OfType<Classe>()));
 
     private List<AffectationEnseignant>? _affectationsEtablissement;
 
@@ -889,6 +910,8 @@ public sealed class PousserChangementsHandler
             var statutCarteAvant = (entite as CarteScolaire)?.Statut;
             var codeCarteAvant = (entite as CarteScolaire)?.Code;
             var matriculeAvant = (entite as Eleve)?.NumeroMatricule;
+            var classeAvant = entite is Classe cl0 ? (cl0.Cycle, cl0.NiveauClasseId) : default;
+            var nomClasseAvant = entite is Classe cl1 ? (ReglesNomClasse.Cle(cl1.Nom), cl1.AnneeScolaireId, cl1.EstSupprime) : default;
             var inscriptionAvant = entite is Inscription ins0 ? (ins0.EleveId, ins0.AnneeScolaireId, ins0.TypeInscription, ins0.StatutInscription, ins0.EstSupprime, ins0.ClasseId) : default;
             var justificationAvant = (entite as Presence)?.JustificationStatut;
             var evaluationAvant = entite is Evaluation evaluationExistante ? EtatEvaluation.De(evaluationExistante) : null;
@@ -927,6 +950,15 @@ public sealed class PousserChangementsHandler
             if (entite is EcheanceFrais echeanceFraisModifiee) await VerifierEcheanceFraisAsync(echeanceFraisModifiee, ct);
             if (entite is AnneeScolaire anneeModifiee) await VerifierAnneeScolaireAsync(anneeModifiee, creation: false, ct);
             if (entite is Eleve eleveModifie) await VerifierMatriculeAsync(eleveModifie, ct, matriculeAvant);
+            // Seulement si le cycle ou le niveau change : une ancienne classe mal rangée reste modifiable, et se corrige ainsi.
+            if (entite is Classe classeModifiee && (classeModifiee.Cycle, classeModifiee.NiveauClasseId) != classeAvant
+                && await RefusCycleClasseAsync(classeModifiee, ct) is { } refusCycle)
+                throw new DomainException(refusCycle);
+            // Seulement si le nom, l'année ou l'archivage change (réactivation comprise) : deux anciennes classes en double restent modifiables.
+            if (entite is Classe classeRenommee && !classeRenommee.EstSupprime
+                && (ReglesNomClasse.Cle(classeRenommee.Nom), classeRenommee.AnneeScolaireId, classeRenommee.EstSupprime) != nomClasseAvant
+                && await RefusNomClasseAsync(classeRenommee, ct) is { } refusNom)
+                throw new DomainException(refusNom);
             if (entite is Inscription inscriptionModifiee) await VerifierChangementClasseAsync(inscriptionModifiee, inscriptionAvant, ct);
             await VerifierEmploiDuTempsAsync(entite, ct);
             await VerifierAnneeOuverteAsync(changement.NomTable, entite, creation: false, ct);

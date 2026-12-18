@@ -421,6 +421,23 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
+
+          <!-- "Jardin d'enfants" : après le lycée, dans l'ordre de la liste des cycles du formulaire (index 3 = CycleApi.Prescolaire). -->
+          <TextBlock Classes="section-title" Text="Jardin d'enfants" IsVisible="{Binding GroupePrescolaireVisible}">
+            <TextBlock.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </TextBlock.Margin>
+          </TextBlock>
+          <ItemsControl ItemsSource="{Binding ClassesPrescolaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrescolaireVisible}">
+            <ItemsControl.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+            </ItemsControl.Margin>
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
         </StackPanel>
 
         <!-- Barre de sélection groupée (2026-10-04, RAPPORT.md §43) — même
