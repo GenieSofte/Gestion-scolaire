@@ -41,26 +41,56 @@ public class BulletinStabiliteTests
     // =====================================================================================================
 
     /// <summary>Le bas du bulletin de collège (blocs, cadre du chef, cachet, pied) et chaque case à cocher tombent au même endroit sur tous
-    /// les bulletins, et la page garde la taille d'une feuille A4.</summary>
+    /// les bulletins, et la page garde la taille d'une feuille A4. La case du cachet fait 4 cm : la place d'un vrai cachet (RAPPORT.md §239).</summary>
     [AvaloniaFact]
     public async Task Le_bas_du_bulletin_college_ne_bouge_pas_d_un_eleve_a_l_autre()
     {
         var mesures = await Lire(Papier(BulletinsCollege()), (page, _) => Mesures(page, "Blocs", "BlocChef", "ZoneCachet", "Pied"));
 
         Assert.Equal("page : 794 × 1123", mesures[0][0]);
+        Assert.EndsWith(", 150 × 150", mesures[0][3]); // ZoneCachet
         Assert.Contains(mesures[0], m => m.StartsWith("case Redouble", StringComparison.Ordinal));
         Assert.All(mesures.Skip(1), m => Assert.Equal(mesures[0], m));
     }
 
-    /// <summary>Même chose pour le bulletin professionnel : cadre des appréciations et du cachet, cases, pied.</summary>
+    /// <summary>Même chose pour le bulletin professionnel : cadre des appréciations et du cachet (4 cm), cases, pied.</summary>
     [AvaloniaFact]
     public async Task Le_bas_du_bulletin_professionnel_ne_bouge_pas_d_un_eleve_a_l_autre()
     {
         var mesures = await Lire(Papier(BulletinsPro()), (page, _) => Mesures(page, "BlocChef", "ZoneCachet", "Pied"));
 
         Assert.Equal("page : 794 × 1123", mesures[0][0]);
+        Assert.EndsWith(", 150 × 150", mesures[0][2]); // ZoneCachet
         Assert.Contains(mesures[0], m => m.StartsWith("case Assez bonne", StringComparison.Ordinal));
         Assert.All(mesures.Skip(1), m => Assert.Equal(mesures[0], m));
+    }
+
+    /// <summary>Le tableau des notes descend jusqu'aux cadres du bas quel que soit le nombre de matières, même une seule : des lignes vides
+    /// entières le prolongent, comme sur un bulletin imprimé, jusqu'à ce qu'il ne reste pas la place d'une de plus ; les lignes touchent
+    /// le bas du tableau, et seul l'écart des rangées de la page (8,3 px ; 9 px en professionnel) le sépare des cadres (RAPPORT.md §239).</summary>
+    [AvaloniaFact]
+    public async Task Le_tableau_descend_jusqu_aux_cadres_du_bas_quel_que_soit_le_nombre_de_matieres()
+    {
+        var lus = await Lire(Papier(BulletinsCollege().Concat(BulletinsPro())), (page, _) =>
+        {
+            var panneau = page.GetVisualDescendants().OfType<PanneauLignesRemplies>().Single();
+            var montrees = panneau.Children.Where(l => l.Bounds.Top < panneau.Bounds.Height).ToList();
+            var tableau = panneau.GetVisualAncestors().OfType<Border>().First(b => Grid.GetRow(b) == 3);
+            var cadre = page.FindControl<Control>(page is DocumentBulletinView ? "Blocs" : "BlocChef")!;
+            return (Matieres: panneau.LignesReelles, Vides: montrees.Count - panneau.LignesReelles,
+                Place: panneau.Bounds.Height - montrees.Sum(l => l.DesiredSize.Height),
+                LigneVide: panneau.Children[panneau.LignesReelles].DesiredSize.Height,
+                Blanc: panneau.Bounds.Height - montrees[^1].Bounds.Bottom,
+                Ecart: cadre.TranslatePoint(default, page)!.Value.Y - tableau.TranslatePoint(new Point(0, tableau.Bounds.Height), page)!.Value.Y);
+        });
+
+        Assert.All(lus, l =>
+        {
+            Assert.True(l.Place >= 0 && l.Place < l.LigneVide, $"{l}"); // pas la place d'une ligne vide de plus
+            Assert.InRange(l.Blanc, -1, 1);
+            Assert.InRange(l.Ecart, 7, 10);
+        });
+        Assert.All(lus.Where(l => l.Matieres == 1), l => Assert.True(l.Vides >= 8, $"{l}"));
     }
 
     /// <summary>Une appréciation de 300 caractères (le maximum) se resserre pour tenir entière dans sa case, sans la grandir ni être coupée.</summary>
@@ -113,8 +143,8 @@ public class BulletinStabiliteTests
     }
 
     /// <summary>En-tête : une information par ligne, l'une sous l'autre. Collège : le pays, la devise, le ministère, la direction régionale
-    /// et le nom de l'école ; à droite le lieu, le téléphone, l'e-mail et l'agrément. Professionnel : les lignes du modèle, le nom de l'école,
-    /// puis les mêmes coordonnées.</summary>
+    /// et le nom de l'école ; à droite, calés en bas comme le nom de l'école, le lieu puis le téléphone. Professionnel : les lignes du
+    /// modèle, le nom de l'école, puis le lieu et le téléphone. Ni e-mail ni agrément, même renseignés (RAPPORT.md §239).</summary>
     [AvaloniaFact]
     public async Task L_en_tete_donne_une_information_par_ligne()
     {
@@ -129,7 +159,7 @@ public class BulletinStabiliteTests
 
         var college = AvecCoordonnees(ConstructeurDocumentBulletinTests.Bulletin1());
         var pro = AvecCoordonnees(ConstructeurDocumentBulletinProfessionnelTests.Bulletin2());
-        Assert.Equal(4, college.Entete.Coordonnees.Count);
+        Assert.All(new[] { college, pro }, d => Assert.Equal(["Mirriah, Zinder", "Tél. +227 20 00 00 00"], d.Entete.Coordonnees));
 
         await Lire(Papier([college, pro]), (page, _) =>
         {
@@ -137,6 +167,7 @@ public class BulletinStabiliteTests
             if (page is DocumentBulletinView)
             {
                 UneParLigne(page, [e.LignePays, e.LigneDevise, e.LigneMinistere, e.LigneDirection, e.NomEcole]);
+                Assert.Equal(Bas(page, e.NomEcole), Bas(page, e.Coordonnees[^1]), 1.0);
             }
             else
             {
@@ -152,8 +183,8 @@ public class BulletinStabiliteTests
     // Word
     // =====================================================================================================
 
-    /// <summary>Dans le Word aussi, le corps du cadre du chef a une hauteur exacte de 113 px (1 695 twips) sur chaque bulletin : une
-    /// appréciation longue se resserre au lieu de grandir le cadre.</summary>
+    /// <summary>Dans le Word aussi, le corps du cadre du chef a une hauteur exacte de 158 px (2 370 twips), la place d'un cachet de 4 cm et
+    /// d'une signature (RAPPORT.md §239), sur chaque bulletin : une appréciation longue se resserre au lieu de grandir le cadre.</summary>
     [Fact]
     public void Dans_le_Word_le_cadre_du_chef_garde_sa_hauteur_exacte_sur_chaque_bulletin()
     {
@@ -165,7 +196,7 @@ public class BulletinStabiliteTests
             .Select(r => Hauteur(r.NextSibling<W.TableRow>()!))
             .ToList();
 
-        Assert.Equal(Enumerable.Repeat("1695 exact", pages.Count), corps);
+        Assert.Equal(Enumerable.Repeat("2370 exact", pages.Count), corps);
         SansMentionsRetirees(docx);
     }
 
@@ -196,12 +227,65 @@ public class BulletinStabiliteTests
         SansMentionsRetirees(docx);
     }
 
+    /// <summary>Dans le Word aussi, des lignes vides prolongent le tableau des notes jusqu'aux cadres du bas : d'autant plus nombreuses
+    /// qu'il y a peu de matières, d'une même hauteur exacte sur une page, entre une demi-ligne et une ligne et demie de texte. Sous le
+    /// tableau, jamais plus d'une demi-ligne de blanc en plus de l'écart habituel, même avec moins d'une ligne de place (le premier
+    /// bulletin pro, 12 matières) (RAPPORT.md §239).</summary>
+    [Fact]
+    public void Dans_le_Word_des_lignes_vides_prolongent_le_tableau_des_notes()
+    {
+        static List<(List<int> Vides, int Blanc)> Tableaux(List<DocumentBulletin> pages, string premiereColonne)
+        {
+            using var docx = Word(pages);
+            var tableaux = docx.MainDocumentPart!.Document!.Body!.Descendants<W.Table>()
+                .Where(t => t.Elements<W.TableRow>().First().InnerText.StartsWith(premiereColonne, StringComparison.Ordinal))
+                .ToList();
+            Assert.Equal(pages.Count, tableaux.Count);
+            return tableaux.Select(t =>
+            {
+                var vides = t.Elements<W.TableRow>().Where(r => r.InnerText.Length == 0).Select(Hauteur).ToList();
+                Assert.All(vides, h => Assert.EndsWith(" exact", h));
+                // Le paragraphe qui suit le tableau : l'écart avant les cadres du bas, en interligne exacte (twips).
+                var ecart = Assert.IsType<W.Paragraph>(t.NextSibling());
+                return (vides.Select(h => int.Parse(h.Split(' ')[0])).ToList(), int.Parse(ecart.ParagraphProperties!.SpacingBetweenLines!.Line!.Value!));
+            }).ToList();
+        }
+
+        var college = Tableaux(BulletinsCollege(), "DISCIPLINES");
+        var pro = Tableaux(BulletinsPro(), "MATIÈRES");
+
+        // La dernière page a une seule matière ; l'avant-dernière du collège en a cinq.
+        Assert.True(college[^1].Vides.Count > college[^2].Vides.Count && college[^2].Vides.Count > 0, $"{college[^1].Vides.Count} puis {college[^2].Vides.Count} lignes vides.");
+        Assert.True(pro[^1].Vides.Count >= 8, $"{pro[^1].Vides.Count} lignes vides.");
+        Assert.All(college.Concat(pro), t => Assert.All(t.Vides, h => Assert.Equal(t.Vides[0], h)));
+        Assert.All(college.SelectMany(t => t.Vides), h => Assert.InRange(h, 168, 506)); // une matière d'une ligne : 22,5 px (337 twips)
+        Assert.All(pro.SelectMany(t => t.Vides), h => Assert.InRange(h, 188, 564));     // 25,1 px (376 twips)
+        Assert.All(college, t => Assert.InRange(t.Blanc, 124, 293)); // écart de 8,3 px (124 twips) + moins d'une demi-ligne
+        Assert.All(pro, t => Assert.InRange(t.Blanc, 135, 323));     // écart de 9 px (135 twips) + moins d'une demi-ligne
+    }
+
+    /// <summary>Dans le Word, le lieu puis le téléphone sont dans la case du bas de la colonne de droite, calée en bas : là où étaient
+    /// l'e-mail et l'agrément, au niveau du nom de l'école (RAPPORT.md §239).</summary>
+    [Fact]
+    public void Dans_le_Word_le_lieu_et_le_telephone_sont_en_bas_de_l_en_tete()
+    {
+        using var docx = Word([BulletinsCollege()[0]]);
+
+        var entete = docx.MainDocumentPart!.Document!.Body!.Descendants<W.Table>().First().Elements<W.TableRow>().ToList();
+        var coordonnees = entete[^1].Elements<W.TableCell>().Last();
+
+        Assert.Equal(2, entete.Count);
+        Assert.Equal("Mirriah, ZinderTél. +227 20 00 00 00", coordonnees.InnerText);
+        Assert.Equal("bottom", coordonnees.TableCellProperties!.TableCellVerticalAlignment?.Val?.InnerText);
+    }
+
     // =====================================================================================================
     // Les bulletins comparés
     // =====================================================================================================
 
     /// <summary>Des bulletins de collège aussi différents que possible : cases cochées ou non (décision, conduite, travail), fille ou
-    /// garçon, ex aequo, appréciation de 300 caractères, signature et cachet numériques, et une autre classe de cinq matières.</summary>
+    /// garçon, ex aequo, appréciation de 300 caractères, signature et cachet numériques, une autre classe de cinq matières, et en dernier
+    /// une seule matière.</summary>
     private static List<DocumentBulletin> BulletinsCollege()
     {
         var (apercu, eleve) = ConstructeurDocumentBulletinTests.Bulletin1();
@@ -225,11 +309,12 @@ public class BulletinStabiliteTests
             AvecAppreciation(premier, AppreciationLongue),
             AvecVisuels(premier),
             ConstructeurDocumentBulletin.Construire(ConstructeurDocumentBulletinTests.Entree(cinqMatieres, seule, sexe: "F")),
+            AvecUneMatiere(premier),
         ];
     }
 
     /// <summary>Des bulletins professionnels différents : admis, refusé, première période sans moyenne annuelle ni décision, conduite et
-    /// travail cochés par le conseil, appréciation de 300 caractères, signature et cachet numériques.</summary>
+    /// travail cochés par le conseil, appréciation de 300 caractères, signature et cachet numériques, et en dernier une seule matière.</summary>
     private static List<DocumentBulletin> BulletinsPro()
     {
         var (apercu, eleve) = ConstructeurDocumentBulletinProfessionnelTests.Bulletin2();
@@ -244,6 +329,7 @@ public class BulletinStabiliteTests
             ConstructeurDocumentBulletinProfessionnelTests.Document(conseil, eleve),
             AvecAppreciation(admis, AppreciationLongue),
             AvecVisuels(admis),
+            AvecUneMatiere(admis),
         ];
     }
 
@@ -256,9 +342,13 @@ public class BulletinStabiliteTests
     private static DocumentBulletin AvecVisuels(DocumentBulletin page) =>
         page with { Signatures = page.Signatures with { Signature = ExportBulletinsTests.CachetEnDataUri(), Cachet = ExportBulletinsTests.CachetEnDataUri() } };
 
-    /// <summary>Les mentions retirées du bulletin (RAPPORT.md §238) : explications des calculs, visa des parents, version, numéro de page.
-    /// « VISA du professeur », colonne du tableau des notes, reste.</summary>
-    private static readonly string[] MentionsRetirees = ["par défaut", "fixée au conseil", "somme des", "multipliée", "parents", "PARENTS", "Version", "Page"];
+    /// <summary>Le même bulletin réduit à sa première matière (les totaux ne changent pas : seule la mise en page compte ici).</summary>
+    private static DocumentBulletin AvecUneMatiere(DocumentBulletin page) =>
+        page with { Tableau = page.Tableau with { Lignes = [page.Tableau.Lignes[0]] } };
+
+    /// <summary>Les mentions retirées du bulletin (RAPPORT.md §238) : explications des calculs, visa des parents, version, numéro de page ;
+    /// la colonne « VISA du professeur » s'appelle « SIGNATURE du professeur » (RAPPORT.md §239).</summary>
+    private static readonly string[] MentionsRetirees = ["par défaut", "fixée au conseil", "somme des", "multipliée", "parents", "PARENTS", "Version", "Page", "VISA"];
 
     // =====================================================================================================
     // Outils
@@ -324,6 +414,13 @@ public class BulletinStabiliteTests
             return bloc.TranslatePoint(default, page)!.Value.Y;
         }).ToList();
         Assert.True(hauts.Zip(hauts.Skip(1)).All(p => p.First < p.Second), string.Join(" ; ", attendus.Zip(hauts, (a, h) => $"{a} à {h:0.#}")));
+    }
+
+    /// <summary>Le bas, dans la page, du seul TextBlock visible qui porte ce texte.</summary>
+    private static double Bas(Visual page, string texte)
+    {
+        var bloc = page.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && Texte(t) == texte);
+        return bloc.TranslatePoint(new Point(0, bloc.Bounds.Height), page)!.Value.Y;
     }
 
     /// <summary>Le Word des pages, ouvert en lecture après le validateur Open XML.</summary>

@@ -159,6 +159,7 @@ public static partial class GenerateurWordBulletins
         }
 
         var (espace, echelle) = Proportions(page);
+        var vides = LignesVides(espace, LigneVide);
         var blocs = new List<XElement>
         {
             EnteteBulletin(page.Entete, contexte),
@@ -168,9 +169,10 @@ public static partial class GenerateurWordBulletins
                 Texte(page.SousTitre, new Typo(12, Couleur: EncrePale, Espacement: 0.6))),
             Identite(page.Identite),
             Espace(8.3),
-            Tableau(page.Tableau),
-            // Le reste de la page va ici : les deux cadres du bas, de hauteur fixe, tombent au même endroit sur chaque bulletin (RAPPORT.md §238).
-            Espace(EcartSousTableau + espace),
+            // Le reste de la page va dans les lignes vides du tableau : les deux cadres du bas, de hauteur fixe, tombent au même endroit
+            // sur chaque bulletin (RAPPORT.md §238, §239).
+            Tableau(page.Tableau, vides.Nombre, vides.Hauteur),
+            Espace(EcartSousTableau + vides.Reste),
             Blocs(page.Blocs),
             Espace(8.3),
             Signatures(page.Signatures, contexte),
@@ -249,7 +251,9 @@ public static partial class GenerateurWordBulletins
     }
 
     /// <summary>① En-tête du bulletin, une information par ligne comme DocumentBulletinView (RAPPORT.md §238) : logo ; pays, devise, ministère,
-    /// direction régionale, nom de l'école ; année scolaire puis coordonnées (lieu, téléphone, e-mail, agrément) à droite ; filet vert dessous.</summary>
+    /// direction régionale, nom de l'école ; à droite l'année scolaire en haut, puis le lieu et le téléphone calés en bas, là où étaient
+    /// l'e-mail et l'agrément (RAPPORT.md §239) ; filet vert dessous. Le logo et les mentions couvrent les deux rangées de droite : Word
+    /// donne à la seconde la hauteur qui manque, et les coordonnées y descendent.</summary>
     private static XElement EnteteBulletin(EnteteDocumentBulletin entete, Contexte contexte)
     {
         var grille = Grille(87, Reste, ColonneDroiteEntete);
@@ -259,22 +263,24 @@ public static partial class GenerateurWordBulletins
         return Table(grille, new Cadre(Bas: new Bord(Sauge, 1.87)),
         [
             Rangee(null,
-                Cellule(new CaseTableau(grille[0], basDeCase),
+                Cellule(new CaseTableau(grille[0], basDeCase, FusionVerticale: Fusion.Debut),
                     contexte.Logo is { } logo
                         ? Paragraphe(new Para(), Image(logo, 68, 68, contexte.ProchainIdentifiant(), "Logo de l'école"))
                         : Paragraphe(new Para("center"), Texte("LOGO", new Typo(10, Gras: true, Couleur: EncrePale, Espacement: 1.4)))),
-                Cellule(new CaseTableau(grille[1], basDeCase),
+                Cellule(new CaseTableau(grille[1], basDeCase, FusionVerticale: Fusion.Debut),
                     entete.AUneLignePays ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LignePays, new Typo(12, Gras: true, Espacement: 1.2))) : null,
                     entete.AUneLigneDevise ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneDevise, new Typo(9.5, Couleur: EncrePale))) : null,
                     entete.LigneMinistere.Length > 0 ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneMinistere, mention)) : null,
                     entete.LigneDirection.Length > 0 ? Paragraphe(new Para(Apres: 1.5), Texte(entete.LigneDirection, mention)) : null,
                     Paragraphe(new Para(Avant: 3), Texte(entete.NomEcole, new Typo(18, Gras: true, Espacement: 1.44)))),
-                Cellule(new CaseTableau(grille[2], basDeCase),
-                [
+                Cellule(new CaseTableau(grille[2], Marges.Aucune, Vertical: "top"),
                     Paragraphe(new Para("right"), Texte("ANNÉE SCOLAIRE", new Typo(9.07, Couleur: EncrePale, Espacement: 1.09))),
-                    Paragraphe(new Para("right", Apres: 5), Texte(entete.AnneeScolaire, new Typo(16.67, Gras: true, Espacement: 0.33))),
-                    .. entete.Coordonnees.Select(c => Paragraphe(new Para("right"), Texte(c, coordonnee))),
-                ])),
+                    Paragraphe(new Para("right", Apres: 5), Texte(entete.AnneeScolaire, new Typo(16.67, Gras: true, Espacement: 0.33))))),
+            Rangee(null,
+                Cellule(new CaseTableau(grille[0], basDeCase, FusionVerticale: Fusion.Suite)),
+                Cellule(new CaseTableau(grille[1], basDeCase, FusionVerticale: Fusion.Suite)),
+                Cellule(new CaseTableau(grille[2], basDeCase, Vertical: "bottom"),
+                    [.. entete.Coordonnees.Select(c => Paragraphe(new Para("right"), Texte(c, coordonnee)))])),
         ]);
     }
 
@@ -329,8 +335,9 @@ public static partial class GenerateurWordBulletins
         ]);
     }
 
-    /// <summary>④ Tableau des disciplines : colonnes de la vue (159, 45, 83, 83, 83, 57, 117 px, reste), puis les totaux.</summary>
-    private static XElement Tableau(TableauDocumentBulletin tableau)
+    /// <summary>④ Tableau des disciplines : colonnes de la vue (159, 45, 83, 83, 83, 57, 117 px, reste), les lignes vides qui le
+    /// prolongent jusqu'aux blocs du bas (<paramref name="vides"/> lignes de <paramref name="hauteurVide"/> px), puis les totaux.</summary>
+    private static XElement Tableau(TableauDocumentBulletin tableau, int vides, double hauteurVide)
     {
         var grille = Grille(159, 45, 83, 83, 83, 57, 117, Reste);
         var derniere = grille.Length - 1;
@@ -353,17 +360,17 @@ public static partial class GenerateurWordBulletins
             EnTete(4, "MOYENNE", tableau.SousTitreNotes),
             EnTete(5, "RANG"),
             EnTete(6, "APPRÉCIATION"),
-            EnTete(7, "VISA", "du professeur")));
+            EnTete(7, "SIGNATURE", "du professeur")));
 
         // Une ligne par discipline.
         var td = new Marges(8.3, 3.6, 8.3, 3.6);
         var normal = new Typo(12.67);
         var pale = new Typo(12.67, Couleur: EncrePale);
+        XElement Donnee(int colonne, params XElement?[] paragraphes) =>
+            Cellule(new CaseTableau(grille[colonne], td, Bas: TraitFin, Droite: colonne == derniere ? null : TraitFin), paragraphes);
+
         foreach (var ligne in tableau.Lignes)
         {
-            XElement Donnee(int colonne, params XElement?[] paragraphes) =>
-                Cellule(new CaseTableau(grille[colonne], td, Bas: TraitFin, Droite: colonne == derniere ? null : TraitFin), paragraphes);
-
             XElement Nombre(string valeur, bool vide, Typo typo) => vide
                 ? Paragraphe(new Para("center"), Texte(valeur, pale))
                 : Paragraphe(new Para("right", RetraitDroit: 3), Texte(valeur, typo));
@@ -383,6 +390,12 @@ public static partial class GenerateurWordBulletins
                     ligne.Rang.ExAequo ? Paragraphe(new Para("center"), Texte("ex æquo", new Typo(8.27, Couleur: EncrePale))) : null),
                 Donnee(6, Paragraphe(new Para(), Texte(ligne.Appreciation, new Typo(11.73)))),
                 Donnee(7, Paragraphe(new Para()))));
+        }
+
+        // Des lignes vides jusqu'aux blocs du bas, comme sur un bulletin imprimé (RAPPORT.md §239).
+        for (var i = 0; i < vides; i++)
+        {
+            rangees.Add(RangeeExacte(hauteurVide, [.. grille.Select((_, colonne) => Donnee(colonne))]));
         }
 
         // Totaux, sur fond crème : TOTAL, moyenne de la période, moyenne de la classe, moyenne annuelle.
@@ -546,15 +559,15 @@ public static partial class GenerateurWordBulletins
     private static double LargeurCase(CaseACocher choix) => 12.67 * 0.9 + Largeur(" " + choix.Libelle, 11.2, choix.Cochee);
 
     /// <summary>⑥ Appréciation du chef d'établissement, signature et cachet : un cadre de hauteur fixe, le même sur chaque bulletin, sans visa
-    /// des parents (RAPPORT.md §238). Colonnes de la vue : l'appréciation (le reste), la signature (200 px) et le cachet (113 px), à 11,3 px
-    /// d'écart. Sans cachet, sa case reste blanche.</summary>
+    /// des parents (RAPPORT.md §238). Colonnes de la vue : l'appréciation (le reste), la signature (200 px) et le cachet (158 px), à 11,3 px
+    /// d'écart ; le cachet mesure 4 cm, la taille d'un vrai cachet posé à la main (RAPPORT.md §239). Sans cachet, sa case reste blanche.</summary>
     private static XElement Signatures(SignaturesDocumentBulletin signatures, Contexte contexte)
     {
-        var grille = Grille(Reste, 211.3, 117);
+        var grille = Grille(Reste, 211.3, 162);
         var lignes = signatures.AppreciationChef.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         var taille = TailleAjustee(lignes, grille[0] / 15.0 - 22.6, CorpsChef - 14);
         var cachet = contexte.Cachet is { } image
-            ? Paragraphe(new Para("center"), Image(image, 105, 105, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
+            ? Paragraphe(new Para("center"), Image(image, 150, 150, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
             : Paragraphe(new Para());
 
         return Table(grille, Cadre.Tout(CadreEpais),
@@ -566,14 +579,15 @@ public static partial class GenerateurWordBulletins
                 Cellule(new CaseTableau(grille[0], new Marges(11.3, 7, 11.3, 7), Vertical: "top"),
                     lignes.Select(l => Paragraphe(new Para(), Texte(l, new Typo(taille)))).ToArray()),
                 Cellule(new CaseTableau(grille[1], new Marges(0, 0, 11.3, 7), Vertical: "bottom"),
-                    Paragraphe(new Para(Apres: 49), Texte(signatures.Fonction, new Typo(12, Gras: true))),
+                    Paragraphe(new Para(Apres: 94), Texte(signatures.Fonction, new Typo(12, Gras: true))),
                     Paragraphe(new Para(TraitHaut: new Bord(Encre, 0.8), EcartTrait: 3), Texte(signatures.Nom, new Typo(12, Couleur: EncreDouce)))),
                 Cellule(new CaseTableau(grille[2], new Marges(4, 0, 4, 0)), cachet)),
         ]);
     }
 
-    /// <summary>Hauteur du corps du cadre du chef d'établissement (px), comme à l'écran (30 mm).</summary>
-    private const double CorpsChef = 113;
+    /// <summary>Hauteur du corps du cadre du chef d'établissement (px), comme à l'écran (42 mm) : la place d'un cachet de 4 cm et d'une
+    /// signature à la main (RAPPORT.md §239).</summary>
+    private const double CorpsChef = 158;
 
     /// <summary>Corps d'un texte qui doit tenir dans sa case (px) : 12,67 px, réduit par quarts de px jusqu'à 9,5 px tant que les lignes
     /// estimées dépassent la hauteur, comme TexteAjuste à l'écran ; au-delà, la ligne de hauteur exacte coupe la fin.</summary>
@@ -603,7 +617,8 @@ public static partial class GenerateurWordBulletins
     // Espace libre : le bas du bulletin au même endroit sur chaque page, comme à l'écran
     // =====================================================================================================
 
-    /// <summary>Espace libre posé sous le tableau (px), et échelle de la page : la hauteur du corps de page moins celle, estimée, de tout
+    /// <summary>Espace libre sous les matières (px), que prennent les lignes vides du tableau (<see cref="LignesVides"/>), et échelle de
+    /// la page : la hauteur du corps de page moins celle, estimée, de tout
     /// le bulletin (Arial : une ligne = 1,15 × le corps du texte), moins une marge de sécurité. Les cadres du bas (blocs, chef
     /// d'établissement) ont une hauteur fixe : ils tombent donc au même endroit sur chaque bulletin (RAPPORT.md §238). Sur une page
     /// trop chargée (beaucoup de matières), il n'y a plus d'espace et toute la page est réduite d'autant (<see cref="Comprimer"/>).</summary>
@@ -614,8 +629,21 @@ public static partial class GenerateurWordBulletins
         return hauteur <= disponible ? (disponible - hauteur, 1) : (0, Math.Max(EchelleMin, disponible / hauteur));
     }
 
-    /// <summary>Écart minimal entre le tableau et les blocs (px) : les deux écarts de la rangée vide de la vue.</summary>
-    private const double EcartSousTableau = 16.6;
+    /// <summary>Écart entre le tableau et les blocs (px) : celui des rangées de la vue.</summary>
+    private const double EcartSousTableau = 8.3;
+
+    /// <summary>Hauteur d'une ligne de matière d'une seule ligne de texte (px), comme dans <see cref="HauteurContenu"/>.</summary>
+    private const double LigneVide = 7.2 + 12.67 * 1.15 + 0.7;
+
+    /// <summary>Lignes vides posées sous les matières (RAPPORT.md §239) : le nombre de lignes le plus proche de ce que l'espace libre
+    /// contient, toutes de même hauteur (entre une demi-ligne et une ligne et demie), pour que le tableau descende jusqu'aux blocs du bas
+    /// comme à l'écran (PanneauLignesRemplies). Arrondi au plus proche et non par défaut : avec moins d'une ligne de place (12 matières en
+    /// pro), une ligne un peu plus basse vaut mieux qu'un blanc. Moins d'une demi-ligne : aucune ligne, ce reste fait un petit blanc.</summary>
+    private static (int Nombre, double Hauteur, double Reste) LignesVides(double espace, double ligne)
+    {
+        var nombre = (int)Math.Round(espace / ligne, MidpointRounding.AwayFromZero);
+        return nombre > 0 ? (nombre, espace / nombre, 0) : (0, 0, espace);
+    }
 
     /// <summary>Au-delà (une trentaine de matières), le texte deviendrait illisible : la page déborde plutôt.</summary>
     private const double EchelleMin = 0.7;

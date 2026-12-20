@@ -39,10 +39,10 @@ public static class EnteteEtablissementDocument
             .ToList();
         var agrement = Texte(e.NumeroAgrement) is { } numero ? $"Agrément n° {numero}" : string.Empty;
 
-        // Bulletin (RAPPORT.md §238) : une information par ligne — le lieu (« Mirriah, Zinder », la ville seule si c'est aussi la
-        // région), le téléphone, l'e-mail, l'agrément.
+        // Bulletin (RAPPORT.md §238, §239) : une information par ligne — le lieu (« Mirriah, Zinder », la ville seule si c'est aussi la
+        // région), puis le téléphone. Ni e-mail ni agrément sur le bulletin.
         var lieu = string.Join(", ", new[] { Texte(e.Ville), Texte(e.Region) }.Where(t => t is not null).Distinct(StringComparer.OrdinalIgnoreCase));
-        var coordonnees = new[] { lieu, Texte(e.Telephone) is { } telephone ? $"Tél. {telephone}" : string.Empty, Texte(e.Email) ?? string.Empty, agrement }
+        var coordonnees = new[] { lieu, Texte(e.Telephone) is { } telephone ? $"Tél. {telephone}" : string.Empty }
             .Where(t => t.Length > 0)
             .ToList();
 

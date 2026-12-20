@@ -210,9 +210,10 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <!-- Les quatre premières rangées (en-tête, titre, identité, tableau) suivent le contenu ; la rangée vide (4) prend le reste de la
-       page et pousse le bas du bulletin (blocs, appréciation du chef, pied), de hauteur fixe, toujours au même endroit (RAPPORT.md §238). -->
-  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="8.3">
+  <!-- L'en-tête, le titre et l'identité suivent le contenu. Le tableau des notes (rangée 3) prend tout le reste de la page et descend
+       jusqu'au bas du bulletin (blocs, appréciation du chef, pied), de hauteur fixe, toujours au même endroit : entre les deux, seul
+       l'espacement des rangées, 2 mm (RAPPORT.md §238, §239). -->
+  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="8.3">
 
     <!-- ① En-tête : logo ; mentions officielles puis nom de l'école ; année scolaire et coordonnées à droite. Une information par ligne. -->
     <Border Grid.Row="0" BorderBrush="{StaticResource Sauge}" BorderThickness="0,0,0,1.87" Padding="0,0,0,9.8">
@@ -242,11 +243,12 @@
                      IsVisible="{Binding Entete.LigneDirection, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Text="{Binding Entete.NomEcole}" FontSize="18" FontWeight="Bold" LetterSpacing="1.44" Margin="0,3,0,0" TextWrapping="Wrap" />
         </StackPanel>
-        <StackPanel Grid.Column="2" VerticalAlignment="Center" MaxWidth="240">
+        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*" MaxWidth="240">
           <TextBlock Text="ANNÉE SCOLAIRE" FontSize="9.07" LetterSpacing="1.09" Foreground="{StaticResource EncrePale}" HorizontalAlignment="Right" />
-          <TextBlock Text="{Binding Entete.AnneeScolaire}" FontSize="16.67" FontWeight="Bold" LetterSpacing="0.33" HorizontalAlignment="Right" />
-          <!-- Coordonnées de l'école : le lieu, le téléphone, l'e-mail, l'agrément, chacun sa ligne. -->
-          <ItemsControl ItemsSource="{Binding Entete.Coordonnees}" Margin="0,5,0,0">
+          <TextBlock Grid.Row="1" Text="{Binding Entete.AnneeScolaire}" FontSize="16.67" FontWeight="Bold" LetterSpacing="0.33" HorizontalAlignment="Right" />
+          <!-- Coordonnées de l'école, chacune sa ligne, calées en bas de l'en-tête : le lieu puis le téléphone, là où étaient l'e-mail et
+               l'agrément (RAPPORT.md §239). -->
+          <ItemsControl Grid.Row="2" ItemsSource="{Binding Entete.Coordonnees}" VerticalAlignment="Bottom" Margin="0,5,0,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
                 <TextBlock Text="{Binding}" FontSize="10" LetterSpacing="0.2" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Right"
@@ -254,7 +256,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </StackPanel>
+        </Grid>
       </Grid>
     </Border>
 
@@ -310,9 +312,11 @@
       </Grid>
     </Border>
 
-    <!-- ④ Tableau des disciplines (colonnes de 42, 12, 22, 22, 22, 15, 31 et 20 mm) -->
+    <!-- ④ Tableau des disciplines (colonnes de 42, 12, 22, 22, 22, 15, 31 et 20 mm). Il descend jusqu'aux blocs du bas : sous les
+         matières, des lignes vides comblent la place, comme sur un bulletin imprimé ; la conduite et les totaux restent en bas
+         (RAPPORT.md §239). -->
     <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
-      <StackPanel>
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="th gauche"><TextBlock Text="DISCIPLINES" /></Border>
@@ -339,14 +343,17 @@
             <Border Grid.Column="6" Classes="th"><TextBlock Text="APPRÉCIATION" /></Border>
             <Border Grid.Column="7" Classes="th derniere">
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="VISA" />
+                <TextBlock Text="SIGNATURE" />
                 <TextBlock Classes="petit" Text="du professeur" />
               </StackPanel>
             </Border>
           </Grid>
         </Border>
 
-        <ItemsControl ItemsSource="{Binding Tableau.Lignes}">
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.LignesEtVides}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><controls:PanneauLignesRemplies LignesReelles="{Binding Tableau.Lignes.Count}" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="vm:LigneDocumentBulletin">
               <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
@@ -373,7 +380,7 @@
         </ItemsControl>
 
         <!-- Conduite automatique (note de conduite par défaut de l'école), grisée, juste au-dessus du TOTAL -->
-        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0" IsVisible="{Binding Tableau.AUneConduite}">
+        <Border Grid.Row="2" BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0" IsVisible="{Binding Tableau.AUneConduite}">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.Conduite.Discipline}" /></Border>
             <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.Conduite.Coefficient}" /></Border>
@@ -384,7 +391,7 @@
         </Border>
 
         <!-- Totaux : TOTAL, moyenne de la période, moyenne de la classe, moyenne annuelle -->
-        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
+        <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="TOTAL" /></Border>
             <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.TotalCoefficients}" /></Border>
@@ -393,7 +400,7 @@
             <Border Grid.Column="5" Grid.ColumnSpan="3" Classes="tf derniere" />
           </Grid>
         </Border>
-        <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
+        <Border Grid.Row="4" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.LibelleMoyennePeriode}" /></Border>
             <Border Grid.Column="1" Grid.ColumnSpan="3" Classes="tf" />
@@ -412,7 +419,7 @@
             </Border>
           </Grid>
         </Border>
-        <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
+        <Border Grid.Row="5" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="MOYENNE DE LA CLASSE" /></Border>
             <Border Grid.Column="1" Grid.ColumnSpan="3" Classes="tf" />
@@ -431,7 +438,7 @@
             </Border>
           </Grid>
         </Border>
-        <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
+        <Grid Grid.Row="6" ColumnDefinitions="159,45,83,83,83,57,117,*">
           <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="MOYENNE ANNUELLE" /></Border>
           <Border Grid.Column="1" Grid.ColumnSpan="3" Classes="tf" />
           <Border Grid.Column="4" Classes="tf">
@@ -448,11 +455,11 @@
             </TextBlock>
           </Border>
         </Grid>
-      </StackPanel>
+      </Grid>
     </Border>
 
     <!-- ⑤ Conduite, tableau d'honneur, travail, assiduité ; observations (colonnes de 51, 58, 30 et 47 mm) -->
-    <Border x:Name="Blocs" Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+    <Border x:Name="Blocs" Grid.Row="4" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
       <StackPanel>
         <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
           <Grid ColumnDefinitions="193,219,113,*">
@@ -513,26 +520,27 @@
       </StackPanel>
     </Border>
 
-    <!-- ⑥ Appréciation du chef d'établissement, signature et cachet : un cadre de hauteur fixe (corps de 113 px, 30 mm), sans visa des
-         parents (RAPPORT.md §238). L'appréciation se resserre pour tenir dans sa case, la signature et le cachet ne bougent jamais. -->
-    <Border x:Name="BlocChef" Grid.Row="6" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
+    <!-- ⑥ Appréciation du chef d'établissement, signature et cachet : un cadre de hauteur fixe (corps de 158 px, 42 mm), sans visa des
+         parents (RAPPORT.md §238). La zone du cachet mesure 150 px (4 cm), la taille d'un vrai cachet posé à la main (RAPPORT.md §239).
+         L'appréciation se resserre pour tenir dans sa case, la signature et le cachet ne bougent jamais. -->
+    <Border x:Name="BlocChef" Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
       <StackPanel>
         <Border Classes="entete-bloc">
           <TextBlock Classes="titre-bloc" Text="APPRÉCIATION DU CHEF D'ÉTABLISSEMENT" />
         </Border>
-        <Grid Height="113" ColumnDefinitions="*,200,113" ColumnSpacing="11.3" Margin="11.3,0,4,0">
+        <Grid Height="158" ColumnDefinitions="*,200,158" ColumnSpacing="11.3" Margin="11.3,0,4,0">
           <controls:TexteAjuste Grid.Column="0" Text="{Binding Signatures.AppreciationChef}" TailleMax="12.67" TailleMin="9.5"
                                 TextWrapping="Wrap" TextTrimming="WordEllipsis" VerticalAlignment="Top" Margin="0,7" />
           <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,7">
             <TextBlock Text="{Binding Signatures.Fonction}" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-            <Panel Height="49">
+            <Panel Height="94">
               <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="0,3,0,2"
                      HorizontalAlignment="Left" IsVisible="{Binding Signatures.ASignature}" />
             </Panel>
             <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.8,0,0" />
             <TextBlock Text="{Binding Signatures.Nom}" FontSize="12" Foreground="{StaticResource EncreDouce}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
           </StackPanel>
-          <Grid x:Name="ZoneCachet" Grid.Column="2" Width="105" Height="105" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Grid x:Name="ZoneCachet" Grid.Column="2" Width="150" Height="150" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Panel Classes="repere">
               <Panel IsVisible="{Binding !Signatures.ACachet}">
                 <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
@@ -549,7 +557,7 @@
     </Border>
 
     <!-- ⑦ Pied de page : le lieu et la date seulement -->
-    <Border x:Name="Pied" Grid.Row="7" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
+    <Border x:Name="Pied" Grid.Row="6" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
       <TextBlock Classes="pied" Text="{Binding Pied.FaitA}" />
     </Border>
   </Grid>

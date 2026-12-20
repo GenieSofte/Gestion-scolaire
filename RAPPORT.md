@@ -14147,4 +14147,91 @@ pas. C'est la prochaine correction proposée ; elle n'est pas faite.
   avant tout test), pas seulement rendu rare.
 - L'exemple de bulletin annoncé par l'utilisateur n'est pas arrivé.
 - Rien n'a été vu dans le logiciel en marche. Le poste et l'API doivent être redémarrés.
-- Rien n'est commité (§235 à §238).
+- Commité et poussé ensuite, à la demande de l'utilisateur : `6754f61` (§235 à §238).
+
+## §239 — Bulletins : lieu et téléphone en bas de l'en-tête, colonne SIGNATURE, tableau prolongé jusqu'aux cadres, place d'un vrai cachet (2026-12-20)
+
+**Demande**
+- En-tête : retirer l'e-mail et le numéro d'agrément, garder le reste.
+  - Collège : à la place de l'e-mail, la ville ; à la place de l'agrément, le téléphone (en bas de la colonne de droite).
+  - Pro : la ville et le téléphone restent sous le nom de l'école.
+- Colonne « VISA du professeur » : un nom que tout le monde comprend.
+- Plus de grand blanc entre le tableau des notes et les blocs du bas, quel que soit le nombre de matières, même une seule : le
+  tableau s'agrandit jusqu'aux blocs.
+- Cadre du chef (collège) et cadre CACHET ET SIGNATURE (pro) plus grands : la place d'un vrai cachet posé à la main, et de la
+  signature.
+- Écran, impression, PDF et Word. Maquettes PNG validées avant le Word, avec des lignes vides en collège et en pro.
+
+**Correction : la page (écran, PDF, impression)**
+- En-tête : `EnteteEtablissementDocument` ne donne plus au bulletin que le lieu et le téléphone (`Coordonnees`).
+  - Collège : à droite, l'année scolaire en haut, le lieu et le téléphone calés en bas, au niveau du nom de l'école.
+  - Pro : sous le nom de l'école, comme avant, sans e-mail ni agrément.
+  - Le reçu garde l'e-mail et l'agrément : non touché.
+- Colonne « SIGNATURE du professeur ».
+- Tableau des notes dans la rangée élastique de la page : il descend jusqu'aux blocs du bas.
+  - Nouveau panneau `PanneauLignesRemplies` : les matières, puis des lignes vides entières tant qu'il en tient (30 en réserve,
+    `TableauDocumentBulletin.LignesEtVides`). Le reste, moins d'une ligne, est partagé entre les lignes montrées.
+  - Entre le tableau et les blocs ne reste que l'écart des rangées de la page : 8,3 px en collège, 9 px en pro.
+  - Le bas reste au même endroit d'un élève à l'autre (§238).
+- Collège : corps du cadre du chef de 158 px (113 avant), cachet de 150 px soit 4 cm (105 avant), 94 px pour la signature à la
+  main. Les blocs du bas remontent de 810 à 766 px.
+- Pro : cadre de 240 px (210 avant), cachet de 150 px (120 avant).
+
+**Correction : Word**
+- En-tête collège en deux rangées : le logo et les mentions couvrent les deux ; à droite, l'année en haut, puis le lieu et le
+  téléphone dans une case calée en bas. Word donne à la seconde rangée la hauteur qui manque.
+- « SIGNATURE du professeur ».
+- Lignes vides de hauteur exacte sous les matières : l'espace libre estimé (`Proportions`) est coupé en autant de lignes de même
+  hauteur que le nombre le plus proche (`LignesVides`), chacune entre une demi-ligne et une ligne et demie. Moins d'une demi-ligne
+  de place : aucune ligne, ce petit reste s'ajoute à l'écart sous le tableau.
+  - Arrondi au plus proche et non par défaut, après le contrôle dans LibreOffice : le premier bulletin pro (12 matières, 20,8 px
+    de place pour des lignes de 25 px) n'avait aucune ligne vide et gardait 30 px de blanc sous le tableau ; un bulletin de
+    collège avait une seule ligne vide de 1,6 ligne de haut.
+- Collège : corps du cadre du chef de 2 370 twips (158 px), colonne du cachet de 162 px, image de 150 px.
+- Pro : cadre de 240 px, cachet de 150 px.
+
+**Capacité**
+- Une page tient environ 13 matières d'une ligne (12 avec la ligne grisée CONDUITE) ; avec de longues appréciations, 10 la
+  remplissent. Au-delà, la page dépasse l'A4 comme avant, mais environ 2 matières plus tôt, à cause des cadres plus grands. Dans
+  le Word, la page se resserre (jusqu'à 70 %).
+
+**Tests**
+- `BulletinStabiliteTests` :
+  - une page d'une seule matière ajoutée aux bulletins comparés (collège et pro) : le bas ne bouge toujours pas ;
+  - case du cachet de 150 × 150 px ;
+  - nouveau : le tableau descend jusqu'aux cadres, pour chaque bulletin — plus la place d'une ligne vide de plus, lignes jusqu'au
+    bas du tableau, 7 à 10 px entre le tableau et les cadres, au moins 8 lignes vides sous une seule matière ;
+  - en-tête : lieu et téléphone seulement, même avec un e-mail et un agrément renseignés ; en collège, le téléphone au ras du bas
+    du nom de l'école ;
+  - « VISA » ajouté aux mentions qui ne doivent plus paraître ;
+  - Word : cadre du chef de 2 370 twips ; nouveau, lignes vides du tableau (plus nombreuses avec une matière qu'avec cinq, même
+    hauteur exacte sur une page, entre une demi-ligne et une ligne et demie ; sous le tableau, jamais plus que l'écart et une
+    demi-ligne). Lancé avant la correction de l'arrondi, ce test échoue (ligne vide de 542 twips, au-delà de 506). Nouveau aussi :
+    lieu et téléphone dans la case du bas de l'en-tête, calée en bas.
+- Nouveau `PanneauLignesRempliesTests` (2 tests) : partage du reste, lignes en trop rangées sous le bas ; sans place, les matières
+  gardent leur hauteur et aucune ligne vide n'est montrée.
+- `ExportBulletinsTests` : image du cachet de 600 × 600 px (150 px × 4).
+- Tests ciblés (bulletins, export, en-tête, reçu et certificat, documents administratifs) : 124 réussis, avant la correction de
+  l'arrondi du Word ; le test Word, relancé seul après : réussi.
+- Suite complète du client, après la correction de l'arrondi : 3 508 tests, 3 507 réussis, 1 ignoré (le même qu'avant), 0 échec
+  (8 min 13 s).
+
+**Contrôle du Word dans LibreOffice** (bulletins d'essai : 7 de collège dont un d'une seule matière, 3 de pro dont un d'une
+seule matière ; maquettes PNG de l'écran refaites en même temps)
+- Une page par bulletin : 7 et 3 pages, aucun débordement.
+- Collège : blocs du bas à 741-742 px et cadre du chef à 875-876 px sur chaque page. Lignes vides : de 0 (moins d'une demi-ligne de
+  place, 14,5 px de blanc sous le tableau) à 13 sous une seule matière. « SIGNATURE / du professeur » tient sans couper le mot. Le
+  lieu et le téléphone sont en bas à droite de l'en-tête.
+- Pro : cadre du bas à 824-826 px. Le bulletin de 12 matières a une ligne vide de 20,9 px, et l'écart normal sous le tableau. Avant
+  l'arrondi au plus proche, il n'en avait aucune et gardait 30 px de blanc. Le bulletin d'une matière en a 12.
+
+**Pas fait / limites**
+- Word : hauteurs estimées, contrôlées avec LibreOffice sous Linux seulement, pas avec Microsoft Word.
+- Word : la marge de sécurité (28 px) peut lui donner une ligne vide de moins qu'à l'écran. Ses lignes vides peuvent être un peu
+  plus basses ou plus hautes qu'une ligne de matière (d'une demi-ligne à une ligne et demie). Avec moins d'une demi-ligne de place,
+  il reste moins de 12 px de blanc en plus sous le tableau.
+- Capacité réduite d'environ 2 matières (voir plus haut).
+- Collège, Word : toujours pas d'image de signature dans le cadre du chef, seul le cachet est repris (déjà le cas avant).
+- Seul le test Word a été vu en échec sur l'ancien code ; les autres tests nouveaux n'ont pas été lancés sur un code cassé exprès.
+- Rien n'a été vu dans le logiciel en marche. Seul le poste change (l'API n'est pas touchée) : il doit être redémarré.
+- Commité et poussé à la demande de l'utilisateur (« commite et poussé »), avec ce paragraphe.

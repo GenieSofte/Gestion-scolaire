@@ -17,6 +17,7 @@ public static partial class GenerateurWordBulletins
     private static IReadOnlyList<XElement> PageProfessionnelle(DocumentBulletin page, Contexte contexte)
     {
         var (espace, echelle) = Proportions(page);
+        var vides = LignesVides(espace, LigneVidePro);
         var blocs = new List<XElement>
         {
             EnteteProfessionnel(page.Entete, contexte),
@@ -26,9 +27,10 @@ public static partial class GenerateurWordBulletins
                 Texte(page.SousTitre, new Typo(13, Couleur: EncrePale, Espacement: 0.8))),
             IdentiteProfessionnelle(page),
             Espace(9),
-            TableauProfessionnel(page.Tableau),
-            // Le reste de la page va ici : le cadre du bas, de hauteur fixe, tombe au même endroit sur chaque bulletin (RAPPORT.md §238).
-            Espace(EcartSousTableauPro + espace),
+            // Le reste de la page va dans les lignes vides du tableau : le cadre du bas, de hauteur fixe, tombe au même endroit sur chaque
+            // bulletin (RAPPORT.md §238, §239).
+            TableauProfessionnel(page.Tableau, vides.Nombre, vides.Hauteur),
+            Espace(EcartSousTableauPro + vides.Reste),
             AppreciationsProfessionnelles(page, contexte),
         };
 
@@ -40,8 +42,8 @@ public static partial class GenerateurWordBulletins
         return blocs;
     }
 
-    /// <summary>① Logo à gauche ; au centre les lignes du modèle, le nom de l'école entre guillemets, puis ses coordonnées (lieu,
-    /// téléphone, e-mail, agrément), une par ligne (RAPPORT.md §238) ; filet clair dessous.</summary>
+    /// <summary>① Logo à gauche ; au centre les lignes du modèle, le nom de l'école entre guillemets, puis le lieu et le téléphone, un par
+    /// ligne, sans e-mail ni agrément (RAPPORT.md §238, §239) ; filet clair dessous.</summary>
     private static XElement EnteteProfessionnel(EnteteDocumentBulletin entete, Contexte contexte)
     {
         var grille = Grille(87, 530, Reste);
@@ -129,8 +131,9 @@ public static partial class GenerateurWordBulletins
         ]);
     }
 
-    /// <summary>④ Tableau des matières (colonnes de 330, 85, 145 px et le reste), puis TOTAL et les deux moyennes avec leur calcul.</summary>
-    private static XElement TableauProfessionnel(TableauDocumentBulletin tableau)
+    /// <summary>④ Tableau des matières (colonnes de 330, 85, 145 px et le reste), les lignes vides qui le prolongent jusqu'au cadre du bas
+    /// (<paramref name="vides"/> lignes de <paramref name="hauteurVide"/> px), puis TOTAL et les deux moyennes avec leur calcul.</summary>
+    private static XElement TableauProfessionnel(TableauDocumentBulletin tableau, int vides, double hauteurVide)
     {
         var grille = Grille(330, 85, 145, Reste);
         var derniere = grille.Length - 1;
@@ -153,11 +156,11 @@ public static partial class GenerateurWordBulletins
         var td = new Marges(8.3, 4.6, 8.3, 4.6);
         var normal = new Typo(13.2);
         var gras = new Typo(13.2, Gras: true);
+        XElement Donnee(int colonne, params XElement?[] paragraphes) =>
+            Cellule(new CaseTableau(grille[colonne], td, Bas: TraitFin, Droite: colonne == derniere ? null : TraitFin), paragraphes);
+
         foreach (var ligne in tableau.Lignes)
         {
-            XElement Donnee(int colonne, params XElement?[] paragraphes) =>
-                Cellule(new CaseTableau(grille[colonne], td, Bas: TraitFin, Droite: colonne == derniere ? null : TraitFin), paragraphes);
-
             rangees.Add(Rangee(null,
                 Donnee(0, Paragraphe(new Para(), Texte(ligne.Discipline, normal))),
                 Donnee(1, Paragraphe(new Para("center"), Texte(ligne.Coefficient, normal))),
@@ -165,6 +168,12 @@ public static partial class GenerateurWordBulletins
                     ? new Typo(13.2, Gras: true, Couleur: EncreDouce, Espacement: 0.76)
                     : normal))),
                 Donnee(3, Paragraphe(new Para("right", RetraitDroit: 9), Texte(ligne.Points, gras)))));
+        }
+
+        // Des lignes vides jusqu'au cadre du bas, comme sur un bulletin imprimé (RAPPORT.md §239).
+        for (var i = 0; i < vides; i++)
+        {
+            rangees.Add(RangeeExacte(hauteurVide, [.. grille.Select((_, colonne) => Donnee(colonne))]));
         }
 
         var libelleTotal = new Typo(9.87, Gras: true, Espacement: 0.59);
@@ -255,8 +264,8 @@ public static partial class GenerateurWordBulletins
         // Cachet (avec la signature posée dessus, pris en image sur la page), puis le filet, le nom et la fonction. Sans cachet, un
         // blanc de sa hauteur garde le nom en bas.
         var cachet = contexte.Cachet is { } image
-            ? Paragraphe(new Para("center", Apres: 10), Image(image, 120, 120, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
-            : Paragraphe(new Para(Interligne: 120, Apres: 10));
+            ? Paragraphe(new Para("center", Apres: 10), Image(image, 150, 150, contexte.ProchainIdentifiant(), "Cachet de l'établissement"))
+            : Paragraphe(new Para(Interligne: 150, Apres: 10));
 
         // Calée en haut : calée en bas, cette case fusionnée était placée 13 px plus bas sur un bulletin sur deux par LibreOffice,
         // qui coupait alors la fonction (RAPPORT.md §238).
@@ -291,11 +300,14 @@ public static partial class GenerateurWordBulletins
         ]);
     }
 
-    /// <summary>Hauteur du cadre des appréciations et du cachet (px), comme à l'écran (56 mm).</summary>
-    private const double CadrePro = 210;
+    /// <summary>Hauteur du cadre des appréciations et du cachet (px), comme à l'écran (64 mm) : la place d'un cachet de 4 cm (RAPPORT.md §239).</summary>
+    private const double CadrePro = 240;
 
-    /// <summary>Écart minimal entre le tableau et le cadre du bas (px) : les deux écarts de la rangée vide de la vue.</summary>
-    private const double EcartSousTableauPro = 18;
+    /// <summary>Écart entre le tableau et le cadre du bas (px) : celui des rangées de la vue.</summary>
+    private const double EcartSousTableauPro = 9;
+
+    /// <summary>Hauteur d'une ligne de matière d'une seule ligne de texte (px), comme dans <see cref="HauteurContenuProfessionnel"/>.</summary>
+    private const double LigneVidePro = 9.2 + 13.2 * 1.15 + 0.7;
 
     /// <summary>Hauteur d'une ligne de cases dans Word (px) : ☐ en Segoe UI Symbol à 12,67 px (1,33 fois le corps), arrondie au-dessus.</summary>
     private const double LigneCase = 17;

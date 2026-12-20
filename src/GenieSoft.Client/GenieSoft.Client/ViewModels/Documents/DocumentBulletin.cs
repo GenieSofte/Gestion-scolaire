@@ -44,6 +44,10 @@ public sealed record LigneDocumentBulletin(
     /// <summary>« NC » : aucune note dans la matière (distinct d'un vrai 0).</summary>
     public const string NonClasse = "NC";
 
+    /// <summary>Une ligne sans aucun texte, pour combler le tableau sous les matières (RAPPORT.md §239).</summary>
+    public static readonly LigneDocumentBulletin Blanche =
+        new(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, new RangDocument(string.Empty, string.Empty, false), string.Empty);
+
     public bool Composante1Vide => Composante1 == Vide;
 
     public bool Composante2Vide => Composante2 == Vide;
@@ -57,7 +61,7 @@ public sealed record LigneDocumentBulletin(
 /// écrites au-dessus du nom de l'école dans la mise en page « Formation professionnelle » — à défaut, <paramref name="LignesOfficielles"/>
 /// (intitulé, ministère de l'enseignement professionnel, direction régionale) ; <paramref name="LigneAgrement"/> : « Agrément n° … ».
 /// Le bulletin écrit une information par ligne (RAPPORT.md §238) : <paramref name="LigneMinistere"/>, <paramref name="LigneDirection"/>,
-/// puis <paramref name="LignesCoordonnees"/> (lieu, téléphone, e-mail, agrément) ; le reçu et le certificat gardent leurs lignes groupées.</summary>
+/// puis <paramref name="LignesCoordonnees"/> (lieu, téléphone : RAPPORT.md §239) ; le reçu et le certificat gardent leurs lignes groupées.</summary>
 public sealed record EnteteDocumentBulletin(
     string? Logo, string LignePays, string LigneDetails, string NomEcole, string AnneeScolaire,
     IReadOnlyList<string>? LignesEntete = null, string LigneAgrement = "",
@@ -106,6 +110,10 @@ public sealed record TableauDocumentBulletin(
 {
     /// <summary>Vrai quand l'école donne une note de conduite par défaut : la ligne grisée « CONDUITE » s'affiche au-dessus du TOTAL.</summary>
     public bool AUneConduite => Conduite is not null;
+
+    /// <summary>Les lignes de la page : les matières, puis plus de lignes vides qu'une page A4 n'en contient. La page n'en montre que
+    /// ce qui tient jusqu'aux blocs du bas, comme un bulletin imprimé (PanneauLignesRemplies, RAPPORT.md §239).</summary>
+    public IReadOnlyList<LigneDocumentBulletin> LignesEtVides => [.. Lignes, .. Enumerable.Repeat(LigneDocumentBulletin.Blanche, 30)];
 
     public bool MoyennePeriodeConnue => MoyennePeriode != LigneDocumentBulletin.Vide;
 

@@ -237,7 +237,7 @@ public class ExportBulletinsTests
         Assert.True(logo.Encre > 500, $"Emplacement du logo vide : {logo.Encre} pixels dessinés.");
         Assert.Null(sansCachet.Cachet);
         var cachet = Lire(avecCachet.Cachet);
-        Assert.Equal((420, 420), (cachet.Largeur, cachet.Hauteur)); // 105 px × 4
+        Assert.Equal((600, 600), (cachet.Largeur, cachet.Hauteur)); // 150 px (4 cm, RAPPORT.md §239) × 4
         Assert.True(cachet.Encre > 500, $"Cachet absent de l'image : {cachet.Encre} pixels dessinés.");
         Assert.Empty(hote.Children);
         fenetre.Close();

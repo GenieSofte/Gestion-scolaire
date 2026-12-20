@@ -173,12 +173,13 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <!-- Les quatre premières rangées suivent le contenu ; la rangée vide (4) prend le reste de la page et pousse le bas du bulletin
-       (appréciations, cachet, pied), de hauteur fixe, toujours au même endroit (RAPPORT.md §238). -->
-  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" RowSpacing="9">
+  <!-- L'en-tête, le titre et l'identité suivent le contenu. Le tableau des matières (rangée 3) prend tout le reste de la page et descend
+       jusqu'au bas du bulletin (appréciations, cachet, pied), de hauteur fixe, toujours au même endroit : entre les deux, seul
+       l'espacement des rangées (RAPPORT.md §238, §239). -->
+  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="9">
 
-    <!-- ① En-tête centré : lignes du modèle (organisme, type d'établissement), nom de l'école entre guillemets, coordonnées,
-         agrément. Le logo est posé à gauche. ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word. -->
+    <!-- ① En-tête centré : lignes du modèle (organisme, type d'établissement), nom de l'école entre guillemets, lieu et
+         téléphone. Le logo est posé à gauche. ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word. -->
     <Border Grid.Row="0" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0,0,0.67" Padding="0,0,0,10">
       <Panel>
         <Panel x:Name="ZoneLogo" Width="68" Height="68" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -207,7 +208,7 @@
                      HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0">
             <Run Text="« " /><Run Text="{Binding Entete.NomEcole, Mode=OneWay}" /><Run Text=" »" />
           </TextBlock>
-          <!-- Coordonnées de l'école : le lieu, le téléphone, l'e-mail, l'agrément, chacun sa ligne (RAPPORT.md §238). -->
+          <!-- Coordonnées de l'école : le lieu puis le téléphone, chacun sa ligne ; ni e-mail ni agrément (RAPPORT.md §238, §239). -->
           <ItemsControl ItemsSource="{Binding Entete.Coordonnees}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
@@ -281,9 +282,11 @@
       </Grid>
     </Border>
 
-    <!-- ④ Tableau des matières (colonnes de 330, 85, 145 px et le reste) -->
+    <!-- ④ Tableau des matières (colonnes de 330, 85, 145 px et le reste). Il descend jusqu'au cadre des appréciations : sous les
+         matières, des lignes vides comblent la place, comme sur un bulletin imprimé ; la conduite et les totaux restent en bas
+         (RAPPORT.md §239). -->
     <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
-      <StackPanel>
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto">
         <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
           <Grid ColumnDefinitions="330,85,145,*">
             <Border Grid.Column="0" Classes="th gauche"><TextBlock Text="MATIÈRES" /></Border>
@@ -303,7 +306,10 @@
           </Grid>
         </Border>
 
-        <ItemsControl ItemsSource="{Binding Tableau.Lignes}">
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.LignesEtVides}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><controls:PanneauLignesRemplies LignesReelles="{Binding Tableau.Lignes.Count}" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="vm:LigneDocumentBulletin">
               <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
@@ -319,7 +325,7 @@
         </ItemsControl>
 
         <!-- Conduite automatique (note de conduite par défaut de l'école), grisée, juste au-dessus du TOTAL -->
-        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0" IsVisible="{Binding Tableau.AUneConduite}">
+        <Border Grid.Row="2" BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0" IsVisible="{Binding Tableau.AUneConduite}">
           <Grid ColumnDefinitions="330,85,145,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.Conduite.Discipline}" /></Border>
             <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.Conduite.Coefficient}" /></Border>
@@ -329,7 +335,7 @@
         </Border>
 
         <!-- Totaux : TOTAL, moyenne de la période avec son calcul, moyenne annuelle avec son calcul -->
-        <Border BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
+        <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="0,0.67,0,0.67">
           <Grid ColumnDefinitions="330,85,145,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="TOTAL" /></Border>
             <Border Grid.Column="1" Classes="tf"><TextBlock Classes="c f" Text="{Binding Tableau.TotalCoefficients}" /></Border>
@@ -337,7 +343,7 @@
             <Border Grid.Column="3" Classes="tf derniere"><TextBlock Classes="n f" Text="{Binding Tableau.TotalPoints}" /></Border>
           </Grid>
         </Border>
-        <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
+        <Border Grid.Row="4" BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
           <Grid ColumnDefinitions="330,230,*">
             <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.LibelleMoyennePeriode}" /></Border>
             <Border Grid.Column="1" Classes="tf"><TextBlock Classes="pale" Text="{Binding Tableau.FormulePeriode}" /></Border>
@@ -351,7 +357,7 @@
             </Border>
           </Grid>
         </Border>
-        <Grid ColumnDefinitions="330,230,*">
+        <Grid Grid.Row="5" ColumnDefinitions="330,230,*">
           <Border Grid.Column="0" Classes="tf"><TextBlock Classes="tf-th" Text="{Binding Tableau.LibelleMoyenneAnnuelle}" /></Border>
           <Border Grid.Column="1" Classes="tf"><TextBlock Classes="pale" Text="{Binding Tableau.FormuleAnnuelle}" /></Border>
           <Border Grid.Column="2" Classes="tf derniere">
@@ -363,11 +369,12 @@
             </Panel>
           </Border>
         </Grid>
-      </StackPanel>
+      </Grid>
     </Border>
 
-    <!-- ⑤ Appréciations (conduite, travail, décision, observation) et cachet : un cadre de hauteur fixe (210 px, 56 mm), calé en bas -->
-    <Border x:Name="BlocChef" Grid.Row="5" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" Height="210">
+    <!-- ⑤ Appréciations (conduite, travail, décision, observation) et cachet : un cadre de hauteur fixe (240 px, 64 mm), calé en bas.
+         La zone du cachet mesure 150 px (4 cm), la taille d'un vrai cachet posé à la main (RAPPORT.md §239). -->
+    <Border x:Name="BlocChef" Grid.Row="4" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" Height="240">
       <Grid ColumnDefinitions="1.9*,*">
         <DockPanel Grid.Column="0">
           <Border DockPanel.Dock="Top" Classes="bh" BorderThickness="0,0,0.67,0.67">
@@ -415,7 +422,7 @@
               <TextBlock Text="{Binding Signatures.Nom}" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center" />
               <TextBlock Text="{Binding Signatures.Fonction}" FontSize="11.5" Foreground="{StaticResource EncreDouce}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
-            <Grid x:Name="ZoneCachet" Width="120" Height="120" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="ZoneCachet" Width="150" Height="150" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Panel Classes="repere">
                 <Panel IsVisible="{Binding !Signatures.ACachet}">
                   <Ellipse Stroke="{StaticResource Pointille}" StrokeThickness="1.2" StrokeDashArray="3,2" />
@@ -427,7 +434,7 @@
               </Panel>
               <!-- Signature et cachet numériques (RAPPORT.md §149) : la signature est posée sur le cachet, comme à la main. -->
               <Image Source="{Binding Signatures.Cachet, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" IsVisible="{Binding Signatures.ACachet}" />
-              <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="14,30"
+              <Image Source="{Binding Signatures.Signature, Converter={x:Static conv:DataUriEnBitmapConverter.Instance}}" Stretch="Uniform" Margin="18,38"
                      IsVisible="{Binding Signatures.ASignature}" />
             </Grid>
           </DockPanel>
@@ -436,7 +443,7 @@
     </Border>
 
     <!-- ⑥ Pied de page : le lieu et la date seulement -->
-    <Border x:Name="Pied" Grid.Row="6" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
+    <Border x:Name="Pied" Grid.Row="5" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0.67,0,0" Padding="0,6.8,0,0">
       <TextBlock Classes="pied" Text="{Binding Pied.FaitA}" />
     </Border>
   </Grid>
