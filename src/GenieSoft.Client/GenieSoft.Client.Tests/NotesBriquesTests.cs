@@ -383,4 +383,28 @@ public class NotesBriquesTests
 
         Assert.Equal((nonGenere, genere, partiel, publie), (ligne.EstNonGenere, ligne.EstGenere, ligne.EstPartiellementPublie, ligne.EstPublie));
     }
+
+    [Theory]
+    [InlineData(0, 0, 0, false, false)] // classe vide : rien à générer, rien à voir
+    [InlineData(0, 0, 1, false, true)]  // élève passé ailleurs : son bulletin reste visible
+    [InlineData(3, 0, 0, true, false)]
+    [InlineData(3, 3, 0, false, true)]
+    public void Une_classe_sans_eleve_n_offre_pas_Generer_et_garde_Voir_pour_les_eleves_partis(int effectif, int bulletins, int partis, bool generer, bool voir)
+    {
+        var ligne = new ClasseBulletinLigne(Guid.NewGuid(), "3ème A", effectif, bulletins, "—", "Non généré", NombreElevesPartis: partis);
+
+        Assert.Equal((generer, voir), (ligne.AfficherGenerer, ligne.AVoir));
+    }
+
+    [Fact]
+    public void Un_eleve_passe_dans_une_autre_classe_est_signale_dans_la_liste_des_bulletins()
+    {
+        var eleveId = Guid.NewGuid();
+        var eleves = new Dictionary<Guid, EleveApiDto> { [eleveId] = new(eleveId, "M-1", "Awa", "Diallo", Guid.NewGuid(), true, null, null, null) };
+        var bulletin = new BulletinApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), eleveId, Guid.NewGuid(), 1, StatutBulletinApi.Genere, [], null);
+
+        var vm = new ClasseBulletinsApercuViewModel("3ème A", [bulletin], eleves, new Dictionary<Guid, string> { [eleveId] = "3 ème D" });
+
+        Assert.Equal("Awa Diallo (passé en 3 ème D)", Assert.Single(vm.Lignes).Nom);
+    }
 }

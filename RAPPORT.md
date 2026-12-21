@@ -14235,3 +14235,74 @@ seule matière ; maquettes PNG de l'écran refaites en même temps)
 - Seul le test Word a été vu en échec sur l'ancien code ; les autres tests nouveaux n'ont pas été lancés sur un code cassé exprès.
 - Rien n'a été vu dans le logiciel en marche. Seul le poste change (l'API n'est pas touchée) : il doit être redémarré.
 - Commité et poussé à la demande de l'utilisateur (« commite et poussé »), avec ce paragraphe.
+
+## §240 — Notes & bulletins : classe vidée après la génération (2026-12-21)
+
+**Demande.** La 3ème A avait des bulletins (17/12), mais l'onglet affichait « Générer » au lieu de « Voir ». Un clic sur « Générer » renvoyait un message technique : « … Générez-les d'abord (POST /api/syntheses-periode/generer) ». Consigne : « Oui corriger ça ».
+
+**Cause (vue dans la base de dev).** Le seul élève de la 3ème A est passé en 3 ème D (changement de classe en cours d'année). L'onglet ne compte que les bulletins des élèves inscrits aujourd'hui : 0, donc « Non généré » et « Générer ». Le calcul des synthèses, lancé pour une classe vide, effaçait l'ancienne synthèse et n'en créait aucune. La génération des bulletins s'arrêtait ensuite sur un message destiné aux développeurs.
+
+**Corrections.**
+- Serveur, `GenererSynthesesPeriodeHandler` : une classe sans élève inscrit est refusée *avant* toute suppression, avec le message « La classe X n'a aucun élève inscrit : il n'y a aucun bulletin à générer. ».
+- Serveur, `GenererBulletinsHandler` : le message technique est remplacé par « Les moyennes de la période n'ont pas encore été calculées pour cette classe. Relancez « Générer ». ».
+- Poste, `ClasseBulletinLigne` :
+  - `NombreElevesPartis` compte les élèves qui ont un bulletin dans la classe mais n'y sont plus inscrits ;
+  - `AVoir` : « Voir » reste affiché pour leurs bulletins ;
+  - `AfficherGenerer` : « Générer » est masqué quand la classe a 0 élève, et la ligne dit « Aucun élève inscrit. ».
+- Poste, modale « Bulletins de la classe » : l'élève parti apparaît comme « Prénom Nom (passé en 3 ème D) ».
+
+**Tests.**
+- Serveur : `Handle_refuse_une_classe_sans_eleve_sans_effacer_les_syntheses`, vu en échec sur l'ancien code (aucune exception levée). Tous les tests Application passent : 977/977.
+- Poste : 2 tests dans NotesBriquesTests (boutons d'une ligne ; « passé en … »). Les tests ciblés passent : 47/47. Suite complète : voir plus bas. Suite complète du poste : 3513 tests, 3512 réussis, 1 ignoré, 0 échec.
+
+**Pas fait / limites.**
+- La synthèse de 3ème A déjà effacée par le clic du 21/12 n'est pas recréée. Les 3 bulletins restent intacts, car ils gardent leurs propres lignes.
+- Les autres écoles de la base n'ont pas été vérifiées.
+- Rien n'a été vu dans le logiciel en marche. L'API et le poste doivent être redémarrés.
+- Rien n'est commité.
+
+## §241 — Carte scolaire : sous-onglet d'Académique, données centrées sur la photo (2026-12-21)
+
+**Demande.**
+- Déplacer « Carte scolaire » : ce n'est plus un onglet principal des Paramètres, mais un sous-onglet d'Académique, entre « Types d'évaluation » et « Bulletins ».
+- Centrer les informations personnelles sur la photo, aérées, sans vide en bas.
+- Appliquer ce changement à toutes les cartes : aperçu, cartes imprimées, PDF, module Élèves.
+- Maquette PNG validée (« Oui je valide fait ça »).
+- Retrait des boutons de l'aperçu d'abord demandé, puis annulé : « on ne les supprime pas maintenant… on les laisse ». Ils restent donc.
+
+**Fait.**
+- `ParametresAcademiqueViewModel` :
+  - section « carte » (`SectionEstCarte`) ;
+  - propriété `Carte` (le formulaire de l'Identité), posée par `ParametresViewModel` seulement si l'établissement est consultable (`AvecCarte`) ;
+  - logo et cachet de l'aperçu relus à l'entrée.
+- `ParametresViewModel` :
+  - `OngletEstCarte` vaut maintenant Académique › Carte ;
+  - `SelectionnerOnglet("carte")` ouvre ce sous-onglet ;
+  - la barre d'enregistrement de l'Identité y apparaît, car c'est le même enregistrement.
+- Vues :
+  - onglet principal retiré, en navigation large et compacte ;
+  - sous-onglet ajouté dans ParametresAcademiqueView ;
+  - texte d'Identité : « Couleur et filigrane : Académique › Carte scolaire. »
+- Carte, `DocumentCarteScolaireView` : les lignes de données sont posées par un nouveau `Controls/PanneauReparti`.
+  - Sous la hauteur de la photo (88,44 px), la place libre devient des écarts égaux, avec un demi-écart en haut et en bas : le bloc est centré sur la photo.
+  - Quand la hauteur est déjà remplie (nom très long), rien ne change : les lignes restent serrées comme avant, sans réduction.
+  - Toutes les cartes utilisent ce même dessin.
+
+**Tests.**
+- `PanneauRepartiTests` : 2 tests (partage centré, cas serré).
+- Test d'interface des Paramètres : l'onglet principal « carte » a disparu, et l'ordre Types d'évaluation → Carte scolaire → Bulletins est vérifié.
+- Paramètres et carte : 461/461. Suite complète du poste : 3515 tests, 3514 réussis, 1 ignoré, 0 échec.
+- Maquettes vues :
+  - carte avant/après pour l'élève type et le nom long ;
+  - capture de l'écran Paramètres à 1440 px.
+
+**Pas fait / limites.**
+- Rien n'a été vu dans le logiciel en marche ; le poste doit être redémarré.
+- Le PDF et la planche A4 n'ont pas été regardés à part : ils reprennent la même vue de carte.
+- Rien n'est commité.
+
+## §242 — Bulletins : « Générer » restait affiché après une génération réussie
+
+- Constat (3ème E, 1 élève) : chaque clic générait bien sur le serveur (versions 1 à 4 en base), mais l'onglet relit les bulletins dans la base locale du poste, synchronisée seulement au cycle suivant : 0 bulletin vu, donc « Générer » restait et le message n'affichait pas de nombre.
+- Correction : `ServiceBulletinsLocal.GenererBulletinsAsync` lance une synchronisation immédiate après l'appel serveur (même patron que le changement de statut d'année) ; hors ligne, l'échec est ignoré et le poste rattrape au cycle suivant.
+- Tests : Notes|Bulletin 373/373. Pas de test unitaire propre (service couplé au conteneur et à la base locale) ; non vu dans le logiciel en marche. Non commité.

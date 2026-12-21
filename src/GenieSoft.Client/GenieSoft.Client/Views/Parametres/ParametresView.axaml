@@ -207,16 +207,6 @@
                 <TextBlock Text="Identité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstCarte}" IsVisible="{Binding OngletVisibleCarte}"
-                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="carte">
-              <Button.Padding>
-                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-              </Button.Padding>
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                <controls:Icon Data="{DynamicResource IconIdCard}" Foreground="{DynamicResource InkFaintBrush}" />
-                <TextBlock Text="Carte scolaire" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
             <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" IsVisible="{Binding OngletVisibleAcademique}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique">
               <Button.Padding>
@@ -276,8 +266,6 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
               <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}" IsVisible="{Binding OngletVisibleGeneral}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="general" Content="Identité" />
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstCarte}" IsVisible="{Binding OngletVisibleCarte}" HorizontalAlignment="Left"
-                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="carte" Content="Carte scolaire" />
               <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" IsVisible="{Binding OngletVisibleAcademique}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique" Content="Académique" />
               <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}" IsVisible="{Binding OngletVisibleFrais}" HorizontalAlignment="Left"
@@ -309,12 +297,6 @@
               <views:ParametresIdentiteView DataContext="{Binding General}" />
               <views:ParametresSignatureView DataContext="{Binding Signature}" />
               <views:ParametresDecisionsView DataContext="{Binding Structure}" />
-            </StackPanel>
-
-            <!-- Onglet « Carte scolaire » (§230) : couleur, filigrane et aperçu de la carte. Même ViewModel que l'Identité, donc
-                 même barre d'enregistrement : une seule saisie, un seul « Enregistrer ». -->
-            <StackPanel IsVisible="{Binding OngletEstCarte}">
-              <views:ParametresCarteScolaireView DataContext="{Binding General}" />
             </StackPanel>
 
             <!-- Onglet « Académique » — refonte du 2026-10-15 (RAPPORT.md §96, Phase 1) : l'ancienne grille de sept cartes (800 lignes) devient

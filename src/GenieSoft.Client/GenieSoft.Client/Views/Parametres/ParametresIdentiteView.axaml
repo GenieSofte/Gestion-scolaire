@@ -88,7 +88,7 @@
                        Text="PNG, JPG, WEBP ou SVG · 2 Mo maximum · ramené automatiquement à 512 pixels de côté au plus." />
             <!-- Le logo est toujours en haut à gauche de la carte scolaire ; sa couleur et son filigrane ont leur onglet (§230). -->
             <TextBlock Classes="xs" TextWrapping="Wrap"
-                       Text="Sur la carte scolaire, le logo s'affiche toujours en haut à gauche. Couleur et filigrane : onglet « Carte scolaire »." />
+                       Text="Sur la carte scolaire, le logo s'affiche toujours en haut à gauche. Couleur et filigrane : Académique › Carte scolaire." />
             <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource Sage700Brush}"
                        Text="Ce logo sera enregistré avec les autres informations (bouton « Enregistrer »)."
                        IsVisible="{Binding LogoEnAttente}" />

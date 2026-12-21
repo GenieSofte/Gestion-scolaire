@@ -840,6 +840,15 @@ public class ParametresViewModelTests
         var fenetre = RealiserParametres(vue, largeur, hauteur);
         try
         {
+            // Académique › Carte scolaire (2026-12-21) : plus d'onglet principal, le sous-onglet est entre Types d'évaluation et Bulletins.
+            Assert.DoesNotContain(vue.GetVisualDescendants().OfType<Button>(),
+                b => ReferenceEquals(b.Command, vm.SelectionnerOngletCommand) && Equals(b.CommandParameter, "carte"));
+            vm.SelectionnerOngletCommand.Execute("academique");
+            RemesurerParametres(fenetre);
+            var sousOnglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet"))
+                .Select(b => b.CommandParameter as string).ToList();
+            Assert.Equal(sousOnglets.IndexOf("evaluations") + 1, sousOnglets.IndexOf("carte"));
+            Assert.Equal(sousOnglets.IndexOf("carte") + 1, sousOnglets.IndexOf("bulletins"));
             var bouton = vue.GetVisualDescendants().OfType<Button>()
                 .First(b => Equals(b.CommandParameter, "carte") && b.IsEffectivelyVisible);
             bouton.Command!.Execute(bouton.CommandParameter);

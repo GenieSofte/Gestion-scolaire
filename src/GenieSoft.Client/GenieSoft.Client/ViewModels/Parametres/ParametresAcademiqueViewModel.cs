@@ -66,6 +66,12 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 
     public bool AvecModeles => Modeles is not null;
 
+    /// <summary>Sous-onglet « Carte scolaire » (2026-12-21, ancien onglet principal, §230) : le formulaire de l'Identité, enregistré par sa barre ;
+    /// posé par <see cref="ParametresViewModel"/> seulement pour qui peut consulter l'établissement, sinon le sous-onglet est absent.</summary>
+    public ParametresGeneralViewModel? Carte { get; set; }
+
+    public bool AvecCarte => Carte is not null;
+
     // ---------- Navigation entre sections ----------
 
     /// <summary>« annees », « regles », « niveaux », « evaluations », « bulletins », « statuts-eleves » ou « statuts-enseignants ».</summary>
@@ -78,6 +84,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
     public bool SectionEstEvaluations => SectionCle == "evaluations";
     public bool SectionEstPieces => SectionCle == "pieces";
     public bool SectionEstBulletins => SectionCle == "bulletins";
+    public bool SectionEstCarte => SectionCle == "carte";
     public bool SectionEstStatutsEleves => SectionCle == "statuts-eleves";
     public bool SectionEstStatutsEnseignants => SectionCle == "statuts-enseignants";
 
@@ -91,6 +98,13 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         OnPropertyChanged(nameof(SectionEstBulletins));
         OnPropertyChanged(nameof(SectionEstStatutsEleves));
         OnPropertyChanged(nameof(SectionEstStatutsEnseignants));
+        OnPropertyChanged(nameof(SectionEstCarte));
+
+        // Logo et cachet de l'aperçu relus à chaque entrée, comme l'ancien onglet.
+        if (value == "carte" && Carte is not null)
+        {
+            _ = Carte.ChargerVisuelsApercuAsync();
+        }
     }
 
     [RelayCommand]

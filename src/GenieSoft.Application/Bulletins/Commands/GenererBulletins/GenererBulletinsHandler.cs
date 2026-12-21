@@ -64,7 +64,7 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
         if (syntheses.Count == 0)
             throw new ErreurValidationException(new[]
             {
-                "Aucune synthèse de période n'existe pour cette classe et cette période. Générez-les d'abord (POST /api/syntheses-periode/generer)."
+                "Les moyennes de la période n'ont pas encore été calculées pour cette classe. Relancez « Générer »."
             });
 
         // Le modèle du niveau de la classe, sinon celui de l'établissement, sinon celui de GénieSchool (RAPPORT.md §119).

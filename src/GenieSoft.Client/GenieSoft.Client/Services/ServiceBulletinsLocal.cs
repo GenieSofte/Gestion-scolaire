@@ -7,6 +7,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.Services;
 
@@ -65,8 +66,20 @@ public sealed class ServiceBulletinsLocal : IBulletinRepository
     /// <summary>Délibérément HTTP — voir le commentaire de tête de la classe :
     /// calcul d'agrégat inter-élèves, pas une simple transition d'état
     /// locale.</summary>
-    public Task GenererBulletinsAsync(Guid classeId, Guid periodeId, CancellationToken ct) =>
-        _serviceHttp.GenererBulletinsAsync(classeId, periodeId, ct);
+    public async Task GenererBulletinsAsync(Guid classeId, Guid periodeId, CancellationToken ct)
+    {
+        await _serviceHttp.GenererBulletinsAsync(classeId, periodeId, ct);
+        // La liste se relit en local : sans synchro immédiate, les bulletins tout juste générés n'y sont pas et « Générer » reste affiché.
+        try
+        {
+            await GenieSoft.Client.Composition.ConteneurApplication.Fournisseur
+                .GetRequiredService<ServiceSynchronisationArrierePlan>().SynchroniserMaintenantAsync(ct);
+        }
+        catch (Exception)
+        {
+            // Générés sur le serveur ; le poste les recevra au prochain cycle de synchronisation.
+        }
+    }
 
     public async Task PublierBulletinAsync(Guid bulletinId, string? commentaireDirection, string? decision, CancellationToken ct)
     {

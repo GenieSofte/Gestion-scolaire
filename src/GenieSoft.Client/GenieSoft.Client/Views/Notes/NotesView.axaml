@@ -1013,11 +1013,11 @@
                                     <TextBlock Classes="xs" Text="{Binding CeQuiManque}" IsVisible="{Binding ACeQuiManque}" TextWrapping="Wrap" />
                                   </StackPanel>
                                   <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
-                                    <Button Classes="primary sm" Content="Générer" IsVisible="{Binding !AAuMoinsUnBulletin}"
+                                    <Button Classes="primary sm" Content="Générer" IsVisible="{Binding AfficherGenerer}"
                                             IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                             ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
-                                    <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
+                                    <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AVoir}"
                                             Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
                                     <Button Name="MenuLigneBulletins" Classes="ghost icon sm" ToolTip.Tip="Autres actions" AutomationProperties.Name="{Binding Classe, StringFormat='Autres actions pour {0}'}">
                                       <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
@@ -1082,11 +1082,11 @@
                               <TextBlock Classes="small" Text="{Binding MoyenneAffichee, StringFormat='Moyenne de classe : {0}'}" />
                               <TextBlock Classes="xs" Text="{Binding CeQuiManque}" IsVisible="{Binding ACeQuiManque}" TextWrapping="Wrap" />
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" VerticalAlignment="Center">
-                                <Button Classes="primary sm" Content="Générer" IsVisible="{Binding !AAuMoinsUnBulletin}"
+                                <Button Classes="primary sm" Content="Générer" IsVisible="{Binding AfficherGenerer}"
                                         IsEnabled="{Binding !$parent[UserControl].((vm:NotesViewModel)DataContext).GenerationHorsLigne}"
                                         ToolTip.Tip="Génère les synthèses de période puis les bulletins de cette classe"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}" CommandParameter="{Binding}" />
-                                <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
+                                <Button Classes="secondary sm" Content="Voir" IsVisible="{Binding AVoir}"
                                         Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}" CommandParameter="{Binding}" />
                                 <Button Name="MenuLigneBulletins" Classes="ghost icon sm" ToolTip.Tip="Autres actions" AutomationProperties.Name="{Binding Classe, StringFormat='Autres actions pour {0}'}">
                                   <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />

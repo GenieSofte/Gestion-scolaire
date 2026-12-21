@@ -619,6 +619,21 @@ public class GenererSynthesesPeriodeHandlerTests
     }
 
     [Fact]
+    public async Task Handle_refuse_une_classe_sans_eleve_sans_effacer_les_syntheses()
+    {
+        // Élève passé dans une autre classe : la classe est vide, sa synthèse ne doit pas être effacée.
+        var ctx = Contexte();
+        var ancienne = new SynthesePeriodeEleve(ctx.EtablissementId, Guid.NewGuid(), ctx.PeriodeId, ctx.ClasseId, "{}", 5m, 1, 1);
+        var handler = CreerHandler(ctx, out var syntheses, synthesesExistantes: new List<SynthesePeriodeEleve> { ancienne });
+
+        var erreur = await Assert.ThrowsAsync<ErreurValidationException>(() =>
+            handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None));
+
+        Assert.Contains("aucun élève inscrit", string.Join(" ", erreur.Erreurs));
+        syntheses.Verify(s => s.Supprimer(It.IsAny<SynthesePeriodeEleve>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_refuse_si_classe_introuvable()
     {
         var ctx = Contexte();

@@ -30,7 +30,8 @@ public sealed partial class ClasseBulletinsApercuViewModel : ModalViewModelBase<
 
     public ObservableCollection<EleveBulletinLigne> Lignes { get; } = [];
 
-    public ClasseBulletinsApercuViewModel(string nomClasse, IReadOnlyList<BulletinApiDto> bulletins, IReadOnlyDictionary<Guid, EleveApiDto> elevesParId)
+    public ClasseBulletinsApercuViewModel(string nomClasse, IReadOnlyList<BulletinApiDto> bulletins, IReadOnlyDictionary<Guid, EleveApiDto> elevesParId,
+        IReadOnlyDictionary<Guid, string>? classesActuelles = null)
     {
         NomClasse = nomClasse;
 
@@ -42,7 +43,9 @@ public sealed partial class ClasseBulletinsApercuViewModel : ModalViewModelBase<
             var eleve = elevesParId[bulletin.EleveId];
             var moyenne = bulletin.Synthese?.MoyenneGenerale;
             Lignes.Add(new EleveBulletinLigne(
-                bulletin.Id, bulletin.EleveId, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
+                bulletin.Id, bulletin.EleveId,
+                classesActuelles?.GetValueOrDefault(bulletin.EleveId) is { } nouvelle ? $"{eleve.Prenom} {eleve.Nom} (passé en {nouvelle})" : $"{eleve.Prenom} {eleve.Nom}",
+                CalculerInitiales(eleve.Prenom, eleve.Nom),
                 moyenne is { } m ? $"{m.ToString("F2", CultureInfo.InvariantCulture).Replace('.', ',')} / 20" : "—",
                 LibelleStatut(bulletin.Statut)));
         }

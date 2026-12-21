@@ -2313,8 +2313,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
                     : ClasseBulletinLigne.LibelleGeneres;
 
                 statuts[classe.Id] = statut;
+                // Élèves passés dans une autre classe après la génération : leurs bulletins restent visibles avec « Voir ».
+                var elevesPartis = bulletinsClasse.Select(b => b.EleveId).Where(e => !inscrits.Contains(e)).Distinct().Count();
                 lignes.Add(new ClasseBulletinLigne(
-                    classe.Id, classe.Nom, inscrits.Count, elevesAvecBulletin, moyenneClasse is { } m ? CalculsNotes.FormaterMoyenne(m) : "—", statut));
+                    classe.Id, classe.Nom, inscrits.Count, elevesAvecBulletin, moyenneClasse is { } m ? CalculsNotes.FormaterMoyenne(m) : "—", statut,
+                    NombreElevesPartis: elevesPartis));
             }
 
             _avancement = CalculAvancement.Calculer(classesVisibles.Select(c => (c.Id, c.Nom)).ToList(), matieresGrille, cours, evaluationsPeriode, statuts);
@@ -2323,7 +2326,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             {
                 var a = parClasse[ligne.ClasseId];
                 var incomplete = a.Etape is EtapeClasse.Saisie or EtapeClasse.Validation;
-                LignesBulletins.Add(ligne with { CeQuiManque = ligne.AAuMoinsUnBulletin ? string.Empty : a.CeQuiManque, Incomplete = incomplete });
+                var ceQuiManque = ligne.Effectif == 0 ? ClasseBulletinLigne.LibelleAucunEleve
+                    : ligne.AAuMoinsUnBulletin ? string.Empty : a.CeQuiManque;
+                LignesBulletins.Add(ligne with { CeQuiManque = ceQuiManque, Incomplete = incomplete });
             }
 
             Pipeline.Clear();
@@ -2568,7 +2573,12 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
         }
 
         var elevesParId = _eleves.ToDictionary(e => e.Id);
-        var vm = new ClasseBulletinsApercuViewModel(ligne.Classe, bulletins, elevesParId);
+        // Classe actuelle des élèves qui ne sont plus dans cette classe, affichée « passé en … » dans la liste.
+        var nomsClasses = _classes.ToDictionary(c => c.Id, c => c.Nom);
+        var classesActuelles = _inscriptions.Where(i => i.ClasseId != ligne.ClasseId && i.AnneeScolaireId == periode.AnneeScolaireId
+                && bulletins.Any(b => b.EleveId == i.EleveId) && nomsClasses.ContainsKey(i.ClasseId))
+            .GroupBy(i => i.EleveId).ToDictionary(g => g.Key, g => nomsClasses[g.First().ClasseId]);
+        var vm = new ClasseBulletinsApercuViewModel(ligne.Classe, bulletins, elevesParId, classesActuelles);
         (Guid BulletinId, Guid EleveId)? resultat;
         try
         {

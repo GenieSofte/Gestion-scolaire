@@ -76,6 +76,12 @@
                   AutomationProperties.Name="Section Types d'évaluation">
             <TextBlock Text="Types d'évaluation" />
           </Button>
+          <!-- Carte scolaire (2026-12-21) : ancien onglet principal, rangé ici entre Types d'évaluation et Bulletins. -->
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstCarte}" IsVisible="{Binding AvecCarte}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="carte"
+                  AutomationProperties.Name="Section Carte scolaire">
+            <TextBlock Text="Carte scolaire" />
+          </Button>
           <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstBulletins}" IsVisible="{Binding AvecModeles}"
                   Command="{Binding SelectionnerSectionCommand}" CommandParameter="bulletins"
                   AutomationProperties.Name="Section Bulletins">
@@ -113,6 +119,10 @@
     </Panel>
     <Panel IsVisible="{Binding SectionEstPieces}">
       <views:PiecesDossierView DataContext="{Binding Pieces}" />
+    </Panel>
+    <!-- Même formulaire que l'Identité : il s'enregistre par la barre d'enregistrement de l'Identité, affichée aussi sur ce sous-onglet. -->
+    <Panel IsVisible="{Binding SectionEstCarte}">
+      <views:ParametresCarteScolaireView DataContext="{Binding Carte}" />
     </Panel>
     <Panel IsVisible="{Binding SectionEstBulletins}">
       <views:ModelesBulletinView DataContext="{Binding Modeles}" />

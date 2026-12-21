@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:controls="using:GenieSoft.Client.Controls"
              x:Class="GenieSoft.Client.Views.Documents.DocumentCarteScolaireView"
              x:DataType="vm:DocumentCarteScolaire"
              Width="323.53" Height="204.09" UseLayoutRounding="False">
@@ -137,7 +138,9 @@
                HorizontalAlignment="Left" VerticalAlignment="Top">
       <ItemsControl ItemsSource="{Binding Lignes}">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Spacing="1.77" /></ItemsPanelTemplate>
+          <!-- La place libre sous la hauteur de la photo (88,44 px) est partagée entre les lignes : le bloc est centré sur la photo, sans
+               vide en bas (demande du 2026-12-21). -->
+          <ItemsPanelTemplate><controls:PanneauReparti Espacement="1.77" MinHeight="88.44" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="vm:LigneCarte">

@@ -49,7 +49,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     public bool OngletEstApparence => OngletCle == "apparence";
 
     /// <summary>Paramètres › Carte scolaire (§230) : couleur, filigrane et aperçu ; mêmes droits et même enregistrement que l'Identité.</summary>
-    public bool OngletEstCarte => OngletCle == "carte";
+    /// Depuis le 2026-12-21, c'est le sous-onglet Académique › Carte scolaire, entre Types d'évaluation et Bulletins.
+    public bool OngletEstCarte => OngletEstAcademique && Academique.SectionEstCarte;
 
     // Visibilité des onglets de la nav : un onglet est visible si le rôle connecté a AU MOINS UNE
     // des permissions listées (GardeDroits.AutoriseUnDe, inchangé hors session). Le code unique
@@ -156,6 +157,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         if (e.PropertyName == nameof(ParametresAcademiqueViewModel.SectionCle))
         {
             OnPropertyChanged(nameof(BarreReglesVisible));
+            OnPropertyChanged(nameof(OngletEstCarte));
+            OnPropertyChanged(nameof(BarreIdentiteVisible));
         }
     }
 
@@ -189,6 +192,18 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             return;
         }
 
+        // « carte » n'est plus un onglet principal (2026-12-21) : il ouvre Académique › Carte scolaire.
+        if (cle == "carte")
+        {
+            Academique.SectionCle = "carte";
+            cle = "academique";
+        }
+
+        if (!OngletEstVisible(cle))
+        {
+            return;
+        }
+
         // Compte et sécurité (RAPPORT.md §102) : le formulaire de mot de passe est vidé en quittant l'onglet (un mot de passe ne reste pas en mémoire plus longtemps que nécessaire).
         if (OngletEstSecurite && cle != "securite")
         {
@@ -203,10 +218,6 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             _ = Securite.ActualiserAsync();
         }
 
-        if (cle == "carte")
-        {
-            _ = General.ChargerVisuelsApercuAsync();
-        }
 
 
         // Frais de scolarité (RAPPORT.md §100, Phase 1) : relu à chaque entrée dans l'onglet, pour que les niveaux, types et périodes créés ailleurs
@@ -309,6 +320,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
                 : null);
         Academique.Regles.PropertyChanged += SurChangementRegles;
         Academique.PropertyChanged += SurChangementAcademique;
+        Academique.Carte = OngletVisibleCarte ? General : null;
         Frais = new ParametresFraisViewModel(
             serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses, serviceEtablissement, serviceTypesEnseignement, dependants, modal);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils, monCompte, journalAudit, modal);

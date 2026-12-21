@@ -77,6 +77,9 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
             .Select(i => i.EleveId)
             .Distinct()
             .ToList();
+        // Classe vide (élèves passés ailleurs) : refusée avant la suppression plus bas, qui effacerait leurs synthèses sans rien recréer.
+        if (roster.Count == 0)
+            throw new ErreurValidationException(new[] { $"La classe {classe.Nom} n'a aucun élève inscrit : il n'y a aucun bulletin à générer." });
 
         // Coefficient par (Matiere, NiveauClasse, AnneeScolaire) de cette classe : une matière figure au calcul dès qu'elle
         // a un coefficient ou une évaluation ; un coefficient manquant n'est jamais remplacé par 1 (RAPPORT.md §114, F5).
