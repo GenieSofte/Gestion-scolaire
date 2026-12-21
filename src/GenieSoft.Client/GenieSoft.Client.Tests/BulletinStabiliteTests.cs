@@ -45,52 +45,49 @@ public class BulletinStabiliteTests
     [AvaloniaFact]
     public async Task Le_bas_du_bulletin_college_ne_bouge_pas_d_un_eleve_a_l_autre()
     {
-        var mesures = await Lire(Papier(BulletinsCollege()), (page, _) => Mesures(page, "Blocs", "BlocChef", "ZoneCachet", "Pied"));
+        var pages = BulletinsCollege();
+        var mesures = await Lire(Papier(pages), (page, _) => Mesures(page, "Blocs", "BlocChef", "ZoneCachet", "Pied"));
 
         Assert.Equal("page : 794 × 1123", mesures[0][0]);
         Assert.EndsWith(", 150 × 150", mesures[0][3]); // ZoneCachet
         Assert.Contains(mesures[0], m => m.StartsWith("case Redouble", StringComparison.Ordinal));
-        Assert.All(mesures.Skip(1), m => Assert.Equal(mesures[0], m));
+        MemeBasAMatieresEgales(pages, mesures);
     }
 
     /// <summary>Même chose pour le bulletin professionnel : cadre des appréciations et du cachet (4 cm), cases, pied.</summary>
     [AvaloniaFact]
     public async Task Le_bas_du_bulletin_professionnel_ne_bouge_pas_d_un_eleve_a_l_autre()
     {
-        var mesures = await Lire(Papier(BulletinsPro()), (page, _) => Mesures(page, "BlocChef", "ZoneCachet", "Pied"));
+        var pages = BulletinsPro();
+        var mesures = await Lire(Papier(pages), (page, _) => Mesures(page, "BlocChef", "ZoneCachet", "Pied"));
 
         Assert.Equal("page : 794 × 1123", mesures[0][0]);
         Assert.EndsWith(", 150 × 150", mesures[0][2]); // ZoneCachet
         Assert.Contains(mesures[0], m => m.StartsWith("case Assez bonne", StringComparison.Ordinal));
-        Assert.All(mesures.Skip(1), m => Assert.Equal(mesures[0], m));
+        MemeBasAMatieresEgales(pages, mesures);
     }
 
-    /// <summary>Le tableau des notes descend jusqu'aux cadres du bas quel que soit le nombre de matières, même une seule : des lignes vides
-    /// entières le prolongent, comme sur un bulletin imprimé, jusqu'à ce qu'il ne reste pas la place d'une de plus ; les lignes touchent
-    /// le bas du tableau, et seul l'écart des rangées de la page (8,3 px ; 9 px en professionnel) le sépare des cadres (RAPPORT.md §239).</summary>
+    /// <summary>Sans ligne vide, quel que soit le nombre de matières : le tableau n'a que les matières, la page reste une feuille A4, et
+    /// seul un écart court (l'espace des rangées, aéré selon la place) sépare le tableau des cadres du bas (RAPPORT.md §244).</summary>
     [AvaloniaFact]
-    public async Task Le_tableau_descend_jusqu_aux_cadres_du_bas_quel_que_soit_le_nombre_de_matieres()
+    public async Task Le_tableau_n_a_que_les_matieres_et_touche_presque_les_cadres_du_bas()
     {
         var lus = await Lire(Papier(BulletinsCollege().Concat(BulletinsPro())), (page, _) =>
         {
-            var panneau = page.GetVisualDescendants().OfType<PanneauLignesRemplies>().Single();
-            var montrees = panneau.Children.Where(l => l.Bounds.Top < panneau.Bounds.Height).ToList();
-            var tableau = panneau.GetVisualAncestors().OfType<Border>().First(b => Grid.GetRow(b) == 3);
+            var lignes = page.GetVisualDescendants().OfType<ItemsControl>().Single(i => ReferenceEquals(i.ItemsSource, ((DocumentBulletin)page.DataContext!).Tableau.Lignes));
+            var tableau = lignes.GetVisualAncestors().OfType<Border>().First(b => Grid.GetRow(b) == 3);
             var cadre = page.FindControl<Control>(page is DocumentBulletinView ? "Blocs" : "BlocChef")!;
-            return (Matieres: panneau.LignesReelles, Vides: montrees.Count - panneau.LignesReelles,
-                Place: panneau.Bounds.Height - montrees.Sum(l => l.DesiredSize.Height),
-                LigneVide: panneau.Children[panneau.LignesReelles].DesiredSize.Height,
-                Blanc: panneau.Bounds.Height - montrees[^1].Bounds.Bottom,
+            return (Matieres: ((DocumentBulletin)page.DataContext!).Tableau.Lignes.Count, Lignes: lignes.ItemCount, page.Bounds.Height,
                 Ecart: cadre.TranslatePoint(default, page)!.Value.Y - tableau.TranslatePoint(new Point(0, tableau.Bounds.Height), page)!.Value.Y);
         });
 
         Assert.All(lus, l =>
         {
-            Assert.True(l.Place >= 0 && l.Place < l.LigneVide, $"{l}"); // pas la place d'une ligne vide de plus
-            Assert.InRange(l.Blanc, -1, 1);
-            Assert.InRange(l.Ecart, 7, 10);
+            Assert.Equal(l.Matieres, l.Lignes);
+            Assert.Equal(1123, l.Height);
+            Assert.InRange(l.Ecart, 4.9, 32); // espace des rangées (5 à 21 px) + 3 px de sécurité
         });
-        Assert.All(lus.Where(l => l.Matieres == 1), l => Assert.True(l.Vides >= 8, $"{l}"));
+        Assert.Contains(lus, l => l.Matieres == 1);
     }
 
     /// <summary>Une appréciation de 300 caractères (le maximum) se resserre pour tenir entière dans sa case, sans la grandir ni être coupée.</summary>
@@ -196,7 +193,10 @@ public class BulletinStabiliteTests
             .Select(r => Hauteur(r.NextSibling<W.TableRow>()!))
             .ToList();
 
-        Assert.Equal(Enumerable.Repeat("2370 exact", pages.Count), corps);
+        // Au moins 158 px ; identique à nombre de matières égal (une classe), plus haut avec peu de matières (RAPPORT.md §244).
+        Assert.Equal(pages.Count, corps.Count);
+        Assert.All(corps, c => Assert.True(int.Parse(c.Split(' ')[0]) >= 2370 && c.EndsWith(" exact", StringComparison.Ordinal), c));
+        Assert.All(pages.Select((d, i) => (d.Tableau.Lignes.Count, corps[i])).GroupBy(x => x.Count), g => Assert.Single(g.Select(x => x.Item2).Distinct()));
         SansMentionsRetirees(docx);
     }
 
@@ -216,7 +216,8 @@ public class BulletinStabiliteTests
         var cadres = tables.Select(t => t.Elements<W.TableRow>().Select(Hauteur).ToList()).ToList();
 
         Assert.Equal(pages.Count, cadres.Count);
-        Assert.All(cadres, c => Assert.Equal(cadres[0], c));
+        Assert.All(pages.Select((d, i) => (d.Tableau.Lignes.Count, string.Join("|", cadres[i]))).GroupBy(x => x.Count),
+            g => Assert.Single(g.Select(x => x.Item2).Distinct())); // le même à nombre de matières égal (RAPPORT.md §244)
         Assert.EndsWith(" exact", cadres[0][^1]); // OBSERVATION
 
         var cachets = tables.SelectMany(t => t.Descendants<W.TableCell>().Where(c => c.TableCellProperties?.VerticalMerge is not null)).ToList();
@@ -227,41 +228,24 @@ public class BulletinStabiliteTests
         SansMentionsRetirees(docx);
     }
 
-    /// <summary>Dans le Word aussi, des lignes vides prolongent le tableau des notes jusqu'aux cadres du bas : d'autant plus nombreuses
-    /// qu'il y a peu de matières, d'une même hauteur exacte sur une page, entre une demi-ligne et une ligne et demie de texte. Sous le
-    /// tableau, jamais plus d'une demi-ligne de blanc en plus de l'écart habituel, même avec moins d'une ligne de place (le premier
-    /// bulletin pro, 12 matières) (RAPPORT.md §239).</summary>
+    /// <summary>Dans le Word, aucune ligne vide sous les matières, et seul l'écart habituel (8,3 px ; 9 px en professionnel) sépare le
+    /// tableau des cadres du bas : la place libre aère les matières et agrandit le cadre du bas (RAPPORT.md §244).</summary>
     [Fact]
-    public void Dans_le_Word_des_lignes_vides_prolongent_le_tableau_des_notes()
+    public void Dans_le_Word_le_tableau_n_a_aucune_ligne_vide()
     {
-        static List<(List<int> Vides, int Blanc)> Tableaux(List<DocumentBulletin> pages, string premiereColonne)
+        static List<(int Vides, int Ecart)> Tableaux(List<DocumentBulletin> pages, string premiereColonne)
         {
             using var docx = Word(pages);
             var tableaux = docx.MainDocumentPart!.Document!.Body!.Descendants<W.Table>()
                 .Where(t => t.Elements<W.TableRow>().First().InnerText.StartsWith(premiereColonne, StringComparison.Ordinal))
                 .ToList();
             Assert.Equal(pages.Count, tableaux.Count);
-            return tableaux.Select(t =>
-            {
-                var vides = t.Elements<W.TableRow>().Where(r => r.InnerText.Length == 0).Select(Hauteur).ToList();
-                Assert.All(vides, h => Assert.EndsWith(" exact", h));
-                // Le paragraphe qui suit le tableau : l'écart avant les cadres du bas, en interligne exacte (twips).
-                var ecart = Assert.IsType<W.Paragraph>(t.NextSibling());
-                return (vides.Select(h => int.Parse(h.Split(' ')[0])).ToList(), int.Parse(ecart.ParagraphProperties!.SpacingBetweenLines!.Line!.Value!));
-            }).ToList();
+            return tableaux.Select(t => (t.Elements<W.TableRow>().Count(r => r.InnerText.Length == 0),
+                int.Parse(Assert.IsType<W.Paragraph>(t.NextSibling()).ParagraphProperties!.SpacingBetweenLines!.Line!.Value!))).ToList();
         }
 
-        var college = Tableaux(BulletinsCollege(), "DISCIPLINES");
-        var pro = Tableaux(BulletinsPro(), "MATIÈRES");
-
-        // La dernière page a une seule matière ; l'avant-dernière du collège en a cinq.
-        Assert.True(college[^1].Vides.Count > college[^2].Vides.Count && college[^2].Vides.Count > 0, $"{college[^1].Vides.Count} puis {college[^2].Vides.Count} lignes vides.");
-        Assert.True(pro[^1].Vides.Count >= 8, $"{pro[^1].Vides.Count} lignes vides.");
-        Assert.All(college.Concat(pro), t => Assert.All(t.Vides, h => Assert.Equal(t.Vides[0], h)));
-        Assert.All(college.SelectMany(t => t.Vides), h => Assert.InRange(h, 168, 506)); // une matière d'une ligne : 22,5 px (337 twips)
-        Assert.All(pro.SelectMany(t => t.Vides), h => Assert.InRange(h, 188, 564));     // 25,1 px (376 twips)
-        Assert.All(college, t => Assert.InRange(t.Blanc, 124, 293)); // écart de 8,3 px (124 twips) + moins d'une demi-ligne
-        Assert.All(pro, t => Assert.InRange(t.Blanc, 135, 323));     // écart de 9 px (135 twips) + moins d'une demi-ligne
+        Assert.All(Tableaux(BulletinsCollege(), "DISCIPLINES"), t => Assert.Equal((0, 125), t));
+        Assert.All(Tableaux(BulletinsPro(), "MATIÈRES"), t => Assert.Equal((0, 135), t));
     }
 
     /// <summary>Dans le Word, le lieu puis le téléphone sont dans la case du bas de la colonne de droite, calée en bas : là où étaient
@@ -380,6 +364,15 @@ public class BulletinStabiliteTests
         page.EstProfessionnel ? new DocumentBulletinProView { DataContext = page } : new DocumentBulletinView { DataContext = page };
 
     /// <summary>Où tombent la page, les zones nommées et chaque case à cocher, au centième de pixel : une ligne par élément.</summary>
+    /// <summary>Le bas est le même à nombre de matières égal (une classe) ; d'une classe à l'autre seul le pied reste en place (RAPPORT.md §244).</summary>
+    private static void MemeBasAMatieresEgales(List<DocumentBulletin> pages, List<List<string>> mesures)
+    {
+        var parMatieres = pages.Select((d, i) => (d.Tableau.Lignes.Count, mesures[i])).GroupBy(x => x.Count).ToList();
+        Assert.Contains(parMatieres, g => g.Count() > 1);
+        Assert.All(parMatieres, g => Assert.All(g, m => Assert.Equal(g.First().Item2, m.Item2)));
+        Assert.All(mesures, m => Assert.Equal(mesures[0].Single(z => z.StartsWith("Pied", StringComparison.Ordinal)), m.Single(z => z.StartsWith("Pied", StringComparison.Ordinal))));
+    }
+
     private static List<string> Mesures(UserControl page, params string[] zones) =>
     [
         $"page : {page.Bounds.Width:0.##} × {page.Bounds.Height:0.##}",

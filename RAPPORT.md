@@ -14306,3 +14306,20 @@ seule matière ; maquettes PNG de l'écran refaites en même temps)
 - Constat (3ème E, 1 élève) : chaque clic générait bien sur le serveur (versions 1 à 4 en base), mais l'onglet relit les bulletins dans la base locale du poste, synchronisée seulement au cycle suivant : 0 bulletin vu, donc « Générer » restait et le message n'affichait pas de nombre.
 - Correction : `ServiceBulletinsLocal.GenererBulletinsAsync` lance une synchronisation immédiate après l'appel serveur (même patron que le changement de statut d'année) ; hors ligne, l'échec est ignoré et le poste rattrape au cycle suivant.
 - Tests : Notes|Bulletin 373/373. Pas de test unitaire propre (service couplé au conteneur et à la base locale) ; non vu dans le logiciel en marche. Non commité.
+
+## §243 — Finances : élèves affichés « à jour » alors que la 1re tranche est échue
+
+- Constat (« Frais Scolarité », 3ème) : frais facturés le 18/12 à 21 h 02-21 h 12, dates limites (30/11/2026, 25/03/2027) réglées à 21 h 17. Une date limite ne s'appliquait qu'aux frais facturés ensuite : les échéanciers existants gardaient `echeance` vide, et sans date aucun calcul (carte orange, tableau, fiche, bulletin) ne peut conclure au retard.
+- Correction : `Echeancier.FixerEcheanceSiAbsente` (pose la date seulement si elle manque, même après un paiement) ; `ServiceReglagesTypeFraisLocal` l'applique en enregistrant une date et, en rattrapage, à l'ouverture des réglages du frais. Une date déjà posée n'est jamais remplacée.
+- Tests : nouveau `Les_frais_factures_avant_la_date_limite_la_recoivent_et_la_gardent_ensuite` ; Frais|Finance|Echeanc 208/208. Données existantes : réparées à la première ouverture des réglages de « Frais Scolarité ». Non vu dans le logiciel en marche. Non commité.
+
+## §244 — Bulletins adaptatifs : plus de lignes vides, la page s'ajuste au nombre de matières
+
+- Demande : aucune ligne vide, pas trop d'espace entre les grilles ; avec peu de matières, en-tête/logo, blocs et cadre du chef un peu plus grands. Maquette validée, étendue au pro et au Word (« Oui pour les pro fait ça aussi »).
+- Écran/PDF/impression : nouvelle base `PageBulletinAdaptative` (vues collège et pro). Selon le nombre de matières : logo +12 px max, bas d'en-tête +6, blocs +30, cadre du chef +24 (−30 au-delà de 13). Puis l'aération des lignes (marge des cellules) et l'espace entre rangées sont cherchés par dichotomie pour remplir la feuille (cible 1 120 px). Avec très peu de matières, le reste agrandit le cadre du chef au lieu de laisser un trou.
+- Piège trouvé : Avalonia garde en cache la mesure des parents ; changer la marge des cellules n'invalidait pas les ancêtres → les mesures d'essai étaient fausses (débordement jusqu'à 1 371 px). Correctif : invalider le sous-arbre avant chaque mesure d'essai.
+- Word : plus de lignes vides ; l'espace libre aère chaque matière (≤ 15 px) et le reste agrandit le cadre du chef / l'observation pro.
+- Supprimés (morts) : `PanneauLignesRemplies` et ses tests, `DocumentBulletin.LignesEtVides`, `LigneDocumentBulletin.Blanche`, `LignesVides`.
+- Règle §238 redéfinie : le bas est identique à nombre de matières égal (une classe) ; le pied ne bouge jamais.
+- Mesures réelles : A4 plein et pied fixe de 2 à 16 matières (collège et pro). À 20 matières la page dépasse encore (collège +51 px, pro +16 px) — l'ancien bulletin dépassait déjà à 16.
+- Tests : BulletinStabilite adaptés (bas par nombre de matières, aucune ligne vide écran et Word), logo Word ≥ 272 px ; Bulletin|Notes 373/373.

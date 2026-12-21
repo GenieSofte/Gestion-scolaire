@@ -233,7 +233,7 @@ public class ExportBulletinsTests
         var avecCachet = await Images(page with { Signatures = page.Signatures with { Cachet = CachetEnDataUri() } });
 
         var logo = Lire(sansCachet.Logo);
-        Assert.Equal((272, 272), (logo.Largeur, logo.Hauteur)); // 68 px × 4
+        Assert.True(logo.Largeur == logo.Hauteur && logo.Largeur >= 272, $"{logo}"); // 68 px × 4, un peu plus avec peu de matières (RAPPORT.md §244)
         Assert.True(logo.Encre > 500, $"Emplacement du logo vide : {logo.Encre} pixels dessinés.");
         Assert.Null(sansCachet.Cachet);
         var cachet = Lire(avecCachet.Cachet);

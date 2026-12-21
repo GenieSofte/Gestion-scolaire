@@ -151,3 +151,5 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - 2026-12-21 — Notes & bulletins : une classe vidée par un changement de classe n'efface plus les synthèses (refus clair côté serveur), « Générer » masqué si aucun élève, « Voir » garde les bulletins des élèves partis (« passé en … »), message technique « POST /api/… » retiré. Non commité (RAPPORT §240).
 - 2026-12-21 — Paramètres : « Carte scolaire » devient un sous-onglet d'Académique (entre Types d'évaluation et Bulletins), même enregistrement que l'Identité ; carte : données centrées et aérées sur la hauteur de la photo, sur toutes les cartes ; boutons d'aperçu gardés. Non commité (RAPPORT §241).
 - §242 Bulletins : synchro immédiate après génération, « Générer » ne reste plus affiché. Non commité.
+- §243 Finances : date limite recopiée sur les frais facturés avant elle, le retard s'affiche. Non commité.
+- §244 Bulletins adaptatifs : sans lignes vides, page pleine de 2 à 16 matières (écran, PDF, Word). Non commité.

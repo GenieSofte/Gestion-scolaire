@@ -177,6 +177,24 @@ public class FacturationAutomatiqueLocaleTests : IDisposable
     }
 
     [Fact]
+    public async Task Les_frais_factures_avant_la_date_limite_la_recoivent_et_la_gardent_ensuite()
+    {
+        var p = await PreparerAsync(CodesPermission.FraisParametrer);
+        var reglages = new ServiceReglagesTypeFraisLocal();
+        await reglages.DefinirExclusionAsync(p.ScolariteId, p.ClasseId, true, Ct);
+        await reglages.DefinirExclusionAsync(p.ScolariteId, p.ClasseId, false, Ct); // facture sans date limite
+        Assert.All(await FraisAsync(p.EleveInscritId), f => Assert.Null(f.Echeance));
+
+        var date = DateTime.UtcNow.Date.AddDays(-5); // déjà passée : le frais doit passer en retard
+        await reglages.DefinirEcheanceAsync(p.ScolariteId, p.PeriodeId, date, Ct);
+        await reglages.DefinirEcheanceAsync(p.ScolariteId, p.PeriodeId, date.AddDays(1), Ct);
+
+        var frais = Assert.Single(await FraisAsync(p.EleveInscritId));
+        Assert.Equal(date, frais.Echeance!.Value.Date); // la première date reste, la suivante ne vaut que pour les prochains frais
+        Assert.True(GenieSoft.Domain.Common.SituationPaiement.EstEnRetard(frais.Solde, frais.Echeance, DateTime.UtcNow));
+    }
+
+    [Fact]
     public async Task Sans_frais_parametrer_exceptions_et_dates_sont_refusees()
     {
         var p = await PreparerAsync();

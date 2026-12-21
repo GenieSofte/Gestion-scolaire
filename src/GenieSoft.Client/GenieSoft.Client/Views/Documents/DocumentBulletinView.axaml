@@ -1,8 +1,9 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<views:PageBulletinAdaptative xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
              xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:views="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.DocumentBulletinView"
              x:DataType="vm:DocumentBulletin"
              Width="794" MinHeight="1123" Background="White">
@@ -80,8 +81,9 @@
     <Style Selector="Border.th.gauche TextBlock">
       <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <!-- Marge des matières : 8,3 × 3,6 px de base, ajustée par PageBulletinAdaptative selon la place (RAPPORT.md §244). -->
     <Style Selector="Border.td">
-      <Setter Property="Padding" Value="8.3,3.6" />
+      <Setter Property="Padding" Value="{Binding $parent[views:PageBulletinAdaptative].MargeCellule}" />
       <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
       <Setter Property="BorderThickness" Value="0,0,0.67,0" />
     </Style>
@@ -213,11 +215,11 @@
   <!-- L'en-tête, le titre et l'identité suivent le contenu. Le tableau des notes (rangée 3) prend tout le reste de la page et descend
        jusqu'au bas du bulletin (blocs, appréciation du chef, pied), de hauteur fixe, toujours au même endroit : entre les deux, seul
        l'espacement des rangées, 2 mm (RAPPORT.md §238, §239). -->
-  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="8.3">
+  <Grid x:Name="Racine" Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" RowSpacing="8.3">
 
     <!-- ① En-tête : logo ; mentions officielles puis nom de l'école ; année scolaire et coordonnées à droite. Une information par ligne. -->
-    <Border Grid.Row="0" BorderBrush="{StaticResource Sauge}" BorderThickness="0,0,0,1.87" Padding="0,0,0,9.8">
-      <Grid ColumnDefinitions="68,*,Auto" ColumnSpacing="19">
+    <Border x:Name="EnTete" Grid.Row="0" BorderBrush="{StaticResource Sauge}" BorderThickness="0,0,0,1.87" Padding="0,0,0,9.8">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="19">
         <!-- ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word (RAPPORT.md §117). -->
         <Panel x:Name="ZoneLogo" Grid.Column="0" Width="68" Height="68" VerticalAlignment="Center">
           <Panel IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNull}}">
@@ -312,11 +314,10 @@
       </Grid>
     </Border>
 
-    <!-- ④ Tableau des disciplines (colonnes de 42, 12, 22, 22, 22, 15, 31 et 20 mm). Il descend jusqu'aux blocs du bas : sous les
-         matières, des lignes vides comblent la place, comme sur un bulletin imprimé ; la conduite et les totaux restent en bas
-         (RAPPORT.md §239). -->
-    <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
-      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
+    <!-- ④ Tableau des disciplines (colonnes de 42, 12, 22, 22, 22, 15, 31 et 20 mm). Sans ligne vide : il s'arrête à la dernière matière,
+         la place restante est répartie par PageBulletinAdaptative (RAPPORT.md §244). Calé en haut : le bas de page ne bouge pas (§238). -->
+    <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" VerticalAlignment="Top">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
         <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
           <Grid ColumnDefinitions="159,45,83,83,83,57,117,*">
             <Border Grid.Column="0" Classes="th gauche"><TextBlock Text="DISCIPLINES" /></Border>
@@ -350,10 +351,7 @@
           </Grid>
         </Border>
 
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.LignesEtVides}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><controls:PanneauLignesRemplies LignesReelles="{Binding Tableau.Lignes.Count}" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.Lignes}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="vm:LigneDocumentBulletin">
               <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
@@ -469,7 +467,7 @@
             <Border Grid.Column="3" Classes="bh derniere"><TextBlock Text="ASSIDUITÉ" /></Border>
           </Grid>
         </Border>
-        <Grid ColumnDefinitions="193,219,113,*">
+        <Grid x:Name="CorpsBlocs" ColumnDefinitions="193,219,113,*">
           <Border Grid.Column="0" Classes="bd">
             <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="15.1">
               <ItemsControl Grid.Column="0" ItemsSource="{Binding Blocs.ConduiteGauche}">
@@ -528,7 +526,7 @@
         <Border Classes="entete-bloc">
           <TextBlock Classes="titre-bloc" Text="APPRÉCIATION DU CHEF D'ÉTABLISSEMENT" />
         </Border>
-        <Grid Height="158" ColumnDefinitions="*,200,158" ColumnSpacing="11.3" Margin="11.3,0,4,0">
+        <Grid x:Name="CorpsChef" Height="158" ColumnDefinitions="*,200,158" ColumnSpacing="11.3" Margin="11.3,0,4,0">
           <controls:TexteAjuste Grid.Column="0" Text="{Binding Signatures.AppreciationChef}" TailleMax="12.67" TailleMin="9.5"
                                 TextWrapping="Wrap" TextTrimming="WordEllipsis" VerticalAlignment="Top" Margin="0,7" />
           <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,7">
@@ -561,4 +559,4 @@
       <TextBlock Classes="pied" Text="{Binding Pied.FaitA}" />
     </Border>
   </Grid>
-</UserControl>
+</views:PageBulletinAdaptative>

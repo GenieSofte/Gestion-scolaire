@@ -1,8 +1,9 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<views:PageBulletinAdaptative xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
              xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:views="using:GenieSoft.Client.Views.Documents"
              x:Class="GenieSoft.Client.Views.Documents.DocumentBulletinProView"
              x:DataType="vm:DocumentBulletin"
              Width="794" MinHeight="1123" Background="White">
@@ -79,8 +80,9 @@
     <Style Selector="Border.th.gauche TextBlock">
       <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <!-- Marge des matières : 8,3 × 4,6 px de base, ajustée par PageBulletinAdaptative selon la place (RAPPORT.md §244). -->
     <Style Selector="Border.td">
-      <Setter Property="Padding" Value="8.3,4.6" />
+      <Setter Property="Padding" Value="{Binding $parent[views:PageBulletinAdaptative].MargeCellule}" />
       <Setter Property="BorderBrush" Value="{StaticResource Trait}" />
       <Setter Property="BorderThickness" Value="0,0,0.67,0" />
     </Style>
@@ -176,11 +178,11 @@
   <!-- L'en-tête, le titre et l'identité suivent le contenu. Le tableau des matières (rangée 3) prend tout le reste de la page et descend
        jusqu'au bas du bulletin (appréciations, cachet, pied), de hauteur fixe, toujours au même endroit : entre les deux, seul
        l'espacement des rangées (RAPPORT.md §238, §239). -->
-  <Grid Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="9">
+  <Grid x:Name="Racine" Margin="45,34,45,26" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="9">
 
     <!-- ① En-tête centré : lignes du modèle (organisme, type d'établissement), nom de l'école entre guillemets, lieu et
          téléphone. Le logo est posé à gauche. ZoneLogo et ZoneCachet sont aussi reprises en images dans l'export Word. -->
-    <Border Grid.Row="0" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0,0,0.67" Padding="0,0,0,10">
+    <Border x:Name="EnTete" Grid.Row="0" BorderBrush="{StaticResource TraitLeger}" BorderThickness="0,0,0,0.67" Padding="0,0,0,10">
       <Panel>
         <Panel x:Name="ZoneLogo" Width="68" Height="68" HorizontalAlignment="Left" VerticalAlignment="Top">
           <Panel IsVisible="{Binding Entete.Logo, Converter={x:Static ObjectConverters.IsNull}}">
@@ -283,10 +285,10 @@
     </Border>
 
     <!-- ④ Tableau des matières (colonnes de 330, 85, 145 px et le reste). Il descend jusqu'au cadre des appréciations : sous les
-         matières, des lignes vides comblent la place, comme sur un bulletin imprimé ; la conduite et les totaux restent en bas
-         (RAPPORT.md §239). -->
-    <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33">
-      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+         matières, plus aucune ligne vide (RAPPORT.md §244) : le tableau s'arrête à la dernière matière, calé en haut ; la place est
+         répartie par PageBulletinAdaptative et le bas de page ne bouge pas (§238). -->
+    <Border Grid.Row="3" BorderBrush="{StaticResource Encre}" BorderThickness="1.33" VerticalAlignment="Top">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
         <Border Background="{StaticResource SaugeTeinte}" BorderBrush="{StaticResource Encre}" BorderThickness="0,0,0,1.33">
           <Grid ColumnDefinitions="330,85,145,*">
             <Border Grid.Column="0" Classes="th gauche"><TextBlock Text="MATIÈRES" /></Border>
@@ -306,10 +308,7 @@
           </Grid>
         </Border>
 
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.LignesEtVides}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><controls:PanneauLignesRemplies LignesReelles="{Binding Tableau.Lignes.Count}" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tableau.Lignes}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="vm:LigneDocumentBulletin">
               <Border BorderBrush="{StaticResource Trait}" BorderThickness="0,0,0,0.67">
@@ -447,4 +446,4 @@
       <TextBlock Classes="pied" Text="{Binding Pied.FaitA}" />
     </Border>
   </Grid>
-</UserControl>
+</views:PageBulletinAdaptative>

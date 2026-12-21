@@ -57,6 +57,8 @@ public sealed class ServiceReglagesTypeFraisLocal : IServiceReglagesTypeFrais
         var dates = await contexte.EcheancesFrais.AsNoTracking()
             .Where(e => e.EtablissementId == etablissementId && e.TypeFraisId == typeFraisId && e.AnneeScolaireId == annee.Id && !e.EstSupprime)
             .ToDictionaryAsync(e => e.PeriodeFraisId, e => e.DateLimite, ct);
+        // Rattrapage à l'ouverture : des frais facturés avant le réglage de leur date (§243) la reçoivent ici.
+        if (await DaterFraisSansDateAsync(contexte, etablissementId, typeFraisId, annee.Id, dates, ct) > 0) await contexte.SaveChangesAsync(ct);
 
         return new ReglagesTypeFrais(annee.Libelle, annee.DateDebut, annee.DateFin,
             classes.Select(c => new ClasseReglageFrais(c.Id, c.Nom, niveaux.GetValueOrDefault(c.NiveauClasseId, ""), exclues.Contains(c.Id)))
@@ -122,9 +124,24 @@ public sealed class ServiceReglagesTypeFraisLocal : IServiceReglagesTypeFrais
             echeance.Modifier(dateLimite, annee, DateTime.UtcNow);
         }
 
+        await DaterFraisSansDateAsync(contexte, etablissementId, typeFraisId, annee.Id, new Dictionary<Guid, DateTime> { [periodeId] = dateLimite }, ct);
+
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(EcheanceFrais), id,
             new Dictionary<string, object?> { ["DateLimite"] = dateLimite.Date }, new Dictionary<string, object?> { ["DateLimite"] = avant }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Frais facturés avant qu'une date existe : ils la reçoivent, sinon ils restent « à jour » pour toujours. Ceux qui ont déjà une date la gardent.</summary>
+    private static async Task<int> DaterFraisSansDateAsync(GenieSoftLocalDbContext contexte, Guid etablissementId, Guid typeFraisId, Guid anneeId,
+        IReadOnlyDictionary<Guid, DateTime> datesParPeriode, CancellationToken ct)
+    {
+        var periodes = datesParPeriode.Keys.ToList();
+        var sansDate = await contexte.Echeanciers
+            .Where(e => e.EtablissementId == etablissementId && e.TypeFraisId == typeFraisId && periodes.Contains(e.PeriodeFraisId)
+                        && e.AnneeScolaireId == anneeId && e.Echeance == null && !e.EstSupprime)
+            .ToListAsync(ct);
+        foreach (var frais in sansDate) frais.FixerEcheanceSiAbsente(datesParPeriode[frais.PeriodeFraisId], DateTime.UtcNow);
+        return sansDate.Count;
     }
 
     private static async Task<AnneeScolaire?> AnneeActiveAsync(GenieSoftLocalDbContext contexte, Guid etablissementId, CancellationToken ct) =>

@@ -278,6 +278,15 @@ public sealed class Echeancier : EntiteEtablissement
             throw new DomainException("Indiquez le motif : il restera au journal.");
     }
 
+    /// <summary>Donne au frais la date limite fixée après sa facturation, s'il n'en avait aucune (sans date, il ne peut jamais passer en retard).
+    /// Une date déjà posée n'est jamais remplacée ; un paiement reçu n'empêche pas de la poser.</summary>
+    public void FixerEcheanceSiAbsente(DateTime dateLimite, DateTime maintenant)
+    {
+        if (Echeance.HasValue || EstSupprime) return;
+        Echeance = DateTime.SpecifyKind(dateLimite.Date, DateTimeKind.Utc);
+        MarquerModifie(maintenant);
+    }
+
     public void AppliquerPaiement(decimal montant, DateTime maintenant)
     {
         ExigerActif();
