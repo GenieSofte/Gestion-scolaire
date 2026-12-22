@@ -664,4 +664,55 @@ public class EmploiDuTempsViewModelTests
         Assert.Equal(2, (bloc with { Hauteur = 166 }).LignesMatiere);
         Assert.Equal("SVT : Sciences de la Vie et de la Terre", new LigneLegendeEdt("Sciences de la Vie et de la Terre", "", 1, "#000000").MatiereAffichee);
     }
+
+    // ── Bug du 2026-12-22 (Travail 24c) : après « Préparer 2027-2028 », la 3ème A de l'année préparée porte le même nom ──
+
+    private static readonly AnneeScolaireApiDto AnneeEnCours = new(Guid.NewGuid(), "2026-2027", DateTime.Today.AddMonths(-2), DateTime.Today.AddMonths(7));
+    private static readonly AnneeScolaireApiDto AnneePreparee = new(Guid.NewGuid(), "2027-2028", DateTime.Today.AddMonths(10), DateTime.Today.AddMonths(19), "EnPreparation");
+    private static readonly ClasseApiDto TroisiemeA = new(Guid.NewGuid(), "3ème A", Guid.NewGuid(), null, AnneeEnCours.Id, null, CycleApi.College, TypeEnseignementApi.General, null);
+    private static readonly ClasseApiDto TroisiemeAPreparee = TroisiemeA with { Id = Guid.NewGuid(), AnneeScolaireId = AnneePreparee.Id };
+
+    /// <summary>Un même enseignant : lundi en 3ème A (2026-2027), mardi dans sa copie préparée (2027-2028). 2026-2027 est affichée.</summary>
+    private static EmploiDuTempsViewModel ConstruireDeuxAnnees()
+    {
+        AnneeActive.Definir([AnneeEnCours, AnneePreparee], DateTime.Today);
+        var matiere = new MatiereApiDto(Guid.NewGuid(), "Mathématiques", null);
+        var prof = new EnseignantApiDto(Guid.NewGuid(), "Zara", "Tahirou", Guid.NewGuid(), true, null, null, null, null, null);
+        var creneaux = new FakeCreneauEdtRepository([
+            new(Guid.NewGuid(), TroisiemeA.Id, matiere.Id, prof.Id, AnneeEnCours.Id, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
+            new(Guid.NewGuid(), TroisiemeAPreparee.Id, matiere.Id, prof.Id, AnneePreparee.Id, 2, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null)]);
+        return new EmploiDuTempsViewModel(creneaux, new FakeMatiereRepository([matiere]), new FakeEnseignantRepository([prof]),
+            new FakeClasseRepository([TroisiemeA, TroisiemeAPreparee]), new FakeAnneeScolaireRepository([AnneeEnCours, AnneePreparee]));
+    }
+
+    [Fact]
+    public void Apres_la_preparation_de_l_annee_suivante_seules_la_classe_et_les_cours_de_l_annee_affichee_apparaissent()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var vm = ConstruireDeuxAnnees();
+            Assert.Equal(TroisiemeA.Id, Assert.Single(vm.Sujets).Id); // une seule 3ème A
+
+            vm.BasculerModeEnseignantCommand.Execute(null);
+            Assert.Equal([1], vm.Colonnes.SelectMany(c => c.Blocs.Select(_ => vm.Colonnes.IndexOf(c) + 1))); // pas le cours de 2027-2028 (mardi)
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void La_classe_d_un_eleve_inscrit_dans_une_autre_annee_dit_quelle_annee_choisir_au_lieu_d_une_grille_vide()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        try
+        {
+            ContexteEmploiDuTempsClasse.Prochain = (TroisiemeAPreparee.Id, TroisiemeAPreparee.Nom); // « Voir l'emploi du temps » d'une fiche élève
+
+            var vm = ConstruireDeuxAnnees();
+
+            Assert.Null(vm.SujetSelectionne);
+            Assert.Equal("La classe 3ème A appartient à 2027-2028 : choisissez cette année dans la barre latérale pour voir son emploi du temps.", vm.MessageProbleme);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }

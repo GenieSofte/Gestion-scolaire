@@ -68,6 +68,23 @@ public class NotesViewModelTests : IDisposable
         Assert.Equal(["6ème A", "5ème B · 2025-2026"], banc.Vm.ClassesDisponibles.Select(c => c.Libelle));
     }
 
+    /// <summary>Bug du 2026-12-22 (Travail 24c) : après « Préparer 2027-2028 », la copie de la 6ème A apparaissait dans la liste ; entre deux
+    /// trimestres (aucune période en cours), toutes les années se mêlaient sans libellé. L'année de la barre latérale sert alors de repère.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task La_classe_preparee_pour_l_annee_suivante_n_apparait_pas(bool entreDeuxTrimestres)
+    {
+        var banc = await BancNotes.CreerAsync(choisirClasse: false, preparer: b =>
+        {
+            b.AvecAnneePreparee = true;
+            b.SansPeriodeEnCours = entreDeuxTrimestres;
+            AnneeActive.Definir([new AnneeScolaireApiDto(b.IdAnnee, "2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 15))], new DateTime(2026, 12, 22));
+        });
+
+        Assert.Equal(["6ème A", "5ème B · 2025-2026"], banc.Vm.ClassesDisponibles.Select(c => c.Libelle));
+    }
+
     [Fact]
     public async Task Choisir_une_classe_propose_ses_matieres_reelles_presele_la_seule_matiere_et_charge_les_evaluations()
     {

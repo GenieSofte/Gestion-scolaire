@@ -275,8 +275,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             _affectations = _serviceAffectations is null ? null : (await _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct)).ToList();
             _anneeScolaireActiveId = AnneeActive.Pour(tacheAnnees.Result, DateTime.Today)?.Id ?? Guid.Empty; // Travail 24c
 
+            // Travail 24c : en création, les classes non archivées de l'année affichée (la classe préparée pour l'année suivante porte
+            // le même nom). En modification le champ est masqué : la classe du créneau doit seulement y figurer.
+            var classes = EstCreation ? ListeEnCascade.ClassesDeLAnneeAffichee(tacheClasses.Result) : tacheClasses.Result.OrderBy(c => c.Nom);
             // Travail 23 : ouvert depuis la vue d'un enseignant, seules les classes où il enseigne.
-            var classes = tacheClasses.Result.OrderBy(c => c.Nom).AsEnumerable();
             if (EstCreation && _enseignantIdPreselectionne is { } prof && _affectations is not null)
                 classes = classes.Where(c => _affectations.Any(a => a.ClasseId == c.Id && a.EnseignantId == prof && a.AnneeScolaireId == c.AnneeScolaireId));
             ClassesDisponibles.Clear();

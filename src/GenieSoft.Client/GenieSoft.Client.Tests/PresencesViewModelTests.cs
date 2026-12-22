@@ -25,10 +25,11 @@ public class PresencesViewModelTests
     private static readonly Guid IdPresenceExistante = Guid.NewGuid();
     private static readonly Guid IdMotifMaladie = Guid.NewGuid();
 
-    private sealed class FakeClasseRepository : IClasseRepository
+    /// <summary><paramref name="autres"/> : des classes d'autres années (Travail 24c).</summary>
+    private sealed class FakeClasseRepository(params ClasseApiDto[] autres) : IClasseRepository
     {
         public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<ClasseApiDto>>([new ClasseApiDto(IdClasse, "3ème A", Guid.NewGuid(), null, IdAnnee, 40, CycleApi.College, TypeEnseignementApi.General, null)]);
+            => Task.FromResult<IReadOnlyList<ClasseApiDto>>([new ClasseApiDto(IdClasse, "3ème A", Guid.NewGuid(), null, IdAnnee, 40, CycleApi.College, TypeEnseignementApi.General, null), .. autres]);
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
@@ -96,9 +97,9 @@ public class PresencesViewModelTests
         public List<(Guid Id, ModifierPresenceApiRequest Requete)> Modifications { get; } = [];
         public List<(Guid Id, JustifierPresenceApiRequest Requete)> Justifications { get; } = [];
 
-        public FakePresenceRepository()
+        public FakePresenceRepository(params PresenceApiDto[] autres)
         {
-            _presences = [new PresenceApiDto(IdPresenceExistante, IdEleveDeja, IdClasse, DateAppel, StatutPresenceApi.Present, null, null, null)];
+            _presences = [new PresenceApiDto(IdPresenceExistante, IdEleveDeja, IdClasse, DateAppel, StatutPresenceApi.Present, null, null, null), .. autres];
         }
 
         public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct)
@@ -145,6 +146,35 @@ public class PresencesViewModelTests
         for (var i = 0; i < 50 && vm.LignesAppel.Count == 0; i++) await Task.Delay(10);
 
         return (vm, presences);
+    }
+
+    /// <summary>Bug du 2026-12-22 (Travail 24c) : après « Préparer 2027-2028 », l'appel proposait deux « 3ème A ». Le registre, lui,
+    /// doit toujours nommer la classe d'une absence d'une année passée.</summary>
+    [Fact]
+    public async Task L_appel_ne_propose_que_les_classes_de_l_annee_affichee_et_le_registre_nomme_toujours_les_anciennes()
+    {
+        var enCours = new AnneeScolaireApiDto(IdAnnee, "2026-2027", DateTime.Today.AddMonths(-2), DateTime.Today.AddMonths(7));
+        var passee = new AnneeScolaireApiDto(Guid.NewGuid(), "2025-2026", DateTime.Today.AddMonths(-14), DateTime.Today.AddMonths(-5), "Cloturee");
+        var preparee = new AnneeScolaireApiDto(Guid.NewGuid(), "2027-2028", DateTime.Today.AddMonths(10), DateTime.Today.AddMonths(19), "EnPreparation");
+        var ancienne = new ClasseApiDto(Guid.NewGuid(), "4ème A", Guid.NewGuid(), null, passee.Id, 40, CycleApi.College, TypeEnseignementApi.General, null);
+        var copie = new ClasseApiDto(Guid.NewGuid(), "3ème A", Guid.NewGuid(), null, preparee.Id, 40, CycleApi.College, TypeEnseignementApi.General, null);
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            AnneeActive.Definir([enCours, passee, preparee], DateTime.Today);
+            var absenceAncienne = new PresenceApiDto(Guid.NewGuid(), IdEleveDeja, ancienne.Id, DateTime.Today.AddMonths(-8), StatutPresenceApi.Absent, null, null, null);
+            var vm = new PresencesViewModel(
+                new FakeClasseRepository(ancienne, copie), new FakeEleveRepository(), new FakeInscriptionRepository(), new FakePresenceRepository(absenceAncienne),
+                new FakeMotifAbsenceRepository(), new FakeCreneauEdtRepository(), new FakeMatiereRepository());
+            for (var i = 0; i < 100 && (vm.EstChargementAppel || vm.EstChargementRegistre); i++) await Task.Delay(10);
+
+            Assert.Equal(IdClasse, Assert.Single(vm.ClassesDisponibles).Id);
+            Assert.Equal("4ème A", Assert.Single(vm.LignesRegistre).Classe);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
     }
 
     [Fact]

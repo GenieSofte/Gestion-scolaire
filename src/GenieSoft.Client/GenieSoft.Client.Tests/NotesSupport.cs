@@ -26,6 +26,14 @@ internal sealed class BancNotes
 
     public Guid IdAnnee { get; } = Guid.NewGuid();
     public Guid IdAnneePassee { get; } = Guid.NewGuid();
+    public Guid IdAnneePreparee { get; } = Guid.NewGuid();
+
+    /// <summary>Travail 24c : l'année suivante est préparée (copie de la 6ème A, sous le même nom).</summary>
+    public bool AvecAnneePreparee { get; set; }
+
+    /// <summary>Entre deux trimestres : aucune période n'est en cours.</summary>
+    public bool SansPeriodeEnCours { get; set; }
+
     public Guid IdClasse { get; } = Guid.NewGuid();
     public Guid IdClassePassee { get; } = Guid.NewGuid();
     public Guid IdMatiere { get; } = Guid.NewGuid();
@@ -145,6 +153,9 @@ internal sealed class FauxReferentielsNotes :
     [
         new ClasseApiDto(_banc.IdClasse, "6ème A", Guid.NewGuid(), null, _banc.IdAnnee, 40, CycleApi.College, TypeEnseignementApi.General, null),
         new ClasseApiDto(_banc.IdClassePassee, "5ème B", Guid.NewGuid(), null, _banc.IdAnneePassee, 40, CycleApi.College, TypeEnseignementApi.General, null),
+        .. _banc.AvecAnneePreparee
+            ? new[] { new ClasseApiDto(Guid.NewGuid(), "6ème A", Guid.NewGuid(), null, _banc.IdAnneePreparee, 40, CycleApi.College, TypeEnseignementApi.General, null) }
+            : Array.Empty<ClasseApiDto>(),
     ]));
 
     public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => Task.FromResult(Lire<IReadOnlyList<MatiereApiDto>>(
@@ -156,7 +167,7 @@ internal sealed class FauxReferentielsNotes :
     public Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct) => Task.FromResult(Lire<IReadOnlyList<PeriodeNotationApiDto>>(
     [
         new PeriodeNotationApiDto(_banc.IdPeriodePassee, _banc.IdAnneePassee, "Trimestre 3", new DateTime(2026, 3, 1), new DateTime(2026, 6, 30), true, false),
-        new PeriodeNotationApiDto(_banc.IdPeriode, _banc.IdAnnee, "Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 15), false, true),
+        new PeriodeNotationApiDto(_banc.IdPeriode, _banc.IdAnnee, "Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 15), false, !_banc.SansPeriodeEnCours),
         new PeriodeNotationApiDto(_banc.IdPeriodeSuivante, _banc.IdAnnee, "Trimestre 2", new DateTime(2027, 1, 5), new DateTime(2027, 3, 31), false, false),
     ]));
 
@@ -446,6 +457,9 @@ internal sealed class FauxAnneesNotes : IAnneeScolaireRepository
     [
         new AnneeScolaireApiDto(_banc.IdAnnee, "2026-2027", new DateTime(2026, 9, 1), new DateTime(2027, 7, 15)),
         new AnneeScolaireApiDto(_banc.IdAnneePassee, "2025-2026", new DateTime(2025, 9, 1), new DateTime(2026, 7, 15)),
+        .. _banc.AvecAnneePreparee
+            ? new[] { new AnneeScolaireApiDto(_banc.IdAnneePreparee, "2027-2028", new DateTime(2027, 9, 1), new DateTime(2028, 7, 15), "EnPreparation") }
+            : Array.Empty<AnneeScolaireApiDto>(),
     ]);
 
     public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();

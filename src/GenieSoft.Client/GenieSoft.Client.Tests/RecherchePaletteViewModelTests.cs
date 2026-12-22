@@ -61,6 +61,28 @@ public class RecherchePaletteViewModelTests
         return vm;
     }
 
+    /// <summary>Bug du 2026-12-22 (Travail 24c) : après « Préparer 2027-2028 », chercher « 3ème » montrait deux « 3ème A » identiques.</summary>
+    [Fact]
+    public async Task Recherche_ne_montre_que_les_classes_de_l_annee_affichee()
+    {
+        var enCours = new AnneeScolaireApiDto(Guid.NewGuid(), "2026-2027", DateTime.Today.AddMonths(-2), DateTime.Today.AddMonths(7));
+        var preparee = new AnneeScolaireApiDto(Guid.NewGuid(), "2027-2028", DateTime.Today.AddMonths(10), DateTime.Today.AddMonths(19), "EnPreparation");
+        AnneeActive.Definir([enCours, preparee], DateTime.Today);
+        try
+        {
+            var classe = Classe1 with { Id = Guid.NewGuid(), Nom = "3ème A", AnneeScolaireId = enCours.Id };
+            var vm = await CreerEtChargerAsync(classes: [classe, classe with { Id = Guid.NewGuid(), AnneeScolaireId = preparee.Id }]);
+
+            vm.TermeRecherche = "3ème";
+
+            Assert.Single(vm.ResultatsClasses);
+        }
+        finally
+        {
+            AnneeActive.Reinitialiser();
+        }
+    }
+
     [Fact]
     public async Task Recherche_sur_le_prenom_ou_le_nom_trouve_leleve()
     {

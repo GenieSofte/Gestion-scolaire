@@ -76,6 +76,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     private readonly ICreneauEdtRepository _serviceCreneaux;
     private readonly IMatiereRepository _serviceMatieresRepo;
 
+    private IReadOnlyList<ClasseApiDto> _classes = [];
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
     private IReadOnlyList<PresenceApiDto> _presences = [];
@@ -499,7 +500,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 
         try
         {
-            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+            _classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             _eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
             _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
             _motifs = await _serviceMotifs.ObtenirMotifsAbsenceAsync(CancellationToken.None);
@@ -509,7 +510,9 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
             RecalculerEyebrowPresence();
 
             ClassesDisponibles.Clear();
-            foreach (var classe in classes) ClassesDisponibles.Add(classe);
+            // Travail 24c : l'appel et le filtre du registre ne proposent que les classes de l'année affichée (la classe préparée pour
+            // l'année suivante porte le même nom) ; le registre garde le nom de la classe d'une absence plus ancienne (_classes).
+            foreach (var classe in ListeEnCascade.ClassesDeLAnneeAffichee(_classes)) ClassesDisponibles.Add(classe);
 
             RecalculerCoursDisponiblesRegistre();
             RafraichirLignesRegistre();
@@ -636,7 +639,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
             var eleve = _eleves.FirstOrDefault(e => e.Id == presence.EleveId);
             if (eleve is null) continue;
 
-            var classe = ClassesDisponibles.FirstOrDefault(c => c.Id == presence.ClasseId);
+            var classe = _classes.FirstOrDefault(c => c.Id == presence.ClasseId);
             var motif = presence.MotifAbsenceId is { } motifId ? _motifs.FirstOrDefault(m => m.Id == motifId) : null;
             var cours = presence.MatiereId is { } matiereId ? _matieres.FirstOrDefault(m => m.Id == matiereId) : null;
 

@@ -84,6 +84,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
     private IReadOnlyDictionary<Guid, string> _libellesAnnees = new Dictionary<Guid, string>();
+    private IReadOnlyDictionary<Guid, DateTime> _debutsAnnees = new Dictionary<Guid, DateTime>();
     private Guid? _anneeCourante;
     private Guid? _enseignantResolu;
 
@@ -733,6 +734,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             _eleves = tacheEleves.Result;
             _inscriptions = tacheInscriptions.Result;
             _libellesAnnees = tacheAnnees.Result.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.First().Libelle);
+            _debutsAnnees = tacheAnnees.Result.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => g.First().DateDebut);
         }
         catch (Exception)
         {
@@ -742,7 +744,8 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
             return;
         }
 
-        _anneeCourante = _periodes.FirstOrDefault(p => p.EnCours)?.AnneeScolaireId;
+        // Entre deux périodes (vacances), aucune n'est en cours : l'année de la barre latérale, sinon toutes les années se mêlent.
+        _anneeCourante = _periodes.FirstOrDefault(p => p.EnCours)?.AnneeScolaireId ?? AnneeActive.Selectionnee?.Id;
         RemplirClasses();
 
         _cascade = true;
@@ -766,7 +769,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation, IChange
     {
         ClassesDisponibles.Clear();
         var courantes = _classes.Where(c => _anneeCourante is null || c.AnneeScolaireId == _anneeCourante).OrderBy(c => c.Nom, StringComparer.OrdinalIgnoreCase);
-        var autres = _classes.Where(c => _anneeCourante is not null && c.AnneeScolaireId != _anneeCourante)
+        // Les années passées restent, avec leur libellé (§110) ; jamais l'année préparée après l'année en cours (Travail 24c).
+        bool Apres(Guid anneeId) => _anneeCourante is { } courante && _debutsAnnees.TryGetValue(courante, out var debutCourante)
+                                    && _debutsAnnees.TryGetValue(anneeId, out var debut) && debut > debutCourante;
+        var autres = _classes.Where(c => _anneeCourante is not null && c.AnneeScolaireId != _anneeCourante && !Apres(c.AnneeScolaireId))
             .OrderByDescending(c => _libellesAnnees.GetValueOrDefault(c.AnneeScolaireId, string.Empty), StringComparer.Ordinal)
             .ThenBy(c => c.Nom, StringComparer.OrdinalIgnoreCase);
 

@@ -125,7 +125,8 @@ public sealed partial class RecherchePaletteViewModel : ModalViewModelBase<strin
 
             _eleves = tacheEleves.Result;
             _enseignants = tacheEnseignants.Result;
-            _classes = tacheClasses.Result;
+            // Travail 24c : les classes de l'année affichée (la classe préparée pour l'année suivante porte le même nom).
+            _classes = tacheClasses.Result.Where(c => AnneeActive.Selectionnee is not { } annee || c.AnneeScolaireId == annee.Id).ToList();
         }
         catch (Exception ex)
         {

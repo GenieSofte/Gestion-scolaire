@@ -131,11 +131,13 @@ public sealed class Travail23CascadeTests : IDisposable
         public readonly EnseignantApiDto Ibrahim = Prof("Ibrahim");
         public readonly EnseignantApiDto Moussa = Prof("Moussa");
         public readonly List<AffectationEnseignantApiDto> Affectations;
+        public readonly List<ClasseApiDto> Classes;
 
         public Donnees()
         {
             SixiemeA = new ClasseApiDto(Guid.NewGuid(), "6e A", Guid.NewGuid(), null, Annee, null, CycleApi.College, TypeEnseignementApi.General, null);
             SixiemeB = new ClasseApiDto(Guid.NewGuid(), "6e B", Guid.NewGuid(), null, Annee, null, CycleApi.College, TypeEnseignementApi.General, null);
+            Classes = [SixiemeA, SixiemeB];
             Affectations =
             [
                 Aff(SixiemeA, Maths, Awa), Aff(SixiemeA, Francais, Ibrahim), Aff(SixiemeA, Francais, Moussa),
@@ -151,7 +153,7 @@ public sealed class Travail23CascadeTests : IDisposable
     {
         public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<MatiereApiDto>>([d.Maths, d.Francais, d.Anglais]);
         public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EnseignantApiDto>>([d.Awa, d.Ibrahim, d.Moussa]);
-        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>([d.SixiemeA, d.SixiemeB]);
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>(d.Classes);
         public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([new AnneeScolaireApiDto(d.Annee, "2026-2027", DateTime.Today.AddMonths(-2), DateTime.Today.AddMonths(7))]);
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AffectationEnseignantApiDto>>(d.Affectations);
@@ -275,6 +277,20 @@ public sealed class Travail23CascadeTests : IDisposable
         Assert.Equal(cetteAnnee.Id, Assert.Single(classes).AnneeScolaireId);
         Assert.Contains("2026-2027", ListeEnCascade.MessageAucuneClasse(0));
         Assert.Null(ListeEnCascade.MessageAucuneClasse(1));
+    }
+
+    /// <summary>Bug du 2026-12-22 (Travail 24c) : après « Préparer 2027-2028 », « Nouveau créneau » proposait deux « 6e A ».</summary>
+    [Fact]
+    public async Task Un_nouveau_creneau_ne_propose_pas_la_classe_preparee_pour_l_annee_suivante()
+    {
+        var d = new Donnees();
+        var preparee = new AnneeScolaireApiDto(Guid.NewGuid(), "2027-2028", DateTime.Today.AddMonths(10), DateTime.Today.AddMonths(19), "EnPreparation");
+        AnneeActive.Definir([new AnneeScolaireApiDto(d.Annee, "2026-2027", DateTime.Today.AddMonths(-2), DateTime.Today.AddMonths(7)), preparee], DateTime.Today);
+        d.Classes.Add(d.SixiemeA with { Id = Guid.NewGuid(), AnneeScolaireId = preparee.Id });
+
+        var vm = await CreneauAsync(d);
+
+        Assert.Equal([d.SixiemeA.Id, d.SixiemeB.Id], vm.ClassesDisponibles.Select(c => c.Id));
     }
 
     // ── 23f : type de frais → classe ──

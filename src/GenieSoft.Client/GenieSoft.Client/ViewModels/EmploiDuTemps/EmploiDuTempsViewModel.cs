@@ -237,7 +237,10 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             await Task.WhenAll(tacheCreneaux, tacheMatieres, tacheEnseignants, tacheClasses);
 
-            _tousLesCreneaux = tacheCreneaux.Result;
+            // Travail 24c : l'année de la barre latérale seulement. « Préparer l'année suivante » recrée chaque classe sous le même
+            // nom : sans ce filtre, la 3e A apparaissait deux fois et un enseignant voyait ses cours des deux années.
+            var annee = AnneeActive.Selectionnee;
+            _tousLesCreneaux = tacheCreneaux.Result.Where(c => annee is null || c.AnneeScolaireId == annee.Id).ToList();
             _nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
             _nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
             _nomsClasses = tacheClasses.Result.ToDictionary(c => c.Id, c => c.Nom);
@@ -253,7 +256,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             _periodes = periodes;
             _periodesParId = periodes.ToDictionary(p => p.Id);
 
-            _classesOptions = tacheClasses.Result.OrderBy(c => c.Nom).Select(c => new SujetEdtOption(c.Id, c.Nom)).ToList();
+            _classesOptions = tacheClasses.Result.Where(c => annee is null || c.AnneeScolaireId == annee.Id)
+                .OrderBy(c => c.Nom).Select(c => new SujetEdtOption(c.Id, c.Nom)).ToList();
             _enseignantsOptions = tacheEnseignants.Result
                 .Where(e => e.Actif && (!SessionUtilisateur.EstEnseignant || e.UtilisateurId == SessionUtilisateur.UtilisateurId))
                 .OrderBy(e => e.Nom)
@@ -267,7 +271,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                 Sujets.FirstOrDefault();
 
             ReprojeterGrille();
-            MessageProbleme ??= reglageIllisible; // après la reprojection, qui efface les messages
+            MessageProbleme ??= reglageIllisible ?? ClasseDUneAutreAnnee(tacheClasses.Result); // après la reprojection, qui efface les messages
         }
         catch (AppelApiEchoueException ex)
         {
@@ -283,6 +287,13 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             EstChargement = false;
         }
     }
+
+    /// <summary>Venu de la fiche d'un élève inscrit dans une autre année : dire où est sa classe plutôt qu'une grille vide.</summary>
+    private string? ClasseDUneAutreAnnee(IReadOnlyList<ClasseApiDto> classes) =>
+        _classeInitiale is { } demandee && ModeClasse && SujetSelectionne is null && classes.FirstOrDefault(c => c.Id == demandee.ClasseId) is { } classe
+            ? $"La classe {classe.Nom} appartient à {_annees.FirstOrDefault(a => a.Id == classe.AnneeScolaireId)?.Libelle ?? "une autre année"} : "
+              + "choisissez cette année dans la barre latérale pour voir son emploi du temps."
+            : null;
 
     private static bool PeutBasculerMode() => !SessionUtilisateur.EstEnseignant;
 
