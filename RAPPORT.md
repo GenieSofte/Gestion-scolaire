@@ -14389,3 +14389,12 @@ seule matière ; maquettes PNG de l'écran refaites en même temps)
 - Seul `ExamensView.axaml` change (titre et texte du bandeau). Le fonctionnement reste le même : « Exporter la liste des candidats » enregistre le fichier, puis la session passe à « Transmise ».
 - Tests : compilation sans erreur (DLL client 11 416 064 octets) ; suite client complète : 3 520 réussis, 1 ignoré, 0 échec.
 - Non fait : aucun rendu visuel (le titre et le texte passent à la ligne, vérifié dans le modèle du bandeau) ; les commentaires du code qui citent UC-023 restent (non affichés).
+
+## §248 — Version du poste passée à 1.1.0 pour la deuxième livraison (2026-12-22)
+
+- Demandé : préparer l'installateur de la deuxième version ; les écoles sont en 1.0.0.
+- `GenieSoft.Client.Desktop.csproj` : `<Version>` 1.0.0 → 1.1.0. C'est la seule source de la version : `construire-installeur.ps1` la lit (`GenieSchool-Installation-1.1.0.exe`) et le programme l'annonce au serveur (`X-GenieSoft-Version`).
+- Construction, sur Windows avec PowerShell 7 (`pwsh`) : `construire-installeur.ps1 -Production -CleMiseAJour … -AdresseTelechargement https://…/GenieSchool-Installation-1.1.0.exe -VersionMinimale 1.0.0`. Sans `-VersionMinimale 1.0.0`, le script écrit 1.1.0 comme minimale dans `version-poste.json` : recopiée sur le serveur, elle arrêterait la synchronisation des postes en 1.0.0 jusqu'à leur mise à jour (réponse 426, saisies gardées sur le poste).
+- Sur le serveur : recopier tout `version-poste.json`, y compris `VersionPoste__Signature` (sans elle, les postes ne téléchargent pas la mise à jour).
+- Vérifié : version lue comme le script (`dotnet msbuild -getProperty:Version`) = 1.1.0 ; programme compilé en 1.1.0.0.
+- Non fait : installateur non construit ici (Windows seulement) ; suite de tests non relancée (seul le numéro change, les tests de versions utilisent leurs propres valeurs) ; `MISE-EN-PRODUCTION.md` §1 oublie toujours `VersionPoste__Signature`, et l'en-tête du script écrit `powershell` au lieu de `pwsh`.

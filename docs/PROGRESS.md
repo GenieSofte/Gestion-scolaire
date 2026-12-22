@@ -153,6 +153,7 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - §242 Bulletins : synchro immédiate après génération, « Générer » ne reste plus affiché. Commité (0773139).
 - §243 Finances : date limite recopiée sur les frais facturés avant elle, le retard s'affiche. Commité (4041839).
 - §244 Bulletins adaptatifs : sans lignes vides, page pleine de 2 à 16 matières (écran, PDF, Word). Commité (4041839).
-- §245 Audit de sécurité (étapes 1 à 4) : faille du service de mise à jour corrigée (copie lancée en SYSTEM depuis ProgramData), packages mineurs à jour, procédure poste volé et contrôles serveur ajoutés. Non commité.
-- §246 Classes de l'année préparée mêlées à l'année en cours (deux « 3ème A ») : emploi du temps, « Nouveau créneau », présences, recherche rapide et notes limités à l'année affichée. Non commité.
-- §247 Examens : bandeau du haut réécrit en clair (« La liste n'est pas envoyée automatiquement »), « (UC-023) » retiré. Non commité.
+- §245 Audit de sécurité (étapes 1 à 4) : faille du service de mise à jour corrigée (copie lancée en SYSTEM depuis ProgramData), packages mineurs à jour, procédure poste volé et contrôles serveur ajoutés. Commité (9e4c771).
+- §246 Classes de l'année préparée mêlées à l'année en cours (deux « 3ème A ») : emploi du temps, « Nouveau créneau », présences, recherche rapide et notes limités à l'année affichée. Commité (59c6eb9).
+- §247 Examens : bandeau du haut réécrit en clair (« La liste n'est pas envoyée automatiquement »), « (UC-023) » retiré. Commité (a4b9567).
+- §248 Version du poste passée à 1.1.0 pour la deuxième livraison (à construire avec -VersionMinimale 1.0.0). Non commité.
