@@ -14380,3 +14380,12 @@ seule matière ; maquettes PNG de l'écran refaites en même temps)
 - Déjà sains (vérifiés) : liste Classes, examens, statistiques, cartes de classe, tableau de bord, changement de classe, frais facultatifs, réglages des frais ; les conflits d'emploi du temps ne comparent que des cours de la même année (`DisponibiliteCreneaux`).
 - Tests : 7 nouveaux cas (emploi du temps 2, « Nouveau créneau » 1, présences 1, recherche 1, notes 2). Les 7 échouent sur l'ancien code (vérifié en remettant l'ancien code par `git stash`, messages : deux « 3ème A », trois classes au lieu d'une, etc.) et passent avec la correction. Suite client complète : 3 520 réussis, 1 ignoré, 0 échec.
 - Non fait : les écrans laissés de côté par 24c (§198 : élèves, documents, certificats, portails, stages, fiches élève et enseignant) ; le registre des absences montre toujours les absences de toutes les années ; un stage créé pendant la préparation reprend l'inscription la plus récente (celle de l'année préparée si l'élève y est préinscrit) ; aucun rendu visuel refait (aucune mise en page changée).
+
+## §247 — Examens : bandeau du haut réécrit en clair (2026-12-22)
+
+- Demandé : retirer « hors système (UC-023) » du bandeau du haut d'Examens et rendre son texte plus clair.
+- Avant : « Transmission hors application » — « GénieSchool ne transmet jamais directement une candidature à la direction régionale ou à l'OBEECS — la liste est préparée ici, la transmission reste un processus humain, hors système (UC-023). »
+- Après : « La liste n'est pas envoyée automatiquement » — « Préparez ici la liste des candidats, puis exportez-la. C'est l'école qui la remet elle-même à la direction régionale ou à l'OBEECS. »
+- Seul `ExamensView.axaml` change (titre et texte du bandeau). Le fonctionnement reste le même : « Exporter la liste des candidats » enregistre le fichier, puis la session passe à « Transmise ».
+- Tests : compilation sans erreur (DLL client 11 416 064 octets) ; suite client complète : 3 520 réussis, 1 ignoré, 0 échec.
+- Non fait : aucun rendu visuel (le titre et le texte passent à la ligne, vérifié dans le modèle du bandeau) ; les commentaires du code qui citent UC-023 restent (non affichés).

@@ -155,3 +155,4 @@ Voir `ROADMAP.md` pour l'ordre. En bref :
 - §244 Bulletins adaptatifs : sans lignes vides, page pleine de 2 à 16 matières (écran, PDF, Word). Commité (4041839).
 - §245 Audit de sécurité (étapes 1 à 4) : faille du service de mise à jour corrigée (copie lancée en SYSTEM depuis ProgramData), packages mineurs à jour, procédure poste volé et contrôles serveur ajoutés. Non commité.
 - §246 Classes de l'année préparée mêlées à l'année en cours (deux « 3ème A ») : emploi du temps, « Nouveau créneau », présences, recherche rapide et notes limités à l'année affichée. Non commité.
+- §247 Examens : bandeau du haut réécrit en clair (« La liste n'est pas envoyée automatiquement »), « (UC-023) » retiré. Non commité.
