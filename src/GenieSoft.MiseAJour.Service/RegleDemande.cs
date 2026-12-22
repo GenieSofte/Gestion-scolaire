@@ -21,6 +21,11 @@ public static partial class RegleDemande
         return m.Success ? (chemin, m.Groups[1].Value) : null;
     }
 
+    /// <summary>§245 : sous ProgramData, tout utilisateur pouvait créer d'avance la copie et la remplacer entre la vérification
+    /// et le lancement (exécution en SYSTEM). Le profil du compte du service (systemprofile pour SYSTEM) est fermé aux utilisateurs.</summary>
+    public static string DossierPrive { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GenieSoft", "MiseAJour");
+
     public static bool EstPlusRecente(string annoncee, string? installee) =>
         Version.TryParse(annoncee, out var a) && (!Version.TryParse(installee, out var i) || a > i);
 }

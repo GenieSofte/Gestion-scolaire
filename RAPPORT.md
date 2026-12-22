@@ -14323,3 +14323,46 @@ seule matière ; maquettes PNG de l'écran refaites en même temps)
 - Règle §238 redéfinie : le bas est identique à nombre de matières égal (une classe) ; le pied ne bouge jamais.
 - Mesures réelles : A4 plein et pied fixe de 2 à 16 matières (collège et pro). À 20 matières la page dépasse encore (collège +51 px, pro +16 px) — l'ancien bulletin dépassait déjà à 16.
 - Tests : BulletinStabilite adaptés (bas par nombre de matières, aucune ligne vide écran et Word), logo Word ≥ 272 px ; Bulletin|Notes 373/373.
+
+## §245 — Audit de sécurité : étapes 1 à 4 (2026-12-22)
+
+- Demande : audit complet (poste installé, base locale, synchronisation, API, serveurs, packages). Pour chaque point : la faille et son emplacement, la gravité, le scénario d'attaque, la correction, la preuve. Étapes 1 à 4 enchaînées sans validation intermédiaire (« oui commence par l'étape 1 et apres 2, apres 3 et puis 4 sans attendre toujours me validation de continuer à l'etape suivante »). Étape 5 (certificat Authenticode) : achat, décision de l'utilisateur.
+
+### Constats
+
+1. **Service de mise à jour : copie de l'installateur dans ProgramData — ÉLEVÉE, corrigée.**
+   - Où : `GenieSoft.MiseAJour.Service/ServiceMiseAJour.cs`. Le service (compte SYSTEM) copiait l'installateur dans `C:\ProgramData\GenieSoft\MiseAJour`, vérifiait empreinte et signature, puis lançait la copie.
+   - Scénario : sous ProgramData, tout compte Windows peut créer des fichiers. Un élève ou un enseignant (compte simple) crée d'avance `GenieSchool-Installation-x.y.z.exe` dans ce dossier, en reste propriétaire, et le remplace entre la vérification et le lancement : son programme tourne en SYSTEM (maîtrise totale du PC).
+   - Correction : la copie va dans le profil du compte du service (`LocalApplicationData`, soit `C:\Windows\System32\config\systemprofile\AppData\Local` pour SYSTEM), fermé aux comptes simples. Chemin déplacé dans `RegleDemande.DossierPrive` (règles testables hors Windows).
+   - Preuve : test `La_copie_a_installer_n_est_jamais_dans_le_dossier_commun_a_tous_les_comptes` (échoue avec l'ancien chemin). Non fait : essai sur un vrai Windows.
+2. **Rejeu d'un lot de synchronisation — fermé, déjà en place.**
+   - `PousserChangementsHandler` : identifiant de changement obligatoire ; un changement déjà reçu est ignoré (index unique `etablissement_id, id_changement_client`) ; un horodatage plus de 5 min dans le futur est ramené à l'heure du serveur. `FusionChampsHelper` : une valeur plus ancienne que celle du serveur est ignorée.
+   - Preuves existantes : `Handle_ignore_un_changement_deja_applique_idempotence`, `BornerHorodatagesFuturs_ramene_a_l_heure_du_serveur_un_horodatage_trop_en_avance`, `AppliquerChangement_ignore_un_champ_entrant_plus_ancien`.
+3. **Poste volé — MOYENNE, procédure écrite.**
+   - Les jetons sont revérifiés à chaque requête (`ValidationTamponSecurite`) : désactiver le compte ou changer son mot de passe les rend invalides tout de suite (déjà testé).
+   - Limites : refuser la licence du poste ne coupe pas la synchronisation (licence contrôlée à l'ouverture du logiciel ; le jeton n'est pas lié au poste). La clé de la base locale suit le compte Windows (DPAPI) : un compte Windows sans mot de passe, ou une session gardée (12 h), rend les données lisibles.
+   - Correction : procédure « Poste volé ou perdu » dans `docs/MISE-EN-PRODUCTION.md` §4. Lier le jeton au poste : décision à prendre (change la connexion).
+4. **Même note modifiée hors ligne sur deux postes — fermé.**
+   - La saisie la plus récente gagne, quel que soit l'ordre d'envoi ; à horodatage égal, le conflit est journalisé. Limite assumée (règle « le dernier gagne ») : la saisie la plus ancienne est remplacée sans entrée au journal des conflits.
+   - Preuve : nouveau test `La_meme_note_changee_sur_deux_postes_hors_ligne_garde_la_plus_recente_quel_que_soit_l_ordre`.
+5. **Fausse DLL placée à côté de l'exe — fermé.** Installation dans Program Files avec droits administrateur (`installeur/GenieSchool.iss`) : un compte simple ne peut rien y déposer.
+6. **QR de la carte — fermé.** Code = HMAC-SHA256 avec une clé de 256 bits par école, 8 caractères sur 32 symboles (environ 1 100 milliards de codes), 60 essais par minute et par adresse. La page publique ne montre que nom, prénoms, classe, année et photo d'une carte valide, texte échappé.
+7. **Journaux — fermé.** Aucun mot de passe ni jeton journalisé ; pas de `EnableSensitiveDataLogging` ; journaux de plantage dans le profil de l'utilisateur, purgés.
+8. **Fichiers importés — fermé.** Photos, logos, visuels : taille, signature PNG/JPEG, nombre de pixels plafonné. Excel : 2 Mo, DTD interdite, lecture plafonnée à 20 millions de caractères (archive piégée).
+9. **Serveur — à faire avec l'utilisateur sur le serveur réel.** Déjà dans le dépôt : ports liés à 127.0.0.1, API sans root, sauvegardes chiffrées AES-256 avec copie hors serveur et test de restauration. Ajouté à la liste de contrôle : pare-feu vérifié depuis l'extérieur (nmap), SSH par clé seulement, correctifs automatiques, images reconstruites chaque mois.
+10. **Installateur sans certificat Authenticode — ÉLEVÉE, ouverte** : achat d'un certificat, décision de l'utilisateur (étape 5).
+
+### Packages
+
+| Package | Avant | Après |
+|---|---|---|
+| Avalonia, Themes.Fluent, Fonts.Inter, Desktop, iOS, Browser, Android, Skia, Headless, Headless.XUnit | 12.1.6 | 12.2.2 |
+| QRCoder (poste et tableau de bord) | 1.8.1 | 1.10.0 |
+| System.IdentityModel.Tokens.Jwt | 8.23.0 | 8.25.0 |
+| System.Text.Json (`GenieSoft.Contracts`, code livré) | 8.0.6 (support de .NET 8 terminé) | 10.0.16 |
+| Microsoft.NET.Test.Sdk (8 projets de test) | 18.12.0 | 18.13.0 |
+
+- Gardés (versions majeures, aucune faille) : EF Core, ASP.NET et Npgsql en 10, MediatR 12, FluentValidation 11, xunit 3, Svg.Skia 5.
+- `dotnet list package --vulnerable --include-transitive` après mise à jour : 0 paquet vulnérable (poste Windows, API, service, tableau de bord, tests). iOS et Android non analysés (outils de compilation absents de ce PC).
+- Tests : Client 3 513 réussis et 1 ignoré, Api 157, Application 977, Domain 1 449, Infrastructure 66, MiseAJour.Service 21, Persistence.Commun 6, tableau de bord 77 : 0 échec. Rendus réels après mise à jour : bulletin collège, bulletin pro, carte avec QR conformes.
+- Non vérifié : correctif du service sur un vrai Windows ; lecture du QR par un vrai téléphone.

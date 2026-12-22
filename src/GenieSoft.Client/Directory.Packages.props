@@ -6,18 +6,18 @@
     <ItemGroup>
         <!-- Avalonia packages -->
         <!-- Important: keep version in sync! -->
-        <PackageVersion Include="Avalonia" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.iOS" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Browser" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Android" Version="12.1.6" />
+        <PackageVersion Include="Avalonia" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.iOS" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Browser" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Android" Version="12.2.2" />
         <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
 
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <!-- QR de vérification de la carte scolaire (RAPPORT.md §127.6-G, lot 6) : même version que le dashboard de contrôle. -->
-        <PackageVersion Include="QRCoder" Version="1.8.1" />
+        <PackageVersion Include="QRCoder" Version="1.10.0" />
 
         <!-- Conteneur DI côté client (RAPPORT.md §10.2) : version alignée sur
              net10.0 (TFM de GenieSoft.Client, et de tout le reste de la
@@ -29,14 +29,14 @@
         <!-- Tests : Avalonia.Headless.XUnit 12.1.x dépend de xunit.v3 (≥ 3.2.2),
              pas de xunit 2.x — d'où xunit.v3 épinglé sur la version contre
              laquelle il a été construit. -->
-        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageVersion Include="xunit.v3" Version="3.2.2" />
         <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-        <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
         <!-- Logo de l'école en SVG, converti en PNG à l'import (RAPPORT.md §208). -->
         <PackageVersion Include="Svg.Skia" Version="5.1.0" />
-        <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
 
         <!-- GenieSoft.Client.Data : unifié sur net10.0 avec le reste de la
              solution (RAPPORT.md §38) — cible désormais la même famille EF

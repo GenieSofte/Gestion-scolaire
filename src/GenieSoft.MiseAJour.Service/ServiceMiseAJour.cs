@@ -19,7 +19,7 @@ public sealed class ServiceMiseAJour(ILogger<ServiceMiseAJour> journal) : Backgr
     private const string NomCanal = "GenieSoftMiseAJour";
     /// <summary>Le service est publié dans {app}\service : le programme et ses réglages sont dans le dossier parent.</summary>
     private static readonly string DossierProgramme = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
-    private static readonly string DossierPrive = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GenieSoft", "MiseAJour");
+    private static readonly string DossierPrive = RegleDemande.DossierPrive;
 
     protected override async Task ExecuteAsync(CancellationToken arret)
     {

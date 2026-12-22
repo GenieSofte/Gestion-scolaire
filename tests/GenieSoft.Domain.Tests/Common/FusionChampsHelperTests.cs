@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using Xunit;
 
 namespace GenieSoft.Domain.Tests.Common;
@@ -69,6 +70,26 @@ public class FusionChampsHelperTests
         Assert.Equal("ValeurLocale", conflit.ValeurLocale);
         Assert.Equal("ValeurDistante", conflit.ValeurEntrante);
         Assert.Equal("ValeurLocale", entite.Nom);
+    }
+
+    /// <summary>§245 : deux postes hors ligne changent la même note ; l'ordre de leurs envois ne change pas le résultat.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void La_meme_note_changee_sur_deux_postes_hors_ligne_garde_la_plus_recente_quel_que_soit_l_ordre(bool posteAEnPremier)
+    {
+        var note = new Note(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), valeur: 10m);
+        note.DefinirHorodatagesChamps(new Dictionary<string, DateTime> { [nameof(Note.Valeur)] = new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc) });
+        var posteA = (Valeur: 12m, Le: new DateTime(2026, 3, 2, 10, 0, 0, DateTimeKind.Utc));
+        var posteB = (Valeur: 15m, Le: new DateTime(2026, 3, 2, 10, 5, 0, DateTimeKind.Utc));
+
+        foreach (var (valeur, le) in posteAEnPremier ? new[] { posteA, posteB } : new[] { posteB, posteA })
+            Assert.False(FusionChampsHelper.AppliquerChangement(note,
+                new Dictionary<string, JsonElement> { [nameof(Note.Valeur)] = VersJsonElement(valeur) },
+                new Dictionary<string, DateTime> { [nameof(Note.Valeur)] = le }).AUnConflit);
+
+        Assert.Equal(15m, note.Valeur);
+        Assert.Equal(posteB.Le, note.ObtenirHorodatagesChamps()[nameof(Note.Valeur)]);
     }
 
     [Fact]

@@ -29,4 +29,10 @@ public class RegleDemandeTests
     [InlineData("1.4.0", null, true)]
     public void Jamais_de_retour_a_une_version_plus_ancienne(string annoncee, string? installee, bool attendu) =>
         Assert.Equal(attendu, RegleDemande.EstPlusRecente(annoncee, installee));
+
+    /// <summary>§245 : ProgramData laisse tout utilisateur y créer des fichiers ; la copie vérifiée puis lancée en SYSTEM n'y va plus.</summary>
+    [Fact]
+    public void La_copie_a_installer_n_est_jamais_dans_le_dossier_commun_a_tous_les_comptes() =>
+        Assert.False(RegleDemande.DossierPrive.StartsWith(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), StringComparison.OrdinalIgnoreCase));
 }

@@ -27,6 +27,11 @@
 - [ ] Alerte quand `/health` passe en « Degraded » (disque plein à 80 %) ou en 503.
 - [ ] Journaux d'erreurs gardés 30 jours, sans données personnelles (compose : rotation 5 × 10 Mo).
 - [ ] HTTPS avec un vrai certificat ; HSTS actif hors développement.
+- [ ] Pare-feu (§245) : seuls 443 (et 22 pour l'administration) sont ouverts. Vérifier **depuis une autre machine** :
+      `nmap -Pn -p 1-65535 <adresse du serveur>` → seuls 22 et 443 répondent ; 5432/5433 (PostgreSQL) et 8080 (API brute) restent fermés.
+- [ ] SSH par clé seulement : `PasswordAuthentication no` et `PermitRootLogin no` dans `/etc/ssh/sshd_config`.
+- [ ] Mises à jour (§245) : correctifs de sécurité du système automatiques (`unattended-upgrades`) ; images reconstruites
+      chaque mois (`docker compose pull && docker compose up -d --build`) pour recevoir les correctifs de PostgreSQL et de .NET.
 
 ### Postes (Travail 14)
 - [ ] Version augmentée dans `GenieSoft.Client.Desktop.csproj` (`<Version>`).
@@ -51,3 +56,12 @@
 - **Postes** : un poste ne revient jamais à une version plus ancienne (l'installateur le refuse, la base locale a pu changer de format).
   En cas de problème sur un poste, sa base d'avant la mise à jour est dans `%LOCALAPPDATA%\GenieSoft\sauvegardes\avant-migration-*.db`.
 - Ce plan a été répété sur la base de test le : ____ (à remplir).
+
+## 4. Poste volé ou perdu (§245)
+1. **Désactiver le compte** de chaque utilisateur du poste (ou réinitialiser son mot de passe) : ses jetons sont refusés
+   à la requête suivante, le poste ne peut plus ni envoyer ni recevoir. Refuser la licence du poste ne suffit pas : la licence
+   n'est contrôlée qu'à l'ouverture du logiciel.
+2. Les données restées sur le poste sont chiffrées, mais leur clé suit le **compte Windows** : un compte Windows sans mot de passe,
+   ou une session ouverte depuis moins de 12 h (session gardée), les expose. Sur chaque poste : un mot de passe Windows par
+   compte et le verrouillage automatique de l'écran.
+3. Après réactivation, l'utilisateur choisit un nouveau mot de passe sur un autre poste.
